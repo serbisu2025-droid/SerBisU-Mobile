@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 
 class MyServicesScreen extends StatefulWidget {
   const MyServicesScreen({super.key});
@@ -24,250 +26,178 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
   String? _selectedExperience;
   String? _selectedArea;
   
-  // Service categories
-  final Map<String, List<String>> _serviceCategories = {
-    'Maintenance': [
-      'Air Condition',
-      'Electric',
-      'Sliding repair',
-      'Plumber',
-    ],
-    'Cleaning': [
-      'Home Flooring',
-      'Gutter',
-      'Laundry',
-    ],
-    'Home Improvement': [
-      'Drilling',
-      'Lawn',
-      'Weed control',
-    ],
-    'Handyman Services': [
-      'Furniture',
-      'Carpentry',
-      'Door',
-      'Shelving',
-    ],
-    'Painting Services': [
-      'Interior',
-      'Exterior',
-      'Wall',
-    ],
-    'Other services': [
-      'Dish wash',
-      'Loading',
-      'Cutting',
-    ],
-  };
+  // Service categories - will be dynamically loaded from Firestore
+  Map<String, List<String>> _serviceCategories = {};
   
-  // Skills based on service type
-  final Map<String, List<String>> _serviceTypeSkills = {
-    'Air Condition': [
-      'AC Installation',
-      'AC Repair',
-      'AC Maintenance',
-      'Duct Cleaning',
-      'Filter Replacement',
-      'Refrigerant Charging',
-      'Thermostat Installation',
-      'Emergency Repair',
-    ],
-    'Electric': [
-      'Wiring',
-      'Circuit Installation',
-      'Light Fixtures',
-      'Outlet Repair',
-      'Panel Upgrade',
-      'Ceiling Fan',
-      'Safety Inspection',
-      'Surge Protection',
-    ],
-    'Plumber': [
-      'Sink Installation',
-      'Toilet Repair',
-      'Pipe Fitting',
-      'Drain Cleaning',
-      'Water Heater',
-      'Shower Installation',
-      'Faucet Repair',
-      'Leak Detection',
-    ],
-    'Home Flooring': [
-      'Tile Installation',
-      'Hardwood Flooring',
-      'Carpet Installation',
-      'Floor Repair',
-      'Laminate Flooring',
-      'Floor Polishing',
-      'Grout Cleaning',
-      'Vinyl Installation',
-    ],
-    'Carpentry': [
-      'Cabinet Making',
-      'Door Installation',
-      'Furniture Repair',
-      'Flooring',
-      'Trim Work',
-      'Deck Building',
-      'Window Installation',
-      'Custom Shelving',
-    ],
-    'Interior': [
-      'Wall Painting',
-      'Ceiling Painting',
-      'Wallpaper Installation',
-      'Trim Painting',
-      'Color Consultation',
-      'Texture Application',
-      'Paint Removal',
-      'Surface Preparation',
-    ],
-    'Exterior': [
-      'House Painting',
-      'Deck Staining',
-      'Fence Painting',
-      'Pressure Washing',
-      'Siding Painting',
-      'Weatherproofing',
-      'Paint Stripping',
-      'Garage Painting',
-    ],
-    'Door': [
-      'Door Installation',
-      'Door Repair',
-      'Lock Installation',
-      'Sliding Door Repair',
-      'Door Frame Repair',
-      'Door Painting',
-      'Security Door Installation',
-      'Door Hardware Replacement',
-    ],
-    'Shelving': [
-      'Custom Shelving Design',
-      'Shelf Installation',
-      'Bookshelf Assembly',
-      'Floating Shelf Installation',
-      'Storage Solution Design',
-      'Shelving Repair',
-      'Wall Mounting',
-      'Display Shelf Installation',
-    ],
-    'Sliding repair': [
-      'Sliding Door Repair',
-      'Sliding Window Repair',
-      'Sliding Mechanism Replacement',
-      'Track Cleaning',
-      'Roller Replacement',
-      'Glass Repair',
-      'Weatherstripping',
-      'Lock Repair',
-    ],
-    'Gutter': [
-      'Gutter Installation',
-      'Gutter Cleaning',
-      'Gutter Repair',
-      'Downspout Installation',
-      'Leaf Guard Installation',
-      'Gutter Maintenance',
-      'Roof Edge Repair',
-      'Water Diversion Solutions',
-    ],
-    'Laundry': [
-      'Washing Machine Installation',
-      'Dryer Installation',
-      'Washer Repair',
-      'Dryer Repair',
-      'Laundry Room Setup',
-      'Vent Cleaning',
-      'Water Connection Setup',
-      'Laundry Organization',
-    ],
-    'Drilling': [
-      'Wall Drilling',
-      'Concrete Drilling',
-      'Precise Hole Making',
-      'Mounting Installation',
-      'Hardware Installation',
-      'Tile Drilling',
-      'Masonry Drilling',
-      'Wood Drilling',
-    ],
-    'Lawn': [
-      'Lawn Mowing',
-      'Lawn Edging',
-      'Grass Planting',
-      'Fertilization',
-      'Weed Control',
-      'Irrigation Setup',
-      'Lawn Aeration',
-      'Seasonal Maintenance',
-    ],
-    'Weed control': [
-      'Manual Weed Removal',
-      'Herbicide Application',
-      'Preventive Treatment',
-      'Garden Bed Maintenance',
-      'Lawn Weed Control',
-      'Organic Weed Solutions',
-      'Mulching Services',
-      'Landscape Fabric Installation',
-    ],
-    'Furniture': [
-      'Furniture Assembly',
-      'Furniture Repair',
-      'Upholstery Work',
-      'Custom Furniture Making',
-      'Furniture Restoration',
-      'Furniture Painting',
-      'Furniture Moving',
-      'Design Consultation',
-    ],
-    'Wall': [
-      'Wall Painting',
-      'Wallpaper Installation',
-      'Wall Repair',
-      'Texture Application',
-      'Wall Decoration',
-      'Paneling Installation',
-      'Wall Insulation',
-      'Accent Wall Creation',
-    ],
-    'Dish wash': [
-      'Dishwasher Installation',
-      'Dishwasher Repair',
-      'Plumbing Connection',
-      'Drainage Solutions',
-      'Dishwasher Maintenance',
-      'Leak Repair',
-      'Water Line Installation',
-      'Electrical Connection',
-    ],
-    'Loading': [
-      'Furniture Moving',
-      'Heavy Item Loading',
-      'Truck Loading',
-      'Safe Item Transport',
-      'Piano Moving',
-      'Appliance Loading',
-      'Moving Supply Provision',
-      'Organization During Loading',
-    ],
-    'Cutting': [
-      'Wood Cutting',
-      'Metal Cutting',
-      'Precision Cutting',
-      'Material Sizing',
-      'Custom Cuts',
-      'Edge Finishing',
-      'Pattern Cutting',
-      'Project-based Cutting',
-    ],
-  };
+  // Flag to track if we're loading service categories
+  bool _loadingCategories = true;
+  
+  // Skills based on service type - will be dynamically loaded from Firestore
+  Map<String, List<String>> _serviceTypeSkills = {};
 
   @override
   void initState() {
     super.initState();
     _loadUserData();
+    _loadServiceCategories();
+  }
+  
+  // Load service categories and skills from Firestore
+  Future<void> _loadServiceCategories() async {
+    try {
+      // First try to load from cache for immediate display
+      await _loadCachedServiceCategories();
+      await _loadCachedServiceSkills();
+      
+      // Then fetch from Firestore
+      final snapshot = await _firestore
+          .collection('services')
+          .where('active', isEqualTo: true)
+          .get();
+      
+      if (snapshot.docs.isNotEmpty) {
+        // Group services by category
+        final Map<String, List<String>> categories = {};
+        final Map<String, List<String>> skills = {};
+        
+        for (var doc in snapshot.docs) {
+          final data = doc.data();
+          final category = data['category'] ?? 'Other services';
+          final name = data['name'] ?? '';
+          final serviceSkills = data['skills'] ?? [];
+          
+          if (name.isNotEmpty) {
+            // Add to categories
+            if (!categories.containsKey(category)) {
+              categories[category] = [];
+            }
+            
+            if (!categories[category]!.contains(name)) {
+              categories[category]!.add(name);
+            }
+            
+            // Add skills for this service
+            if (serviceSkills is List && serviceSkills.isNotEmpty) {
+              skills[name] = List<String>.from(serviceSkills);
+            }
+          }
+        }
+        
+        // Only update if we got categories from Firestore
+        if (categories.isNotEmpty && mounted) {
+          setState(() {
+            _serviceCategories = categories;
+            _serviceTypeSkills = skills;
+            _loadingCategories = false;
+          });
+          
+          // Cache the categories and skills
+          _cacheServiceCategories(categories);
+          _cacheServiceSkills(skills);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading service categories: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingCategories = false;
+        });
+      }
+    }
+  }
+  
+  // Load cached service categories
+  Future<void> _loadCachedServiceCategories() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final categoriesString = prefs.getString('service_categories');
+      
+      if (categoriesString != null) {
+        final Map<String, dynamic> decoded = jsonDecode(categoriesString);
+        final Map<String, List<String>> result = {};
+        
+        decoded.forEach((key, value) {
+          if (value is List) {
+            result[key] = List<String>.from(value);
+          }
+        });
+        
+        if (result.isNotEmpty && mounted) {
+          setState(() {
+            _serviceCategories = result;
+            _loadingCategories = false;
+          });
+          debugPrint('Loaded service categories from cache');
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading cached service categories: $e');
+    }
+  }
+  
+  // Cache service categories
+  Future<void> _cacheServiceCategories(Map<String, List<String>> categories) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Convert to a format that can be stored in shared preferences
+      final Map<String, dynamic> serializableCategories = {};
+      categories.forEach((key, value) {
+        serializableCategories[key] = value;
+      });
+      
+      await prefs.setString('service_categories', jsonEncode(serializableCategories));
+      debugPrint('Cached service categories');
+    } catch (e) {
+      debugPrint('Error caching service categories: $e');
+    }
+  }
+  
+  // Load cached service skills
+  Future<void> _loadCachedServiceSkills() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final skillsString = prefs.getString('service_skills');
+      
+      if (skillsString != null) {
+        final Map<String, dynamic> decoded = jsonDecode(skillsString);
+        final Map<String, List<String>> result = {};
+        
+        decoded.forEach((key, value) {
+          if (value is List) {
+            result[key] = List<String>.from(value);
+          }
+        });
+        
+        if (result.isNotEmpty && mounted) {
+          setState(() {
+            _serviceTypeSkills = result;
+          });
+          debugPrint('Loaded service skills from cache');
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading cached service skills: $e');
+    }
+  }
+  
+  // Cache service skills
+  Future<void> _cacheServiceSkills(Map<String, List<String>> skills) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Convert to a format that can be stored in shared preferences
+      final Map<String, dynamic> serializableSkills = {};
+      skills.forEach((key, value) {
+        serializableSkills[key] = value;
+      });
+      
+      await prefs.setString('service_skills', jsonEncode(serializableSkills));
+      debugPrint('Cached service skills');
+    } catch (e) {
+      debugPrint('Error caching service skills: $e');
+    }
   }
 
   Future<void> _loadUserData() async {
@@ -311,17 +241,12 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
       debugPrint('Error loading user data: $e');
       
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Error',
-              message: 'Failed to load your services. Please try again.',
-              contentType: ContentType.failure,
-            ),
-          ),
+        Fluttertoast.showToast(
+          msg: 'Failed to load your services. Please try again.',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
         );
       }
     } finally {
@@ -339,23 +264,34 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
       availableSkills.addAll(skills);
     }
     
-    // Remove duplicates
-    return availableSkills.toSet().toList();
+    // If no skills are found for selected services, add some default skills
+    if (availableSkills.isEmpty && _selectedServices.isNotEmpty) {
+      availableSkills = [
+        'Installation',
+        'Repair',
+        'Maintenance',
+        'Cleaning',
+        'Inspection',
+        'Replacement',
+        'Emergency Service',
+        'Consultation'
+      ];
+    }
+    
+    // Remove duplicates and sort alphabetically
+    final uniqueSkills = availableSkills.toSet().toList();
+    uniqueSkills.sort();
+    return uniqueSkills;
   }
 
   Future<void> _saveChanges() async {
     if (_selectedServices.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          elevation: 0,
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.transparent,
-          content: AwesomeSnackbarContent(
-            title: 'Warning',
-            message: 'Please select at least one service.',
-            contentType: ContentType.warning,
-          ),
-        ),
+      Fluttertoast.showToast(
+        msg: 'Please select at least one service.',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.orange,
+        textColor: Colors.white,
       );
       return;
     }
@@ -366,6 +302,10 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
       final user = _auth.currentUser;
       if (user == null) throw Exception('User not logged in');
 
+      // Get the primary service type (first selected service)
+      final String primaryServiceType = _selectedServices.isNotEmpty ? _selectedServices.first : '';
+      
+      // Update the provider document with the new services and skills
       await _firestore.collection('service_providers').doc(user.uid).update({
         'services': _selectedServices.toList(),
         'skills': _selectedSkills.toList(),
@@ -373,23 +313,59 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           ..._userData['serviceInfo'] ?? {},
           'experience': _selectedExperience,
           'serviceArea': _selectedArea,
-          'serviceType': _selectedServices.isNotEmpty ? _selectedServices.first : null,
+          'serviceType': primaryServiceType,
         },
+        // Also update the top-level serviceType field for easier access in other screens
+        'serviceType': primaryServiceType,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      
+      // Update any related documents that might display the service provider's type
+      try {
+        // Update active bookings with the new service type
+        final bookingsSnapshot = await _firestore
+            .collection('bookings')
+            .where('providerId', isEqualTo: user.uid)
+            .where('status', whereIn: ['Pending', 'Confirmed', 'In Progress'])
+            .get();
+            
+        // Batch update all active bookings
+        if (bookingsSnapshot.docs.isNotEmpty) {
+          final batch = _firestore.batch();
+          for (var doc in bookingsSnapshot.docs) {
+            batch.update(doc.reference, {
+              'serviceType': primaryServiceType,
+              'providerServices': _selectedServices.toList(),
+              'providerSkills': _selectedSkills.toList(),
+            });
+          }
+          await batch.commit();
+          debugPrint('Updated ${bookingsSnapshot.docs.length} active bookings with new service type');
+        }
+        
+        // Log the service type change for analytics
+        await _firestore.collection('logs').add({
+          'type': 'service_update',
+          'providerId': user.uid,
+          'previousServices': _userData['services'] ?? [],
+          'newServices': _selectedServices.toList(),
+          'previousSkills': _userData['skills'] ?? [],
+          'newSkills': _selectedSkills.toList(),
+          'primaryServiceType': primaryServiceType,
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {
+        // Don't fail the main operation if the related updates fail
+        debugPrint('Error updating related documents: $e');
+      }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Success',
-              message: 'Your services and skills have been updated.',
-              contentType: ContentType.success,
-            ),
-          ),
+        Fluttertoast.showToast(
+          msg: 'Your services and skills have been updated.',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.green,
+          textColor: Colors.white,
         );
         Navigator.pop(context, true);
       }
@@ -397,17 +373,12 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
       debugPrint('Error saving changes: $e');
       
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Error',
-              message: 'Failed to update services. Please try again.',
-              contentType: ContentType.failure,
-            ),
-          ),
+        Fluttertoast.showToast(
+          msg: 'Failed to update services. Please try again.',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
         );
       }
     } finally {
@@ -423,6 +394,9 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     ValueChanged<String?> onChanged,
     List<String> items,
   ) {
+    // Remove duplicates and ensure unique values
+    final uniqueItems = items.toSet().toList();
+    
     return DropdownButtonFormField<String>(
       decoration: InputDecoration(
         hintText: hint,
@@ -440,8 +414,8 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           borderSide: const BorderSide(color: Color(0xFF003B73), width: 1.5),
         ),
       ),
-      value: selectedValue,
-      items: items.map<DropdownMenuItem<String>>((String value) {
+      value: selectedValue != null && uniqueItems.contains(selectedValue) ? selectedValue : null,
+      items: uniqueItems.map<DropdownMenuItem<String>>((String value) {
         return DropdownMenuItem<String>(
           value: value,
           child: Text(value),
@@ -460,10 +434,22 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -471,7 +457,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           style: GoogleFonts.poppins(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: Colors.black87,
+            color: Colors.white,
           ),
         ),
       ),
@@ -608,56 +594,80 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ..._serviceCategories.entries.map((entry) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                child: Text(
-                                  entry.key,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.grey[700],
+                        if (_loadingCategories)
+                          Center(
+                            child: Column(
+                              children: [
+                                const SizedBox(height: 20),
+                                CircularProgressIndicator(
+                                  strokeWidth: 3,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    const Color(0xFF003B73),
                                   ),
                                 ),
-                              ),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: entry.value.map((service) {
-                                  final isSelected = _selectedServices.contains(service);
-                                  return FilterChip(
-                                    selected: isSelected,
-                                    label: Text(service),
-                                    onSelected: (selected) {
-                                      setState(() {
-                                        if (selected) {
-                                          _selectedServices.add(service);
-                                        } else {
-                                          _selectedServices.remove(service);
-                                        }
-                                      });
-                                    },
-                                    backgroundColor: Colors.grey[100],
-                                    selectedColor: const Color(0xFF003B73),
-                                    checkmarkColor: Colors.white,
-                                    labelStyle: GoogleFonts.poppins(
-                                      color: isSelected ? Colors.white : Colors.black87,
-                                      fontSize: 14,
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Loading services...',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                              ],
+                            ),
+                          )
+                        else
+                          ..._serviceCategories.entries.map((entry) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                  child: Text(
+                                    entry.key,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w500,
+                                      color: Colors.grey[700],
                                     ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 8,
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                              const SizedBox(height: 16),
-                            ],
-                          );
-                        }),
+                                  ),
+                                ),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: entry.value.map((service) {
+                                    final isSelected = _selectedServices.contains(service);
+                                    return FilterChip(
+                                      selected: isSelected,
+                                      label: Text(service),
+                                      onSelected: (selected) {
+                                        setState(() {
+                                          if (selected) {
+                                            _selectedServices.add(service);
+                                          } else {
+                                            _selectedServices.remove(service);
+                                          }
+                                        });
+                                      },
+                                      backgroundColor: Colors.grey[100],
+                                      selectedColor: const Color(0xFF003B73),
+                                      checkmarkColor: Colors.white,
+                                      labelStyle: GoogleFonts.poppins(
+                                        color: isSelected ? Colors.white : Colors.black87,
+                                        fontSize: 14,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+                            );
+                          }),
                       ],
                     ),
                   ),
@@ -711,6 +721,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
                             'Within 10km',
                             'Within 15km',
                             'Within 20km',
+                            'Within 30km',
                             'Entire City'
                           ],
                         ),

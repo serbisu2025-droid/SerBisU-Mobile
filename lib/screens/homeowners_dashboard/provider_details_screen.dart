@@ -23,11 +23,58 @@ class ProviderDetailsScreen extends StatefulWidget {
 class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
   bool _isLoading = false;
   List<Map<String, dynamic>> _reviews = [];
+  Map<String, dynamic> _providerData = {};
+  bool _refreshingProvider = false;
 
   @override
   void initState() {
     super.initState();
+    // Initialize provider data with the data passed in
+    _providerData = Map<String, dynamic>.from(widget.provider);
     _loadReviews();
+    // Refresh provider data to get the latest service type and skills
+    _refreshProviderData();
+  }
+  
+  // Refresh provider data to get the latest information
+  Future<void> _refreshProviderData() async {
+    if (_refreshingProvider) return;
+    
+    setState(() => _refreshingProvider = true);
+    
+    try {
+      final providerId = widget.provider['uid'];
+      if (providerId != null) {
+        final doc = await FirebaseFirestore.instance
+            .collection('service_providers')
+            .doc(providerId)
+            .get();
+            
+        if (doc.exists && mounted) {
+          final freshData = doc.data()!;
+          // Update the provider data with the latest information
+          setState(() {
+            _providerData = Map<String, dynamic>.from(widget.provider);
+            // Update specific fields that might have changed
+            _providerData['serviceType'] = freshData['serviceType'] ?? freshData['serviceInfo']?['serviceType'] ?? _providerData['serviceType'];
+            _providerData['skills'] = freshData['skills'] ?? _providerData['skills'];
+            _providerData['services'] = freshData['services'] ?? _providerData['services'];
+            
+            // Update nested serviceInfo if it exists
+            if (freshData['serviceInfo'] != null) {
+              _providerData['serviceInfo'] = freshData['serviceInfo'];
+            }
+          });
+          debugPrint('Provider data refreshed with latest service type: ${_providerData['serviceType']}');
+        }
+      }
+    } catch (e) {
+      debugPrint('Error refreshing provider data: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _refreshingProvider = false);
+      }
+    }
   }
 
   Future<void> _loadReviews() async {
@@ -275,17 +322,23 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
   
   @override
   Widget build(BuildContext context) {
-    final rating = widget.provider['rating'] ?? 0.0;
-    final orders = widget.provider['orders'] ?? 0;
-    final experience = widget.provider['experience']?.replaceAll(' years', '').replaceAll('-1', '') ?? '0';
+    final rating = _providerData['rating'] ?? widget.provider['rating'] ?? 0.0;
+    final orders = _providerData['orders'] ?? widget.provider['orders'] ?? 0;
+    final experience = (_providerData['experience'] ?? widget.provider['experience'] ?? '')
+        .toString()
+        .replaceAll(' years', '')
+        .replaceAll('-1', '');
+    
+    // Default to '0' if experience is empty
+    final displayExperience = experience.isEmpty ? '0' : experience;
 
     return Scaffold(
       backgroundColor: Colors.grey[50],
       body: CustomScrollView(
         slivers: [
-          // Enhanced App Bar with parallax effect
+          // Enhanced App Bar with parallax effect and modern design
           SliverAppBar(
-            expandedHeight: 280,
+            expandedHeight: 320,
             floating: false,
             pinned: true,
             backgroundColor: Colors.white,
@@ -304,7 +357,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                 ],
               ),
               child: IconButton(
-                icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF003B73), size: 20),
                 onPressed: () => Navigator.pop(context),
               ),
             ),
@@ -327,105 +380,253 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                   providerData: widget.provider,
                 ),
               ),
+              const SizedBox(width: 8),
             ],
             flexibleSpace: FlexibleSpaceBar(
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // Background gradient
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
+                  // Background gradient with animated shimmer effect
+                  ShaderMask(
+                    shaderCallback: (rect) {
+                      return LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          const Color(0xFF003B73).withValues(alpha: 0.1),
+                          const Color(0xFF003B73).withValues(alpha: 0.2),
+                          const Color(0xFF0074B7).withValues(alpha: 0.1),
                           Colors.white,
                         ],
+                        stops: const [0.0, 0.5, 1.0],
+                      ).createShader(rect);
+                    },
+                    blendMode: BlendMode.srcOver,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white,
+                            const Color(0xFFBFD7ED).withValues(alpha: 0.5),
+                            Colors.white,
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                  // Provider image and info
+                  
+                  // Decorative background elements
+                  Positioned(
+                    top: -20,
+                    right: -20,
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF003B73).withValues(alpha: 0.05),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 40,
+                    left: -30,
+                    child: Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF0074B7).withValues(alpha: 0.05),
+                      ),
+                    ),
+                  ),
+                  
+                  // Provider image and info with enhanced styling
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      CircleAvatar(
-                        radius: 60,
-                        backgroundColor: Colors.white,
+                      // Profile image with shadow and border
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              blurRadius: 20,
+                              spreadRadius: 2,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
                         child: CircleAvatar(
-                          radius: 58,
-                          backgroundColor: Colors.grey[200],
-                          backgroundImage: widget.provider['profileImage'].isNotEmpty
-                              ? NetworkImage(widget.provider['profileImage'])
-                              : null,
-                          child: widget.provider['profileImage'].isEmpty
-                              ? Icon(
-                                  widget.provider['serviceInfo']?['providerType'] == 'Freelancer'
-                                      ? Icons.person
-                                      : Icons.business,
-                                  size: 50,
-                                  color: const Color(0xFF003B73),
-                                )
-                              : null,
+                          radius: 65,
+                          backgroundColor: Colors.white,
+                          child: CircleAvatar(
+                            radius: 62,
+                            backgroundColor: Colors.grey[200],
+                            backgroundImage: widget.provider['profileImage'].isNotEmpty
+                                ? NetworkImage(widget.provider['profileImage'])
+                                : null,
+                            child: widget.provider['profileImage'].isEmpty
+                                ? Icon(
+                                    UniconsLine.user,
+                                    size: 50,
+                                    color: const Color(0xFF003B73),
+                                  )
+                                : null,
+                          ),
                         ),
                       ),
+                      
+                      // Verification badge on profile image
+                      if (widget.provider['isVerified'] == true)
+                        Transform.translate(
+                          offset: const Offset(30, -20),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF34A853),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.1),
+                                  blurRadius: 4,
+                                  spreadRadius: 1,
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.verified_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                      
                       const SizedBox(height: 16),
+                      
+                      // Provider name with shadow for better readability
                       Text(
                         widget.provider['name'],
                         style: GoogleFonts.poppins(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
                           color: const Color(0xFF1A1A1A),
+                          shadows: [
+                            Shadow(
+                              color: Colors.white.withValues(alpha: 0.8),
+                              blurRadius: 8,
+                            ),
+                          ],
                         ),
+                        textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 4),
+                      
+                      const SizedBox(height: 8),
+                      
+                      // Service type and badges in a row
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            widget.provider['serviceType'],
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                          if (widget.provider['serviceInfo']?['providerType'] == 'Freelancer') ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                      Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
                                 color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                'Freelancer',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF003B73),
-                                ),
-                              ),
-                            ),
-                          ],
-                          // Add verification badge back
-                          if (widget.provider['isVerified'] == true) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE6F4EA),
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
-                                  color: const Color(0xFF34A853),
+                                  color: const Color(0xFF003B73).withValues(alpha: 0.2),
                                   width: 1,
                                 ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
+                                  Text(
+                                    _providerData['serviceType'] ?? widget.provider['serviceType'],
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      color: const Color(0xFF003B73),
+                                    ),
+                                  ),
+                                  if (_refreshingProvider) ...[
+                                    const SizedBox(width: 6),
+                                    SizedBox(
+                                      width: 12,
+                                      height: 12,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor: AlwaysStoppedAnimation<Color>(const Color(0xFF003B73)),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          
+                          if (widget.provider['serviceInfo']?['providerType'] == 'Freelancer') ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0074B7).withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: const Color(0xFF0074B7).withValues(alpha: 0.2),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.person,
+                                    size: 14,
+                                    color: const Color(0xFF0074B7),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Freelancer',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: const Color(0xFF0074B7),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          
+                          // Verification badge with enhanced design
+                          if (widget.provider['isVerified'] == true) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE6F4EA),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: const Color(0xFF34A853),
+                                  width: 1,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF34A853).withValues(alpha: 0.1),
+                                    blurRadius: 4,
+                                    spreadRadius: 0,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
                                   const Icon(
-                                    Icons.verified_user,
-                                    size: 12,
+                                    Icons.verified_rounded,
+                                    size: 14,
                                     color: Color(0xFF34A853),
                                   ),
                                   const SizedBox(width: 4),
@@ -443,24 +644,6 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                           ],
                         ],
                       ),
-                      // Add verification badge to profile image if verified
-                      if (widget.provider['isVerified'] == true)
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF34A853),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.verified,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ],
@@ -471,9 +654,21 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
           SliverToBoxAdapter(
             child: Column(
               children: [
-                // Stats section with enhanced design
+                // Stats section with enhanced design and animation
                 Container(
-                  color: Colors.white,
+                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 15,
+                        spreadRadius: 0,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -483,165 +678,341 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                         value: rating.toStringAsFixed(1),
                         label: 'Rating',
                         iconColor: const Color(0xFFFFD700),
+                        iconBackground: const Color(0xFFFFF8E1),
                       ),
-                      Container(height: 40, width: 1, color: Colors.grey[200]),
+                      _buildStatDivider(),
                       _buildEnhancedStatCard(
                         icon: UniconsLine.check_circle,
                         value: orders.toString(),
                         label: 'Orders',
                         iconColor: const Color(0xFF4CAF50),
+                        iconBackground: const Color(0xFFE8F5E9),
                       ),
-                      Container(height: 40, width: 1, color: Colors.grey[200]),
+                      _buildStatDivider(),
                       _buildEnhancedStatCard(
                         icon: UniconsLine.clock,
-                        value: experience,
+                        value: displayExperience,
                         label: 'Years',
                         iconColor: const Color(0xFF2196F3),
+                        iconBackground: const Color(0xFFE3F2FD),
                       ),
                     ],
                   ),
                 ),
 
-                // Price rate card with enhanced design
+                // Price rate card with enhanced modern design
                 Container(
-                  margin: const EdgeInsets.all(16),
-                  padding: const EdgeInsets.all(20),
+                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.all(0),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                        blurRadius: 15,
+                        spreadRadius: 0,
+                        offset: const Offset(0, 5),
                       ),
                     ],
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Stack(
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(12),
+                      // Decorative accent
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: Container(
+                          height: 6,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                const Color(0xFF003B73),
+                                const Color(0xFF0074B7),
+                              ],
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
                             ),
-                            child: Icon(
-                              UniconsLine.money_bill,
-                              color: const Color(0xFF003B73),
-                              size: 24,
+                            borderRadius: const BorderRadius.only(
+                              topLeft: Radius.circular(20),
+                              topRight: Radius.circular(20),
                             ),
-                          ),
-                          const SizedBox(width: 16),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Service Rate',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.grey[600],
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'P ${widget.provider['priceRate']?['baseRate']?.toString() ?? '0.00'}',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF1A1A1A),
-                                ),
-                              ),
-                              Text(
-                                widget.provider['priceRate']?['rateType'] ?? 'Per Hour',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 14,
-                                  color: Colors.grey[600],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Skills section with enhanced design
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 16),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              UniconsLine.star,
-                              color: const Color(0xFF003B73),
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Text(
-                            'Skills & Expertise',
-                            style: GoogleFonts.poppins(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF1A1A1A),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      if (widget.provider['skills'] != null && (widget.provider['skills'] as List).isNotEmpty)
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: (widget.provider['skills'] as List)
-                              .map((skill) => _buildEnhancedSkillChip(skill.toString()))
-                              .toList(),
-                        )
-                      else
-                        Center(
-                          child: Column(
-                            children: [
-                              Icon(
-                                UniconsLine.star,
-                                size: 48,
-                                color: Colors.grey[300],
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'No skills listed yet',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 14,
-                                  color: Colors.grey[600],
-                                ),
-                              ),
-                            ],
                           ),
                         ),
+                      ),
+                      
+                      // Content
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Icon with enhanced design
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                                  width: 1,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF003B73).withValues(alpha: 0.05),
+                                    blurRadius: 8,
+                                    spreadRadius: 0,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Icon(
+                                UniconsLine.money_bill,
+                                color: const Color(0xFF003B73),
+                                size: 28,
+                              ),
+                            ),
+                            const SizedBox(width: 20),
+                            
+                            // Rate information with enhanced typography
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Service Rate',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey[700],
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        'P',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w500,
+                                          color: const Color(0xFF003B73),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        widget.provider['priceRate']?['baseRate']?.toString() ?? '0.00',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 32,
+                                          fontWeight: FontWeight.w700,
+                                          color: const Color(0xFF1A1A1A),
+                                          height: 1,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF003B73).withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      widget.provider['priceRate']?['rateType'] ?? 'Per Hour',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: const Color(0xFF003B73),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Skills section with enhanced modern design
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.all(0),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 15,
+                        spreadRadius: 0,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    children: [
+                      // Decorative accent
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: Container(
+                          height: 6,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                const Color(0xFF0074B7),
+                                const Color(0xFF60A3D9),
+                              ],
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                            ),
+                            borderRadius: const BorderRadius.only(
+                              topLeft: Radius.circular(20),
+                              topRight: Radius.circular(20),
+                            ),
+                          ),
+                        ),
+                      ),
+                      
+                      // Content
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Header with icon
+                            Row(
+                              children: [
+                                // Icon with enhanced design
+                                Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0074B7).withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: const Color(0xFF0074B7).withValues(alpha: 0.1),
+                                      width: 1,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF0074B7).withValues(alpha: 0.05),
+                                        blurRadius: 8,
+                                        spreadRadius: 0,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    UniconsLine.star,
+                                    color: const Color(0xFF0074B7),
+                                    size: 28,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                
+                                // Section title with enhanced typography
+                                Text(
+                                  'Skills & Expertise',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF1A1A1A),
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            
+                            const SizedBox(height: 20),
+                            
+                            // Skills content with refresh indicator when updating
+                            if (_refreshingProvider)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 20),
+                                child: Center(
+                                  child: Column(
+                                    children: [
+                                      CircularProgressIndicator(
+                                        valueColor: AlwaysStoppedAnimation<Color>(const Color(0xFF0074B7)),
+                                        strokeWidth: 3,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        'Refreshing skills...',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 14,
+                                          color: Colors.grey[600],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            else if (_providerData['skills'] != null && (_providerData['skills'] as List).isNotEmpty)
+                              Wrap(
+                                spacing: 10,
+                                runSpacing: 12,
+                                children: (_providerData['skills'] as List)
+                                    .map((skill) => _buildEnhancedSkillChip(skill.toString()))
+                                    .toList(),
+                              )
+                            else
+                              Container(
+                                padding: const EdgeInsets.symmetric(vertical: 24),
+                                width: double.infinity,
+                                decoration: BoxDecoration(
+                                  color: Colors.grey[50],
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: Colors.grey[200]!,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey[100],
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        UniconsLine.star,
+                                        size: 32,
+                                        color: Colors.grey[400],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'No skills listed yet',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.grey[600],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'This provider hasn\'t added any skills',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        color: Colors.grey[500],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -790,9 +1161,10 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, -5),
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 15,
+              spreadRadius: 1,
+              offset: const Offset(0, -4),
             ),
           ],
         ),
@@ -810,17 +1182,19 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF003B73),
             foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.symmetric(vertical: 18),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
             ),
             elevation: 0,
+            shadowColor: const Color(0xFF003B73).withValues(alpha: 0.3),
           ),
           child: Text(
             'Book Now',
             style: GoogleFonts.poppins(
-              fontSize: 16,
+              fontSize: 18,
               fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
             ),
           ),
         ),
@@ -833,16 +1207,32 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
     required String value,
     required String label,
     required Color iconColor,
+    Color? iconBackground,
   }) {
     return Column(
       children: [
-        Icon(icon, color: iconColor, size: 28),
-        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: iconBackground ?? iconColor.withValues(alpha: 0.1),
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: iconColor.withValues(alpha: 0.1),
+                blurRadius: 8,
+                spreadRadius: 0,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Icon(icon, color: iconColor, size: 24),
+        ),
+        const SizedBox(height: 10),
         Text(
           value,
           style: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
             color: const Color(0xFF1A1A1A),
           ),
         ),
@@ -850,28 +1240,71 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
           label,
           style: GoogleFonts.poppins(
             fontSize: 14,
+            fontWeight: FontWeight.w500,
             color: Colors.grey[600],
           ),
         ),
       ],
     );
   }
+  
+  Widget _buildStatDivider() {
+    return Container(
+      height: 50,
+      width: 1,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Colors.grey[200]!.withValues(alpha: 0),
+            Colors.grey[300]!,
+            Colors.grey[200]!.withValues(alpha: 0),
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      ),
+    );
+  }
 
   Widget _buildEnhancedSkillChip(String skill) {
+    // Generate a consistent color based on the skill string
+    final int hash = skill.hashCode;
+    
+    // List of complementary colors for skills
+    final List<Color> colors = [
+      const Color(0xFF0074B7), // Blue
+      const Color(0xFF60A3D9), // Light Blue
+      const Color(0xFF003B73), // Dark Blue
+      const Color(0xFF17a2b8), // Teal
+      const Color(0xFF20c997), // Mint
+      const Color(0xFF28a745), // Green
+    ];
+    
+    final Color baseColor = colors[hash.abs() % colors.length];
+    
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF003B73).withValues(alpha: 0.1),
+        color: baseColor.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: const Color(0xFF003B73).withValues(alpha: 0.2),
+          color: baseColor.withValues(alpha: 0.2),
+          width: 1,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: baseColor.withValues(alpha: 0.05),
+            blurRadius: 8,
+            spreadRadius: 0,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Text(
         skill,
         style: GoogleFonts.poppins(
           fontSize: 14,
-          color: const Color(0xFF003B73),
+          color: baseColor,
           fontWeight: FontWeight.w500,
         ),
       ),

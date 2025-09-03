@@ -433,9 +433,11 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                                     ...widget.userData['availability'] ?? {},
                                     'workingDays': _selectedDays.toList(),
                                   },
+                                  // Ensure verificationData is preserved
+                                  'verificationData': widget.userData['verificationData'] ?? {},
                                 };
-
-                                Navigator.push(
+                                
+                                                                Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) => ServiceProviderBioScreen(

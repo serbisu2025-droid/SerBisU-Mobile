@@ -3,17 +3,22 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import 'provider_details_screen.dart';
 import 'service_details_screen.dart';
+import 'all_services_screen.dart';
 
 class SearchResultsScreen extends StatefulWidget {
   final String searchQuery;
   final List<Map<String, dynamic>> providers;
+  final List<ServiceItem>? matchingServices;
 
   const SearchResultsScreen({
     super.key,
     required this.searchQuery,
     required this.providers,
+    this.matchingServices,
   });
 
   @override
@@ -25,82 +30,346 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   List<Map<String, dynamic>> _filteredProviders = [];
   List<String> _matchedServices = [];
 
-  // Add list of all available services and icons for displaying in search results
-  final Map<String, String> _serviceIcons = {
-    'Plumber': 'assets/icons/plumbing.png',
-    'Electric': 'assets/icons/electrical.png',
-    'Cleaning': 'assets/icons/cleaning.png',
-    'Painting': 'assets/icons/painting.png',
-    'Carpentry': 'assets/icons/carpentry.png',
-    'Home Flooring': 'assets/icons/flooring.png',
-    'Gutter': 'assets/icons/gutter.png',
-    'Laundry': 'assets/icons/laundry.png',
-    'Drilling': 'assets/icons/drilling.png',
-    'Lawn': 'assets/icons/lawn.png',
-    'Weed control': 'assets/icons/weed.png',
-    'Furniture': 'assets/icons/furniture.png',
-    'Door': 'assets/icons/door.png',
-    'Shelving': 'assets/icons/shelf.png',
-    'Air Condition': 'assets/icons/ac.png',
-    'Sliding repair': 'assets/icons/sliding.png',
-    'Interior': 'assets/icons/interior.png',
-    'Exterior': 'assets/icons/exterior.png',
-    'Wall': 'assets/icons/wall.png',
-    'Dish wash': 'assets/icons/dish.png',
-    'Loading': 'assets/icons/loading.png',
-    'Cutting': 'assets/icons/cutting.png',
-  };
+  // Dynamic service icons map that will be populated from Firestore
+  Map<String, String> _serviceIcons = {};
 
   @override
   void initState() {
     super.initState();
-    _searchProviders();
+    // Load service icons first
+    _loadServiceIcons().then((_) {
+      _searchProviders();
+      
+      // If we have matching services from all_services_screen, use them
+      if (widget.matchingServices != null && widget.matchingServices!.isNotEmpty) {
+        _processMatchingServices();
+      }
+    });
+  }
+  
+  // Load service icons and other service data from Firestore
+  Future<void> _loadServiceIcons() async {
+    try {
+      // First try to load from cache for immediate display
+      await _loadCachedServiceIcons();
+      
+      // Then fetch fresh data from Firestore
+      final snapshot = await FirebaseFirestore.instance
+          .collection('services')
+          .where('active', isEqualTo: true)
+          .get();
+      
+      final Map<String, String> icons = {};
+      final List<ServiceItem> services = [];
+      
+      for (var doc in snapshot.docs) {
+        final data = doc.data();
+        final name = data['name'] as String?;
+        final iconUrl = data['icon'] as String?;
+        final description = data['description'] as String?;
+        final skills = data['skills'] as List<dynamic>?;
+        final category = data['category'] as String?;
+        
+        if (name != null && iconUrl != null) {
+          icons[name] = iconUrl;
+          
+          // Check if the iconUrl is valid
+          bool isNetworkImage = iconUrl.startsWith('http://') || iconUrl.startsWith('https://');
+          
+          // Create a service item for potential matching
+          services.add(ServiceItem(
+            name,
+            iconUrl,
+            isNetworkImage: isNetworkImage,
+            id: doc.id,
+            description: description,
+            skills: skills != null ? List<String>.from(skills) : null,
+            category: category,
+          ));
+        }
+      }
+      
+      if (mounted) {
+        setState(() {
+          _serviceIcons = icons;
+          
+          // If we don't have matching services from the parent, use the ones we just loaded
+          if (widget.matchingServices == null || widget.matchingServices!.isEmpty) {
+            _processMatchingServicesFromFirestore(services);
+          }
+        });
+        
+        // Cache the service icons for future use
+        _cacheServiceIcons(icons, services);
+      }
+    } catch (e) {
+      debugPrint('Error loading service icons: $e');
+      // Use default icon for all services if loading fails
+    }
+  }
+  
+  // Load cached service icons
+  Future<void> _loadCachedServiceIcons() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cachedIconsJson = prefs.getString('service_icons');
+      final cachedServicesJson = prefs.getString('service_items');
+      
+      if (cachedIconsJson != null) {
+        final Map<String, dynamic> decodedIcons = jsonDecode(cachedIconsJson);
+        final Map<String, String> icons = {};
+        
+        decodedIcons.forEach((key, value) {
+          icons[key] = value.toString();
+        });
+        
+        if (mounted) {
+          setState(() {
+            _serviceIcons = icons;
+          });
+        }
+      }
+      
+      if (cachedServicesJson != null && (widget.matchingServices == null || widget.matchingServices!.isEmpty)) {
+        final List<dynamic> decodedServices = jsonDecode(cachedServicesJson);
+        final List<ServiceItem> services = [];
+        
+        for (var item in decodedServices) {
+          services.add(ServiceItem(
+            item['name'],
+            item['iconPath'],
+            isNetworkImage: item['isNetworkImage'] ?? false,
+            id: item['id'],
+            description: item['description'],
+            skills: item['skills'] != null ? List<String>.from(item['skills']) : null,
+            category: item['category'],
+          ));
+        }
+        
+        if (mounted) {
+          _processMatchingServicesFromFirestore(services);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading cached service icons: $e');
+    }
+  }
+  
+  // Cache service icons for future use
+  Future<void> _cacheServiceIcons(Map<String, String> icons, List<ServiceItem> services) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Cache icons
+      await prefs.setString('service_icons', jsonEncode(icons));
+      
+      // Cache service items
+      final List<Map<String, dynamic>> serializedServices = services.map((service) => {
+        'name': service.name,
+        'iconPath': service.iconPath,
+        'isNetworkImage': service.isNetworkImage,
+        'id': service.id,
+        'description': service.description,
+        'skills': service.skills,
+        'category': service.category,
+      }).toList();
+      
+      await prefs.setString('service_items', jsonEncode(serializedServices));
+    } catch (e) {
+      debugPrint('Error caching service icons: $e');
+    }
+  }
+  
+  // Process matching services loaded directly from Firestore
+  void _processMatchingServicesFromFirestore(List<ServiceItem> services) {
+    if (services.isEmpty) return;
+    
+    final List<String> serviceNames = [];
+    
+    // Add each service name to the matched services list
+    for (var service in services) {
+      if (!serviceNames.contains(service.name)) {
+        serviceNames.add(service.name);
+      }
+    }
+    
+    if (mounted) {
+      setState(() {
+        _matchedServices = serviceNames;
+      });
+    }
+  }
+  
+  // Process matching services from all_services_screen
+  void _processMatchingServices() {
+    if (widget.matchingServices == null) return;
+    
+    final List<String> serviceNames = [];
+    
+    // Add each service name to the matched services list
+    for (var service in widget.matchingServices!) {
+      if (!serviceNames.contains(service.name)) {
+        serviceNames.add(service.name);
+      }
+    }
+    
+    setState(() {
+      _matchedServices = serviceNames;
+    });
   }
 
   Future<void> _searchProviders() async {
     setState(() => _isLoading = true);
 
     try {
-      // First search for service providers directly from Firestore with matching service types
+      // Always fetch complete provider data from Firestore for search results
       final querySnapshot = await FirebaseFirestore.instance
           .collection('service_providers')
           .get();
 
-      final providers = querySnapshot.docs.map((doc) {
-        final data = doc.data();
-        return {
-          'id': doc.id,
-          'name': data['personalInfo']?['fullName'] ?? 'Unknown',
-          'businessName': data['businessInfo']?['businessName'] ?? 'Unknown',
-          'profileImage': data['profileImage'] ?? '',
-          'rating': data['rating'] ?? 4.5,
-          'price': data['priceRate']?['baseRate']?.toString() ?? '0',
-          'priceType': data['priceRate']?['rateType'] ?? 'Per Hour',
-          'experience': data['serviceInfo']?['experience'] ?? '0-1 years',
-          'serviceType': data['serviceInfo']?['serviceType'] ?? 'Unknown',
-          'services': data['services'] ?? [],
-          'skills': data['skills'] ?? [],
-        };
-      }).toList();
+              final providers = querySnapshot.docs.map((doc) {
+          final data = doc.data();
+          
+          // Debug: Print the raw data structure to see what fields exist
+          if (doc.id == querySnapshot.docs.first.id) {
+            debugPrint('Raw provider data structure: $data');
+            debugPrint('serviceInfo: ${data['serviceInfo']}');
+            debugPrint('personalInfo: ${data['personalInfo']}');
+            debugPrint('businessInfo: ${data['businessInfo']}');
+            debugPrint('serviceType direct: ${data['serviceType']}');
+            debugPrint('type direct: ${data['type']}');
+          }
+          
+          // Extract service type with proper fallback logic
+          String serviceType = 'Unknown';
+          if (data['serviceInfo']?['serviceType'] != null && data['serviceInfo']['serviceType'].toString().isNotEmpty) {
+            serviceType = data['serviceInfo']['serviceType'].toString();
+          } else if (data['serviceType'] != null && data['serviceType'].toString().isNotEmpty) {
+            serviceType = data['serviceType'].toString();
+          } else if (data['type'] != null && data['type'].toString().isNotEmpty) {
+            serviceType = data['type'].toString();
+          } else if (data['services'] != null && (data['services'] as List).isNotEmpty) {
+            // Use first service as service type if available
+            serviceType = (data['services'] as List).first.toString();
+          }
+          
+          // Debug: Print the extracted service type for the first provider
+          if (doc.id == querySnapshot.docs.first.id) {
+            debugPrint('Extracted serviceType: $serviceType');
+            debugPrint('serviceInfo.serviceType: ${data['serviceInfo']?['serviceType']}');
+            debugPrint('direct serviceType: ${data['serviceType']}');
+            debugPrint('direct type: ${data['type']}');
+            debugPrint('services list: ${data['services']}');
+          }
+          
+          // Extract business name with proper fallback logic
+          String businessName = '';
+          if (data['businessInfo']?['businessName'] != null && data['businessInfo']['businessName'].toString().isNotEmpty) {
+            businessName = data['businessInfo']['businessName'].toString();
+          } else if (data['businessName'] != null && data['businessName'].toString().isNotEmpty) {
+            businessName = data['businessName'].toString();
+          }
+          // Don't use personal name as business name to avoid duplication
+          
+          return {
+            'id': doc.id,
+            'name': data['personalInfo']?['fullName'] ?? 'Unknown',
+            'businessName': businessName,
+            'profileImage': data['profileImage'] ?? '',
+            'rating': data['rating'] ?? 4.5,
+            'price': data['priceRate']?['baseRate']?.toString() ?? '0',
+            'priceType': data['priceRate']?['rateType'] ?? 'Per Hour',
+            'experience': data['serviceInfo']?['experience'] ?? '0-1 years',
+            'serviceType': serviceType,
+            'services': data['services'] ?? [],
+            'skills': data['skills'] ?? [],
+          };
+        }).toList();
 
       // Filter providers based on search query
       final List<Map<String, dynamic>> filteredProviders = [];
-      final List<String> matchedServices = [];
+      List<String> matchedServices = [];
       final query = widget.searchQuery.toLowerCase();
 
-      // First look for matching services in our service list
-      for (var service in _serviceIcons.keys) {
-        if (service.toLowerCase().contains(query)) {
-          matchedServices.add(service);
+      // If we have matching services from the parent, use them
+      if (widget.matchingServices != null && widget.matchingServices!.isNotEmpty) {
+        for (var service in widget.matchingServices!) {
+          if (!matchedServices.contains(service.name)) {
+            matchedServices.add(service.name);
+          }
+        }
+      } else {
+        // Otherwise search in our service icons and Firestore
+        
+        // First look for matching services in our dynamic service list
+        for (var service in _serviceIcons.keys) {
+          if (service.toLowerCase().contains(query)) {
+            matchedServices.add(service);
+          }
+        }
+        
+        // If we have no matches yet, try to find matches in the Firestore services collection directly
+        try {
+          final servicesSnapshot = await FirebaseFirestore.instance
+              .collection('services')
+              .where('active', isEqualTo: true)
+              .get();
+              
+          for (var doc in servicesSnapshot.docs) {
+            final data = doc.data();
+            final name = data['name'] as String?;
+            final description = data['description'] as String?;
+            final skills = data['skills'] as List<dynamic>?;
+            final category = data['category'] as String?;
+            
+            bool isMatch = false;
+            
+            // Check if name matches
+            if (name != null && name.toLowerCase().contains(query)) {
+              isMatch = true;
+            }
+            
+            // Check if description matches
+            if (!isMatch && description != null && description.toLowerCase().contains(query)) {
+              isMatch = true;
+            }
+            
+            // Check if category matches
+            if (!isMatch && category != null && category.toLowerCase().contains(query)) {
+              isMatch = true;
+            }
+            
+            // Check if any skill matches
+            if (!isMatch && skills != null) {
+              for (var skill in skills) {
+                if (skill is String && skill.toLowerCase().contains(query)) {
+                  isMatch = true;
+                  break;
+                }
+              }
+            }
+            
+            // If we found a match, add it to the matched services
+            if (isMatch && name != null && !matchedServices.contains(name)) {
+              matchedServices.add(name);
+              
+              // Also add to service icons if not already there
+              if (!_serviceIcons.containsKey(name) && data['icon'] != null) {
+                _serviceIcons[name] = data['icon'] as String;
+              }
+            }
+          }
+        } catch (e) {
+          debugPrint('Error searching services in Firestore: $e');
         }
       }
 
       // Then check each provider
       for (final provider in providers) {
         // Check if provider name contains search query
-        final name = provider['name'].toString().toLowerCase();
-        final businessName = provider['businessName'].toString().toLowerCase();
-        final serviceType = provider['serviceType'].toString().toLowerCase();
+        final name = (provider['name']?.toString() ?? '').toLowerCase();
+        final businessName = (provider['businessName']?.toString() ?? '').toLowerCase();
+        final serviceType = (provider['serviceType']?.toString() ?? '').toLowerCase();
         
         // Check if services contain the search query
         final services = List<String>.from(provider['services'] ?? []);
@@ -121,6 +390,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         for (final skill in skills) {
           if (skill.toLowerCase().contains(query)) {
             matchesSkill = true;
+            // Add skills as searchable service categories
+            if (!matchedServices.contains(skill)) {
+              matchedServices.add(skill);
+            }
           }
         }
         
@@ -134,6 +407,12 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         }
       }
 
+      // Debug: Print provider data to see what we're getting
+      if (filteredProviders.isNotEmpty) {
+        debugPrint('First provider data: ${filteredProviders.first}');
+        debugPrint('First provider serviceType: ${filteredProviders.first['serviceType']}');
+      }
+      
       setState(() {
         _filteredProviders = filteredProviders;
         _matchedServices = matchedServices;
@@ -151,9 +430,21 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -161,7 +452,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           style: GoogleFonts.poppins(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: Colors.black87,
+            color: Colors.white,
           ),
         ),
       ),
@@ -442,7 +733,35 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         itemCount: _matchedServices.length,
         itemBuilder: (context, index) {
           final service = _matchedServices[index];
-          final iconPath = _serviceIcons[service] ?? 'assets/icons/service_default.png';
+          
+          // Try to find the service in the matching services list first
+          bool isNetworkImage = false;
+          String iconPath = 'assets/icons/service_default.png';
+          String? serviceId;
+          
+          // First check if we have this service in the matching services from all_services_screen
+          if (widget.matchingServices != null) {
+            for (var item in widget.matchingServices!) {
+              if (item.name == service) {
+                iconPath = item.iconPath;
+                isNetworkImage = item.isNetworkImage;
+                serviceId = item.id;
+                break;
+              }
+            }
+          }
+          
+          // If not found in matching services, check our dynamic service icons map
+          if (iconPath == 'assets/icons/service_default.png' && _serviceIcons.containsKey(service)) {
+            String iconUrl = _serviceIcons[service]!;
+            if (iconUrl.startsWith('http://') || iconUrl.startsWith('https://')) {
+              iconPath = iconUrl;
+              isNetworkImage = true;
+            } else {
+              // For local assets from the service icons map
+              iconPath = 'assets/icons/${iconUrl.split('/').last}';
+            }
+          }
           
           return GestureDetector(
             onTap: () {
@@ -452,6 +771,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                   builder: (context) => ServiceDetailsScreen(
                     serviceName: service,
                     iconPath: iconPath,
+                    isNetworkImage: isNetworkImage,
+                    serviceId: serviceId,
                   ),
                 ),
               );
@@ -477,18 +798,32 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                       color: const Color(0xFF003B73).withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: Image.asset(
-                      iconPath,
-                      width: 32,
-                      height: 32,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Icon(
-                          Icons.handyman,
-                          size: 32,
-                          color: const Color(0xFF003B73),
-                        );
-                      },
-                    ),
+                    child: isNetworkImage
+                      ? Image.network(
+                          iconPath,
+                          width: 32,
+                          height: 32,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Icon(
+                              Icons.handyman,
+                              size: 32,
+                              color: const Color(0xFF003B73),
+                            );
+                          },
+                        )
+                      : Image.asset(
+                          iconPath,
+                          width: 32,
+                          height: 32,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Icon(
+                              Icons.handyman,
+                              size: 32,
+                              color: const Color(0xFF003B73),
+                            );
+                          },
+                        ),
                   ),
                   const SizedBox(height: 8),
                   Padding(
@@ -592,8 +927,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                             CircleAvatar(
                               radius: 30,
                               backgroundColor: Colors.grey[200],
-                              backgroundImage: provider['profileImage'].isNotEmpty
-                                  ? NetworkImage(provider['profileImage'])
+                              backgroundImage: (provider['profileImage']?.toString() ?? '').isNotEmpty
+                                  ? NetworkImage(provider['profileImage'].toString())
                                   : const AssetImage('assets/default_profile.png') 
                                       as ImageProvider,
                             ),
@@ -603,7 +938,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    provider['name'],
+                                    provider['name']?.toString() ?? 'Unknown',
                                     style: GoogleFonts.poppins(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600,
@@ -611,11 +946,22 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
+                                  if (provider['businessName']?.toString().isNotEmpty == true) ...[
+                                    Text(
+                                      provider['businessName'].toString(),
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        color: Colors.grey[600],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                  ],
                                   Text(
-                                    provider['businessName'],
+                                    provider['serviceType']?.toString() ?? 'Unknown Service',
                                     style: GoogleFonts.poppins(
-                                      fontSize: 14,
-                                      color: Colors.grey[600],
+                                      fontSize: 12,
+                                      color: const Color(0xFF003B73),
+                                      fontWeight: FontWeight.w500,
                                     ),
                                   ),
                                   const SizedBox(height: 8),
@@ -641,7 +987,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
-                                              provider['rating'].toStringAsFixed(1),
+                                              (provider['rating'] ?? 0.0).toStringAsFixed(1),
                                               style: GoogleFonts.poppins(
                                                 fontSize: 14,
                                                 fontWeight: FontWeight.w500,
@@ -663,7 +1009,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                             borderRadius: BorderRadius.circular(4),
                                           ),
                                           child: Text(
-                                            'P${provider['price']} ${provider['priceType']}',
+                                            'P${provider['price'] ?? '0'} ${provider['priceType'] ?? 'Per Hour'}',
                                             style: GoogleFonts.poppins(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w500,

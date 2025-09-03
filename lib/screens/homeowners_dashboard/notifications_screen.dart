@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:unicons/unicons.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:convert';
 import 'dart:async';
 
@@ -247,7 +248,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _deleteNotification(String notificationId) async {
-    final currentContext = context;
     try {
       await FirebaseFirestore.instance
           .collection('notifications')
@@ -259,23 +259,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           _notifications.removeWhere((n) => n['id'] == notificationId);
         });
         
-        if (currentContext.mounted) {
-          ScaffoldMessenger.of(currentContext).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Notification removed',
-                style: GoogleFonts.poppins(),
-              ),
-              backgroundColor: const Color(0xFF003B73),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              margin: const EdgeInsets.all(10),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
+        Fluttertoast.showToast(
+          msg: 'Notification removed',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: const Color(0xFF003B73),
+          textColor: Colors.white,
+        );
       }
     } catch (e) {
       debugPrint('Error deleting notification: $e');
@@ -307,35 +297,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       
       if (mounted && currentContext.mounted) {
         Navigator.pop(currentContext); // Close dialog
-        ScaffoldMessenger.of(currentContext).showSnackBar(
-          SnackBar(
-            content: Text(
-              'All notifications cleared',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(10),
-            duration: const Duration(seconds: 2),
-          ),
+        Fluttertoast.showToast(
+          msg: 'All notifications cleared',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.green,
+          textColor: Colors.white,
         );
       }
     } catch (e) {
       debugPrint('Error clearing notifications: $e');
       if (mounted && currentContext.mounted) {
         Navigator.pop(currentContext); // Close dialog
-        ScaffoldMessenger.of(currentContext).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Failed to clear notifications',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(10),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+        // Clear notifications error handled silently
       }
     }
   }
@@ -452,20 +426,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             
       if (!bookingDoc.exists) {
         debugPrint('Booking not found: $bookingId');
-        if (mounted && currentContext.mounted) {
-          ScaffoldMessenger.of(currentContext).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Booking information not found',
-                style: GoogleFonts.poppins(),
-              ),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-              margin: const EdgeInsets.all(10),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
+        Fluttertoast.showToast(
+          msg: 'Booking information not found',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
+        );
         return;
       }
       
@@ -477,7 +444,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       
       // Try to get provider name, but use default if not available
       String providerName = 'Service Provider';
-      String providerImage = '';
       try {
         if (providerId != 'test-provider-id') {
           final providerDoc = await FirebaseFirestore.instance
@@ -491,7 +457,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             if (personalInfo != null && personalInfo.containsKey('fullName')) {
               providerName = personalInfo['fullName'];
             }
-            providerImage = providerData?['profileImage'] ?? '';
           }
         }
       } catch (e) {
@@ -502,332 +467,252 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       
       double rating = 5.0; // Default rating
       String comment = ''; // Optional comment
+      bool isSubmitting = false; // Loading state
       
       if (!mounted || !currentContext.mounted) return;
       
-      // Calculate proper sizing
-      final screenWidth = MediaQuery.of(currentContext).size.width;
-      final dialogWidth = screenWidth > 500 ? 500.0 : screenWidth * 0.9;
+      // Calculate proper sizing with constraints - more compact for mobile
       
       showDialog(
         context: currentContext,
-        barrierDismissible: false,
+        barrierDismissible: true,
         builder: (context) => StatefulBuilder(
           builder: (context, setState) => Dialog(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Container(
-              width: dialogWidth,
-              padding: const EdgeInsets.all(0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Header
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF003B73),
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(24),
-                        topRight: Radius.circular(24),
-                      ),
-                    ),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Icon(
-                            UniconsLine.star,
-                            color: Colors.amber,
-                            size: 40,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Rate Your Experience',
-                            style: GoogleFonts.poppins(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  
-                  // Make the content scrollable
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          // Provider info
-                          Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: Colors.grey[100],
-                            ),
-                            child: Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 30,
-                                  backgroundColor: Colors.grey[300],
-                                  backgroundImage: providerImage.isNotEmpty
-                                      ? NetworkImage(providerImage)
-                                      : null,
-                                  child: providerImage.isEmpty
-                                      ? Icon(UniconsLine.user, size: 30, color: Colors.grey[600])
-                                      : null,
-                                ),
-                                const SizedBox(width: 15),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        providerName,
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.black87,
-                                        ),
-                                      ),
-                                      Text(
-                                        jobType,
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 14,
-                                          color: Colors.grey[700],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          
-                          // Rating content
-                          Container(
-                            padding: const EdgeInsets.all(20),
-                            color: Colors.white,
-                            child: Column(
-                              children: [
-                                // Description
-                                Text(
-                                  'How was your experience?',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.black87,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                                const SizedBox(height: 20),
-                                
-                                // Stars with correct constraints - use Layout Builder for responsive sizing
-                                LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    // Calculate appropriate star size based on available width
-                                    final availableWidth = constraints.maxWidth;
-                                    final starSize = (availableWidth / 7).clamp(24.0, 36.0);
-                                    final padding = (availableWidth / 25).clamp(2.0, 6.0);
-                                  
-                                    return Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        for (int i = 1; i <= 5; i++)
-                                          Padding(
-                                            padding: EdgeInsets.symmetric(horizontal: padding),
-                                            child: GestureDetector(
-                                              onTap: () {
-                                                setState(() {
-                                                  rating = i.toDouble();
-                                                });
-                                              },
-                                              child: Icon(
-                                                i <= rating ? Icons.star : Icons.star_border,
-                                                color: Colors.amber,
-                                                size: starSize,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    );
-                                  }
-                                ),
-                                
-                                const SizedBox(height: 12),
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 300),
-                                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 20),
-                                  decoration: BoxDecoration(
-                                    color: _getRatingColor(rating).withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    _getRatingText(rating),
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w500,
-                                      color: _getRatingColor(rating),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 24),
-                                
-                                // Comment field
-                                Container(
-                                  decoration: BoxDecoration(
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.grey.withValues(alpha: 0.1),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: TextField(
-                                    onChanged: (value) {
-                                      comment = value;
-                                    },
-                                    maxLines: 3,
-                                    decoration: InputDecoration(
-                                      hintText: 'Share your experience with this service...',
-                                      hintStyle: GoogleFonts.poppins(
-                                        fontSize: 14,
-                                        color: Colors.grey[400],
-                                      ),
-                                      fillColor: Colors.white,
-                                      filled: true,
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide(color: Colors.grey[300]!),
-                                      ),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
-                                      ),
-                                      contentPadding: const EdgeInsets.all(16),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  
-                  // Action buttons
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: const BorderRadius.only(
-                        bottomLeft: Radius.circular(24),
-                        bottomRight: Radius.circular(24),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.grey.withValues(alpha: 0.1),
-                          blurRadius: 5,
-                          offset: const Offset(0, -1),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.9,
+                maxHeight: MediaQuery.of(context).size.height * 0.8,
+              ),
+              child: SingleChildScrollView(
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Close button
+                      Align(
+                        alignment: Alignment.topRight,
+                        child: IconButton(
                           onPressed: () => Navigator.of(context).pop(),
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.grey[700],
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          ),
-                          child: Text(
-                            'Later',
-                            style: GoogleFonts.poppins(
-                              fontWeight: FontWeight.w500,
-                              fontSize: 15,
-                            ),
+                          icon: Icon(Icons.close, color: Colors.grey[600]),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      
+                      // Service info
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                            width: 1,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        ElevatedButton(
-                          onPressed: () async {
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Service Details',
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF003B73),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Service: $jobType',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                color: Colors.black87,
+                              ),
+                            ),
+                            Text(
+                              'Provider: $providerName',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                color: Colors.black87,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      // Stars row
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (int i = 1; i <= 5; i++)
+                            GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  rating = i.toDouble();
+                                });
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 3),
+                                child: Icon(
+                                  i <= rating ? Icons.star : Icons.star_border,
+                                  color: const Color(0xFF003B73),
+                                  size: 35,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      
+                      // Rating message
+                      Text(
+                        'How would you rate your overall experience with this service?',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      // Comment field
+                      TextField(
+                        onChanged: (value) {
+                          comment = value;
+                        },
+                        maxLines: 4,
+                        decoration: InputDecoration(
+                          hintText: 'Share your experience, suggestions, or feedback...',
+                          hintStyle: GoogleFonts.poppins(
+                            color: Colors.grey[400],
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: Colors.grey[300]!),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: Colors.grey[300]!),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: Colors.grey[400]!),
+                          ),
+                          contentPadding: const EdgeInsets.all(16),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      
+                      // Submit button
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: isSubmitting ? null : () async {
                             final dialogContext = context;
-                            // Submit rating
-                            await _submitRating(bookingId, providerId, rating, comment);
-                            // Close dialog
-                            if (mounted && dialogContext.mounted) {
-                              Navigator.of(dialogContext).pop();
+                            try {
+                              // Show loading state
+                              setState(() {
+                                isSubmitting = true;
+                              });
+                              
+                              // Submit the rating
+                              await _submitRating(bookingId, providerId, rating, comment);
+                              
+                              // Close dialog only after successful submission
+                              if (mounted && dialogContext.mounted) {
+                                Navigator.of(dialogContext).pop();
+                              }
+                            } catch (e) {
+                              debugPrint('Error in rating submission: $e');
+                              // Reset loading state
+                              if (mounted) {
+                                setState(() {
+                                  isSubmitting = false;
+                                });
+                              }
+                              // Don't close dialog on error, let user try again
+                              Fluttertoast.showToast(
+                                msg: 'Failed to submit rating. Please try again.',
+                                toastLength: Toast.LENGTH_SHORT,
+                                gravity: ToastGravity.BOTTOM,
+                                backgroundColor: Colors.red,
+                                textColor: Colors.white,
+                              );
                             }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF003B73),
                             foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                            elevation: 2,
-                          ),
-                          child: Text(
-                            'Submit Rating',
-                            style: GoogleFonts.poppins(
-                              fontWeight: FontWeight.w500,
-                              fontSize: 15,
+                              borderRadius: BorderRadius.circular(8),
                             ),
                           ),
+                          child: isSubmitting
+                              ? Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Submitting...',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Text(
+                                  'Submit Rating',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
-      );
+      );        
+    
     } catch (e) {
       debugPrint('Error showing rating dialog: $e');
-      if (mounted && currentContext.mounted) {
-        ScaffoldMessenger.of(currentContext).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Error showing rating dialog: $e',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(10),
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Error showing rating dialog: $e',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+      );
     }
   }
   
   // Returns color based on rating
-  Color _getRatingColor(double rating) {
-    if (rating >= 4.5) return Colors.green;
-    if (rating >= 3.5) return Colors.lightGreen;
-    if (rating >= 2.5) return Colors.amber;
-    if (rating >= 1.5) return Colors.orange;
-    return Colors.red;
-  }
   
-  String _getRatingText(double rating) {
-    if (rating >= 5) return 'Excellent!';
-    if (rating >= 4) return 'Very Good';
-    if (rating >= 3) return 'Good';
-    if (rating >= 2) return 'Fair';
-    return 'Poor';
-  }
+  
+  // Returns icon based on rating
   
   Future<void> _submitRating(String bookingId, String providerId, double rating, String comment) async {
-    final currentContext = context;
     try {
       debugPrint('Submitting rating: $rating for booking $bookingId, provider $providerId');
       
@@ -914,163 +799,116 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       
       // Delete the notification after successful rating
       try {
-        // Find the notification with this bookingId
-        final notificationsSnapshot = await FirebaseFirestore.instance
-            .collection('notifications')
-            .where('actionData.bookingId', isEqualTo: bookingId)
-            .where('type', isEqualTo: 'rating_request')
-            .get();
+        // Find the notification with this bookingId - try multiple approaches
+        QuerySnapshot notificationsSnapshot;
+        
+        // First try with actionData.bookingId
+        try {
+          notificationsSnapshot = await FirebaseFirestore.instance
+              .collection('notifications')
+              .where('actionData.bookingId', isEqualTo: bookingId)
+              .where('type', isEqualTo: 'rating_request')
+              .get();
+        } catch (e) {
+          debugPrint('Failed to query with actionData.bookingId: $e');
+          // Try alternative approach - get all rating requests for the user
+          final userId = FirebaseAuth.instance.currentUser?.uid;
+          if (userId != null) {
+            notificationsSnapshot = await FirebaseFirestore.instance
+                .collection('notifications')
+                .where('userId', isEqualTo: userId)
+                .where('type', isEqualTo: 'rating_request')
+                .get();
+          } else {
+            throw Exception('User ID not found');
+          }
+        }
         
         // Delete each matching notification
+        int deletedCount = 0;
         for (final doc in notificationsSnapshot.docs) {
-          await doc.reference.delete();
-          debugPrint('Deleted notification ${doc.id} after successful rating');
+          final data = doc.data() as Map<String, dynamic>;
+          final actionData = data['actionData'];
+          
+          // Check if this notification is for the correct booking
+          bool shouldDelete = false;
+          if (actionData is Map && actionData['bookingId'] == bookingId) {
+            shouldDelete = true;
+          } else if (actionData is String) {
+            try {
+              final parsedData = json.decode(actionData) as Map<String, dynamic>;
+              if (parsedData['bookingId'] == bookingId) {
+                shouldDelete = true;
+              }
+            } catch (e) {
+              debugPrint('Failed to parse actionData string: $e');
+            }
+          }
+          
+          if (shouldDelete) {
+            await doc.reference.delete();
+            deletedCount++;
+            debugPrint('Deleted notification ${doc.id} after successful rating');
+          }
         }
+        
+        debugPrint('Deleted $deletedCount rating notifications');
       } catch (e) {
         debugPrint('Error deleting rating notification: $e');
       }
       
-      if (mounted && currentContext.mounted) {
-        ScaffoldMessenger.of(currentContext).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Thank you for your rating!',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(10),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-        
-        // Refresh notifications after successful rating
-        _loadNotifications();
-      }
+      Fluttertoast.showToast(
+        msg: 'Thank you for your rating!',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.green,
+        textColor: Colors.white,
+      );
+      
+      // Refresh notifications after successful rating
+      _loadNotifications();
     } catch (e) {
       debugPrint('Error submitting rating: $e');
-      if (mounted && currentContext.mounted) {
-        ScaffoldMessenger.of(currentContext).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Failed to submit rating. Please try again.',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(10),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Failed to submit rating. Please try again.',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+      );
     }
   }
 
-  // Add test function to send a push notification
-  Future<void> _sendTestPushNotification() async {
-    final currentContext = context;
-    try {
-      final userId = FirebaseAuth.instance.currentUser?.uid;
-      if (userId == null) {
-        debugPrint('❌ Cannot send test notification: No user logged in');
-        return;
-      }
-      
-      debugPrint('Attempting to send test notification for user: $userId');
-      
-      // First verify the user has a valid FCM token
-      final userDoc = await FirebaseFirestore.instance
-          .collection('homeowners')
-          .doc(userId)
-          .get();
-          
-      if (!userDoc.exists) {
-        debugPrint('❌ User document not found');
-        return;
-      }
-      
-      final fcmToken = userDoc.data()?['fcmToken'];
-      if (fcmToken == null) {
-        debugPrint('❌ No FCM token found for user');
-        return;
-      }
-      
-      debugPrint('✅ Found valid FCM token: ${fcmToken.substring(0, 20)}...');
-      
-      // Create a notification in Firestore to simulate the notification
-      final notificationRef = await FirebaseFirestore.instance
-          .collection('notifications')
-          .add({
-        'userId': userId,
-        'title': 'Test Notification',
-        'message': 'This is a test push notification from HomeMaster',
-        'type': 'general',
-        'timestamp': FieldValue.serverTimestamp(),
-        'isRead': false,
-        'actionData': {
-          'test': true,
-          'timestamp': DateTime.now().millisecondsSinceEpoch.toString(),
-        },
-      });
-      
-      debugPrint('✅ Test notification created with ID: ${notificationRef.id}');
-      
-      // Show success message
-      if (mounted && currentContext.mounted) {
-        ScaffoldMessenger.of(currentContext).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Test notification sent! Check your device notifications.',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(10),
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint('❌ Error sending test notification: $e');
-      if (mounted && currentContext.mounted) {
-        ScaffoldMessenger.of(currentContext).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Error sending test notification: $e',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(10),
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
-    }
-  }
+
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         title: Text(
           'Notifications',
           style: GoogleFonts.poppins(
-            color: const Color(0xFF003B73),
+            color: Colors.white,
             fontWeight: FontWeight.w600,
             fontSize: 22,
           ),
         ),
         actions: [
-          // Add test notification button
-          IconButton(
-            icon: const Icon(UniconsLine.bell, color: Color(0xFF003B73)),
-            tooltip: "Send Test Notification",
-            onPressed: _sendTestPushNotification,
-          ),
           Container(
             margin: const EdgeInsets.only(right: 16),
             decoration: BoxDecoration(
@@ -1083,8 +921,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               icon: Icon(
                 UniconsLine.trash_alt, 
                 color: _notifications.isEmpty 
-                    ? Colors.grey[400] 
-                    : Colors.black,
+                    ? const Color.fromARGB(255, 255, 255, 255) 
+                    : const Color.fromARGB(255, 255, 255, 255),
               ),
               tooltip: "Clear All Notifications",
               onPressed: _notifications.isEmpty 
@@ -1173,8 +1011,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       // Header with count and date grouping
                       Container(
                         padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               '${_notifications.length} Notification${_notifications.length != 1 ? 's' : ''}',
@@ -1185,6 +1025,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               ),
                             ),
                             Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   UniconsLine.sort,
@@ -1388,8 +1229,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Title row with badges
+                        // Title row with badges - fixed overflow issue
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
                               child: Text(
@@ -1403,17 +1245,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                       ? Colors.black87
                                       : const Color(0xFF003B73),
                                 ),
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 2,
                               ),
                             ),
+                            const SizedBox(width: 8),
                             if (isRatingRequest)
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
+                                  horizontal: 6,
+                                  vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
                                   color: Colors.amber,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(8),
                                   boxShadow: [
                                     BoxShadow(
                                       color: Colors.amber.withValues(alpha: 0.3),
@@ -1428,16 +1273,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     const Icon(
                                       UniconsLine.star,
                                       color: Colors.white,
-                                      size: 12,
+                                      size: 8,
                                     ),
-                                    const SizedBox(width: 4),
+                                    const SizedBox(width: 2),
                                     Text(
-                                      'RATE NOW',
+                                      'RATE',
                                       style: GoogleFonts.poppins(
-                                        fontSize: 10,
+                                        fontSize: 8,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.white,
-                                        letterSpacing: 0.5,
+                                        letterSpacing: 0.3,
                                       ),
                                     ),
                                   ],
@@ -1446,12 +1291,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             else if (!isRead)
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
+                                  horizontal: 6,
+                                  vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF003B73),
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(8),
                                   boxShadow: [
                                     BoxShadow(
                                       color: const Color(0xFF003B73).withValues(alpha: 0.2),
@@ -1463,17 +1308,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 child: Text(
                                   'NEW',
                                   style: GoogleFonts.poppins(
-                                    fontSize: 10,
+                                    fontSize: 8,
                                     fontWeight: FontWeight.w600,
                                     color: Colors.white,
-                                    letterSpacing: 0.5,
+                                    letterSpacing: 0.3,
                                   ),
                                 ),
                               ),
                           ],
                         ),
                         const SizedBox(height: 8),
-                        // Message with better styling
+                        // Message with better styling and overflow protection
                         Text(
                           notification['message'],
                           style: GoogleFonts.poppins(
@@ -1482,13 +1327,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             color: isRead ? Colors.grey[700] : Colors.black87,
                             fontWeight: isRead ? FontWeight.normal : FontWeight.w500,
                           ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 3,
                         ),
                         const SizedBox(height: 12),
                         // Time ago with better styling
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: 8,
                           children: [
                             Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   UniconsLine.clock,

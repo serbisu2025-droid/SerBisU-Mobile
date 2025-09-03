@@ -10,6 +10,7 @@ import 'package:shimmer/shimmer.dart';
 import 'scan_verification_screen.dart';
 import 'favorites_screen.dart';
 import 'booking_history_screen.dart'; // Added for AppLifecycleObserver
+import 'contact_support_screen.dart';
 
 
 class ProfileScreen extends StatefulWidget {
@@ -133,12 +134,24 @@ class _ProfileScreenState extends State<ProfileScreen>
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         title: Text(
           'Account',
           style: GoogleFonts.poppins(
-            color: Colors.black,
+            color: Colors.white,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -346,17 +359,13 @@ class _ProfileScreenState extends State<ProfileScreen>
                   _buildMenuItem(
                     icon: UniconsLine.comment_dots,
                     title: 'Contact Support',
-                    onTap: () async {
-                      final Uri emailLaunchUri = Uri(
-                        scheme: 'mailto',
-                        path: 'support@fixit.com',
-                        queryParameters: {
-                          'subject': 'Support Request',
-                        },
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const ContactSupportScreen(),
+                        ),
                       );
-                      if (await canLaunchUrl(emailLaunchUri)) {
-                        await launchUrl(emailLaunchUri);
-                      }
                     },
                     showDivider: true,
                   ),
@@ -531,20 +540,64 @@ class _ProfileScreenState extends State<ProfileScreen>
                 const SizedBox(width: 16),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () async {
-                      final currentContext = context;
-                      // Update status to offline before signing out
-                      await _updateUserOfflineStatus();
-                      await _auth.signOut();
-                      if (currentContext.mounted) {
-                        Navigator.of(currentContext).pushAndRemoveUntil(
-                          MaterialPageRoute(
-                            builder: (context) => const SignInScreen(),
-                          ),
-                          (route) => false,
-                        );
-                      }
-                    },
+                                                        onPressed: () async {
+                                      final currentContext = context;
+                                      try {
+                                        final user = _auth.currentUser;
+                                        if (user != null) {
+                                          final userData = await _firestore
+                                              .collection('homeowners')
+                                              .doc(user.uid)
+                                              .get();
+                                          
+                                          // First log the logout event
+                                          await _firestore.collection('logs').add({
+                                            'userId': user.uid,
+                                            'event': 'User Logout',
+                                            'level': 'INFO',
+                                            'category': 'Authentication',
+                                            'source': 'Mobile App',
+                                            'ipAddress': 'Mobile Device',
+                                            'userAgent': 'Flutter App',
+                                            'timestamp': FieldValue.serverTimestamp(),
+                                            'details': {
+                                              'email': user.email,
+                                              'displayName': userData.exists ? 
+                                                  '${userData.data()?['firstName'] ?? ''} ${userData.data()?['lastName'] ?? ''}' : '',
+                                              'userType': 'Homeowner',
+                                              'deviceInfo': 'Mobile Device'
+                                            }
+                                          });
+                                          
+                                          // Then update status to offline
+                                          await _updateUserOfflineStatus();
+                                        }
+                                        
+                                        // Finally sign out
+                                        await _auth.signOut();
+                                        
+                                        if (currentContext.mounted) {
+                                          Navigator.of(currentContext).pushAndRemoveUntil(
+                                            MaterialPageRoute(
+                                              builder: (context) => const SignInScreen(),
+                                            ),
+                                            (route) => false,
+                                          );
+                                        }
+                                      } catch (e) {
+                                        debugPrint('Error during logout: $e');
+                                        // Still try to sign out even if logging failed
+                                        await _auth.signOut();
+                                        if (currentContext.mounted) {
+                                          Navigator.of(currentContext).pushAndRemoveUntil(
+                                            MaterialPageRoute(
+                                              builder: (context) => const SignInScreen(),
+                                            ),
+                                            (route) => false,
+                                          );
+                                        }
+                                      }
+                                    },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF003B73),
                       foregroundColor: Colors.white,

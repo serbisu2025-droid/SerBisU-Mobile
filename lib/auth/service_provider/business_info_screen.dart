@@ -26,9 +26,6 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   @override
   void initState() {
     super.initState();
-    // Debug userData to understand why navigation is incorrect
-    debugPrint('BusinessInfoScreen - Full userData: ${widget.userData}');
-    debugPrint('BusinessInfoScreen - Provider Type: ${widget.userData['serviceInfo']?['providerType']}');
   }
 
   final List<String> _businessTypes = [
@@ -58,9 +55,11 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
           'businessType': _selectedBusinessType,
           'businessPhone': _businessPhoneController.text,
         },
+        // Ensure verificationData is preserved
+        'verificationData': widget.userData['verificationData'] ?? {},
       };
-
-      // Simulate network delay for demo
+      
+            // Simulate network delay for demo
       Future.delayed(const Duration(milliseconds: 500), () {
         if (mounted) {
           setState(() => _isLoading = false);

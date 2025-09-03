@@ -101,6 +101,15 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
     _messageController.removeListener(_onTextChanged);
     _typingTimer?.cancel();
     _typingSubscription?.cancel();
+    
+    // Clear typing status when leaving chat
+    final currentUser = _auth.currentUser;
+    if (currentUser != null) {
+      _firestore.collection('chat_rooms').doc(widget.chatRoomId).update({
+        'typingUsers': FieldValue.arrayRemove([currentUser.uid])
+      });
+    }
+    
     _audioRecorder.dispose();
     _audioPlayer.dispose();
     _messageController.dispose();
@@ -112,9 +121,9 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
 
   void _onTextChanged() {
     final currentUser = _auth.currentUser;
-    if (currentUser == null) return;
+    if (currentUser == null || !mounted) return;
     
-    if (_messageController.text.isNotEmpty) {
+    if (_messageController.text.trim().isNotEmpty) {
       // Update typing status in Firestore
       _firestore.collection('chat_rooms').doc(widget.chatRoomId).update({
         'typingUsers': FieldValue.arrayUnion([currentUser.uid])
@@ -123,10 +132,12 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
       // Reset timer if typing
       _typingTimer?.cancel();
       _typingTimer = Timer(const Duration(seconds: 3), () {
-        // Remove user from typing list after delay
-        _firestore.collection('chat_rooms').doc(widget.chatRoomId).update({
-          'typingUsers': FieldValue.arrayRemove([currentUser.uid])
-        });
+        if (mounted) {
+          // Remove user from typing list after delay
+          _firestore.collection('chat_rooms').doc(widget.chatRoomId).update({
+            'typingUsers': FieldValue.arrayRemove([currentUser.uid])
+          });
+        }
       });
     } else {
       // If text is empty, immediately remove from typing users
@@ -146,16 +157,24 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
         .doc(widget.chatRoomId)
         .snapshots()
         .listen((snapshot) {
-      if (snapshot.exists) {
+      if (snapshot.exists && mounted) {
         final data = snapshot.data() as Map<String, dynamic>;
         final typingUsers = List<String>.from(data['typingUsers'] ?? []);
         
-        // Check if the other user is typing
-        final isOtherUserTyping = typingUsers.contains(widget.otherUserId);
+        // Check if the other user is typing (exclude current user)
+        final isOtherUserTyping = typingUsers.contains(widget.otherUserId) && 
+                                 !typingUsers.contains(currentUser.uid);
         
         if (isOtherUserTyping != _isTyping) {
           setState(() {
             _isTyping = isOtherUserTyping;
+          });
+        }
+      } else if (mounted) {
+        // If snapshot doesn't exist, ensure typing is false
+        if (_isTyping) {
+          setState(() {
+            _isTyping = false;
           });
         }
       }
@@ -230,6 +249,12 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
 
     final message = _messageController.text.trim();
     _messageController.clear();
+
+    // Clear typing status when sending message
+    _typingTimer?.cancel();
+    await _firestore.collection('chat_rooms').doc(widget.chatRoomId).update({
+      'typingUsers': FieldValue.arrayRemove([currentUser.uid])
+    });
 
     // Add message to chat room
     await _firestore
@@ -612,20 +637,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(
-              Icons.phone_outlined,
-              color: Color(0xFF003B73),
-            ),
-            onPressed: () {
-              // Phone functionality would be implemented here
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Calling feature not available yet')),
-              );
-            },
-          ),
-        ],
+
       ),
       body: SafeArea(
         child: Column(
@@ -930,25 +942,27 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: _sendMessage,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: _messageController.text.isEmpty
-                            ? Colors.grey[200]
-                            : const Color(0xFF003B73),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.send,
-                        color: _messageController.text.isEmpty
-                            ? Colors.grey
-                            : Colors.white,
-                        size: 20,
-                      ),
-                    ),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _messageController,
+                    builder: (context, value, child) {
+                      final hasText = value.text.trim().isNotEmpty;
+                      return GestureDetector(
+                        onTap: hasText ? _sendMessage : null,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: hasText ? Colors.blue : Colors.grey[200],
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.send,
+                            color: hasText ? Colors.white : Colors.grey,
+                            size: 20,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),

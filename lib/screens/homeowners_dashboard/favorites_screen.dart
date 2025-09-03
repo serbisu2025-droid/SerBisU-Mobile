@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'provider_details_screen.dart';
 
 class FavoritesScreen extends StatefulWidget {
@@ -57,14 +58,13 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       }
     } catch (e) {
       debugPrint('Error loading favorites: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error loading favorites: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Error loading favorites: ${e.toString()}',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -90,28 +90,22 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         _favorites.removeWhere((provider) => provider['id'] == providerId);
       });
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Removed from favorites',
-              style: GoogleFonts.poppins(),
-            ),
-            duration: const Duration(seconds: 1),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Removed from favorites',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.green,
+        textColor: Colors.white,
+      );
     } catch (e) {
       debugPrint('Error removing from favorites: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error removing from favorites: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Error removing from favorites: ${e.toString()}',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+      );
     }
   }
 
@@ -199,14 +193,13 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       }
     } catch (e) {
       debugPrint('Error loading provider details: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Error loading provider details'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Error loading provider details',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+      );
     }
   }
 
@@ -215,17 +208,29 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         title: Text(
           'My Favorites',
           style: GoogleFonts.poppins(
-            color: const Color(0xFF003B73),
+            color: Colors.white,
             fontWeight: FontWeight.w600,
           ),
         ),
         leading: IconButton(
-          icon: const Icon(UniconsLine.angle_left_b, color: Color(0xFF1E1E1E)),
+          icon: const Icon(UniconsLine.angle_left_b, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -420,7 +425,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              provider['rating'].toString(),
+                              provider['rating'].toStringAsFixed(1),
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,

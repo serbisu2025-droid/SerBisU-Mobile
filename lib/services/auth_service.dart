@@ -79,7 +79,7 @@ class AuthService {
         final options = {
           "partner": "homemaster",
           "appKey": "flutter_app",
-          "appName": "HomeMaster",
+          "appName": "Fix Up",
           "country": "us",
           "debug": true, // Set to false in production
         };

@@ -4,6 +4,9 @@ import 'sign_in_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/custom_dialog.dart';
 import 'package:unicons/unicons.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:io';
+import 'package:device_info_plus/device_info_plus.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -24,6 +27,48 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+  
+  // Log signup activity to Firestore logs collection
+  Future<void> _logSignupActivity(String userId, String email) async {
+    try {
+      // Get device info
+      final deviceInfoPlugin = DeviceInfoPlugin();
+      String deviceId = 'unknown';
+      String deviceModel = 'unknown';
+      
+      if (Platform.isAndroid) {
+        final androidInfo = await deviceInfoPlugin.androidInfo;
+        deviceId = androidInfo.id;
+        deviceModel = '${androidInfo.manufacturer} ${androidInfo.model}';
+      } else if (Platform.isIOS) {
+        final iosInfo = await deviceInfoPlugin.iosInfo;
+        deviceId = iosInfo.identifierForVendor ?? 'unknown';
+        deviceModel = iosInfo.model;
+      }
+      
+      // Create log entry
+      await FirebaseFirestore.instance.collection('logs').add({
+        'userId': userId,
+        'event': 'User signup',
+        'level': 'INFO',
+        'category': 'Authentication',
+        'source': 'Mobile App',
+        'timestamp': FieldValue.serverTimestamp(),
+        'deviceId': deviceId,
+        'userAgent': 'FixUp Mobile App',
+        'details': {
+          'email': email,
+          'signupMethod': 'Email/Password',
+          'deviceInfo': deviceModel,
+          'platform': Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iOS' : 'Unknown'
+        }
+      });
+      
+      debugPrint('Signup activity logged successfully');
+    } catch (e) {
+      debugPrint('Error logging signup activity: $e');
+    }
   }
 
   Future<void> _signUp() async {
@@ -75,6 +120,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
+
+      // Log signup activity
+      if (userCredential.user != null) {
+        await _logSignupActivity(userCredential.user!.uid, _emailController.text.trim());
+      }
 
       // Send verification email
       await userCredential.user?.sendEmailVerification();
@@ -251,14 +301,26 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
                 const SizedBox(height: 30),
                 // Sign up button
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _signUp,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF003B73),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 50),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF1e40af), // #1e40af
+                        Color(0xFF3b82f6), // #3b82f6
+                      ],
+                    ),
+                    borderRadius: BorderRadius.all(Radius.circular(8)),
+                  ),
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _signUp,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(double.infinity, 50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
                     ),
                     elevation: 0,
                   ),
@@ -275,6 +337,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                  ),
                 ),
                 const SizedBox(height: 20),
                 // Sign in link

@@ -17,11 +17,14 @@ class ServiceProviderBioScreen extends StatefulWidget {
 
 class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
   final _bioController = TextEditingController();
+  final _nameController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  DateTime? _selectedDate;
 
   @override
   void dispose() {
     _bioController.dispose();
+    _nameController.dispose();
     super.dispose();
   }
 
@@ -74,13 +77,132 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Write a bio that best describes your experience and expertise',
+                        'Enter your name and write a bio that best describes your experience and expertise',
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           color: Colors.grey[600],
                         ),
                       ),
                       const SizedBox(height: 24),
+                      
+                      // Name field
+                      Text(
+                        'Your Full Name',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _nameController,
+                        decoration: InputDecoration(
+                          hintText: 'Enter your full name',
+                          hintStyle: GoogleFonts.poppins(
+                            color: Colors.grey[400],
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: Colors.grey[300]!),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: Colors.grey[300]!),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                          ),
+                          filled: true,
+                          fillColor: Colors.white,
+                          contentPadding: const EdgeInsets.all(16),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Please enter your full name';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 24),
+                      
+                      // Birthday field
+                      Text(
+                        'Date of Birth',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      InkWell(
+                        onTap: () async {
+                          final DateTime? picked = await showDatePicker(
+                            context: context,
+                            initialDate: DateTime.now().subtract(const Duration(days: 6570)), // 18 years ago
+                            firstDate: DateTime.now().subtract(const Duration(days: 36500)), // 100 years ago
+                            lastDate: DateTime.now().subtract(const Duration(days: 6570)), // 18 years ago
+                          );
+                          if (picked != null && picked != _selectedDate) {
+                            setState(() {
+                              _selectedDate = picked;
+                            });
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: Colors.grey[300]!),
+                            borderRadius: BorderRadius.circular(12),
+                            color: Colors.white,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.calendar_today,
+                                color: _selectedDate != null ? const Color(0xFF003B73) : Colors.grey[400],
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  _selectedDate != null
+                                      ? '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}'
+                                      : 'Select your date of birth',
+                                  style: GoogleFonts.poppins(
+                                    color: _selectedDate != null ? Colors.black87 : Colors.grey[400],
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (_selectedDate == null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8, left: 16),
+                          child: Text(
+                            'Please select your date of birth',
+                            style: GoogleFonts.poppins(
+                              color: Colors.red[400],
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 24),
+                      
+                      // Bio field
+                      Text(
+                        'Your Bio',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       TextFormField(
                         controller: _bioController,
                         maxLength: 500,
@@ -110,30 +232,46 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                           if (value == null || value.isEmpty) {
                             return 'Please write a bio';
                           }
-                          if (value.length < 50) {
-                            return 'Bio should be at least 50 characters';
-                          }
                           return null;
                         },
                       ),
                       const SizedBox(height: 32),
-                      ElevatedButton(
-                        onPressed: () {
-                          if (_formKey.currentState!.validate()) {
+                                              ElevatedButton(
+                                                  onPressed: () {
+                          if (_formKey.currentState!.validate() && _selectedDate != null) {
+                            // Create or update personalInfo with the user-provided name
+                            if (widget.userData['personalInfo'] == null) {
+                              widget.userData['personalInfo'] = {};
+                            }
+                            
                             final userData = {
                               ...widget.userData,
+                              'personalInfo': {
+                                ...widget.userData['personalInfo'] ?? {},
+                                'fullName': _nameController.text.trim(),
+                                'dateOfBirth': _selectedDate?.toIso8601String(),
+                              },
                               'serviceInfo': {
                                 ...widget.userData['serviceInfo'] ?? {},
                                 'bio': _bioController.text.trim(),
                               },
+                              // Ensure verificationData is preserved
+                              'verificationData': widget.userData['verificationData'] ?? {},
                             };
-
+                            
                             Navigator.push(
                               context,
                               MaterialPageRoute(
                                 builder: (context) => SkillsSelectionScreen(
                                   userData: userData,
                                 ),
+                              ),
+                            );
+                          } else if (_selectedDate == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Please select your date of birth'),
+                                backgroundColor: Colors.red,
                               ),
                             );
                           }

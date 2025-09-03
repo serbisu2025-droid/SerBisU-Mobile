@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 
 class BookingHistoryScreen extends StatefulWidget {
   const BookingHistoryScreen({super.key});
@@ -18,11 +19,32 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   bool _isLoading = true;
   List<Map<String, dynamic>> _completedBookings = [];
+  final Map<String, Map<String, dynamic>> _serviceIcons = {};
   
   @override
   void initState() {
     super.initState();
+    _loadServiceIcons();
     _loadCompletedBookings();
+  }
+  
+  Future<void> _loadServiceIcons() async {
+    try {
+      final servicesSnapshot = await _firestore.collection('services').get();
+      
+      for (var doc in servicesSnapshot.docs) {
+        final data = doc.data();
+        final serviceName = data['name']?.toString().toLowerCase() ?? '';
+        if (serviceName.isNotEmpty) {
+          _serviceIcons[serviceName] = {
+            'icon': data['icon'] ?? '',
+            'iconBgColor': data['iconBgColor'] ?? '#3b82f6',
+          };
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading service icons: $e');
+    }
   }
   
   Future<void> _loadCompletedBookings() async {
@@ -77,29 +99,21 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
       setState(() {
         _completedBookings.removeWhere((booking) => booking['id'] == bookingId);
       });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Booking history deleted successfully',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Booking history deleted successfully',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.green,
+        textColor: Colors.white,
+      );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Failed to delete booking history',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Failed to delete booking history',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+      );
     }
   }
 
@@ -109,75 +123,123 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => Container(
-        height: MediaQuery.of(context).size.height * 0.75,
+        height: MediaQuery.of(context).size.height * 0.85,
         decoration: const BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(20),
-            topRight: Radius.circular(20),
+            topLeft: Radius.circular(24),
+            topRight: Radius.circular(24),
           ),
         ),
         child: Column(
           children: [
-            // Handle bar
+            // Enhanced handle bar
             Container(
-              margin: const EdgeInsets.only(top: 12),
-              width: 40,
-              height: 4,
+              margin: const EdgeInsets.only(top: 16),
+              width: 50,
+              height: 5,
               decoration: BoxDecoration(
                 color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            // Header section
+            Container(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.1),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: _buildServiceIcon(booking['jobType'], size: 64, iconSize: 32),
+                      ),
+                      const SizedBox(width: 20),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              booking['jobType'],
+                              style: GoogleFonts.poppins(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF1E1E1E),
+                                height: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                booking['price'],
+                                style: GoogleFonts.poppins(
+                                  fontSize: 18,
+                                  color: const Color(0xFF003B73),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  // Status badge
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.green[50],
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.green[200]!,
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          UniconsLine.check_circle,
+                          size: 16,
+                          color: Colors.green[600],
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Service Completed',
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            color: Colors.green[600],
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
             // Content
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                                color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            _getServiceIcon(booking['jobType']),
-                            color: const Color(0xFF003B73),
-                            size: 28,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                booking['jobType'],
-                                style: GoogleFonts.poppins(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF1E1E1E),
-                                ),
-                              ),
-                              Text(
-                                booking['price'],
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  color: const Color(0xFF003B73),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
                     _buildDetailSection(
                       'Service Provider',
                       booking['providerName'],
@@ -211,6 +273,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                         '${booking['rating'].toStringAsFixed(1)} / 5.0',
                         UniconsLine.star,
                       ),
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
@@ -222,35 +285,53 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
   }
 
   Widget _buildDetailSection(String title, String content, IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey[50],
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Colors.grey[200]!,
+          width: 1,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                icon,
-                size: 16,
-                color: Colors.grey[600],
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  icon,
+                  size: 16,
+                  color: const Color(0xFF003B73),
+                ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 12),
               Text(
                 title,
                 style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: Colors.grey[600],
-                  fontWeight: FontWeight.w500,
+                  fontSize: 14,
+                  color: Colors.grey[700],
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 12),
           Text(
             content,
             style: GoogleFonts.poppins(
               fontSize: 15,
               color: const Color(0xFF1E1E1E),
+              fontWeight: FontWeight.w500,
+              height: 1.4,
             ),
           ),
         ],
@@ -304,114 +385,253 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
     String formattedDate = '';
     if (booking['completedAt'] != null) {
       final completedAt = (booking['completedAt'] as Timestamp).toDate();
-      formattedDate = DateFormat('dd MMM yyyy \'•\' hh:mm a').format(completedAt);
+      formattedDate = DateFormat('MMM dd, yyyy \'at\' hh:mm a').format(completedAt);
     }
     
-    return InkWell(
-      onTap: () => _showBookingDetails(booking),
-      onLongPress: () => _showDeleteConfirmation(booking['id']),
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Service Icon
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _showBookingDetails(booking),
+          onLongPress: () => _showDeleteConfirmation(booking['id']),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Colors.grey.withValues(alpha: 0.1),
+                width: 1,
               ),
-              child: Icon(
-                _getServiceIcon(booking['jobType']),
-                color: const Color(0xFF003B73),
-                size: 24,
-              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                  spreadRadius: 0,
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            
-            // Booking Details
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      // Service Type
-                      Expanded(
-                        child: Text(
-                          booking['jobType'],
-                          style: GoogleFonts.poppins(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF1E1E1E),
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Amount
-                      Text(
-                        booking['price'],
-                        style: GoogleFonts.poppins(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF1E1E1E),
-                        ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Service Icon with enhanced styling
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Row(
+                  child: _buildServiceIcon(booking['jobType'], size: 56, iconSize: 28),
+                ),
+                const SizedBox(width: 16),
+                
+                // Booking Details with improved layout
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Reference Number
-                      Expanded(
-                        child: Text(
-                          'Ref: ${booking['referenceNumber']}',
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: Colors.grey[600],
+                      // Service Type and Price Row
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              booking['jobType'],
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF1E1E1E),
+                                height: 1.2,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                          const SizedBox(width: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              booking['price'],
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF003B73),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      // Status
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.green[50],
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          'completed',
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            color: Colors.green[600],
-                            fontWeight: FontWeight.w500,
+                      const SizedBox(height: 8),
+                      
+                      // Reference Number and Status Row
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Ref: ${booking['referenceNumber']}',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                color: Colors.grey[600],
+                                fontWeight: FontWeight.w500,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.green[50],
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: Colors.green[200]!,
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  UniconsLine.check_circle,
+                                  size: 12,
+                                  color: Colors.green[600],
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Completed',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    color: Colors.green[600],
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      
+                      // Date with icon
+                      Row(
+                        children: [
+                          Icon(
+                            UniconsLine.calendar_alt,
+                            size: 14,
+                            color: Colors.grey[500],
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              formattedDate,
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                color: Colors.grey[600],
+                                fontWeight: FontWeight.w500,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 2),
-                  // Date
-                  Text(
-                    formattedDate,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      color: Colors.grey[600],
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
+  }
+  
+  Widget _buildServiceIcon(String jobType, {double size = 48, double iconSize = 24}) {
+    final iconData = _getServiceIconData(jobType);
+    final iconUrl = iconData['icon'] ?? '';
+    final iconBgColor = iconData['iconBgColor'] ?? '#3b82f6';
+    
+    // Check if we have a valid icon URL
+    bool isNetworkImage = iconUrl.isNotEmpty && 
+        (iconUrl.startsWith('http://') || iconUrl.startsWith('https://'));
+    
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: _parseColor(iconBgColor).withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: isNetworkImage
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                iconUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  // Fallback to default icon if network image fails
+                  return Icon(
+                    _getServiceIcon(jobType),
+                    color: _parseColor(iconBgColor),
+                    size: iconSize,
+                  );
+                },
+              ),
+            )
+          : Icon(
+              _getServiceIcon(jobType),
+              color: _parseColor(iconBgColor),
+              size: iconSize,
+            ),
+    );
+  }
+  
+  Map<String, dynamic> _getServiceIconData(String jobType) {
+    final serviceName = jobType.toLowerCase();
+    
+    // Try to find exact match first
+    if (_serviceIcons.containsKey(serviceName)) {
+      return _serviceIcons[serviceName]!;
+    }
+    
+    // Try to find partial match
+    for (String key in _serviceIcons.keys) {
+      if (serviceName.contains(key) || key.contains(serviceName)) {
+        return _serviceIcons[key]!;
+      }
+    }
+    
+    // Return default if no match found
+    return {
+      'icon': '',
+      'iconBgColor': '#3b82f6',
+    };
+  }
+  
+  Color _parseColor(String colorString) {
+    try {
+      // Remove # if present
+      String cleanColor = colorString.replaceAll('#', '');
+      
+      // Add alpha if not present (make it 6 characters)
+      if (cleanColor.length == 6) {
+        cleanColor = 'FF$cleanColor';
+      }
+      
+      return Color(int.parse(cleanColor, radix: 16));
+    } catch (e) {
+      return const Color(0xFF3b82f6); // Default blue color
+    }
   }
   
   IconData _getServiceIcon(String jobType) {
@@ -435,17 +655,29 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         title: Text(
           'Booking History',
           style: GoogleFonts.poppins(
-            color: const Color(0xFF003B73),
+            color: Colors.white,
             fontWeight: FontWeight.w600,
           ),
         ),
         leading: IconButton(
-          icon: const Icon(UniconsLine.angle_left_b, color: Color(0xFF1E1E1E)),
+          icon: const Icon(UniconsLine.angle_left_b, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -453,12 +685,16 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
           ? _buildLoadingState()
           : _completedBookings.isEmpty
               ? _buildEmptyState()
-              : ListView.separated(
-                  itemCount: _completedBookings.length,
-                  separatorBuilder: (context, index) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    return _buildBookingCard(_completedBookings[index]);
-                  },
+              : RefreshIndicator(
+                  onRefresh: _loadCompletedBookings,
+                  color: const Color(0xFF003B73),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.only(top: 8, bottom: 20),
+                    itemCount: _completedBookings.length,
+                    itemBuilder: (context, index) {
+                      return _buildBookingCard(_completedBookings[index]);
+                    },
+                  ),
                 ),
     );
   }
@@ -533,44 +769,86 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
   
   Widget _buildEmptyState() {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFF003B73).withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              UniconsLine.history,
-              size: 48,
-              color: const Color(0xFF003B73),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'No Booking History',
-            style: GoogleFonts.poppins(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF1E1E1E),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40),
-            child: Text(
-              'You have no completed service bookings yet. They will appear here once services are completed.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: Colors.grey[600],
-                height: 1.5,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          padding: const EdgeInsets.all(32),
+          constraints: const BoxConstraints(maxWidth: 320),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 20,
+                offset: const Offset(0, 4),
               ),
-            ),
+            ],
           ),
-        ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  UniconsLine.history,
+                  size: 48,
+                  color: const Color(0xFF003B73),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'No Booking History',
+                style: GoogleFonts.poppins(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF1E1E1E),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'You have no completed service bookings yet. They will appear here once services are completed.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 15,
+                  color: Colors.grey[600],
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      UniconsLine.info_circle,
+                      size: 16,
+                      color: const Color(0xFF003B73),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Pull down to refresh',
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        color: const Color(0xFF003B73),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

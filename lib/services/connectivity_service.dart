@@ -63,7 +63,18 @@ class ConnectivityService {
             'isOnline': isOnline,
             'lastSeen': FieldValue.serverTimestamp(),
           });
-          debugPrint('User status updated to ${isOnline ? "online" : "offline"}');
+          debugPrint('Homeowner status updated to ${isOnline ? "online" : "offline"}');
+        } else {
+          // Check if user is a service provider
+          final serviceProviderDoc = await _firestore.collection('service_providers').doc(user.uid).get();
+          
+          if (serviceProviderDoc.exists) {
+            await _firestore.collection('service_providers').doc(user.uid).update({
+              'isOnline': isOnline,
+              'lastSeen': FieldValue.serverTimestamp(),
+            });
+            debugPrint('Service provider status updated to ${isOnline ? "online" : "offline"}');
+          }
         }
       } catch (e) {
         debugPrint('Error updating user status: $e');
@@ -76,11 +87,27 @@ class ConnectivityService {
     final user = _auth.currentUser;
     if (user != null) {
       try {
-        await _firestore.collection('homeowners').doc(user.uid).update({
-          'isOnline': false,
-          'lastSeen': FieldValue.serverTimestamp(),
-        });
-        debugPrint('User status updated to offline (app closed)');
+        // Check if user is a homeowner
+        final homeownerDoc = await _firestore.collection('homeowners').doc(user.uid).get();
+        
+        if (homeownerDoc.exists) {
+          await _firestore.collection('homeowners').doc(user.uid).update({
+            'isOnline': false,
+            'lastSeen': FieldValue.serverTimestamp(),
+          });
+          debugPrint('Homeowner status updated to offline (app closed)');
+        } else {
+          // Check if user is a service provider
+          final serviceProviderDoc = await _firestore.collection('service_providers').doc(user.uid).get();
+          
+          if (serviceProviderDoc.exists) {
+            await _firestore.collection('service_providers').doc(user.uid).update({
+              'isOnline': false,
+              'lastSeen': FieldValue.serverTimestamp(),
+            });
+            debugPrint('Service provider status updated to offline (app closed)');
+          }
+        }
       } catch (e) {
         debugPrint('Error updating offline status: $e');
       }

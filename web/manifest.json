@@ -1,6 +1,6 @@
 {
-    "name": "homemaster",
-    "short_name": "homemaster",
+    "name": "Fix Up",
+    "short_name": "Fix Up",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#ffffff",

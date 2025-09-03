@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import 'price_rate_screen.dart';
 import 'utils/registration_progress.dart';
 
@@ -18,224 +21,117 @@ class SkillsSelectionScreen extends StatefulWidget {
 class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
   final Set<String> _selectedSkills = {};
   
-  // Add skills based on service type
-  Map<String, List<String>> serviceTypeSkills = {
-    'Air Condition': [
-      'AC Installation',
-      'AC Repair',
-      'AC Maintenance',
-      'Duct Cleaning',
-      'Filter Replacement',
-      'Refrigerant Charging',
-      'Thermostat Installation',
-      'Emergency Repair',
-    ],
-    'Electric': [
-      'Wiring',
-      'Circuit Installation',
-      'Light Fixtures',
-      'Outlet Repair',
-      'Panel Upgrade',
-      'Ceiling Fan',
-      'Safety Inspection',
-      'Surge Protection',
-    ],
-    'Plumber': [
-      'Sink Installation',
-      'Toilet Repair',
-      'Pipe Fitting',
-      'Drain Cleaning',
-      'Water Heater',
-      'Shower Installation',
-      'Faucet Repair',
-      'Leak Detection',
-    ],
-    'Home Flooring': [
-      'Tile Installation',
-      'Hardwood Flooring',
-      'Carpet Installation',
-      'Floor Repair',
-      'Laminate Flooring',
-      'Floor Polishing',
-      'Grout Cleaning',
-      'Vinyl Installation',
-    ],
-    'Carpentry': [
-      'Cabinet Making',
-      'Door Installation',
-      'Furniture Repair',
-      'Flooring',
-      'Trim Work',
-      'Deck Building',
-      'Window Installation',
-      'Custom Shelving',
-    ],
-    'Interior': [
-      'Wall Painting',
-      'Ceiling Painting',
-      'Wallpaper Installation',
-      'Trim Painting',
-      'Color Consultation',
-      'Texture Application',
-      'Paint Removal',
-      'Surface Preparation',
-    ],
-    'Exterior': [
-      'House Painting',
-      'Deck Staining',
-      'Fence Painting',
-      'Pressure Washing',
-      'Siding Painting',
-      'Weatherproofing',
-      'Paint Stripping',
-      'Garage Painting',
-    ],
-    'Door': [
-      'Door Installation',
-      'Door Repair',
-      'Lock Installation',
-      'Sliding Door Repair',
-      'Door Frame Repair',
-      'Door Painting',
-      'Security Door Installation',
-      'Door Hardware Replacement',
-    ],
-    'Shelving': [
-      'Custom Shelving Design',
-      'Shelf Installation',
-      'Bookshelf Assembly',
-      'Floating Shelf Installation',
-      'Storage Solution Design',
-      'Shelving Repair',
-      'Wall Mounting',
-      'Display Shelf Installation',
-    ],
-    'Sliding repair': [
-      'Sliding Door Repair',
-      'Sliding Window Repair',
-      'Sliding Mechanism Replacement',
-      'Track Cleaning',
-      'Roller Replacement',
-      'Glass Repair',
-      'Weatherstripping',
-      'Lock Repair',
-    ],
-    'Gutter': [
-      'Gutter Installation',
-      'Gutter Cleaning',
-      'Gutter Repair',
-      'Downspout Installation',
-      'Leaf Guard Installation',
-      'Gutter Maintenance',
-      'Roof Edge Repair',
-      'Water Diversion Solutions',
-    ],
-    'Laundry': [
-      'Washing Machine Installation',
-      'Dryer Installation',
-      'Washer Repair',
-      'Dryer Repair',
-      'Laundry Room Setup',
-      'Vent Cleaning',
-      'Water Connection Setup',
-      'Laundry Organization',
-    ],
-    'Drilling': [
-      'Wall Drilling',
-      'Concrete Drilling',
-      'Precise Hole Making',
-      'Mounting Installation',
-      'Hardware Installation',
-      'Tile Drilling',
-      'Masonry Drilling',
-      'Wood Drilling',
-    ],
-    'Lawn': [
-      'Lawn Mowing',
-      'Lawn Edging',
-      'Grass Planting',
-      'Fertilization',
-      'Weed Control',
-      'Irrigation Setup',
-      'Lawn Aeration',
-      'Seasonal Maintenance',
-    ],
-    'Weed control': [
-      'Manual Weed Removal',
-      'Herbicide Application',
-      'Preventive Treatment',
-      'Garden Bed Maintenance',
-      'Lawn Weed Control',
-      'Organic Weed Solutions',
-      'Mulching Services',
-      'Landscape Fabric Installation',
-    ],
-    'Furniture': [
-      'Furniture Assembly',
-      'Furniture Repair',
-      'Upholstery Work',
-      'Custom Furniture Making',
-      'Furniture Restoration',
-      'Furniture Painting',
-      'Furniture Moving',
-      'Design Consultation',
-    ],
-    'Wall': [
-      'Wall Painting',
-      'Wallpaper Installation',
-      'Wall Repair',
-      'Texture Application',
-      'Wall Decoration',
-      'Paneling Installation',
-      'Wall Insulation',
-      'Accent Wall Creation',
-    ],
-    'Dish wash': [
-      'Dishwasher Installation',
-      'Dishwasher Repair',
-      'Plumbing Connection',
-      'Drainage Solutions',
-      'Dishwasher Maintenance',
-      'Leak Repair',
-      'Water Line Installation',
-      'Electrical Connection',
-    ],
-    'Loading': [
-      'Furniture Moving',
-      'Heavy Item Loading',
-      'Truck Loading',
-      'Safe Item Transport',
-      'Piano Moving',
-      'Appliance Loading',
-      'Moving Supply Provision',
-      'Organization During Loading',
-    ],
-    'Cutting': [
-      'Wood Cutting',
-      'Metal Cutting',
-      'Precision Cutting',
-      'Material Sizing',
-      'Custom Cuts',
-      'Edge Finishing',
-      'Pattern Cutting',
-      'Project-based Cutting',
-    ],
-    'Manicure': [
-      'Basic Manicure',
-      'Gel Manicure',
-      'Acrylic Nails',
-      'Nail Art',
-      'French Manicure',
-      'Nail Repair',
-      'Cuticle Care',
-      'Hand Massage',
-    ],
-  };
+  // Skills based on service type - will be dynamically loaded from Firestore
+  Map<String, List<String>> _serviceTypeSkills = {};
+  
+  // Flag to track if we're loading skills
+  bool _loadingSkills = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadServiceSkills();
+  }
+  
+  // Load service skills from Firestore
+  Future<void> _loadServiceSkills() async {
+    try {
+      // First try to load from cache for immediate display
+      await _loadCachedServiceSkills();
+      
+      // Then fetch from Firestore
+      final snapshot = await FirebaseFirestore.instance
+          .collection('services')
+          .where('active', isEqualTo: true)
+          .get();
+      
+      if (snapshot.docs.isNotEmpty) {
+        // Create skills mapping
+        final Map<String, List<String>> skills = {};
+        
+        for (var doc in snapshot.docs) {
+          final data = doc.data();
+          final name = data['name'] ?? '';
+          final serviceSkills = data['skills'] ?? [];
+          
+          if (name.isNotEmpty && serviceSkills is List && serviceSkills.isNotEmpty) {
+            skills[name] = List<String>.from(serviceSkills);
+          }
+        }
+        
+        // Only update if we got skills from Firestore
+        if (skills.isNotEmpty && mounted) {
+          setState(() {
+            _serviceTypeSkills = skills;
+            _loadingSkills = false;
+          });
+          
+          // Cache the skills
+          _cacheServiceSkills(skills);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading service skills: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingSkills = false;
+        });
+      }
+    }
+  }
+  
+  // Load cached service skills
+  Future<void> _loadCachedServiceSkills() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final skillsString = prefs.getString('service_skills');
+      
+      if (skillsString != null) {
+        final Map<String, dynamic> decoded = jsonDecode(skillsString);
+        final Map<String, List<String>> result = {};
+        
+        decoded.forEach((key, value) {
+          if (value is List) {
+            result[key] = List<String>.from(value);
+          }
+        });
+        
+        if (result.isNotEmpty && mounted) {
+          setState(() {
+            _serviceTypeSkills = result;
+            _loadingSkills = false;
+          });
+          debugPrint('Loaded service skills from cache');
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading cached service skills: $e');
+    }
+  }
+  
+  // Cache service skills
+  Future<void> _cacheServiceSkills(Map<String, List<String>> skills) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Convert to a format that can be stored in shared preferences
+      final Map<String, dynamic> serializableSkills = {};
+      skills.forEach((key, value) {
+        serializableSkills[key] = value;
+      });
+      
+      await prefs.setString('service_skills', jsonEncode(serializableSkills));
+      debugPrint('Cached service skills');
+    } catch (e) {
+      debugPrint('Error caching service skills: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final serviceType = widget.userData['serviceInfo']?['serviceType'] ?? '';
-    final availableSkills = serviceTypeSkills[serviceType] ?? [];
+    final availableSkills = _serviceTypeSkills[serviceType] ?? [];
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -297,7 +193,60 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                      child: Wrap(
+                      child: _loadingSkills
+                          ? Center(
+                              child: Column(
+                                children: [
+                                  const SizedBox(height: 20),
+                                  CircularProgressIndicator(
+                                    strokeWidth: 3,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      const Color(0xFF003B73),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    'Loading skills...',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 14,
+                                      color: Colors.grey[600],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                ],
+                              ),
+                            )
+                          : availableSkills.isEmpty
+                              ? Center(
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Icons.construction,
+                                        size: 64,
+                                        color: Colors.grey[400],
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'No skills available for this service',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 16,
+                                          color: Colors.grey[600],
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Skills will be loaded based on your selected service',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 14,
+                                          color: Colors.grey[500],
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: availableSkills.map((skill) {
@@ -336,15 +285,17 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
             Padding(
               padding: const EdgeInsets.all(24.0),
               child: ElevatedButton(
-                onPressed: _selectedSkills.isEmpty
+                onPressed: _selectedSkills.isEmpty || _loadingSkills
                     ? null
                     : () {
                         final updatedUserData = {
                           ...widget.userData,
                           'skills': _selectedSkills.toList(),
+                          // Ensure verificationData is preserved
+                          'verificationData': widget.userData['verificationData'] ?? {},
                         };
-
-                        Navigator.push(
+                        
+                                                Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => PriceRateScreen(

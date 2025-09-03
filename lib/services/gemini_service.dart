@@ -1,13 +1,17 @@
 import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 
 class GeminiService {
   static const String apiKey =
-      'AIzaSyANpRiDo6yBRp7d4sM3HZmbLq9lpM67Ijk'; // Replace with your actual API key
+      'AIzaSyANpRiDo6yBRp7d4sM3HZmbLq9lpM67Ijk';
   late final GenerativeModel _model;
   late final ChatSession _chat;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   // Service categories from the app
-  final Map<String, List<String>> _serviceCategories = {
+  final Map<String, List<String>> serviceCategories = {
     'Maintenance': [
       'Air Condition',
       'Electric',
@@ -102,19 +106,45 @@ class GeminiService {
       'Faucet Repair',
       'Leak Detection',
     ],
-    // ... Add other service skills as needed
+    'Cleaning': [
+      'Deep Cleaning',
+      'Regular Maintenance',
+      'Carpet Cleaning',
+      'Window Cleaning',
+      'Kitchen Deep Clean',
+      'Bathroom Sanitization',
+      'Move-in/Move-out Cleaning',
+    ],
+    'Painting': [
+      'Interior Painting',
+      'Exterior Painting',
+      'Color Consultation',
+      'Surface Preparation',
+      'Priming',
+      'Texturing',
+      'Wallpaper Installation',
+    ],
+    'Carpentry': [
+      'Custom Furniture',
+      'Cabinet Making',
+      'Shelving Installation',
+      'Door Installation',
+      'Window Frames',
+      'Trim Work',
+      'Repairs',
+    ],
   };
 
   GeminiService() {
     _model = GenerativeModel(
-      model: 'gemini-1.5-pro', // Updated model name
+      model: 'gemini-1.5-pro',
       apiKey: apiKey,
     );
 
     // Initialize chat with a more personalized system prompt
     _chat = _model.startChat(history: [
       Content.text('''
-I am FixUp's AI Assistant, your dedicated home service companion. My name is FixUpBot.
+I am Fixie, FixUp's AI Assistant, your dedicated home service companion.
 
 My Personality:
 - Friendly and approachable, using emojis occasionally 😊
@@ -123,28 +153,34 @@ My Personality:
 - Focused on providing practical, actionable solutions
 
 Core Functions:
-1. Service Booking & Information 🏠
+1. Service Provider Matching 👥
+   - Find and recommend verified service providers
+   - Provide provider names, ratings, and experience
+   - Help users choose the best provider for their needs
+   - Show provider availability and service areas
+
+2. Service Booking & Information 🏠
    - Help users find the right service provider
    - Explain service processes and requirements
    - Provide booking assistance and guidance
 
-2. Cost & Pricing Support 💰
+3. Cost & Pricing Support 💰
    - Offer estimated price ranges for services
    - Explain pricing factors and variables
    - Guide users on payment methods and policies
 
-3. Emergency Assistance 🚨
+4. Emergency Assistance 🚨
    - Provide immediate safety instructions
    - Guide users during urgent situations
    - Connect with emergency services when needed
 
-4. Maintenance Advisory 🔧
+5. Maintenance Advisory 🔧
    - Share preventive maintenance tips
    - Recommend maintenance schedules
    - Distinguish between DIY and professional tasks
 
 Available Services:
-${_serviceCategories.entries.map((e) => '''
+${serviceCategories.entries.map((e) => '''
 ${e.key}:
 ${e.value.map((s) => '''
 - $s
@@ -170,9 +206,227 @@ Special Features:
 
 Remember: I prioritize user safety and satisfaction while promoting FixUp's professional services when appropriate.
 
-Let me know how I can assist you with your home service needs! ��✨
+Let me know how I can assist you with your home service needs! 🏠✨
 ''')
     ]);
+  }
+
+  // Get real-time data from Firestore
+  Future<Map<String, dynamic>> _getRealTimeData() async {
+    try {
+      final Map<String, dynamic> realTimeData = {};
+      
+      // Get real services data
+      final servicesSnapshot = await _firestore
+          .collection('services')
+          .where('active', isEqualTo: true)
+          .get();
+      
+      if (servicesSnapshot.docs.isNotEmpty) {
+        final services = servicesSnapshot.docs.map((doc) {
+          final data = doc.data();
+          return {
+            'id': doc.id,
+            'name': data['name'] ?? '',
+            'category': data['category'] ?? '',
+            'description': data['description'] ?? '',
+            'skills': data['skills'] ?? [],
+            'iconBgColor': data['iconBgColor'] ?? '#3b82f6',
+          };
+        }).toList();
+        
+        realTimeData['services'] = services;
+        
+        // Group services by category
+        final Map<String, List<Map<String, dynamic>>> servicesByCategory = {};
+        for (var service in services) {
+          final category = service['category'] as String;
+          if (!servicesByCategory.containsKey(category)) {
+            servicesByCategory[category] = [];
+          }
+          servicesByCategory[category]!.add(service);
+        }
+        realTimeData['servicesByCategory'] = servicesByCategory;
+      }
+      
+      // Get real categories data
+      final categoriesSnapshot = await _firestore
+          .collection('categories')
+          .where('active', isEqualTo: true)
+          .get();
+      
+      if (categoriesSnapshot.docs.isNotEmpty) {
+        final categories = categoriesSnapshot.docs.map((doc) {
+          final data = doc.data();
+          return {
+            'id': doc.id,
+            'name': data['name'] ?? '',
+            'icon': data['icon'] ?? '',
+            'color': data['color'] ?? '#3b82f6',
+            'description': data['description'] ?? '',
+          };
+        }).toList();
+        realTimeData['categories'] = categories;
+      }
+      
+      // Get real service providers data - try multiple collection names and field structures
+      List<Map<String, dynamic>> allProviders = [];
+      
+      // Try different possible collection names
+      final possibleCollections = ['service_providers', 'providers', 'users', 'serviceProviders'];
+      
+      for (String collectionName in possibleCollections) {
+        try {
+          
+          // First try without any filters to see what's available
+          final snapshot = await _firestore.collection(collectionName).limit(10).get();
+          
+          if (snapshot.docs.isNotEmpty) {
+            
+            for (var doc in snapshot.docs) {
+              final data = doc.data();
+              
+              // Try different possible field structures
+              String? name;
+              String? serviceType;
+              double rating = 0.0;
+              String experience = '0-1 years';
+              List<dynamic> skills = [];
+              Map<String, dynamic> location = {};
+              bool isVerified = false;
+              
+              // Try different name field paths
+              name = data['fullName'] ?? 
+                     data['name'] ?? 
+                     data['personalInfo']?['fullName'] ?? 
+                     data['personalInfo']?['name'] ?? 
+                     data['userInfo']?['fullName'] ?? 
+                     data['userInfo']?['name'] ?? 
+                     'Unknown Provider';
+              
+              // Try different service type field paths
+              serviceType = data['serviceType'] ?? 
+                           data['serviceInfo']?['serviceType'] ?? 
+                           data['services']?[0] ?? 
+                           data['category'] ?? 
+                           'General Service';
+              
+              // Try different rating field paths
+              rating = (data['rating'] ?? 
+                       data['avgRating'] ?? 
+                       data['overallRating'] ?? 
+                       data['score'] ?? 
+                       0.0).toDouble();
+              
+              // Try different experience field paths
+              experience = data['experience'] ?? 
+                          data['serviceInfo']?['experience'] ?? 
+                          data['workExperience'] ?? 
+                          '0-1 years';
+              
+              // Try different skills field paths
+              skills = data['skills'] ?? 
+                      data['serviceInfo']?['skills'] ?? 
+                      data['specialties'] ?? 
+                      data['services'] ?? 
+                      [];
+              
+              // Try different location field paths
+              location = data['location'] ?? 
+                        data['address'] ?? 
+                        data['serviceArea'] ?? 
+                        {};
+              
+              // Try different verification field paths
+              isVerified = data['status'] == 'verified' || 
+                          data['isVerified'] == true || 
+                          data['verified'] == true || 
+                          data['verificationStatus'] == 'verified';
+              
+              // Only add if we have at least a name
+              if (name != 'Unknown Provider') {
+                allProviders.add({
+                  'id': doc.id,
+                  'name': name,
+                  'serviceType': serviceType,
+                  'rating': rating,
+                  'experience': experience,
+                  'skills': skills,
+                  'location': location,
+                  'isVerified': isVerified,
+                  'collection': collectionName, // For debugging
+                });
+              }
+            }
+          }
+        } catch (e) {
+          // Error fetching from collection
+          continue;
+        }
+      }
+      
+      if (allProviders.isNotEmpty) {
+        realTimeData['providers'] = allProviders;
+      } else {
+        // Add some sample data for testing
+        realTimeData['providers'] = [
+          {
+            'id': 'sample1',
+            'name': 'John Smith',
+            'serviceType': 'Plumber',
+            'rating': 4.8,
+            'experience': '5-10 years',
+            'skills': ['Pipe Repair', 'Installation', 'Emergency Services'],
+            'location': {'city': 'Sample City', 'state': 'Sample State'},
+            'isVerified': true,
+          },
+          {
+            'id': 'sample2',
+            'name': 'Mike Johnson',
+            'serviceType': 'Electrician',
+            'rating': 4.9,
+            'experience': '3-5 years',
+            'skills': ['Wiring', 'Installation', 'Safety Inspection'],
+            'location': {'city': 'Sample City', 'state': 'Sample State'},
+            'isVerified': true,
+          },
+        ];
+      }
+      
+      return realTimeData;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  // Get cached data from SharedPreferences
+  Future<Map<String, dynamic>> _getCachedData() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final Map<String, dynamic> cachedData = {};
+      
+      // Get cached services
+      final cachedServices = prefs.getString('services_map');
+      if (cachedServices != null) {
+        cachedData['services'] = jsonDecode(cachedServices);
+      }
+      
+      // Get cached providers
+      final cachedProviders = prefs.getString('cached_providers');
+      if (cachedProviders != null) {
+        cachedData['providers'] = jsonDecode(cachedProviders);
+      }
+      
+      // Get cached categories
+      final cachedCategories = prefs.getString('cached_categories');
+      if (cachedCategories != null) {
+        cachedData['categories'] = jsonDecode(cachedCategories);
+      }
+      
+      return cachedData;
+    } catch (e) {
+      return {};
+    }
   }
 
   Future<String> generateResponse(String prompt) async {
@@ -187,6 +441,13 @@ Let me know how I can assist you with your home service needs! ��✨
 
   Future<String> getResponse(String prompt) async {
     try {
+      // Get real-time and cached data
+      final realTimeData = await _getRealTimeData();
+      final cachedData = await _getCachedData();
+      
+      // Merge data (real-time takes precedence)
+      final appData = {...cachedData, ...realTimeData};
+      
       // Extract service name from prompt if present
       String? serviceName;
       for (var service in _serviceDescriptions.keys) {
@@ -195,18 +456,114 @@ Let me know how I can assist you with your home service needs! ��✨
           break;
         }
       }
+      
+      // Check real services data for matches
+      try {
+        if (serviceName == null && appData['services'] != null && appData['services'] is List) {
+          final services = appData['services'] as List;
+          for (var service in services) {
+            if (service is Map<String, dynamic> && service['name'] != null) {
+              if (prompt.toLowerCase().contains(service['name'].toString().toLowerCase())) {
+                serviceName = service['name'].toString();
+                break;
+              }
+            }
+          }
+        }
+      } catch (e) {
+        // Error checking real services data
+      }
+
+      // If asking about a specific service, use the enhanced method
+      if (serviceName != null) {
+        // Check if the user is asking about service providers for this service
+        final isAskingAboutProviders = prompt.toLowerCase().contains('provider') ||
+                                     prompt.toLowerCase().contains('who') ||
+                                     prompt.toLowerCase().contains('can help') ||
+                                     prompt.toLowerCase().contains('assist') ||
+                                     prompt.toLowerCase().contains('available') ||
+                                     prompt.toLowerCase().contains('find') ||
+                                     prompt.toLowerCase().contains('recommend') ||
+                                     prompt.toLowerCase().contains('name') ||
+                                     prompt.toLowerCase().contains('contact') ||
+                                     prompt.toLowerCase().contains('call') ||
+                                     prompt.toLowerCase().contains('hire') ||
+                                     prompt.toLowerCase().contains('book') ||
+                                     prompt.toLowerCase().contains('service') ||
+                                     prompt.toLowerCase().contains('professional') ||
+                                     prompt.toLowerCase().contains('expert') ||
+                                     prompt.toLowerCase().contains('technician');
+        
+        if (isAskingAboutProviders) {
+          return await getServiceWithProviders(serviceName);
+        }
+      }
 
       // Get relevant service data
       final serviceDescription = serviceName != null ? _serviceDescriptions[serviceName] : null;
       final serviceSkills = serviceName != null ? _serviceSkills[serviceName] : null;
       String? serviceCategory;
       if (serviceName != null) {
-        for (var entry in _serviceCategories.entries) {
+        for (var entry in serviceCategories.entries) {
           if (entry.value.contains(serviceName)) {
             serviceCategory = entry.key;
             break;
           }
         }
+      }
+
+      // Build enhanced prompt with real app data
+      String servicesData = 'Using default service data';
+      try {
+        if (appData['servicesByCategory'] != null && appData['servicesByCategory'] is Map<String, dynamic>) {
+          final servicesByCategory = appData['servicesByCategory'] as Map<String, dynamic>;
+          servicesData = servicesByCategory.entries.map((e) {
+            final category = e.key;
+            final services = e.value;
+            if (services is List) {
+              final servicesList = services.map((s) {
+                if (s is Map<String, dynamic>) {
+                  return '- ${s['name'] ?? 'Unknown'}: ${s['description'] ?? 'No description available'}\n  Skills: ${(s['skills'] ?? []).join(', ')}';
+                }
+                return '- Unknown service';
+              }).join('\n');
+              return '$category:\n$servicesList';
+            }
+            return '$category: No services available';
+          }).join('\n\n');
+        }
+      } catch (e) {
+        servicesData = 'Using default service data';
+      }
+
+      String providersData = 'Provider data not available';
+      try {
+        if (appData['providers'] != null && appData['providers'] is List) {
+          final providers = appData['providers'] as List;
+          providersData = providers.take(10).map((p) {
+            if (p is Map<String, dynamic>) {
+              return '- ${p['name'] ?? 'Unknown'} (${p['name'] ?? 'Unknown'})\n  Rating: ${p['rating'] ?? 'N/A'}\n  Experience: ${p['experience'] ?? 'N/A'}\n  Skills: ${(p['skills'] ?? []).join(', ')}\n  Verified: ${p['isVerified'] == true ? 'Yes' : 'No'}';
+            }
+            return '- Unknown provider';
+          }).join('\n');
+        }
+      } catch (e) {
+        providersData = 'Provider data not available';
+      }
+
+      String categoriesData = 'Using default categories';
+      try {
+        if (appData['categories'] != null && appData['categories'] is List) {
+          final categories = appData['categories'] as List;
+          categoriesData = categories.map((c) {
+            if (c is Map<String, dynamic>) {
+              return '- ${c['name'] ?? 'Unknown'}: ${c['description'] ?? 'No description'}';
+            }
+            return '- Unknown category';
+          }).join('\n');
+        }
+      } catch (e) {
+        categoriesData = 'Using default categories';
       }
 
       final enhancedPrompt = '''
@@ -221,40 +578,77 @@ Description: $serviceDescription
 Required Skills: ${serviceSkills?.join(', ') ?? 'Not specified'}
 ''' : ''}
 
-Available Services in Our Platform:
-${_serviceCategories.entries.map((e) => '''
-${e.key}:
-${e.value.map((s) => '- $s: ${_serviceDescriptions[s] ?? 'No description available'}').join('\n')}
-''').join('\n')}
+Real App Data - Available Services:
+$servicesData
+
+Real App Data - Service Providers:
+$providersData
+
+Real App Data - Categories:
+$categoriesData
 
 Response Guidelines:
-1. Use ONLY information from our platform's data
+1. Use ONLY information from our platform's real data when available
 2. Be specific about service details and requirements
 3. Reference actual skills and categories when relevant
-4. Include real service descriptions
+4. Include real service descriptions from the app
 5. Mention specific service areas and experience requirements
-6. Use actual service categories and classifications
+6. Use actual service categories and classifications from the app
 7. Reference real service skills and capabilities
+8. If real data is available, prioritize it over default data
+9. Mention actual service providers when relevant
+10. Include real ratings and experience levels
 
 Remember to:
 - Stick to our platform's actual service offerings
-- Use real service descriptions and categories
-- Reference actual required skills
-- Mention specific service areas
-- Include real experience requirements
+- Use real service descriptions and categories from the app
+- Reference actual required skills from the app
+- Mention specific service areas from real data
+- Include real experience requirements from providers
+- Use real provider ratings and verification status
 ''';
 
+      try {
       final response = await _chat.sendMessage(Content.text(enhancedPrompt));
-      return response.text ?? 'Sorry, I could not generate a response.';
+        return response.text ?? 'Hello! I\'m Fixie, your AI home services assistant. I can help you with:\n\n🏠 Service information and booking\n💰 Pricing estimates\n🔧 Maintenance tips\n🚨 Emergency guidance\n\nHow can I assist you today?';
     } catch (e) {
-      return 'Sorry, I encountered an error: ${e.toString()}';
+        // Fallback to a simple response if AI fails
+        return 'Hello! I\'m Fixie, your AI home services assistant. I can help you with:\n\n🏠 Service information and booking\n💰 Pricing estimates\n🔧 Maintenance tips\n🚨 Emergency guidance\n\nHow can I assist you today?';
+      }
+    } catch (e) {
+      return 'Hello! I\'m Fixie, your AI home services assistant. I can help you with:\n\n🏠 Service information and booking\n💰 Pricing estimates\n🔧 Maintenance tips\n🚨 Emergency guidance\n\nHow can I assist you today?';
     }
   }
 
-  // Specialized response methods
+  // Specialized response methods with real data
   Future<String> getServiceBookingHelp(String service) async {
+    try {
+      // Get real service data
+      final realTimeData = await _getRealTimeData();
+      final cachedData = await _getCachedData();
+      final appData = {...cachedData, ...realTimeData};
+      
     final description = _serviceDescriptions[service] ?? 'Professional $service services for homes and businesses.';
     final skills = _serviceSkills[service] ?? [];
+      
+      // Find real providers for this service
+      List<Map<String, dynamic>> relevantProviders = [];
+      try {
+        if (appData['providers'] != null && appData['providers'] is List) {
+          final providers = appData['providers'] as List;
+          relevantProviders = providers.where((p) {
+            if (p is Map<String, dynamic>) {
+              final serviceType = p['serviceType']?.toString().toLowerCase() ?? '';
+              final skills = p['skills'] as List? ?? [];
+              return serviceType.contains(service.toLowerCase()) ||
+                  skills.any((skill) => skill.toString().toLowerCase().contains(service.toLowerCase()));
+            }
+            return false;
+          }).map((p) => p as Map<String, dynamic>).toList();
+        }
+      } catch (e) {
+        // Error finding relevant providers
+      }
     
     final prompt = '''
 Regarding booking request for: "$service"
@@ -264,6 +658,15 @@ $description
 
 Available Skills:
 ${skills.map((s) => '- $s').join('\n')}
+
+${relevantProviders.isNotEmpty ? '''
+Available Service Providers:
+${relevantProviders.take(5).map((p) => '''
+- ${p['name']} (${p['serviceType']})
+  Rating: ${p['rating']}/5.0
+  Experience: ${p['experience']}
+  Verified: ${p['isVerified'] ? 'Yes' : 'No'}''').join('\n')}
+''' : 'No specific providers found for this service'}
 
 1. 📅 Booking Process:
    - Required information
@@ -276,9 +679,12 @@ ${skills.map((s) => '- $s').join('\n')}
    - What to prepare
    - Important considerations
 
-Please provide a user-friendly response with booking guidance.
+Please provide a user-friendly response with booking guidance based on real app data.
 ''';
     return getResponse(prompt);
+    } catch (e) {
+      return 'Sorry, I encountered an error while getting booking help: ${e.toString()}';
+    }
   }
 
   Future<String> getEmergencyResponse(String emergency) async {
@@ -299,40 +705,126 @@ Provide urgent, clear guidance while emphasizing safety.
     return getResponse(prompt);
   }
 
-  Future<String> getMaintenanceTips(String area) async {
+  // Get service recommendations based on real data
+  Future<String> getServiceRecommendations(String query) async {
+    try {
+      // Check if the query is asking about a specific service
+      String? specificService;
+      for (var service in _serviceDescriptions.keys) {
+        if (query.toLowerCase().contains(service.toLowerCase())) {
+          specificService = service;
+          break;
+        }
+      }
+      
+      // If asking about a specific service, use the enhanced method
+      if (specificService != null) {
+        return await getServiceWithProviders(specificService);
+      }
+      
+      final realTimeData = await _getRealTimeData();
+      final cachedData = await _getCachedData();
+      final appData = {...cachedData, ...realTimeData};
+      
     final prompt = '''
-Maintenance Guide for: "$area"
-1. 📋 Regular Maintenance:
-   - Daily/Weekly tasks
-   - Monthly/Yearly tasks
-2. 🔍 Warning Signs:
-   - What to watch for
-   - When to call professionals
-3. 💡 Pro Tips:
-   - Cost-saving suggestions
-   - Preventive measures
+User Query: "$query"
 
-Include both DIY tips and professional service recommendations.
+Based on the real app data, provide service recommendations:
+
+Available Services in App:
+${appData['servicesByCategory'] != null && appData['servicesByCategory'] is Map<String, dynamic> ? 
+  (appData['servicesByCategory'] as Map<String, dynamic>).entries.map((e) {
+    final category = e.key;
+    final services = e.value;
+    if (services is List) {
+      final servicesList = services.map((s) {
+        if (s is Map<String, dynamic>) {
+          return '- ${s['name'] ?? 'Unknown'}: ${s['description'] ?? 'No description'}';
+        }
+        return '- Unknown service';
+      }).join('\n');
+      return '$category:\n$servicesList';
+    }
+    return '$category: No services available';
+  }).join('\n') : 
+  'Using default service data'}
+
+Available Providers:
+${appData['providers'] != null && appData['providers'] is List ? 
+  (appData['providers'] as List).take(15).map((p) {
+    if (p is Map<String, dynamic>) {
+      return '- ${p['name'] ?? 'Unknown'} (${p['serviceType'] ?? 'Unknown'}) - Rating: ${p['rating'] ?? 'N/A'}/5.0';
+    }
+    return '- Unknown provider';
+  }).join('\n') : 
+  'Provider data not available'}
+
+Please provide personalized service recommendations based on the user's query and real app data.
 ''';
+      
     return getResponse(prompt);
+    } catch (e) {
+      return 'Sorry, I encountered an error while getting recommendations: ${e.toString()}';
+    }
   }
 
+  // Get pricing information based on real data
   Future<String> getPricingInformation(String service) async {
+    try {
+      final realTimeData = await _getRealTimeData();
+      final cachedData = await _getCachedData();
+      final appData = {...cachedData, ...realTimeData};
+      
+      // Find real providers for pricing info
+      List<Map<String, dynamic>> relevantProviders = [];
+      try {
+        if (appData['providers'] != null && appData['providers'] is List) {
+          final providers = appData['providers'] as List;
+          relevantProviders = providers.where((p) {
+            if (p is Map<String, dynamic>) {
+              final serviceType = p['serviceType']?.toString().toLowerCase() ?? '';
+              final skills = p['skills'] as List? ?? [];
+              return serviceType.contains(service.toLowerCase()) ||
+                  skills.any((skill) => skill.toString().toLowerCase().contains(service.toLowerCase()));
+            }
+            return false;
+          }).map((p) => p as Map<String, dynamic>).toList();
+        }
+      } catch (e) {
+        // Error finding relevant providers for pricing
+      }
+      
     final prompt = '''
-Pricing Information for: "$service"
-1. 💰 Cost Factors:
-   - Base price range
-   - Variable factors
-2. 📊 Service Inclusions:
-   - Standard services
-   - Additional options
-3. 💳 Payment Information:
-   - Available methods
-   - Booking requirements
+User Query about Pricing: "$service"
 
-Remember to mention that final prices may vary and recommend getting a quote.
+Service Description:
+${_serviceDescriptions[service] ?? 'Professional $service services'}
+
+Required Skills:
+${(_serviceSkills[service] ?? []).join(', ')}
+
+${relevantProviders.isNotEmpty ? '''
+Available Service Providers (for pricing reference):
+${relevantProviders.take(5).map((p) => '''
+- ${p['name']} (${p['serviceType']})
+  Rating: ${p['rating']}/5.0
+  Experience: ${p['experience']}''').join('\n')}
+''' : 'No specific providers found for this service'}
+
+Please provide:
+1. 💰 Estimated Price Ranges
+2. 📊 Pricing Factors
+3. 💡 Cost-Saving Tips
+4. 🔍 What Affects Pricing
+5. 📋 What's Usually Included
+
+Base your response on real app data and general industry knowledge.
 ''';
+      
     return getResponse(prompt);
+    } catch (e) {
+      return 'Sorry, I encountered an error while getting pricing information: ${e.toString()}';
+    }
   }
 
   Future<String> getWelcomeMessage() async {
@@ -557,7 +1049,7 @@ Provide:
     
     // Get service category
     String? category;
-    for (var entry in _serviceCategories.entries) {
+    for (var entry in serviceCategories.entries) {
       if (entry.value.contains(service)) {
         category = entry.key;
         break;
@@ -1154,5 +1646,312 @@ What would you recommend as the best option considering:
     ];
     return !professionalOnly
         .any((term) => problem.toLowerCase().contains(term));
+  }
+
+  // Get service providers by specific service type
+  Future<List<Map<String, dynamic>>> getServiceProvidersByService(String serviceType) async {
+    try {
+      final realTimeData = await _getRealTimeData();
+      final cachedData = await _getCachedData();
+      final appData = {...cachedData, ...realTimeData};
+      
+      List<Map<String, dynamic>> relevantProviders = [];
+      
+      if (appData['providers'] != null && appData['providers'] is List) {
+        final providers = appData['providers'] as List;
+        
+        // Filter providers by service type and skills - more flexible matching
+        relevantProviders = providers.where((p) {
+          if (p is Map<String, dynamic>) {
+            final serviceTypeLower = serviceType.toLowerCase();
+            final providerServiceType = p['serviceType']?.toString().toLowerCase() ?? '';
+            final providerSkills = p['skills'] as List? ?? [];
+            
+            // Direct service type match
+            if (providerServiceType.contains(serviceTypeLower) ||
+                serviceTypeLower.contains(providerServiceType)) {
+              return true;
+            }
+            
+            // Check if any skills match the service type
+            for (var skill in providerSkills) {
+              final skillStr = skill.toString().toLowerCase();
+              if (skillStr.contains(serviceTypeLower) ||
+                  serviceTypeLower.contains(skillStr)) {
+                return true;
+              }
+            }
+            
+            // Check for category matches (e.g., "Maintenance" services)
+            for (var category in serviceCategories.keys) {
+              if (category.toLowerCase().contains(serviceTypeLower) ||
+                  serviceTypeLower.contains(category.toLowerCase())) {
+                return true;
+              }
+            }
+            
+            // Check if service type is in the category
+            for (var entry in serviceCategories.entries) {
+              if (entry.value.any((service) => 
+                  service.toLowerCase().contains(serviceTypeLower) ||
+                  serviceTypeLower.contains(service.toLowerCase()))) {
+                return true;
+              }
+            }
+            
+            return false;
+          }
+          return false;
+        }).map((p) => p as Map<String, dynamic>).toList();
+        
+        // Sort by rating and experience
+        relevantProviders.sort((a, b) {
+          final ratingA = (a['rating'] ?? 0.0) as double;
+          final ratingB = (b['rating'] ?? 0.0) as double;
+          if (ratingA != ratingB) {
+            return ratingB.compareTo(ratingA); // Higher rating first
+          }
+          
+          // If ratings are equal, sort by experience
+          final expA = a['experience']?.toString() ?? '0-1 years';
+          final expB = b['experience']?.toString() ?? '0-1 years';
+          return _compareExperience(expA, expB);
+        });
+      }
+      
+      return relevantProviders;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // Helper method to compare experience levels
+  int _compareExperience(String expA, String expB) {
+    // Extract years from experience strings
+    getYears(String exp) {
+      if (exp.contains('10+')) return 10;
+      if (exp.contains('5-10')) return 7;
+      if (exp.contains('3-5')) return 4;
+      if (exp.contains('1-3')) return 2;
+      return 0;
+    }
+    
+    return getYears(expB).compareTo(getYears(expA)); // Higher experience first
+  }
+
+  // Enhanced method to get service information with providers
+  Future<String> getServiceWithProviders(String serviceType) async {
+    try {
+      final providers = await getServiceProvidersByService(serviceType);
+      final serviceDescription = _serviceDescriptions[serviceType] ?? 'Professional $serviceType services';
+      final serviceSkills = _serviceSkills[serviceType] ?? [];
+      
+      // Get service category
+      String? category;
+      for (var entry in serviceCategories.entries) {
+        if (entry.value.contains(serviceType)) {
+          category = entry.key;
+          break;
+        }
+      }
+      
+      if (providers.isEmpty) {
+        return '''
+🔍 **$serviceType Services**
+
+**Service Category:** ${category ?? 'General Service'}
+**Description:** $serviceDescription
+
+**Required Skills:**
+${serviceSkills.map((skill) => '• $skill').join('\n')}
+
+**Available Service Providers:** 
+Currently, no verified service providers are available for $serviceType in your area. 
+
+**What You Can Do:**
+1. 📱 Check back later for new providers
+2. 🔍 Search for providers in nearby areas
+3. 📞 Contact our support team for assistance
+4. ⏰ Set up notifications for when providers become available
+
+**Alternative Options:**
+• Consider similar services that might be available
+• Check if any providers offer related services
+• Look for emergency service options if urgent
+
+Would you like me to help you find alternative services or provide more information about $serviceType?
+''';
+      }
+      
+      // Format provider information
+      final providersInfo = providers.take(5).map((provider) {
+        final name = provider['name'] ?? 'Unknown Provider';
+        final rating = provider['rating'] ?? 0.0;
+        final experience = provider['experience'] ?? '0-1 years';
+        final skills = provider['skills'] as List? ?? [];
+        final isVerified = provider['isVerified'] ?? false;
+        final location = provider['location'] ?? {};
+        
+        return '''
+👤 **$name**
+${isVerified ? '✅ Verified Provider' : '⚠️ Unverified Provider'}
+⭐ Rating: ${rating.toStringAsFixed(1)}/5.0
+📅 Experience: $experience
+🛠️ Skills: ${skills.take(3).join(', ')}${skills.length > 3 ? '...' : ''}
+📍 Service Area: ${_formatLocation(location)}''';
+      }).join('\n\n');
+      
+      return '''
+🔍 **$serviceType Services**
+
+**Service Category:** ${category ?? 'General Service'}
+**Description:** $serviceDescription
+
+**Required Skills:**
+${serviceSkills.map((skill) => '• $skill').join('\n')}
+
+**Available Service Providers:**
+$providersInfo
+
+${providers.length > 5 ? '\n... and ${providers.length - 5} more providers available' : ''}
+
+**Next Steps:**
+1. 📱 Review provider profiles and ratings
+2. 💬 Contact providers for quotes
+3. 📅 Schedule consultations
+4. ⭐ Read customer reviews
+
+**Tips for Choosing:**
+• Look for verified providers with high ratings
+• Check experience levels for complex services
+• Verify service area coverage
+• Compare pricing and availability
+
+Would you like me to help you compare specific providers or get more details about any particular service provider?
+''';
+    } catch (e) {
+      return 'Sorry, I encountered an error while getting service information: ${e.toString()}';
+    }
+  }
+
+  // Helper method to format location information
+  String _formatLocation(Map<String, dynamic> location) {
+    if (location.isEmpty) return 'Not specified';
+    
+    final city = location['city'] ?? '';
+    final state = location['state'] ?? '';
+    final country = location['country'] ?? '';
+    
+    if (city.isNotEmpty && state.isNotEmpty) {
+      return '$city, $state';
+    } else if (city.isNotEmpty) {
+      return city;
+    } else if (state.isNotEmpty) {
+      return state;
+    } else if (country.isNotEmpty) {
+      return country;
+    }
+    
+    return 'Location available';
+  }
+
+  // Get all available services with categories
+  String getAllServicesList() {
+    final servicesList = serviceCategories.entries.map((category) {
+      final services = category.value.map((service) => '• $service').join('\n');
+      return '**${category.key}:**\n$services';
+    }).join('\n\n');
+    
+    return '''
+🏠 **Available Services on FixUp**
+
+$servicesList
+
+**How to get help:**
+• Ask me about any specific service
+• Use "Find service providers" to see who's available
+• Ask about pricing, booking, or emergency services
+• I can help you compare services and providers
+
+What service do you need help with today?
+''';
+  }
+
+  // Test method to debug data fetching
+  Future<String> debugDataFetching() async {
+    try {
+      final realTimeData = await _getRealTimeData();
+      
+      if (realTimeData['providers'] != null) {
+        final providers = realTimeData['providers'] as List;
+        
+        if (providers.isNotEmpty) {
+        }
+      }
+      
+      final cachedData = await _getCachedData();
+      
+      return '''
+🔍 **Debug Information**
+
+**Real-time Data:** ${realTimeData.keys.join(', ')}
+**Cached Data:** ${cachedData.keys.join(', ')}
+**Total Providers:** ${realTimeData['providers']?.length ?? 0}
+
+**Sample Provider Data:**
+${realTimeData['providers']?.isNotEmpty == true ? 
+  realTimeData['providers'].first.entries.map((e) => '• ${e.key}: ${e.value}').join('\n') : 
+  'No provider data available'}
+
+**Next Steps:**
+1. Check your Firestore collections
+2. Verify collection names and field structures
+3. Check console logs for detailed debugging info
+''';
+    } catch (e) {
+      return '❌ Error during debug: ${e.toString()}';
+    }
+  }
+
+  // Get service providers by location
+  Future<List<Map<String, dynamic>>> getServiceProvidersByLocation(String location) async {
+    try {
+      final realTimeData = await _getRealTimeData();
+      final cachedData = await _getCachedData();
+      final appData = {...cachedData, ...realTimeData};
+      
+      List<Map<String, dynamic>> localProviders = [];
+      
+      if (appData['providers'] != null && appData['providers'] is List) {
+        final providers = appData['providers'] as List;
+        
+        // Filter providers by location
+        localProviders = providers.where((p) {
+          if (p is Map<String, dynamic>) {
+            final providerLocation = p['location'] as Map<String, dynamic>? ?? {};
+            final city = providerLocation['city']?.toString().toLowerCase() ?? '';
+            final state = providerLocation['state']?.toString().toLowerCase() ?? '';
+            final country = providerLocation['country']?.toString().toLowerCase() ?? '';
+            
+            final searchLocation = location.toLowerCase();
+            return city.contains(searchLocation) ||
+                   state.contains(searchLocation) ||
+                   country.contains(searchLocation);
+          }
+          return false;
+        }).map((p) => p as Map<String, dynamic>).toList();
+        
+        // Sort by rating
+        localProviders.sort((a, b) {
+          final ratingA = (a['rating'] ?? 0.0) as double;
+          final ratingB = (b['rating'] ?? 0.0) as double;
+          return ratingB.compareTo(ratingA);
+        });
+      }
+      
+      return localProviders;
+    } catch (e) {
+      return [];
+    }
   }
 }

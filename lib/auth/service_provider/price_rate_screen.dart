@@ -202,9 +202,11 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                 'baseRate': double.parse(_baseRateController.text),
                                 'rateType': _selectedRateType,
                               },
+                              // Ensure verificationData is preserved
+                              'verificationData': widget.userData['verificationData'] ?? {},
                             };
-
-                            Navigator.push(
+                            
+                                                        Navigator.push(
                               context,
                               MaterialPageRoute(
                                 builder: (context) => DocumentUploadScreen(

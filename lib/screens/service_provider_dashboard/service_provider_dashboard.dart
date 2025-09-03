@@ -11,6 +11,11 @@ import 'pricing_screen.dart';
 import 'performance_stats_screen.dart';
 import 'package:shimmer/shimmer.dart';
 import 'dart:async';
+import 'dart:io';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+
 import '../../services/notification_service.dart';
 import '../../utils/ui_mode_service.dart';
 import '../../utils/back_button_handler.dart';
@@ -37,11 +42,18 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
     const SPProfileScreen(),
   ];
 
+  // Track app idle time
+  DateTime? _lastActiveTime;
+  DateTime? _appBackgroundTime;
+  
   @override
   void initState() {
     super.initState();
     _checkForNewBookings();
     WidgetsBinding.instance.addObserver(this);
+    
+    // Initialize last active time
+    _lastActiveTime = DateTime.now();
     
     // Ensure fullscreen mode is set
     UIModeService().setFullScreenMode();
@@ -57,9 +69,157 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
+    
+    final currentUser = FirebaseAuth.instance.currentUser;
+    final now = DateTime.now();
+    
     if (state == AppLifecycleState.resumed) {
+      // App is resumed from background
       // Ensure fullscreen mode when app is resumed
       UIModeService().setFullScreenMode();
+      
+      // Calculate idle time if we have background timestamp
+      if (_appBackgroundTime != null && currentUser != null) {
+        final idleDuration = now.difference(_appBackgroundTime!);
+        
+        // Only log if idle time was significant (more than 1 minute)
+        if (idleDuration.inSeconds > 60) {
+          _logServiceProviderIdleTime(idleDuration);
+        }
+      }
+      
+      // Reset active time
+      _lastActiveTime = now;
+      _appBackgroundTime = null;
+    } 
+    else if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      // App is going to background
+      _appBackgroundTime = now;
+      
+      // Calculate active session duration
+      if (_lastActiveTime != null && currentUser != null) {
+        final activeDuration = now.difference(_lastActiveTime!);
+        
+        // Only log if active session was significant (more than 1 minute)
+        if (activeDuration.inSeconds > 60) {
+          _logServiceProviderActiveSession(activeDuration);
+        }
+      }
+    }
+  }
+  
+  // Log service provider idle time
+  Future<void> _logServiceProviderIdleTime(Duration idleDuration) async {
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser == null) return;
+      
+      // Get device info
+      final deviceInfoPlugin = DeviceInfoPlugin();
+      String deviceId = 'unknown';
+      String deviceModel = 'unknown';
+      
+      if (Platform.isAndroid) {
+        final androidInfo = await deviceInfoPlugin.androidInfo;
+        deviceId = androidInfo.id;
+        deviceModel = '${androidInfo.manufacturer} ${androidInfo.model}';
+      } else if (Platform.isIOS) {
+        final iosInfo = await deviceInfoPlugin.iosInfo;
+        deviceId = iosInfo.identifierForVendor != null ? iosInfo.identifierForVendor! : 'unknown';
+        deviceModel = iosInfo.model;
+      }
+      
+      // Get provider details
+      final providerDoc = await FirebaseFirestore.instance
+          .collection('service_providers')
+          .doc(currentUser.uid)
+          .get();
+      
+      String providerName = 'Unknown Provider';
+      if (providerDoc.exists) {
+        final providerData = providerDoc.data() as Map<String, dynamic>;
+        final personalInfo = providerData['personalInfo'] as Map<String, dynamic>?;
+        providerName = personalInfo?['fullName'] ?? 'Unknown Provider';
+      }
+      
+      // Format duration for display
+      String formattedDuration = '';
+      if (idleDuration.inHours > 0) {
+        formattedDuration = '${idleDuration.inHours}h ${idleDuration.inMinutes.remainder(60)}m';
+      } else if (idleDuration.inMinutes > 0) {
+        formattedDuration = '${idleDuration.inMinutes}m ${idleDuration.inSeconds.remainder(60)}s';
+      } else {
+        formattedDuration = '${idleDuration.inSeconds}s';
+      }
+      
+      // Prepare log entry
+      final logEntry = {
+        'userId': currentUser.uid,
+        'event': 'Service Provider Idle Time',
+        'level': 'INFO',
+        'category': 'User Activity',
+        'source': 'Service Provider App',
+        'timestamp': FieldValue.serverTimestamp(),
+        'deviceId': deviceId,
+        'userAgent': 'FixUp Service Provider App',
+        'details': {
+          'providerName': providerName,
+          'providerId': currentUser.uid,
+          'idleDurationSeconds': idleDuration.inSeconds,
+          'idleDurationFormatted': formattedDuration,
+          'returnTime': DateTime.now().toString(),
+          'deviceInfo': deviceModel,
+          'platform': Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iOS' : 'Unknown',
+        }
+      };
+      
+      // Add log entry to Firestore
+      await FirebaseFirestore.instance.collection('logs').add(logEntry);
+      
+      debugPrint('Service provider idle time logged: $formattedDuration');
+    } catch (e) {
+      debugPrint('Error logging service provider idle time: $e');
+    }
+  }
+  
+  // Log service provider active session
+  Future<void> _logServiceProviderActiveSession(Duration activeDuration) async {
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser == null) return;
+      
+      // Format duration for display
+      String formattedDuration = '';
+      if (activeDuration.inHours > 0) {
+        formattedDuration = '${activeDuration.inHours}h ${activeDuration.inMinutes.remainder(60)}m';
+      } else if (activeDuration.inMinutes > 0) {
+        formattedDuration = '${activeDuration.inMinutes}m ${activeDuration.inSeconds.remainder(60)}s';
+      } else {
+        formattedDuration = '${activeDuration.inSeconds}s';
+      }
+      
+      // Prepare log entry
+      final logEntry = {
+        'userId': currentUser.uid,
+        'event': 'Service Provider Active Session',
+        'level': 'INFO',
+        'category': 'User Activity',
+        'source': 'Service Provider App',
+        'timestamp': FieldValue.serverTimestamp(),
+        'details': {
+          'providerId': currentUser.uid,
+          'activeDurationSeconds': activeDuration.inSeconds,
+          'activeDurationFormatted': formattedDuration,
+          'sessionEndTime': DateTime.now().toString(),
+        }
+      };
+      
+      // Add log entry to Firestore
+      await FirebaseFirestore.instance.collection('logs').add(logEntry);
+      
+      debugPrint('Service provider active session logged: $formattedDuration');
+    } catch (e) {
+      debugPrint('Error logging service provider active session: $e');
     }
   }
 
@@ -111,6 +271,8 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
+  
+
 
   @override
   Widget build(BuildContext context) {
@@ -209,12 +371,18 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
   int _todayJobsCount = 0;
   String? _processingJobId; // Track which job is currently being processed
   int _newBookingsCount = 0;
+  
+  // Add user data variables
+  String _userName = '';
+  String _userAddress = '';
+  String _profileImageUrl = '';
 
   @override
   void initState() {
     super.initState();
     _loadUpcomingJobs();
     _checkNewBookings();
+    _loadUserData();
   }
 
   Future<void> _loadUpcomingJobs() async {
@@ -237,7 +405,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       final todayJobsSnapshot = await FirebaseFirestore.instance
           .collection('bookings')
           .where('providerId', isEqualTo: currentUser.uid)
-          .where('status', isEqualTo: 'Pending')
+          .where('status', whereIn: ['Pending', 'Confirmed'])
           .where('bookingDetails.date', isGreaterThanOrEqualTo: today)
           .where('bookingDetails.date', isLessThan: tomorrow)
           .get();
@@ -265,6 +433,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
           'price': data['price']?.toString().replaceAll('₱', '').replaceAll('P', '') ?? '0.00',
           'status': data['status'] ?? 'Pending',
           'notes': data['notes'],
+          'mapSnapshotUrl': data['mapSnapshotUrl'], // Include map snapshot URL
         };
       }).toList();
 
@@ -296,6 +465,38 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
             });
           }
         });
+  }
+
+  // Add method to load user data
+  Future<void> _loadUserData() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final userData = await FirebaseFirestore.instance
+            .collection('service_providers')
+            .doc(user.uid)
+            .get();
+
+        if (userData.exists && mounted) {
+          final data = userData.data();
+          if (data != null) {
+            final personalInfo = data['personalInfo'] as Map<String, dynamic>?;
+            final fullName = personalInfo?['fullName'] ?? 'Service Provider';
+            final location = data['location'] as Map<String, dynamic>?;
+            final address = location?['address'] ?? personalInfo?['address'] ?? 'Set your address';
+            final profileImageUrl = data['profileImage'] ?? '';
+            
+            setState(() {
+              _userName = fullName;
+              _userAddress = address;
+              _profileImageUrl = profileImageUrl;
+            });
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading user data: $e');
+    }
   }
 
   Future<void> _updateJobStatus(String jobId, String status, {String? reason}) async {
@@ -340,6 +541,27 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
             'updatedAt': FieldValue.serverTimestamp(),
           });
       
+      // Log this action
+      String actionName = '';
+      if (status == 'Confirmed') {
+        actionName = 'Accept Job';
+      } else if (status == 'Cancelled' || status == 'Declined') {
+        actionName = 'Decline Job';
+      } else if (status == 'Completed') {
+        actionName = 'Complete Job';
+      } else {
+        actionName = 'Update Job Status to $status';
+      }
+      
+      await _logServiceProviderAction(actionName, {
+        'id': jobId,
+        'homeownerId': customerId,
+        'providerId': providerId,
+        'customerName': customerName,
+        'jobType': jobType,
+        'status': jobData['status'] // Previous status
+      }, reason: reason);
+      
       // Create notification for the homeowner
       // Get provider details for the notification
       final providerDoc = await FirebaseFirestore.instance
@@ -352,38 +574,42 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
         final personalInfo = providerData['personalInfo'] as Map<String, dynamic>?;
         final providerName = personalInfo?['fullName'] ?? 'Service Provider';
         
-        // Create notification title and message based on status
-        String notificationTitle;
-        String notificationMessage;
-        String notificationType = 'booking';
-        
+        // Only send essential notifications with provider name
         if (status == 'Confirmed') {
-          notificationTitle = 'Booking Confirmed';
-          notificationMessage = '$providerName has accepted your $jobType booking request.';
+          // Send confirmation notification with provider name
+          await FirebaseFirestore.instance.collection('notifications').add({
+            'userId': customerId,
+            'title': 'Booking Confirmed',
+            'message': '$providerName has accepted your $jobType booking request.',
+            'type': 'booking',
+            'timestamp': FieldValue.serverTimestamp(),
+            'isRead': false,
+            'actionData': {
+              'bookingId': jobId,
+              'status': status,
+            },
+          });
         } else if (status == 'Cancelled' || status == 'Declined') {
-          notificationTitle = 'Booking Declined';
-          notificationMessage = '$providerName has declined your $jobType booking request.';
+          // Send decline notification with provider name and reason
+          String declineMessage = '$providerName has declined your $jobType booking request.';
           if (reason != null && reason.isNotEmpty) {
-            notificationMessage += ' Reason: $reason';
+            declineMessage += ' Reason: $reason';
           }
-        } else {
-          notificationTitle = 'Booking Update';
-          notificationMessage = 'Your $jobType booking status has been updated to $status.';
+          
+          await FirebaseFirestore.instance.collection('notifications').add({
+            'userId': customerId,
+            'title': 'Booking Declined',
+            'message': declineMessage,
+            'type': 'booking',
+            'timestamp': FieldValue.serverTimestamp(),
+            'isRead': false,
+            'actionData': {
+              'bookingId': jobId,
+              'status': status,
+            },
+          });
         }
-        
-        // Add notification to Firestore
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'userId': customerId,
-          'title': notificationTitle,
-          'message': notificationMessage,
-          'type': notificationType,
-          'timestamp': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'actionData': {
-            'bookingId': jobId,
-            'status': status,
-          },
-        });
+        // Remove redundant "Booking Update" notifications
       }
       
       // If job is accepted, increment the orders count
@@ -405,13 +631,50 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       
       // Create chat room if job is accepted
       if (status == 'Confirmed') {
-        // Check if chat room already exists
-        final chatRoomQuery = await FirebaseFirestore.instance
+        // First check if a chat room for this specific job already exists
+        final jobChatRoomQuery = await FirebaseFirestore.instance
             .collection('chat_rooms')
             .where('jobId', isEqualTo: jobId)
             .get();
-
-        if (chatRoomQuery.docs.isEmpty) {
+        
+        if (jobChatRoomQuery.docs.isNotEmpty) {
+          // Chat room for this job already exists, no need to create a new one
+          debugPrint('Chat room for job $jobId already exists');
+          
+        } else {
+          // Then check if there's an existing chat room between this provider and customer
+          final existingChatRoomQuery = await FirebaseFirestore.instance
+              .collection('chat_rooms')
+              .where('customerId', isEqualTo: customerId)
+              .where('providerId', isEqualTo: currentUser.uid)
+              .get();
+          
+          if (existingChatRoomQuery.docs.isNotEmpty) {
+            // Update the existing chat room to associate it with this job
+            debugPrint('Updating existing chat room for customer $customerId and provider ${currentUser.uid}');
+            await FirebaseFirestore.instance
+                .collection('chat_rooms')
+                .doc(existingChatRoomQuery.docs.first.id)
+                .update({
+                  'jobId': jobId,
+                  'lastMessage': 'New booking confirmed',
+                  'lastMessageTime': FieldValue.serverTimestamp(),
+                });
+            
+            // Add a system message about the new booking
+            await FirebaseFirestore.instance
+                .collection('chat_rooms')
+                .doc(existingChatRoomQuery.docs.first.id)
+                .collection('messages')
+                .add({
+                  'senderId': 'system',
+                  'text': 'A new booking has been confirmed.',
+                  'timestamp': FieldValue.serverTimestamp(),
+                  'type': 'system',
+                });
+          } else {
+            // No existing chat room found, create a new one
+            debugPrint('Creating new chat room for job $jobId');
           // Get provider details
           final providerDoc = await FirebaseFirestore.instance
               .collection('service_providers')
@@ -463,6 +726,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                 'providerName': providerName,
                 'providerProfilePic': providerProfilePic,
               });
+          }
         }
       }
       
@@ -495,6 +759,92 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       }
     }
   }
+  
+  // Log service provider actions to Firestore
+  Future<void> _logServiceProviderAction(String action, Map<String, dynamic> jobData, {String? reason}) async {
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser == null) return;
+      
+      // Get device info
+      final deviceInfoPlugin = DeviceInfoPlugin();
+      String deviceId = 'unknown';
+      String deviceModel = 'unknown';
+      
+      if (Platform.isAndroid) {
+        final androidInfo = await deviceInfoPlugin.androidInfo;
+        deviceId = androidInfo.id;
+        deviceModel = '${androidInfo.manufacturer} ${androidInfo.model}';
+      } else if (Platform.isIOS) {
+        final iosInfo = await deviceInfoPlugin.iosInfo;
+        deviceId = iosInfo.identifierForVendor != null ? iosInfo.identifierForVendor! : 'unknown';
+        deviceModel = iosInfo.model;
+      }
+      
+      // Get IP address
+      String ipAddress = 'unknown';
+      try {
+        final response = await http.get(Uri.parse('https://api.ipify.org?format=json'))
+            .timeout(const Duration(seconds: 3));
+        if (response.statusCode == 200) {
+          final data = json.decode(response.body);
+          ipAddress = data['ip'] ?? 'unknown';
+        }
+      } catch (e) {
+        debugPrint('Error getting IP address: $e');
+      }
+      
+      // Get provider details
+      final providerDoc = await FirebaseFirestore.instance
+          .collection('service_providers')
+          .doc(currentUser.uid)
+          .get();
+      
+      String providerName = 'Unknown Provider';
+      if (providerDoc.exists) {
+        final providerData = providerDoc.data() as Map<String, dynamic>;
+        final personalInfo = providerData['personalInfo'] as Map<String, dynamic>?;
+        providerName = personalInfo?['fullName'] ?? 'Unknown Provider';
+      }
+      
+      // Prepare log entry
+      final logEntry = {
+        'userId': currentUser.uid,
+        'event': action,
+        'level': action.toLowerCase().contains('decline') || action.toLowerCase().contains('cancel') ? 'WARNING' : 'INFO',
+        'category': 'Service Provider Action',
+        'source': 'Service Provider App',
+        'timestamp': FieldValue.serverTimestamp(),
+        'deviceId': deviceId,
+        'ipAddress': ipAddress,
+        'userAgent': 'FixUp Service Provider App',
+        'details': {
+          'providerName': providerName,
+          'providerId': currentUser.uid,
+          'jobId': jobData['id'] ?? '',
+          'jobType': jobData['jobType'] ?? 'Unknown Service',
+          'customerName': jobData['customerName'] ?? 'Unknown Customer',
+          'customerId': jobData['homeownerId'] ?? '',
+          'status': jobData['status'] ?? '',
+          'newStatus': action.contains('Accept') ? 'Confirmed' : 
+                      action.contains('Decline') ? 'Declined' : 
+                      action.contains('Complete') ? 'Completed' : 
+                      action.contains('Cancel') ? 'Cancelled' : 'Unknown',
+          'actionTime': DateTime.now().toString(),
+          if (reason != null) 'reason': reason,
+          'deviceInfo': deviceModel,
+          'platform': Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iOS' : 'Unknown',
+        }
+      };
+      
+      // Add log entry to Firestore
+      await FirebaseFirestore.instance.collection('logs').add(logEntry);
+      
+      debugPrint('Service provider action logged: $action');
+    } catch (e) {
+      debugPrint('Error logging service provider action: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -502,25 +852,117 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         title: Row(
           children: [
-            Image.asset('assets/fixit_logo.png', height: 28),
-            const SizedBox(width: 12),
-            Text(
-              'Dashboard',
-              style: GoogleFonts.poppins(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF003B73),
+            // User profile and location info
+            Expanded(
+              child: Row(
+                children: [
+                  // Profile image
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.3),
+                        width: 2,
+                      ),
+                      color: _profileImageUrl.isEmpty ? Colors.white.withValues(alpha: 0.2) : null,
+                    ),
+                    child: _profileImageUrl.isNotEmpty
+                        ? Center(
+                            child: ClipOval(
+                              child: SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: Image.network(
+                                  _profileImageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Icon(
+                                      Icons.person,
+                                      color: Colors.white,
+                                      size: 20,
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          )
+                        : Center(
+                            child: Icon(
+                              Icons.person,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  // User name and location
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _userName.isNotEmpty ? _userName : 'Service Provider',
+                          style: GoogleFonts.poppins(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 14,
+                              color: Colors.white.withValues(alpha: 0.9),
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                _userAddress,
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            const Spacer(),
+
           ],
         ),
       ),
       body: RefreshIndicator(
-        onRefresh: _loadUpcomingJobs,
+        onRefresh: () async {
+          await _loadUpcomingJobs();
+          await _loadUserData();
+        },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
@@ -544,15 +986,15 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          const Color(0xFF003B73).withOpacity(0.05),
-                          const Color(0xFF003B73).withOpacity(0.1),
+                          const Color(0xFF003B73).withValues(alpha: 0.05),
+                          const Color(0xFF003B73).withValues(alpha: 0.1),
                         ],
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
                       ),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: const Color(0xFF003B73).withOpacity(0.1),
+                        color: const Color(0xFF003B73).withValues(alpha: 0.1),
                       ),
                     ),
                     child: Row(
@@ -560,7 +1002,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF003B73).withOpacity(0.1),
+                            color: const Color(0xFF003B73).withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
@@ -908,15 +1350,15 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        const Color(0xFF003B73).withOpacity(0.05),
-                        const Color(0xFF003B73).withOpacity(0.02),
+                        const Color(0xFF003B73).withValues(alpha: 0.05),
+                        const Color(0xFF003B73).withValues(alpha: 0.02),
                       ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: const Color(0xFF003B73).withOpacity(0.1),
+                      color: const Color(0xFF003B73).withValues(alpha: 0.1),
                     ),
                   ),
                   padding: const EdgeInsets.all(16),
@@ -928,7 +1370,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withOpacity(0.1),
+                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
@@ -1025,7 +1467,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
           children: [
             Row(
               children: [
-                Icon(icon, color: color.withOpacity(0.8), size: 20),
+                Icon(icon, color: color.withValues(alpha: 0.8), size: 20),
                 const SizedBox(width: 8),
                 Text(
                   title,
@@ -1081,7 +1523,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.1),
+                        color: statusColor.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
@@ -1136,6 +1578,52 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                   maxLines: 1,
                 ),
                 const SizedBox(height: 8),
+                // Map snapshot display
+                if (job['mapSnapshotUrl'] != null) ...[
+                  Container(
+                    height: 120,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.grey[200]!),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        job['mapSnapshotUrl'],
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: 120,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            color: Colors.grey[100],
+                            child: Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.map_outlined,
+                                    color: Colors.grey[400],
+                                    size: 32,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Map not available',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      color: Colors.grey[500],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 _buildInfoRow(
                   Icons.access_time_outlined,
                   job['date'],
@@ -1288,7 +1776,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: const Color(0xFF003B73).withOpacity(0.1),
+            color: const Color(0xFF003B73).withValues(alpha: 0.1),
           ),
         ),
         child: Column(
@@ -1297,7 +1785,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFF003B73).withOpacity(0.1),
+                color: const Color(0xFF003B73).withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(

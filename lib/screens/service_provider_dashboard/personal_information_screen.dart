@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:io';
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shimmer/shimmer.dart';
 
 class PersonalInformationScreen extends StatefulWidget {
@@ -148,34 +148,24 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         });
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              elevation: 0,
-              behavior: SnackBarBehavior.floating,
-              backgroundColor: Colors.transparent,
-              content: AwesomeSnackbarContent(
-                title: 'Success!',
-                message: 'Your profile has been updated successfully',
-                contentType: ContentType.success,
-              ),
-            ),
+          Fluttertoast.showToast(
+            msg: 'Your profile has been updated successfully',
+            toastLength: Toast.LENGTH_SHORT,
+            gravity: ToastGravity.BOTTOM,
+            backgroundColor: Colors.green,
+            textColor: Colors.white,
           );
           Navigator.pop(context, true);
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Error!',
-              message: 'Something went wrong while updating your profile',
-              contentType: ContentType.failure,
-            ),
-          ),
+        Fluttertoast.showToast(
+          msg: 'Something went wrong while updating your profile',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
         );
       }
     } finally {
@@ -190,17 +180,29 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         title: Text(
           _isFreelancer ? 'Personal Information' : 'Representative Information',
           style: GoogleFonts.poppins(
-            color: const Color(0xFF003B73),
+            color: Colors.white,
             fontWeight: FontWeight.w600,
           ),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -441,7 +443,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: _bioController,
-                        maxLength: 500,
+                        maxLength: 150,
                         maxLines: 8,
                         decoration: InputDecoration(
                           hintText: 'Share your professional background, skills, and what makes you unique...',
@@ -468,8 +470,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                           if (value == null || value.isEmpty) {
                             return 'Please write a bio';
                           }
-                          if (value.length < 50) {
-                            return 'Bio should be at least 50 characters';
+                          if (value.isEmpty) {
+                            return 'Bio should not be empty';
                           }
                           return null;
                         },

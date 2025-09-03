@@ -20,51 +20,82 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        elevation: 1,
+        elevation: 0,
         backgroundColor: Colors.white,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
           onPressed: () => Navigator.pop(context),
         ),
         title: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                  width: 1,
+                ),
               ),
               child: const Icon(
-                Icons.hardware,
+                Icons.smart_toy_rounded,
                 color: Color(0xFF003B73),
-                size: 20,
+                size: 24,
               ),
             ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Fixie',
-                  style: GoogleFonts.poppins(
-                    color: Colors.black,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Fixie AI',
+                    style: GoogleFonts.poppins(
+                      color: const Color(0xFF003B73),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                Text(
-                  'Online',
-                  style: GoogleFonts.poppins(
-                    color: const Color(0xFF00F5A0),
-                    fontSize: 12,
+                  Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF00F5A0),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'AI Assistant',
+                        style: GoogleFonts.poppins(
+                          color: Colors.grey[600],
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            icon: Icon(
+              Icons.more_vert,
+              color: Colors.grey[600],
+            ),
+            onPressed: () {
+              // Add menu options
+            },
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -75,7 +106,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   : ListView.builder(
                       reverse: true,
                       itemCount: _messages.length,
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       itemBuilder: (context, index) {
                         return _messages[index];
                       },
@@ -83,88 +114,105 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             if (_isTyping)
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
                 alignment: Alignment.centerLeft,
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                          width: 1,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.smart_toy_rounded,
+                        size: 20,
+                        color: Color(0xFF003B73),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                          width: 1,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 10,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                       child: const TypingIndicator(),
                     ),
                   ],
                 ),
               ),
-            Padding(
-              padding: EdgeInsets.only(
-                left: 4,
-                right: 4,
-                bottom: 0,
-                top: 4,
+            Container(
+              margin: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 20,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white, // Keep your original color
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 8,
-                      offset: const Offset(0, -2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _messageController,
-                        decoration: InputDecoration(
-                          hintText: 'Message Fixie...',
-                          hintStyle: GoogleFonts.poppins(
-                            color: Colors.grey[400],
-                            fontSize: 16, // Larger font size to match image
-                          ),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12, // Slightly increased vertical padding
-                          ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _messageController,
+                      decoration: InputDecoration(
+                        hintText: 'Ask Fixie anything...',
+                        hintStyle: GoogleFonts.poppins(
+                          color: Colors.grey[400],
+                          fontSize: 16,
                         ),
-                        style: GoogleFonts.poppins(
-                          color: Colors.black87, // Keep your original text color
-                          fontSize: 16, // Larger font size to match image
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 16,
                         ),
-                        onSubmitted: (_) => _sendMessage(),
                       ),
+                      style: GoogleFonts.poppins(
+                        color: Colors.black87,
+                        fontSize: 16,
+                      ),
+                      onSubmitted: (_) => _sendMessage(),
+                      maxLines: null,
+                      textInputAction: TextInputAction.newline,
                     ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.mic,
-                        color: const Color(0xFF003B73),
-                      ),
-                      onPressed: () {
-                        // Implement voice input
-                      },
+                  ),
+                  Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF003B73),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(width: 4),
-                    Container(
-                      margin: const EdgeInsets.only(right: 8),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF003B73), // Keep your original color
-                        shape: BoxShape.circle,
-                      ),
-                      child: IconButton(
-                        icon: const Icon(Icons.send, color: Colors.white),
-                        onPressed: _sendMessage,
-                      ),
+                    child: IconButton(
+                      icon: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                      onPressed: _sendMessage,
+                      padding: const EdgeInsets.all(12),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -185,51 +233,79 @@ class _ChatScreenState extends State<ChatScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 60),
+                  // AI Avatar
                   Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
                       color: const Color(0xFF003B73).withValues(alpha: 0.1),
                       shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                        width: 2,
+                      ),
                     ),
                     child: const Icon(
-                      Icons.hardware,
-                      size: 48,
+                      Icons.smart_toy_rounded,
+                      size: 56,
                       color: Color(0xFF003B73),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 32),
                   Text(
-                    'Welcome to Fixie!',
+                    'Hello! I\'m Fixie',
                     style: GoogleFonts.poppins(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF003B73),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Text(
-                    'How can I assist you today?',
+                    'Your AI home services assistant',
                     style: GoogleFonts.poppins(
-                      color: Colors.grey,
+                      color: Colors.grey[600],
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 40),
+                  // Quick Actions
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _buildQuickQuestion('What services do you offer?'),
-                        const SizedBox(height: 12),
-                        _buildQuickQuestion('How does booking work?'),
-                        const SizedBox(height: 12),
-                        _buildQuickQuestion('Tell me about pricing'),
-                        const SizedBox(height: 12),
-                        _buildQuickQuestion('Emergency services'),
+                                                 _buildQuickAction(
+                           'What services do you offer?',
+                           Icons.home_repair_service_rounded,
+                           () async {
+                             final response = await _gemini.getServiceRecommendations('What services do you offer?');
+                             _addAIResponse(response);
+                           },
+                         ),
+                         const SizedBox(height: 16),
+                         _buildQuickAction(
+                           'Customer support',
+                           Icons.support_agent_rounded,
+                           () async {
+                             final response = await _gemini.getResponse('How can I get customer support or help with my account?');
+                             _addAIResponse(response);
+                           },
+                         ),
+                         const SizedBox(height: 16),
+                         _buildQuickAction(
+                           'Tips & advice',
+                           Icons.lightbulb_rounded,
+                           () async {
+                             final response = await _gemini.getResponse('What are some useful tips for home maintenance and service booking?');
+                             _addAIResponse(response);
+                           },
+                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 60),
                 ],
               ),
             ),
@@ -239,28 +315,62 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _buildQuickQuestion(String question) {
+  Widget _buildQuickAction(String text, IconData icon, [VoidCallback? onTap]) {
     return InkWell(
-      onTap: () {
-        _messageController.text = question;
+      onTap: onTap ?? () {
+        _messageController.text = text;
         _sendMessage();
       },
+      borderRadius: BorderRadius.circular(20),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: const Color(0xFF003B73).withValues(alpha: 0.2),
+            color: const Color(0xFF003B73).withValues(alpha: 0.15),
+            width: 1,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
-        child: Text(
-          question,
-          style: GoogleFonts.poppins(
-            color: const Color(0xFF003B73),
-            fontSize: 14,
-          ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                icon,
+                color: const Color(0xFF003B73),
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                text,
+                style: GoogleFonts.poppins(
+                  color: const Color(0xFF003B73),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.arrow_forward_ios_rounded,
+              color: Colors.grey[400],
+              size: 16,
+            ),
+          ],
         ),
       ),
     );
@@ -289,32 +399,34 @@ class _ChatScreenState extends State<ChatScreen> {
       if (mounted) {
         setState(() {
           _isTyping = false;
-          _messages.insert(
-            0,
-            ChatMessage(
-              text: response,
-              isUser: false,
-              timestamp: DateTime.now(),
-            ),
-          );
+          _addAIResponse(response);
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isTyping = false;
-          _messages.insert(
-            0,
-            ChatMessage(
-              text: "Sorry, I encountered an error. Please try again.",
-              isUser: false,
-              timestamp: DateTime.now(),
-            ),
-          );
+          _addAIResponse("Sorry, I encountered an error. Please try again.");
         });
       }
     }
   }
+
+  void _addAIResponse(String response) {
+    if (mounted) {
+      setState(() {
+        _messages.insert(
+          0,
+          ChatMessage(
+            text: response,
+            isUser: false,
+            timestamp: DateTime.now(),
+          ),
+        );
+      });
+    }
+  }
+
 }
 
 class ChatMessage extends StatelessWidget {
@@ -332,7 +444,7 @@ class ChatMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Row(
         mainAxisAlignment:
             isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
@@ -340,13 +452,17 @@ class ChatMessage extends StatelessWidget {
         children: [
           if (!isUser) ...[
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                  width: 1,
+                ),
               ),
               child: const Icon(
-                Icons.hardware,
+                Icons.smart_toy_rounded,
                 size: 20,
                 color: Color(0xFF003B73),
               ),
@@ -355,20 +471,26 @@ class ChatMessage extends StatelessWidget {
           ],
           Flexible(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               decoration: BoxDecoration(
                 color: isUser ? const Color(0xFF003B73) : Colors.white,
                 borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(20),
-                  topRight: const Radius.circular(20),
-                  bottomLeft: Radius.circular(isUser ? 20 : 5),
-                  bottomRight: Radius.circular(isUser ? 5 : 20),
+                  topLeft: const Radius.circular(24),
+                  topRight: const Radius.circular(24),
+                  bottomLeft: Radius.circular(isUser ? 24 : 8),
+                  bottomRight: Radius.circular(isUser ? 8 : 24),
+                ),
+                border: Border.all(
+                  color: isUser 
+                      ? Colors.transparent 
+                      : const Color(0xFF003B73).withValues(alpha: 0.1),
+                  width: 1,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 12,
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
@@ -381,22 +503,27 @@ class ChatMessage extends StatelessWidget {
                       styleSheet: MarkdownStyleSheet(
                         p: GoogleFonts.poppins(
                           color: Colors.black87,
-                          fontSize: 18, // Increased font size to match image
-                          height: 1.3, // Adjust line height for better readability
+                          fontSize: 16,
+                          height: 1.5,
                         ),
                         strong: GoogleFonts.poppins(
                           color: Colors.black87,
-                          fontSize: 18,
+                          fontSize: 16,
                           fontWeight: FontWeight.w600,
                         ),
                         em: GoogleFonts.poppins(
                           color: Colors.black87,
-                          fontSize: 18,
+                          fontSize: 16,
                           fontStyle: FontStyle.italic,
                         ),
                         listBullet: GoogleFonts.poppins(
                           color: Colors.black87,
-                          fontSize: 18,
+                          fontSize: 16,
+                        ),
+                        code: GoogleFonts.poppins(
+                          color: const Color(0xFF003B73),
+                          fontSize: 14,
+                          backgroundColor: const Color(0xFF003B73).withValues(alpha: 0.1),
                         ),
                       ),
                     )
@@ -405,11 +532,11 @@ class ChatMessage extends StatelessWidget {
                       text,
                       style: GoogleFonts.poppins(
                         color: Colors.white,
-                        fontSize: 18, // Increased font size to match image
-                        height: 1.3, // Adjust line height for better readability
+                        fontSize: 16,
+                        height: 1.5,
                       ),
                     ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -417,13 +544,14 @@ class ChatMessage extends StatelessWidget {
                         _formatTime(timestamp),
                         style: GoogleFonts.poppins(
                           fontSize: 11,
-                          color: isUser ? Colors.white70 : Colors.black45,
+                          color: isUser ? Colors.white70 : Colors.grey[500],
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       if (isUser) ...[
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 6),
                         Icon(
-                          Icons.check,
+                          Icons.done_all_rounded,
                           size: 14,
                           color: Colors.white70,
                         ),
@@ -436,12 +564,19 @@ class ChatMessage extends StatelessWidget {
           ),
           if (isUser) ...[
             const SizedBox(width: 12),
-            CircleAvatar(
-              backgroundColor: const Color(0xFF003B73),
-              radius: 18,
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF003B73),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white,
+                  width: 2,
+                ),
+              ),
               child: const Icon(
-                Icons.person,
-                size: 20,
+                Icons.person_rounded,
+                size: 16,
                 color: Colors.white,
               ),
             ),
@@ -494,16 +629,16 @@ class _TypingIndicatorState extends State<TypingIndicator>
           builder: (context, child) {
             final double offset = (index * 0.3);
             return Container(
-              padding: const EdgeInsets.all(3),
+              padding: const EdgeInsets.all(4),
               margin: const EdgeInsets.symmetric(horizontal: 2),
               child: Transform.translate(
                 offset: Offset(
                   0,
-                  sin((_controller.value * 2 * pi) + offset) * 3,
+                  sin((_controller.value * 2 * pi) + offset) * 4,
                 ),
                 child: Container(
-                  width: 6,
-                  height: 6,
+                  width: 8,
+                  height: 8,
                   decoration: BoxDecoration(
                     color: const Color(0xFF003B73),
                     shape: BoxShape.circle,

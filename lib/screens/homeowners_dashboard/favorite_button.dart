@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 
 class FavoriteButton extends StatefulWidget {
   final String providerId;
@@ -69,14 +70,13 @@ class _FavoriteButtonState extends State<FavoriteButton> {
         // Remove from favorites
         await favoritesRef.delete();
         
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Removed from favorites'),
-              duration: Duration(seconds: 1),
-            ),
-          );
-        }
+        Fluttertoast.showToast(
+          msg: 'Removed from favorites',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.green,
+          textColor: Colors.white,
+        );
       } else {
         // Add to favorites
         await favoritesRef.set({
@@ -88,14 +88,13 @@ class _FavoriteButtonState extends State<FavoriteButton> {
           'addedAt': FieldValue.serverTimestamp(),
         });
         
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Added to favorites'),
-              duration: Duration(seconds: 1),
-            ),
-          );
-        }
+        Fluttertoast.showToast(
+          msg: 'Added to favorites',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.green,
+          textColor: Colors.white,
+        );
       }
 
       if (mounted) {
@@ -105,14 +104,13 @@ class _FavoriteButtonState extends State<FavoriteButton> {
       }
     } catch (e) {
       debugPrint('Error toggling favorite: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error updating favorites: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Error updating favorites: ${e.toString()}',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+      );
     } finally {
       if (mounted) {
         setState(() {

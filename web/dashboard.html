@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - FixUp Admin Portal</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="admin-styles.css">
+    <link rel="stylesheet" href="navbar-styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Add Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Dashboard Styles */
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+        
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+        
+        .charts-container .wide {
+            grid-column: span 2;
+        }
+        
+        .stat-card {
+            background-color: white;
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            transition: transform 0.3s, box-shadow 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        
+        .stat-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 16px;
+            font-size: 22px;
+            color: white;
+        }
+        
+        .stat-icon.blue {
+            background: linear-gradient(135deg, #1877f2, #0a58ca);
+            box-shadow: 0 4px 10px rgba(24, 119, 242, 0.3);
+        }
+        
+        .stat-icon.teal {
+            background: linear-gradient(135deg, #20c997, #0ca678);
+            box-shadow: 0 4px 10px rgba(32, 201, 151, 0.3);
+        }
+        
+        .stat-icon.purple {
+            background: linear-gradient(135deg, #6f42c1, #5a30a3);
+            box-shadow: 0 4px 10px rgba(111, 66, 193, 0.3);
+        }
+        
+        .stat-icon.orange {
+            background: linear-gradient(135deg, #fd7e14, #e96b02);
+            box-shadow: 0 4px 10px rgba(253, 126, 20, 0.3);
+        }
+        
+        .chart-card {
+            background-color: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .chart-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            border-bottom: 1px solid #e9ecef;
+            background: linear-gradient(to bottom, #f8f9fa, #f1f3f5);
+        }
+        
+        .card-header h3 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .time-range-select {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #ced4da;
+            background-color: white;
+            font-size: 14px;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            transition: all 0.2s ease;
+            font-family: 'Poppins', sans-serif;
+        }
+        
+        .time-range-select:hover {
+            border-color: #adb5bd;
+        }
+        
+        .time-range-select:focus {
+            outline: none;
+            border-color: #0d6efd;
+            box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+        }
+        
+        .view-all {
+            color: #0d6efd;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s ease;
+        }
+        
+        .view-all:hover {
+            color: #0a58ca;
+            transform: translateX(2px);
+        }
+        
+        .chart {
+            padding: 20px;
+            min-height: 250px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .table-card {
+            background-color: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            transition: transform 0.3s, box-shadow 0.3s;
+            margin-bottom: 30px;
+        }
+        
+        .table-responsive {
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        
+        .dashboard-header h1 {
+            font-size: 28px;
+            font-weight: 600;
+            color: #333;
+            position: relative;
+            padding-bottom: 10px;
+        }
+        
+        .header-underline {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 60px;
+            height: 3px;
+            background: linear-gradient(90deg, #0d6efd, #6610f2);
+            border-radius: 3px;
+        }
+        
+        .refresh-btn {
+            background: linear-gradient(135deg, #0d6efd, #0a58ca);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 18px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 10px rgba(13, 110, 253, 0.2);
+        }
+        
+        .refresh-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(13, 110, 253, 0.3);
+        }
+        
+        .stat-info h3 {
+            font-size: 14px;
+            color: #6c757d;
+            margin: 0 0 8px 0;
+            font-weight: 500;
+        }
+        
+        .stat-number {
+            font-size: 24px;
+            font-weight: 600;
+            color: #212529;
+            margin: 0;
+        }
+        
+        .stat-change {
+            margin: 5px 0 0 0;
+            font-size: 12px;
+            color: #28a745;
+        }
+        
+        .table-responsive table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        
+        .table-responsive th {
+            background: linear-gradient(to bottom, #f8f9fa, #f1f3f5);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+            padding: 16px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border-bottom: 2px solid #e9ecef;
+            color: #495057;
+        }
+        
+        .table-responsive td {
+            padding: 16px 20px;
+            border-bottom: 1px solid #f1f3f5;
+            color: #495057;
+            font-size: 14px;
+        }
+        
+        .table-responsive tr:hover td {
+            background-color: #f8f9fa;
+        }
+        
+        .status {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: capitalize;
+        }
+        
+        .status.pending {
+            background-color: #fff8e1;
+            color: #f57c00;
+        }
+        
+        .status.confirmed {
+            background-color: #e3f2fd;
+            color: #1976d2;
+        }
+        
+        .status.in-progress {
+            background-color: #e8f5e9;
+            color: #388e3c;
+        }
+        
+        .status.completed {
+            background-color: #e8f5e9;
+            color: #388e3c;
+        }
+        
+        .status.cancelled {
+            background-color: #fbe9e7;
+            color: #d32f2f;
+        }
+        
+        /* Refresh notification */
+        .refresh-notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: #4caf50;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            z-index: 1000;
+            animation: slideIn 0.3s ease-out forwards;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .refresh-notification.fade-out {
+            animation: fadeOut 0.5s ease-out forwards;
+        }
+        
+        @keyframes fadeOut {
+            from {
+                transform: translateX(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+        }
+        
+        /* Responsive Styles */
+        @media (max-width: 1200px) {
+            .charts-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .charts-container .wide {
+                grid-column: auto;
+            }
+        }
+        
+        @media (max-width: 992px) {
+            .stats-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .dashboard-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+            
+            .header-actions {
+                width: 100%;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .stats-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .table-responsive {
+                max-height: 300px;
+            }
+            
+            .card-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            
+            .card-options {
+                width: 100%;
+            }
+            
+            .time-range-select {
+                width: 100%;
+            }
+            
+            .dashboard-header h1 {
+                font-size: 24px;
+            }
+            
+            .refresh-btn {
+                padding: 10px 15px;
+                font-size: 13px;
+            }
+            
+            .stat-icon {
+                width: 45px;
+                height: 45px;
+                font-size: 18px;
+            }
+            
+            .stat-number {
+                font-size: 20px;
+            }
+            
+            .chart {
+                min-height: 200px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .dashboard-header {
+                padding: 0 10px;
+            }
+            
+            .stat-card {
+                padding: 15px;
+            }
+            
+            .stat-icon {
+                width: 40px;
+                height: 40px;
+                font-size: 16px;
+                margin-right: 12px;
+            }
+            
+            .stat-info h3 {
+                font-size: 12px;
+            }
+            
+            .stat-number {
+                font-size: 18px;
+            }
+            
+            .card-header {
+                padding: 15px;
+            }
+            
+            .chart {
+                padding: 15px;
+                min-height: 180px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+           
+            <h2>FixUp</h2>
+            <p>Admin Portal</p>
+        </div>
+        <nav class="sidebar-nav">
+            <ul>
+                <li class="active"><a href="dashboard.html"><i class="fas fa-home"></i> Dashboard</a></li>
+                <li><a href="users.html"><i class="fas fa-users"></i> Homeowners</a></li>
+                <li><a href="service_providers.html"><i class="fas fa-toolbox"></i> Service Providers</a></li>
+                <li><a href="logs.html"><i class="fas fa-clipboard-list"></i> Logs</a></li>
+                <li><a href="analytics.html"><i class="fas fa-chart-line"></i> Analytics</a></li>
+                <li><a href="settings.html"><i class="fas fa-cog"></i> Settings</a></li>
+            </ul>
+        </nav>
+        <div class="sidebar-footer">
+            <p>© 2024 FixUp</p>
+        </div>
+    </div>
+    
+    <div class="main-content">
+        <header class="top-bar">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search...">
+            </div>
+            <div class="user-profile">
+                <div class="notifications">
+                    <i class="fas fa-bell"></i>
+                    <span class="badge">3</span>
+                </div>
+                <div class="profile">
+                    <div class="default-avatar">
+                        <i class="fas fa-user-shield"></i>
+                    </div>
+                    <span>Admin</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+            </div>
+        </header>
+        
+        <div class="dashboard">
+            <div class="dashboard-header">
+                <h1>
+                    Dashboard
+                    <span class="header-underline"></span>
+                </h1>
+                <div class="header-actions">
+                    <button class="refresh-btn" id="refreshDashboardBtn">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </div>
+            
+            <div class="stats-container">
+                <div class="stat-card">
+                    <div class="stat-icon blue">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Total Homeowners</h3>
+                        <p class="stat-number" id="totalUsersCount">0</p>
+                        <p class="stat-change"><i class="fas fa-arrow-up"></i> <span id="userGrowth">0%</span> this month</p>
+                    </div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon teal">
+                        <i class="fas fa-toolbox"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Service Providers</h3>
+                        <p class="stat-number" id="totalProvidersCount">0</p>
+                        <p class="stat-change"><i class="fas fa-arrow-up"></i> <span id="providerGrowth">0%</span> this month</p>
+                    </div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon purple">
+                        <i class="fas fa-tasks"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Active Jobs</h3>
+                        <p class="stat-number" id="activeJobsCount">0</p>
+                        <p class="stat-change"><i class="fas fa-arrow-up"></i> <span id="activeJobsGrowth">0%</span> this month</p>
+                    </div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon orange">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Completed Jobs</h3>
+                        <p class="stat-number" id="completedJobsCount">0</p>
+                        <p class="stat-change"><i class="fas fa-arrow-up"></i> <span id="completedJobsGrowth">0%</span> this month</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="charts-container">
+                <div class="chart-card wide">
+                    <div class="card-header">
+                        <h3>User Activity</h3>
+                        <div class="card-options">
+                            <select class="time-range-select">
+                                <option>Last 7 days</option>
+                                <option>Last 30 days</option>
+                                <option>Last 90 days</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="chart">
+                        <canvas id="userActivityChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="chart-card">
+                    <div class="card-header">
+                        <h3>Service Categories</h3>
+                    </div>
+                    <div class="chart">
+                        <!-- Chart will be rendered here by JavaScript -->
+                    </div>
+                </div>
+                
+                <div class="chart-card">
+                    <div class="card-header">
+                        <h3>User Locations</h3>
+                    </div>
+                    <div class="chart">
+                        <!-- Chart will be rendered here by JavaScript -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tables-container">
+                <div class="table-card">
+                    <div class="card-header">
+                        <h3>Recent Service Requests</h3>
+                        <a href="#" class="view-all">View All <i class="fas fa-arrow-right"></i></a>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Customer</th>
+                                    <th>Service</th>
+                                    <th>Provider</th>
+                                    <th>Status</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Dynamic data will be populated here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script>
+        // Use db from firebase-config.js, do NOT redeclare it here
+
+        // Fetch users (homeowners)
+        async function fetchUsers() {
+            try {
+                console.log('Fetching users...');
+                const snapshot = await db.collection('homeowners').get();
+                const users = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                console.log('Fetched users:', users);
+                return users;
+            } catch (error) {
+                console.error('Error fetching users:', error);
+                return [];
+            }
+        }
+
+        // Fetch service providers
+        async function fetchServiceProviders() {
+            try {
+                console.log('Fetching service providers...');
+                const snapshot = await db.collection('service_providers').get();
+                const providers = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                console.log('Fetched providers:', providers);
+                return providers;
+            } catch (error) {
+                console.error('Error fetching service providers:', error);
+                return [];
+            }
+        }
+
+        // Fetch jobs (bookings)
+        async function fetchJobs() {
+            try {
+                console.log('Fetching bookings...');
+                const snapshot = await db.collection('bookings').get();
+                const jobs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                console.log('Fetched bookings:', jobs);
+                return jobs;
+            } catch (error) {
+                console.error('Error fetching bookings:', error);
+                return [];
+            }
+        }
+
+        // Update dashboard stats
+        async function updateStats() {
+            try {
+                const [users, providers, jobs] = await Promise.all([
+                    fetchUsers(),
+                    fetchServiceProviders(),
+                    fetchJobs()
+                ]);
+                
+                console.log('Updating stats with:', { users, providers, jobs });
+                
+                document.getElementById('totalUsersCount').textContent = users.length;
+                document.getElementById('totalProvidersCount').textContent = providers.length;
+
+                // Active jobs (status is confirmed, pending, or in-progress)
+                // Note: Check for case-sensitive status values
+                const activeJobs = jobs.filter(job => 
+                    job.status === 'confirmed' || 
+                    job.status === 'Confirmed' ||
+                    job.status === 'pending' || 
+                    job.status === 'Pending' ||
+                    job.status === 'in-progress' ||
+                    job.status === 'In-Progress'
+                );
+                
+                // Completed jobs (status is Completed - with capital C as shown in screenshot)
+                const completedJobs = jobs.filter(job => 
+                    job.status === 'completed' || 
+                    job.status === 'Completed'
+                );
+                
+                console.log('Active jobs:', activeJobs.length, activeJobs);
+                console.log('Completed jobs:', completedJobs.length, completedJobs);
+                
+                document.getElementById('activeJobsCount').textContent = activeJobs.length;
+                document.getElementById('completedJobsCount').textContent = completedJobs.length;
+            } catch (error) {
+                console.error('Error updating stats:', error);
+            }
+        }
+
+        // Update recent service requests table
+        async function updateRecentServiceRequests() {
+            try {
+                const tableBody = document.querySelector('.tables-container tbody');
+                tableBody.innerHTML = '';
+                
+                // Show loading indicator
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" style="text-align: center; padding: 20px;">
+                            <div style="display: inline-block; width: 24px; height: 24px; border: 3px solid rgba(0, 59, 115, 0.3); border-radius: 50%; border-top-color: #003B73; animation: spin 1s linear infinite;"></div>
+                            <style>@keyframes spin { to { transform: rotate(360deg); } }</style>
+                            <p style="margin-top: 10px; color: #666;">Loading service requests...</p>
+                        </td>
+                    </tr>
+                `;
+                
+                // Fetch bookings directly from Firestore
+                const bookingsSnapshot = await db.collection('bookings')
+                    .orderBy('createdAt', 'desc')
+                    .limit(10)
+                    .get();
+                
+                // Process the bookings
+                const bookings = [];
+                bookingsSnapshot.forEach(doc => {
+                    const data = doc.data();
+                    bookings.push({
+                        id: doc.id,
+                        ...data
+                    });
+                });
+                
+                console.log('Fetched bookings:', bookings);
+                
+                // Clear loading indicator
+                tableBody.innerHTML = '';
+                
+                // If no bookings, show a message
+                if (bookings.length === 0) {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td colspan="6" style="text-align: center; padding: 20px;">
+                            <i class="fas fa-inbox" style="font-size: 24px; color: #ccc; margin-bottom: 10px;"></i>
+                            <p style="color: #666;">No service requests found</p>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                    return;
+                }
+                
+                // Display the most recent 5 bookings
+                const recentBookings = bookings.slice(0, 5);
+                
+                recentBookings.forEach(booking => {
+                    // Extract booking details using the same field structure as in Flutter app
+                    const bookingId = booking.id || 'Unknown';
+                    const referenceNumber = booking.referenceNumber || `HM-${bookingId.substring(0, 8)}`;
+                    
+                    // Get customer name - check for either field
+                    let customerName = booking.customerName || 'N/A';
+                    
+                    // Get job type or service type - match Flutter app field structure
+                    const serviceType = booking.jobType || (booking.provider && booking.provider.serviceType) || 'Service';
+                    
+                    // Get provider name - match Flutter app field structure
+                    const providerName = (booking.provider && booking.provider.name) || 'N/A';
+                    
+                    // Status - ensure it matches the Flutter app status values
+                    const status = booking.status || 'Pending';
+                    
+                    // Format the date to match the Flutter app format
+                    let dateStr = booking.date || 'N/A';
+                    if (dateStr === 'N/A' && booking.bookingDetails && booking.bookingDetails.date) {
+                        // Try to format from timestamp if available
+                        try {
+                            const timestamp = booking.bookingDetails.date;
+                            if (timestamp && timestamp.toDate) {
+                                const date = timestamp.toDate();
+                                dateStr = date.toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric'
+                                });
+                                if (booking.bookingDetails.time) {
+                                    dateStr += ', ' + booking.bookingDetails.time;
+                                }
+                            }
+                        } catch (e) {
+                            console.error('Error formatting date:', e);
+                        }
+                    }
+                    
+                    // Create status class that matches our CSS
+                    let statusClass = status.toLowerCase().replace(/[- ]/g, '');
+                    if (status === 'Completion Requested') {
+                        statusClass = 'in-progress';
+                    }
+                    
+                    // Create the table row
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${referenceNumber}</td>
+                        <td>${customerName}</td>
+                        <td>${serviceType}</td>
+                        <td>${providerName}</td>
+                        <td><span class="status ${statusClass}">${status}</span></td>
+                        <td>${dateStr}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+                
+            } catch (error) {
+                console.error('Error updating recent service requests:', error);
+                // Display error in the table for visibility
+                const tableBody = document.querySelector('.tables-container tbody');
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" style="text-align: center; padding: 20px; color: red;">
+                            <i class="fas fa-exclamation-circle" style="font-size: 24px; margin-bottom: 10px;"></i>
+                            <p>Error loading service requests. Please try again.</p>
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        // Function to fetch services
+        async function fetchServices() {
+            try {
+                console.log('Fetching services...');
+                const snapshot = await db.collection('services').get();
+                const services = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                console.log('Fetched services:', services);
+                return services;
+            } catch (error) {
+                console.error('Error fetching services:', error);
+                return [];
+            }
+        }
+        
+        // Function to update service categories chart
+        async function updateServiceCategoriesChart() {
+            try {
+                console.log('Updating service categories chart...');
+                
+                // Find the chart container
+                const chartContainer = document.querySelector('.charts-container .chart-card:nth-child(2) .chart');
+                if (!chartContainer) {
+                    console.error('Service categories chart container not found');
+                    return;
+                }
+                
+                // Clear previous chart content
+                chartContainer.innerHTML = '<canvas id="serviceCategoriesChart"></canvas>';
+                const canvas = document.getElementById('serviceCategoriesChart');
+                
+                // Get chart context
+                const ctx = canvas.getContext('2d');
+                if (!ctx) {
+                    console.error('Could not get 2D context from canvas');
+                    return;
+                }
+                
+                // Fetch services from Firestore
+                const services = await fetchServices();
+                
+                if (services.length === 0) {
+                    chartContainer.innerHTML = `
+                        <div style="text-align: center; padding: 20px;">
+                            <i class="fas fa-info-circle" style="font-size: 24px; color: #6c757d; margin-bottom: 10px;"></i>
+                            <p style="color: #6c757d;">No service data available.</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                // Group services by category
+                const categoryCounts = {};
+                services.forEach(service => {
+                    const category = service.category || 'Uncategorized';
+                    if (!categoryCounts[category]) {
+                        categoryCounts[category] = 0;
+                    }
+                    categoryCounts[category]++;
+                });
+                
+                // Prepare data for the chart
+                const labels = Object.keys(categoryCounts);
+                const data = Object.values(categoryCounts);
+                
+                // Define colors for each category
+                const backgroundColors = [
+                    'rgba(13, 110, 253, 0.8)',   // Blue
+                    'rgba(32, 201, 151, 0.8)',   // Green
+                    'rgba(111, 66, 193, 0.8)',   // Purple
+                    'rgba(253, 126, 20, 0.8)',   // Orange
+                    'rgba(220, 53, 69, 0.8)',    // Red
+                    'rgba(255, 193, 7, 0.8)',    // Yellow
+                    'rgba(23, 162, 184, 0.8)',   // Cyan
+                    'rgba(108, 117, 125, 0.8)'   // Gray
+                ];
+                
+                // Create the chart
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: data,
+                            backgroundColor: backgroundColors.slice(0, labels.length),
+                            borderColor: '#ffffff',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'right',
+                                labels: {
+                                    usePointStyle: true,
+                                    padding: 20,
+                                    font: {
+                                        family: "'Poppins', sans-serif",
+                                        size: 12
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                titleFont: {
+                                    family: "'Poppins', sans-serif",
+                                    size: 13
+                                },
+                                bodyFont: {
+                                    family: "'Poppins', sans-serif",
+                                    size: 12
+                                },
+                                padding: 12,
+                                cornerRadius: 6,
+                                callbacks: {
+                                    label: function(context) {
+                                        const label = context.label || '';
+                                        const value = context.raw || 0;
+                                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                        const percentage = Math.round((value / total) * 100);
+                                        return `${label}: ${value} (${percentage}%)`;
+                                    }
+                                }
+                            }
+                        },
+                        cutout: '65%',
+                        animation: {
+                            animateScale: true,
+                            animateRotate: true,
+                            duration: 1000,
+                            easing: 'easeOutQuart'
+                        }
+                    }
+                });
+                
+                console.log('Service categories chart updated successfully');
+            } catch (error) {
+                console.error('Error updating service categories chart:', error);
+                const chartContainer = document.querySelector('.charts-container .chart-card:nth-child(2) .chart');
+                if (chartContainer) {
+                    chartContainer.innerHTML = `
+                        <div style="text-align: center; color: red; padding: 20px;">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <p>Failed to load service category data: ${error.message}</p>
+                        </div>
+                    `;
+                }
+            }
+        }
+        
+        // Function to update user locations chart
+        async function updateUserLocationsChart() {
+            try {
+                console.log('Updating user locations chart...');
+                
+                // Find the chart container
+                const chartContainer = document.querySelector('.charts-container .chart-card:nth-child(3) .chart');
+                if (!chartContainer) {
+                    console.error('User locations chart container not found');
+                    return;
+                }
+                
+                // Clear previous chart content
+                chartContainer.innerHTML = '<canvas id="userLocationsChart"></canvas>';
+                const canvas = document.getElementById('userLocationsChart');
+                
+                // Get chart context
+                const ctx = canvas.getContext('2d');
+                if (!ctx) {
+                    console.error('Could not get 2D context from canvas');
+                    return;
+                }
+                
+                // Fetch users from Firestore
+                const users = await fetchUsers();
+                
+                if (users.length === 0) {
+                    chartContainer.innerHTML = `
+                        <div style="text-align: center; padding: 20px;">
+                            <i class="fas fa-info-circle" style="font-size: 24px; color: #6c757d; margin-bottom: 10px;"></i>
+                            <p style="color: #6c757d;">No user location data available.</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                // Extract location data from users
+                // We'll group users by their location or address
+                const locationCounts = {};
+                
+                users.forEach(user => {
+                    // Extract location from user data
+                    // This can be from address field or location field
+                    let location = 'Unknown';
+                    
+                    if (user.address) {
+                        // Try to extract city or area from address
+                        const addressParts = user.address.split(',');
+                        if (addressParts.length > 1) {
+                            // Use the second last part which is typically the city
+                            location = addressParts[addressParts.length - 2].trim();
+                        } else {
+                            location = user.address;
+                        }
+                    } else if (user.location) {
+                        location = user.location;
+                    }
+                    
+                    // Limit location string length
+                    if (location.length > 25) {
+                        location = location.substring(0, 22) + '...';
+                    }
+                    
+                    // Count occurrences
+                    if (!locationCounts[location]) {
+                        locationCounts[location] = 0;
+                    }
+                    locationCounts[location]++;
+                });
+                
+                // Sort and limit to top 5 locations
+                const sortedLocations = Object.entries(locationCounts)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 5);
+                
+                const labels = sortedLocations.map(item => item[0]);
+                const data = sortedLocations.map(item => item[1]);
+                
+                // Define colors
+                const backgroundColors = [
+                    'rgba(13, 110, 253, 0.8)',   // Blue
+                    'rgba(32, 201, 151, 0.8)',   // Green
+                    'rgba(111, 66, 193, 0.8)',   // Purple
+                    'rgba(253, 126, 20, 0.8)',   // Orange
+                    'rgba(220, 53, 69, 0.8)'     // Red
+                ];
+                
+                // Create the chart
+                new Chart(ctx, {
+                    type: 'polarArea',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: data,
+                            backgroundColor: backgroundColors,
+                            borderColor: '#ffffff',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'right',
+                                labels: {
+                                    usePointStyle: true,
+                                    padding: 15,
+                                    font: {
+                                        family: "'Poppins', sans-serif",
+                                        size: 11
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                titleFont: {
+                                    family: "'Poppins', sans-serif",
+                                    size: 13
+                                },
+                                bodyFont: {
+                                    family: "'Poppins', sans-serif",
+                                    size: 12
+                                },
+                                padding: 12,
+                                cornerRadius: 6
+                            },
+                            title: {
+                                display: false,
+                                text: 'Top User Locations',
+                                font: {
+                                    family: "'Poppins', sans-serif",
+                                    size: 14,
+                                    weight: 'bold'
+                                }
+                            }
+                        },
+                        scales: {
+                            r: {
+                                ticks: {
+                                    display: false
+                                },
+                                grid: {
+                                    color: 'rgba(0, 0, 0, 0.05)'
+                                }
+                            }
+                        },
+                        animation: {
+                            animateScale: true,
+                            animateRotate: true,
+                            duration: 1000,
+                            easing: 'easeOutQuart'
+                        }
+                    }
+                });
+                
+                console.log('User locations chart updated successfully');
+            } catch (error) {
+                console.error('Error updating user locations chart:', error);
+                const chartContainer = document.querySelector('.charts-container .chart-card:nth-child(3) .chart');
+                if (chartContainer) {
+                    chartContainer.innerHTML = `
+                        <div style="text-align: center; color: red; padding: 20px;">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <p>Failed to load user location data: ${error.message}</p>
+                        </div>
+                    `;
+                }
+            }
+        }
+
+        // On DOM ready, update dashboard
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                console.log('Dashboard initializing...');
+                
+                // Add refresh button functionality
+                const refreshButton = document.getElementById('refreshDashboardBtn');
+                if (refreshButton) {
+                    refreshButton.addEventListener('click', async () => {
+                        refreshButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+                        refreshButton.disabled = true;
+                        
+                        try {
+                            await Promise.all([
+                                updateStats(),
+                                updateRecentServiceRequests(),
+                                updateUserActivityChart(),
+                                updateServiceCategoriesChart(),
+                                updateUserLocationsChart()
+                            ]);
+                            
+                            // Show success notification
+                            const notification = document.createElement('div');
+                            notification.className = 'refresh-notification';
+                            notification.innerHTML = '<i class="fas fa-check-circle"></i> Dashboard refreshed successfully';
+                            document.body.appendChild(notification);
+                            
+                            // Remove notification after 3 seconds
+                            setTimeout(() => {
+                                notification.classList.add('fade-out');
+                                setTimeout(() => notification.remove(), 500);
+                            }, 3000);
+                        } catch (error) {
+                            console.error('Error refreshing dashboard:', error);
+                            // Show error notification
+                            const notification = document.createElement('div');
+                            notification.className = 'refresh-notification';
+                            notification.style.backgroundColor = '#d32f2f';
+                            notification.innerHTML = '<i class="fas fa-exclamation-circle"></i> Failed to refresh dashboard';
+                            document.body.appendChild(notification);
+                            
+                            // Remove notification after 3 seconds
+                            setTimeout(() => {
+                                notification.classList.add('fade-out');
+                                setTimeout(() => notification.remove(), 500);
+                            }, 3000);
+                        } finally {
+                            refreshButton.innerHTML = '<i class="fas fa-sync-alt"></i> Refresh';
+                            refreshButton.disabled = false;
+                        }
+                    });
+                }
+                
+                // Add refresh functionality to the service requests table
+                const viewAllServiceRequestsLink = document.querySelector('.tables-container .view-all');
+                if (viewAllServiceRequestsLink) {
+                    viewAllServiceRequestsLink.addEventListener('click', async (e) => {
+                        e.preventDefault();
+                        
+                        // Show mini loading indicator next to the link
+                        const originalText = viewAllServiceRequestsLink.innerHTML;
+                        viewAllServiceRequestsLink.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+                        
+                        try {
+                await updateRecentServiceRequests();
+                            
+                            // Show subtle success indicator
+                            viewAllServiceRequestsLink.innerHTML = '<i class="fas fa-check"></i> Updated';
+                            setTimeout(() => {
+                                viewAllServiceRequestsLink.innerHTML = originalText;
+                            }, 1500);
+                        } catch (error) {
+                            console.error('Error refreshing service requests:', error);
+                            viewAllServiceRequestsLink.innerHTML = '<i class="fas fa-exclamation-circle"></i> Error';
+                            setTimeout(() => {
+                                viewAllServiceRequestsLink.innerHTML = originalText;
+                            }, 1500);
+                        }
+                    });
+                }
+                
+                // Initialize all dashboard components
+                await Promise.all([
+                    updateStats(),
+                    updateRecentServiceRequests(),
+                    updateUserActivityChart(),
+                    updateServiceCategoriesChart(),
+                    updateUserLocationsChart()
+                ]);
+                
+                console.log('Dashboard initialization complete');
+            } catch (error) {
+                console.error('Error initializing dashboard:', error);
+            }
+        });
+
+        // Function to fetch login and signup logs from Firestore
+        async function fetchAuthLogs() {
+            try {
+                console.log('Fetching authentication logs...');
+                const snapshot = await db.collection('logs')
+                    .where('category', '==', 'Authentication')
+                    .orderBy('timestamp', 'desc')
+                    .limit(500)  // Fetch a reasonable number of logs
+                    .get();
+                
+                const logs = snapshot.docs.map(doc => {
+                    const data = doc.data();
+                    // Convert Firestore timestamp to JS Date
+                    let timestamp = null;
+                    if (data.timestamp && data.timestamp.toDate) {
+                        timestamp = data.timestamp.toDate();
+                    }
+                    return {
+                        id: doc.id,
+                        ...data,
+                        timestamp
+                    };
+                });
+                
+                console.log('Fetched auth logs:', logs.length);
+                return logs;
+            } catch (error) {
+                console.error('Error fetching authentication logs:', error);
+                return [];
+            }
+        }
+
+        // Function to update user activity chart
+        async function updateUserActivityChart() {
+            try {
+                console.log('Updating user activity chart...');
+                
+                // Find the chart container
+                const chartContainer = document.querySelector('.charts-container .wide .chart');
+                if (!chartContainer) {
+                    console.error('Chart container not found');
+                    return;
+                }
+                
+                // Clear previous chart by recreating the canvas
+                chartContainer.innerHTML = '<canvas id="userActivityChart"></canvas>';
+                const canvas = document.getElementById('userActivityChart');
+                
+                // Get chart context
+                const ctx = canvas.getContext('2d');
+                if (!ctx) {
+                    console.error('Could not get 2D context from canvas');
+                    return;
+                }
+                
+                // Fetch data from Firestore
+                const [users, bookings, authLogs] = await Promise.all([
+                    fetchUsers(),
+                    fetchJobs(),
+                    fetchAuthLogs()
+                ]);
+                
+                // Get the selected time range
+                const timeRangeSelect = document.querySelector('.time-range-select');
+                const timeRange = timeRangeSelect ? timeRangeSelect.value : 'Last 7 days';
+                
+                // Calculate date range
+                const endDate = new Date();
+                const startDate = new Date();
+                
+                if (timeRange === 'Last 30 days') {
+                    startDate.setDate(endDate.getDate() - 30);
+                } else if (timeRange === 'Last 90 days') {
+                    startDate.setDate(endDate.getDate() - 90);
+                } else {
+                    // Default to last 7 days
+                    startDate.setDate(endDate.getDate() - 7);
+                }
+                
+                console.log('Date range:', { startDate, endDate });
+                
+                // Filter bookings within the date range
+                const filteredBookings = bookings.filter(booking => {
+                    if (!booking.date) return false;
+                    
+                    try {
+                        const bookingDate = new Date(booking.date);
+                        return bookingDate >= startDate && bookingDate <= endDate;
+                    } catch (e) {
+                        console.error('Error parsing date:', booking.date);
+                        return false;
+                    }
+                });
+                
+                // Filter auth logs within date range and get signups
+                const signupLogs = authLogs.filter(log => {
+                    return log.event === 'User signup' && 
+                           log.timestamp && 
+                           log.timestamp >= startDate && 
+                           log.timestamp <= endDate;
+                });
+                
+                console.log('Filtered bookings:', filteredBookings.length);
+                console.log('Filtered signups:', signupLogs.length);
+                
+                // Count bookings and signups per day
+                const bookingsByDay = {};
+                const signupsByDay = {};
+                const labels = [];
+                
+                // Initialize labels and data array for each day in the range
+                let currentDate = new Date(startDate);
+                while (currentDate <= endDate) {
+                    const dateStr = currentDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                    labels.push(dateStr);
+                    bookingsByDay[dateStr] = 0;
+                    signupsByDay[dateStr] = 0;
+                    
+                    // Move to next day
+                    currentDate.setDate(currentDate.getDate() + 1);
+                }
+                
+                // Count bookings for each day
+                filteredBookings.forEach(booking => {
+                    if (!booking.date) return;
+                    
+                    try {
+                        const bookingDate = new Date(booking.date);
+                        const dateStr = bookingDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                        
+                        if (bookingsByDay[dateStr] !== undefined) {
+                            bookingsByDay[dateStr]++;
+                        }
+                    } catch (err) {
+                        console.error('Error processing booking date:', err, booking);
+                    }
+                });
+                
+                // Count signups for each day
+                signupLogs.forEach(log => {
+                    if (!log.timestamp) return;
+                    
+                    try {
+                        const dateStr = log.timestamp.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                        
+                        if (signupsByDay[dateStr] !== undefined) {
+                            signupsByDay[dateStr]++;
+                        }
+                    } catch (err) {
+                        console.error('Error processing signup date:', err, log);
+                    }
+                });
+                
+                // Create data arrays from daily counts
+                const bookingsData = labels.map(label => bookingsByDay[label]);
+                const signupsData = labels.map(label => signupsByDay[label]);
+                
+                console.log('Chart data:', { labels, bookingsData, signupsData });
+                
+                // Create new chart
+                try {
+                    new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: 'Service Requests',
+                                data: bookingsData,
+                                backgroundColor: 'rgba(13, 110, 253, 0.2)',
+                                borderColor: 'rgba(13, 110, 253, 1)',
+                                borderWidth: 2,
+                                tension: 0.4,
+                                fill: true,
+                                pointBackgroundColor: 'rgba(13, 110, 253, 1)',
+                                pointBorderColor: '#fff',
+                                pointBorderWidth: 2,
+                                pointRadius: 4,
+                                pointHoverRadius: 6
+                            },
+                            {
+                                label: 'User Signups',
+                                data: signupsData,
+                                backgroundColor: 'rgba(32, 201, 151, 0.2)',
+                                borderColor: 'rgba(32, 201, 151, 1)',
+                                borderWidth: 2,
+                                tension: 0.4,
+                                fill: true,
+                                pointBackgroundColor: 'rgba(32, 201, 151, 1)',
+                                pointBorderColor: '#fff',
+                                pointBorderWidth: 2,
+                                pointRadius: 4,
+                                pointHoverRadius: 6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: {
+                                legend: {
+                                    position: 'top',
+                                    labels: {
+                                        usePointStyle: true,
+                                        boxWidth: 10,
+                                        font: {
+                                            family: "'Poppins', sans-serif",
+                                            size: 12
+                                        }
+                                    }
+                                },
+                                tooltip: {
+                                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                    titleFont: {
+                                        family: "'Poppins', sans-serif",
+                                        size: 13,
+                                        weight: 'bold'
+                                    },
+                                    bodyFont: {
+                                        family: "'Poppins', sans-serif",
+                                        size: 12
+                                    },
+                                    padding: 10,
+                                    cornerRadius: 6,
+                                    displayColors: true
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: {
+                                        precision: 0,
+                                        font: {
+                                            family: "'Poppins', sans-serif",
+                                            size: 11
+                                        }
+                                    },
+                                    grid: {
+                                        color: 'rgba(0, 0, 0, 0.05)'
+                                    }
+                                },
+                                x: {
+                                    ticks: {
+                                        font: {
+                                            family: "'Poppins', sans-serif",
+                                            size: 11
+                                        }
+                                    },
+                                    grid: {
+                                        display: false
+                                    }
+                                }
+                            },
+                            interaction: {
+                                mode: 'index',
+                                intersect: false
+                            },
+                            animation: {
+                                duration: 1000,
+                                easing: 'easeOutQuart'
+                            }
+                        }
+                    });
+                    
+                    console.log('Chart created successfully');
+                } catch (chartError) {
+                    console.error('Error creating chart:', chartError);
+                    chartContainer.innerHTML = `
+                        <div style="text-align: center; color: red; padding: 20px;">
+                            Failed to create chart: ${chartError.message}
+                        </div>
+                    `;
+                    return;
+                }
+                
+                // Add event listener to the time range selector
+                if (timeRangeSelect) {
+                    // Remove any existing listeners first
+                    const newSelect = timeRangeSelect.cloneNode(true);
+                    timeRangeSelect.parentNode.replaceChild(newSelect, timeRangeSelect);
+                    newSelect.addEventListener('change', updateUserActivityChart);
+                }
+                
+                console.log('User activity chart updated successfully');
+            } catch (error) {
+                console.error('Error updating user activity chart:', error);
+                const chartContainer = document.querySelector('.charts-container .wide .chart');
+                if (chartContainer) {
+                    chartContainer.innerHTML = `
+                        <div style="text-align: center; color: red; padding: 20px;">
+                            Failed to load chart data: ${error.message}
+                        </div>
+                    `;
+                }
+            }
+        }
+    </script>
+    <script src="admin.js"></script>
+</body>
+</html> 

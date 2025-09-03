@@ -5,8 +5,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'booking_summary_screen.dart';
 import 'widgets/booking_timeline.dart';
@@ -206,21 +208,90 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
     }
   }
 
+  // Save user address to their profile
+  Future<void> _saveUserAddress() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null && _addressController.text.isNotEmpty) {
+        final updateData = <String, dynamic>{
+          'location': _addressController.text,
+        };
+        
+        // Add coordinates if available
+        if (_selectedPosition != null) {
+          updateData['coordinates'] = GeoPoint(
+            _selectedPosition!.latitude,
+            _selectedPosition!.longitude,
+          );
+        }
+        
+        // Update the user's profile with the new address
+        await FirebaseFirestore.instance
+            .collection('homeowners')
+            .doc(user.uid)
+            .update(updateData);
+            
+        debugPrint('User address saved successfully');
+      }
+    } catch (e) {
+      debugPrint('Error saving user address: $e');
+      // Don't show error to user as this is a background operation
+    }
+  }
+
+  // Capture map snapshot
+  Future<Uint8List?> _captureMapSnapshot() async {
+    try {
+      if (mapController == null || _selectedPosition == null) {
+        return null;
+      }
+
+      // Wait for the map to be ready
+      await Future.delayed(const Duration(milliseconds: 500));
+      
+      // Capture the map as a snapshot
+      final Uint8List? imageBytes = await mapController!.takeSnapshot();
+      
+      if (imageBytes != null) {
+        debugPrint('Map snapshot captured successfully');
+        return imageBytes;
+      } else {
+        debugPrint('Failed to capture map snapshot');
+        return null;
+      }
+    } catch (e) {
+      debugPrint('Error capturing map snapshot: $e');
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Booking Address',
           style: GoogleFonts.poppins(
-            color: const Color(0xFF003B73),
+            color: Colors.white,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -439,7 +510,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                 width: double.infinity,
                                 child: ElevatedButton(
                                   onPressed: _addressController.text.isNotEmpty
-                                      ? () {
+                                      ? () async {
                                           if (widget.isEditing) {
                                             // If we're editing, return to the summary screen with the new address
                                             Navigator.pop(context, {
@@ -447,8 +518,15 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                               'coordinates': _selectedPosition,
                                             });
                                           } else {
-                                            // Otherwise navigate to the summary screen
+                                            // Save the address to user's profile before proceeding
+                                            await _saveUserAddress();
+                                            
+                                            // Capture map snapshot
+                                            final mapSnapshot = await _captureMapSnapshot();
+                                            
+                                            // Navigate to the summary screen
                                             Navigator.push(
+                                              // ignore: use_build_context_synchronously
                                               context,
                                               MaterialPageRoute(
                                                 builder: (context) => BookingSummaryScreen(
@@ -457,6 +535,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                                   selectedTime: widget.selectedTime,
                                                   serviceAddress: _addressController.text,
                                                   notes: widget.notes,
+                                                  mapSnapshot: mapSnapshot,
                                                 ),
                                               ),
                                             );
@@ -737,10 +816,12 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                   // ignore: use_build_context_synchronously
                                   Navigator.pop(context);
                                   // ignore: use_build_context_synchronously
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Error getting location: $e'),
-                                    ),
+                                  Fluttertoast.showToast(
+                                    msg: 'Error getting location: $e',
+                                    toastLength: Toast.LENGTH_SHORT,
+                                    gravity: ToastGravity.BOTTOM,
+                                    backgroundColor: Colors.red,
+                                    textColor: Colors.white,
                                   );
                                 }
                               } else {

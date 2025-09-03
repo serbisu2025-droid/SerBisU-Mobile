@@ -90,7 +90,7 @@ class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
       {
         'icon': UniconsLine.comment_dots,
         'activeIcon': UniconsSolid.comment_dots,
-        'label': 'Messages',
+        'label': 'Inbox',
         'hasBadge': _hasUnreadMessages,
       },
       {
@@ -106,25 +106,34 @@ class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
       },
     ];
 
-    // Get the bottom padding (safe area)
+    // Get screen dimensions and safe area insets
+    final screenWidth = MediaQuery.of(context).size.width;
     final bottomPadding = MediaQuery.of(context).viewPadding.bottom;
     
-    return Material(
+    return Container(
+      width: screenWidth,
       color: Colors.white,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border(
-            top: BorderSide(
-              color: Colors.grey[200]!,
-              width: 1,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border(
+                top: BorderSide(
+                  color: Colors.grey[200]!,
+                  width: 1,
+                ),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 5,
+                  offset: const Offset(0, -1),
+                ),
+              ],
             ),
-          ),
-        ),
-        child: Padding(
-          padding: EdgeInsets.only(bottom: bottomPadding),
-          child: SizedBox(
-            height: 65, // Increased height for better visibility and touch targets
+            height: 65, // Height for the nav items
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: List.generate(
@@ -140,7 +149,13 @@ class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
               ),
             ),
           ),
-        ),
+          // Safe area padding at bottom
+          Container(
+            width: screenWidth,
+            height: bottomPadding > 0 ? bottomPadding : 0,
+            color: Colors.white,
+          ),
+        ],
       ),
     );
   }

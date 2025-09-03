@@ -6,6 +6,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:intl/intl.dart';
 
+
 class SPJobsScreen extends StatefulWidget {
   const SPJobsScreen({super.key});
 
@@ -21,6 +22,7 @@ class _SPJobsScreenState extends State<SPJobsScreen>
   List<Map<String, dynamic>> _completedJobs = [];
   List<Map<String, dynamic>> _cancelledJobs = [];
   final formatter = NumberFormat.currency(locale: 'en_PH', symbol: 'P', decimalDigits: 2);
+  final Map<String, Map<String, dynamic>> _serviceIcons = {};
 
   @override
   void initState() {
@@ -32,7 +34,26 @@ class _SPJobsScreenState extends State<SPJobsScreen>
         setState(() {});
       }
     });
+    _loadServiceIcons();
     _loadJobs();
+  }
+
+  Future<void> _loadServiceIcons() async {
+    try {
+      final servicesSnapshot = await FirebaseFirestore.instance
+          .collection('services')
+          .get();
+      
+      for (var doc in servicesSnapshot.docs) {
+        final data = doc.data();
+        _serviceIcons[doc.id] = {
+          'icon': data['icon'],
+          'iconBgColor': data['iconBgColor'],
+        };
+      }
+    } catch (e) {
+      debugPrint('Error loading service icons: $e');
+    }
   }
 
   Future<void> _loadJobs() async {
@@ -75,6 +96,7 @@ class _SPJobsScreenState extends State<SPJobsScreen>
           'rating': data['rating'],
           'reason': data['reason'],
           'notes': data['notes'],
+          'mapSnapshotUrl': data['mapSnapshotUrl'], // Include map snapshot URL
           'createdAt': data['createdAt'] as Timestamp?,
           'updatedAt': data['updatedAt'] as Timestamp?,
           'referenceNumber': data['referenceNumber'] ?? 'HM-00000000',
@@ -440,21 +462,88 @@ class _SPJobsScreenState extends State<SPJobsScreen>
     );
   }
 
-  // Get appropriate icon for service type
-  IconData _getServiceIcon(String jobType) {
-    final type = jobType.toLowerCase();
-    if (type.contains('plumb')) return UniconsLine.wrench;
-    if (type.contains('electric')) return UniconsLine.plug;
-    if (type.contains('clean')) return UniconsLine.brush_alt;
-    if (type.contains('paint')) return UniconsLine.bus;
-    if (type.contains('repair')) return UniconsLine.wrench;
-    if (type.contains('garden') || type.contains('lawn')) return UniconsLine.flower;
-    if (type.contains('pest')) return UniconsLine.bug;
-    if (type.contains('lock')) return UniconsLine.lock;
-    if (type.contains('roof')) return UniconsLine.home;
-    if (type.contains('construct')) return UniconsLine.drill;
-    if (type.contains('air') || type.contains('hvac')) return UniconsLine.snowflake;
-    return UniconsLine.books;
+  // Get service icon data from Firestore
+  Map<String, dynamic> _getServiceIconData(String jobType) {
+    // Try exact match first
+    for (var entry in _serviceIcons.entries) {
+      if (entry.key.toLowerCase() == jobType.toLowerCase()) {
+        return entry.value;
+      }
+    }
+    
+    // Try partial match
+    for (var entry in _serviceIcons.entries) {
+      if (entry.key.toLowerCase().contains(jobType.toLowerCase()) ||
+          jobType.toLowerCase().contains(entry.key.toLowerCase())) {
+        return entry.value;
+      }
+    }
+    
+    // Default fallback
+    return {
+      'icon': null,
+      'iconBgColor': '#003B73',
+    };
+  }
+
+  // Parse hex color string to Color
+  Color _parseColor(String colorString) {
+    try {
+      String hexColor = colorString.replaceAll('#', '');
+      if (hexColor.length == 6) {
+        hexColor = 'FF$hexColor'; // Add alpha if not present
+      }
+      return Color(int.parse(hexColor, radix: 16));
+    } catch (e) {
+      return const Color(0xFF003B73); // Default color
+    }
+  }
+
+  // Build service icon widget
+  Widget _buildServiceIcon(String jobType, {double size = 48, double iconSize = 24}) {
+    final iconData = _getServiceIconData(jobType);
+    final iconUrl = iconData['icon'] as String?;
+    final bgColor = _parseColor(iconData['iconBgColor'] as String? ?? '#003B73');
+    
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: bgColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Center(
+        child: iconUrl != null && iconUrl.isNotEmpty
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  iconUrl,
+                  width: iconSize,
+                  height: iconSize,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Icon(
+                      UniconsLine.books,
+                      color: bgColor,
+                      size: iconSize,
+                    );
+                  },
+                ),
+              )
+            : Icon(
+                UniconsLine.books,
+                color: bgColor,
+                size: iconSize,
+              ),
+      ),
+    );
   }
 
   @override
@@ -469,13 +558,25 @@ class _SPJobsScreenState extends State<SPJobsScreen>
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         title: Text(
           'My Jobs',
           style: GoogleFonts.poppins(
             fontSize: 22,
             fontWeight: FontWeight.w600,
-            color: const Color(0xFF003B73),
+            color: Colors.white,
           ),
         ),
         actions: [
@@ -601,10 +702,17 @@ class _SPJobsScreenState extends State<SPJobsScreen>
           itemBuilder: (_, __) => Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: Container(
-              height: 180,
+              height: 200,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
             ),
           ),
@@ -638,16 +746,17 @@ class _SPJobsScreenState extends State<SPJobsScreen>
 
     return Center(
       child: Container(
-        padding: const EdgeInsets.all(24),
-        margin: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(32),
+        margin: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 15,
-              offset: const Offset(0, 4),
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+              spreadRadius: 0,
             ),
           ],
         ),
@@ -655,34 +764,58 @@ class _SPJobsScreenState extends State<SPJobsScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(32),
               decoration: BoxDecoration(
                 color: const Color(0xFF003B73).withValues(alpha: 0.1),
                 shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                    blurRadius: 20,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: Icon(
                 icon,
-                size: 48,
+                size: 56,
                 color: const Color(0xFF003B73),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 32),
             Text(
               message,
               style: GoogleFonts.poppins(
-                fontSize: 22,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF003B73),
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF1E1E1E),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Text(
               subMessage,
               textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
-                fontSize: 14,
+                fontSize: 16,
                 color: Colors.grey[600],
-                height: 1.5,
+                height: 1.6,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                'Pull down to refresh',
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  color: Colors.grey[500],
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],
@@ -732,20 +865,21 @@ class _SPJobsScreenState extends State<SPJobsScreen>
     String formattedPrice = formatter.format(job['price']);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+            spreadRadius: 0,
           ),
         ],
       ),
       child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onLongPress: () => _showDeleteConfirmation(job['id']),
@@ -753,29 +887,47 @@ class _SPJobsScreenState extends State<SPJobsScreen>
             children: [
               // Status header
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
                 decoration: BoxDecoration(
                   color: statusColor,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(16),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Icon(statusIcon, color: Colors.white, size: 16),
-                    const SizedBox(width: 6),
-                    Text(
-                      job['status'],
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(statusIcon, color: Colors.white, size: 16),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        job['status'],
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      formattedPrice,
-                      style: GoogleFonts.poppins(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        formattedPrice,
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
@@ -784,7 +936,7 @@ class _SPJobsScreenState extends State<SPJobsScreen>
               
               // Content
               Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -792,22 +944,8 @@ class _SPJobsScreenState extends State<SPJobsScreen>
                     Row(
                       children: [
                         // Service icon
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Center(
-                            child: Icon(
-                              _getServiceIcon(job['jobType']),
-                              color: const Color(0xFF003B73),
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
+                        _buildServiceIcon(job['jobType'], size: 56, iconSize: 28),
+                        const SizedBox(width: 16),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -815,22 +953,23 @@ class _SPJobsScreenState extends State<SPJobsScreen>
                               Text(
                                 job['jobType'],
                                 style: GoogleFonts.poppins(
-                                  fontSize: 15,
+                                  fontSize: 16,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.black87,
+                                  color: const Color(0xFF1E1E1E),
                                 ),
                               ),
+                              const SizedBox(height: 4),
                               Row(
                                 children: [
                                   Icon(UniconsLine.user, 
-                                    size: 12, 
+                                    size: 14, 
                                     color: Colors.grey[600],
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: 6),
                                   Text(
                                     job['customerName'],
                                     style: GoogleFonts.poppins(
-                                      fontSize: 13,
+                                      fontSize: 14,
                                       color: Colors.grey[700],
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -843,119 +982,218 @@ class _SPJobsScreenState extends State<SPJobsScreen>
                       ],
                     ),
                     
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     
-                    // Essential info in compact format
-                    Row(
-                      children: [
-                        // Location icon
-                        Icon(
-                          UniconsLine.location_point,
-                          size: 12,
-                          color: const Color(0xFF003B73),
-                        ),
-                        const SizedBox(width: 4),
-                        // Location text (limited)
-                        Expanded(
-                          child: Text(
-                            job['address'],
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              color: Colors.grey[800],
+                    // Location info
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[50],
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey[200]!),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            child: Icon(
+                              UniconsLine.location_point,
+                              size: 16,
+                              color: const Color(0xFF003B73),
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              job['address'],
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                color: Colors.grey[800],
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     
-                    const SizedBox(height: 6),
+                    // Map snapshot display
+                    if (job['mapSnapshotUrl'] != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        height: 120,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey[200]!),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.05),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.network(
+                            job['mapSnapshotUrl'],
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: 120,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                color: Colors.grey[100],
+                                child: Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        UniconsLine.map,
+                                        color: Colors.grey[400],
+                                        size: 28,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Map not available',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 12,
+                                          color: Colors.grey[500],
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
                     
-                    // Date and reference in single row
-                    Row(
-                      children: [
-                        // Date
-                        Icon(
-                          UniconsLine.schedule,
-                          size: 12,
-                          color: const Color(0xFF003B73),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          formattedDate,
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: Colors.grey[800],
+                    const SizedBox(height: 16),
+                    
+                    // Date and reference info
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[50],
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey[200]!),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              UniconsLine.schedule,
+                              size: 16,
+                              color: const Color(0xFF003B73),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        // Reference
-                        Text(
-                          "Ref: ${job['referenceNumber'].toString().substring(job['referenceNumber'].length - 6)}",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: Colors.grey[600],
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  formattedDate,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    color: Colors.grey[800],
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  "Booking #${job['referenceNumber']}",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12,
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     
                     // Rating badge for completed jobs
-                    if (isCompleted && job.containsKey('rating') && job['rating'] != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
+                    if (isCompleted && job.containsKey('rating') && job['rating'] != null) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.amber[50],
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.amber[200]!),
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               UniconsLine.star,
-                              size: 14,
-                              color: Colors.amber,
+                              size: 16,
+                              color: Colors.amber[700],
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 6),
                             Text(
                               '${job['rating']}/5',
                               style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                                 color: Colors.amber[800],
                               ),
                             ),
                           ],
                         ),
                       ),
+                    ],
                 ],
               ),
             ),
             
             // Action buttons
             if (job['status'] == 'Completion Requested') ...[
-              const Divider(height: 1),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton.icon(
-                  onPressed: () => _showVerifyCompletionDialog(job['id']),
-                  icon: const Icon(
-                    UniconsLine.check_circle,
-                    color: Colors.green,
-                    size: 16,
-                  ),
-                  label: Text(
-                    'Verify',
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.green,
+              Container(
+                margin: const EdgeInsets.all(20),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _showVerifyCompletionDialog(job['id']),
+                    icon: const Icon(
+                      UniconsLine.check_circle,
+                      color: Colors.white,
+                      size: 18,
                     ),
-                  ),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.only(
-                        bottomLeft: Radius.circular(12),
-                        bottomRight: Radius.circular(12),
+                    label: Text(
+                      'Verify Completion',
+                      style: GoogleFonts.poppins(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
                       ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 2,
                     ),
                   ),
                 ),

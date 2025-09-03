@@ -82,6 +82,7 @@ dependencies:
   timelines_plus: 1.0.7
   geocoding: ^4.0.0
   google_static_maps_controller: ^1.1.0
+  fluttertoast: ^8.2.4
 
 dev_dependencies:
   flutter_test:
@@ -112,7 +113,6 @@ flutter:
     - assets/valid/model.tflite
     - assets/valid/labels.txt
     - assets/banners/
-    - assets/icons/
     - assets/splash.json
     - assets/sounds/
 

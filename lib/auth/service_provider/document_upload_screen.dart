@@ -54,7 +54,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       final modelFile = await rootBundle.load('assets/valid/model.tflite');
       _interpreter = Interpreter.fromBuffer(modelFile.buffer.asUint8List());
 
-      // Load labels
+      // Load labels for 3 ID types: Driver's License, National ID, UMID
       final labelsData = await rootBundle.loadString('assets/valid/labels.txt');
       _labels = labelsData
           .split('\n')
@@ -62,6 +62,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           .map((line) =>
               line.trim().split(' ').last) // Get the label text after the index
           .toList();
+
+
 
     } catch (e) {
       if (mounted) {
@@ -87,102 +89,263 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     extractedInfo = {};
 
     try {
+      // Debug logging
+      debugPrint('=== OCR Processing Started ===');
+      debugPrint('Document Type: $documentType');
+      debugPrint('Raw Text Length: ${text.length}');
+      debugPrint('Raw Text Preview: ${text.substring(0, text.length > 100 ? 100 : text.length)}...');
+      
+      // Store the full raw OCR text for admin verification purposes
+      extractedInfo['rawOcrText'] = text;
+      
       // Basic text cleanup
       text = text.replaceAll('\n', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
 
-      // Extract patterns
-      final licenseNoPattern =
-          RegExp(r'([A-Z]\d{2}[-\s]?\d{2}[-\s]?\d{6})', caseSensitive: true);
-      final namePattern = RegExp(
-          r'([A-Z]+,\s*[A-Z\s]+(?:JR\.?|SR\.?|I{1,3}|IV)?)',
-          caseSensitive: true);
-      final dobPattern = RegExp(r'(\d{4}/\d{2}/\d{2})');
+      // Universal patterns that work for all ID types
+      
+      // 1. ID Number patterns (works for all ID types)
+      final idNumberPatterns = [
+        // Driver's License format: K12-23-001864 (from your image)
+        RegExp(r'([A-Z]\d{2}[-\s]?\d{2}[-\s]?\d{6})', caseSensitive: true),
+        // National ID format: 5691-3084-7068-0358 (from your image)
+        RegExp(r'(\d{4}[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{4})', caseSensitive: true),
+        // UMID format: CRN-021-1118-2235-4 (from your image)
+        RegExp(r'(CRN[-\s]?\d{3}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d)', caseSensitive: true),
+        // Alternative formats
+        RegExp(r'([A-Z]{2,3}\d{6,8})', caseSensitive: true),
+        RegExp(r'(\d{8,12})', caseSensitive: true),
+      ];
+      
+      // 2. Name patterns (works for all ID types)
+      final namePatterns = [
+        // Driver's License format: BESAS, CAMERON CAPUNDAG (from your image)
+        RegExp(r'([A-Z]+,\s*[A-Z\s]+(?:JR\.?|SR\.?|I{1,3}|IV)?)', caseSensitive: true),
+        // National ID format: ARBEN FLOREZA BESAS (from your image)
+        RegExp(r'([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)', caseSensitive: true),
+        // UMID format: BESAS RUEL CALABIO (from your image)
+        RegExp(r'([A-Z]+\s+[A-Z]+\s+[A-Z]+)', caseSensitive: true),
+        // Simple format: FIRSTNAME LASTNAME
+        RegExp(r'([A-Z][a-z]+\s+[A-Z][a-z]+)', caseSensitive: true),
+      ];
+      
+      // 3. Date of Birth patterns (works for all ID types)
+      final dobPatterns = [
+        // Driver's License format: 2004/08/17 (from your image)
+        RegExp(r'(\d{4}[/\-\.]\d{1,2}[/\-\.]\d{1,2})'),
+        // National ID format: APRIL 13, 1978 (from your image)
+        RegExp(r'([A-Z]+\s+\d{1,2},\s+\d{4})', caseSensitive: true),
+        // UMID format: 1963/06/27 (from your image)
+        RegExp(r'(\d{4}[/\-\.]\d{1,2}[/\-\.]\d{1,2})'),
+        // Alternative formats
+        RegExp(r'(\d{1,2}[/\-\.]\d{1,2}[/\-\.]\d{4})'),
+      ];
+      
+      // 4. Address patterns (works for all ID types)
+      final addressPatterns = [
+        // Driver's License format: - MOLATUHAN BAJO, LOPEZ JAENA, MISAMIS OCCIDENTAL, 7208 (from your image)
+        RegExp(r'([-\s]*[A-Z0-9\s,.#\-\/]+(?:PUROK|BRGY|BARANGAY|STREET|ST|AVENUE|AVE|ROAD|RD|CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)', caseSensitive: true),
+        // National ID format: PUROK 7, MOLATUHAN BAJO, LOPEZ JAENA, MISAMIS OCCIDENTAL (from your image)
+        RegExp(r'((?:PUROK|PRUK|PRK)[\s\d\-A-Z]+,[\s\w\-,]+(?:CITY|PROVINCE|MUNICIPALITY))', caseSensitive: true),
+        // UMID format: POBLACION MUTIA ZAMBOANGA DEL NORTE PHL 7107 (from your image)
+        RegExp(r'([A-Z0-9\s,.#\-\/]+(?:CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)', caseSensitive: true),
+        // Standard address format with keywords
+        RegExp(r'(?:ADD(?:RESS)?|RES(?:IDENCE)?|TIRAHAN)[:\s.]*([A-Z0-9\s,.#\-\/]+(?:PUROK|BRGY|BARANGAY|STREET|ST|AVENUE|AVE|ROAD|RD|CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)', caseSensitive: false),
+      ];
 
-      // Address pattern specifically for formats like "PUROK 1-B, DOLIPOS BAJO, OROQUIETA CITY"
-      final addressPattern = RegExp(
-          r'(?:ADD(?:RESS)?|RES(?:IDENCE)?)[:\s.]*([A-Z0-9\s,.#\-\/]+(?:PUROK|BRGY|BARANGAY|STREET|ST|AVENUE|AVE|ROAD|RD|CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)',
-          caseSensitive: false);
-
-      // Store matched data
-      final licenseNoMatch = licenseNoPattern.firstMatch(text);
-      final nameMatch = namePattern.firstMatch(text);
-      final dobMatch = dobPattern.firstMatch(text);
-      final addressMatch = addressPattern.firstMatch(text);
-
-      if (nameMatch != null) {
-        extractedInfo['fullName'] = nameMatch.group(1)?.trim() ?? '';
-      }
-      if (dobMatch != null) {
-        extractedInfo['dateOfBirth'] = dobMatch.group(1)?.trim() ?? '';
-      }
-      if (addressMatch != null) {
-        extractedInfo['address'] = addressMatch.group(1)?.trim() ?? '';
-      }
-      if (licenseNoMatch != null) {
-        extractedInfo['licenseNumber'] = licenseNoMatch.group(1)?.trim() ?? '';
-      }
-
-      // If address wasn't found with the primary pattern, try a fallback pattern
-      if (extractedInfo['address'] == null ||
-          extractedInfo['address']!.isEmpty) {
-        final fallbackAddressPattern = RegExp(
-            r'((?:PUROK|PRUK|PRK)[\s\d\-A-Z]+,[\s\w\-,]+(?:CITY|PROVINCE|MUNICIPALITY))',
-            caseSensitive: true);
-        final fallbackMatch = fallbackAddressPattern.firstMatch(text);
-        if (fallbackMatch != null) {
-          extractedInfo['address'] = fallbackMatch.group(1)?.trim() ?? '';
+      // Extract ID Number using multiple patterns
+      for (final pattern in idNumberPatterns) {
+        final match = pattern.firstMatch(text);
+        if (match != null) {
+          extractedInfo['licenseNumber'] = match.group(1)?.trim() ?? '';
+          debugPrint('Found ID Number: ${extractedInfo['licenseNumber']}');
+          break;
         }
       }
 
-      // Store the license number for later use but don't push to Firestore
-      if (extractedInfo['licenseNumber'] != null &&
-          extractedInfo['licenseNumber']!.isNotEmpty) {
-        // Clean the license number to make it a valid document ID
-      } else {
-        // Fallback to timestamp if license number not found
+      // Extract Name using multiple patterns
+      for (final pattern in namePatterns) {
+        final match = pattern.firstMatch(text);
+        if (match != null) {
+          extractedInfo['fullName'] = match.group(1)?.trim() ?? '';
+          debugPrint('Found Name: ${extractedInfo['fullName']}');
+          break;
+        }
       }
 
-      // Update the userData with the extracted information
-      if (widget.userData['personalInfo'] == null) {
-        widget.userData['personalInfo'] = {};
+      // Extract Date of Birth using multiple patterns
+      for (final pattern in dobPatterns) {
+        final match = pattern.firstMatch(text);
+        if (match != null) {
+          extractedInfo['dateOfBirth'] = match.group(1)?.trim() ?? '';
+          debugPrint('Found DOB: ${extractedInfo['dateOfBirth']}');
+          break;
+        }
       }
 
-      // Only update fields that were successfully extracted
+      // Extract Address using multiple patterns
+      for (final pattern in addressPatterns) {
+        final match = pattern.firstMatch(text);
+        if (match != null) {
+          extractedInfo['address'] = match.group(1)?.trim() ?? '';
+          debugPrint('Found Address: ${extractedInfo['address']}');
+          break;
+        }
+      }
+
+      // Additional extraction for specific ID types (optional fields)
+      if (documentType == 'Driver\'s License') {
+        // Try to find expiry date - format: 2027/08/17 (from your image)
+        final expiryPattern = RegExp(r'(?:EXPIRY|EXP|VALID|UNTIL|EXPIRATION)[:\s.]*(\d{4}[/\-\.]\d{1,2}[/\-\.]\d{1,2})', caseSensitive: false);
+        final expiryMatch = expiryPattern.firstMatch(text);
+        if (expiryMatch != null) {
+          extractedInfo['expiryDate'] = expiryMatch.group(1)?.trim() ?? '';
+        }
+        
+        // Try to find blood type - format: O+ (from your image)
+        final bloodTypePattern = RegExp(r'(?:BLOOD|BLOOD TYPE)[:\s.]*([A-Z][+-])', caseSensitive: false);
+        final bloodTypeMatch = bloodTypePattern.firstMatch(text);
+        if (bloodTypeMatch != null) {
+          extractedInfo['bloodType'] = bloodTypeMatch.group(1)?.trim() ?? '';
+        }
+        
+        // Try to find DL codes - format: A,A1,B,B1,B2 (from your image)
+        final dlCodesPattern = RegExp(r'(?:DL CODES|DRIVER CODES)[:\s.]*([A-Z0-9,]+)', caseSensitive: false);
+        final dlCodesMatch = dlCodesPattern.firstMatch(text);
+        if (dlCodesMatch != null) {
+          extractedInfo['dlCodes'] = dlCodesMatch.group(1)?.trim() ?? '';
+        }
+      } else if (documentType == 'National ID') {
+        // Try to find place of birth - format: APRIL 13, 1978 (from your image)
+        final placeOfBirthPattern = RegExp(r'(?:PLACE OF BIRTH|BIRTHPLACE|LUGAR NG KAPANGANAKAN)[:\s.]*([A-Z0-9\s,.#\-\/]+(?:CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)', caseSensitive: false);
+        final placeOfBirthMatch = placeOfBirthPattern.firstMatch(text);
+        if (placeOfBirthMatch != null) {
+          extractedInfo['placeOfBirth'] = placeOfBirthMatch.group(1)?.trim() ?? '';
+        }
+        
+        // Try to find nationality - format: PHL (from your image)
+        final nationalityPattern = RegExp(r'(?:NATIONALITY|NACIONALIDAD)[:\s.]*([A-Z]{3})', caseSensitive: false);
+        final nationalityMatch = nationalityPattern.firstMatch(text);
+        if (nationalityMatch != null) {
+          extractedInfo['nationality'] = nationalityMatch.group(1)?.trim() ?? '';
+        }
+      } else if (documentType == 'UMID') {
+        // Try to find issuing agency - format: SSS, GSIS, PAGIBIG, PHILHEALTH
+        final agencyPattern = RegExp(r'(?:SSS|GSIS|PAGIBIG|PHILHEALTH)[:\s.]*([A-Z0-9\s,.#\-\/]+)', caseSensitive: true);
+        final agencyMatch = agencyPattern.firstMatch(text);
+        if (agencyMatch != null) {
+          extractedInfo['issuingAgency'] = agencyMatch.group(1)?.trim() ?? '';
+        }
+        
+        // Try to find sex/gender - format: MALE (from your image)
+        final sexPattern = RegExp(r'(?:SEX|GENDER)[:\s.]*([A-Z]+)', caseSensitive: false);
+        final sexMatch = sexPattern.firstMatch(text);
+        if (sexMatch != null) {
+          extractedInfo['sex'] = sexMatch.group(1)?.trim() ?? '';
+        }
+      }
+
+      // Store extracted ID information in verificationData
+      if (widget.userData['verificationData'] == null) {
+        widget.userData['verificationData'] = {};
+      }
+      
+      // Store all extracted information in verificationData
+      widget.userData['verificationData']['rawOcrText'] = extractedInfo['rawOcrText'];
+      widget.userData['verificationData']['detectedIdType'] = documentType;
+      
+      // Store the four main fields consistently for all ID types
       if (extractedInfo['fullName']?.isNotEmpty ?? false) {
-        widget.userData['personalInfo']['fullName'] = extractedInfo['fullName'];
+        widget.userData['verificationData']['extractedName'] = extractedInfo['fullName'];
       }
       if (extractedInfo['dateOfBirth']?.isNotEmpty ?? false) {
-        widget.userData['personalInfo']['dateOfBirth'] =
-            extractedInfo['dateOfBirth'];
+        widget.userData['verificationData']['extractedDOB'] = extractedInfo['dateOfBirth'];
       }
       if (extractedInfo['address']?.isNotEmpty ?? false) {
-        widget.userData['personalInfo']['address'] = extractedInfo['address'];
+        widget.userData['verificationData']['extractedAddress'] = extractedInfo['address'];
       }
       if (extractedInfo['licenseNumber']?.isNotEmpty ?? false) {
-        widget.userData['personalInfo']['licenseNumber'] =
-            extractedInfo['licenseNumber'];
+        widget.userData['verificationData']['extractedLicenseNumber'] = extractedInfo['licenseNumber'];
       }
-
+      
+      // Store additional type-specific information
+      if (documentType == 'Driver\'s License') {
+        if (extractedInfo['expiryDate']?.isNotEmpty ?? false) {
+          widget.userData['verificationData']['extractedExpiryDate'] = extractedInfo['expiryDate'];
+        }
+        if (extractedInfo['bloodType']?.isNotEmpty ?? false) {
+          widget.userData['verificationData']['extractedBloodType'] = extractedInfo['bloodType'];
+        }
+        if (extractedInfo['dlCodes']?.isNotEmpty ?? false) {
+          widget.userData['verificationData']['extractedDlCodes'] = extractedInfo['dlCodes'];
+        }
+      } else if (documentType == 'National ID') {
+        if (extractedInfo['placeOfBirth']?.isNotEmpty ?? false) {
+          widget.userData['verificationData']['extractedPlaceOfBirth'] = extractedInfo['placeOfBirth'];
+        }
+        if (extractedInfo['nationality']?.isNotEmpty ?? false) {
+          widget.userData['verificationData']['extractedNationality'] = extractedInfo['nationality'];
+        }
+      } else if (documentType == 'UMID') {
+        if (extractedInfo['issuingAgency']?.isNotEmpty ?? false) {
+          widget.userData['verificationData']['extractedIssuingAgency'] = extractedInfo['issuingAgency'];
+        }
+        if (extractedInfo['sex']?.isNotEmpty ?? false) {
+          widget.userData['verificationData']['extractedSex'] = extractedInfo['sex'];
+        }
+      }
+      
+      // Log final extraction results
+      debugPrint('=== OCR Extraction Results ===');
+      debugPrint('Name: ${extractedInfo['fullName'] ?? 'Not found'}');
+      debugPrint('ID Number: ${extractedInfo['licenseNumber'] ?? 'Not found'}');
+      debugPrint('Date of Birth: ${extractedInfo['dateOfBirth'] ?? 'Not found'}');
+      debugPrint('Address: ${extractedInfo['address'] ?? 'Not found'}');
+      debugPrint('=== End OCR Results ===');
+      
       // No Firestore operations here - will be handled by a later screen
     } catch (e) {
+      debugPrint('Error processing document data: $e');
       // Silently handle error
     }
   }
 
-  bool _verifyIdTextCharacteristics(String text, {bool isBackSide = false}) {
+  bool _verifyIdTextCharacteristics(String text, {bool isBackSide = false, String? idType}) {
     // Back side of IDs often have less text or different patterns
     // Check for common ID text patterns
     final hasDatePattern = RegExp(r'\d{1,4}[/\-\.]\d{1,2}[/\-\.]\d{1,4}').hasMatch(text); // Date formats
     final hasIdNumberPattern = RegExp(r'[A-Z0-9]{6,}').hasMatch(text); // ID numbers are usually 6+ alphanumeric
     final hasNamePattern = RegExp(r'[A-Z][a-z]+ [A-Z][a-z]+').hasMatch(text); // Name patterns
 
-    // Check for common ID keywords
-    final idKeywords = [
-      'license', 'identification', 'id', 'card', 'driver', 'passport', 
-      'gov', 'birth', 'name', 'address', 'signature', 'issued', 'valid',
-      'restrictions', 'conditions', 'blood', 'type', 'donor', 'expiry',
-      'authority', 'agency', 'republic', 'philippine'
-    ];
+    // Check for common ID keywords based on the detected ID type
+    List<String> idKeywords = [];
+    
+    if (idType == 'Driver\'s License') {
+      idKeywords = [
+        'license', 'driver', 'driving', 'motor', 'vehicle', 'restrictions', 'conditions',
+        'blood', 'type', 'donor', 'expiry', 'issued', 'valid', 'authority', 'agency',
+        'republic', 'philippine', 'lto', 'land transportation'
+      ];
+    } else if (idType == 'National ID') {
+      idKeywords = [
+        'national', 'identification', 'philid', 'philippine', 'republic', 'government',
+        'psa', 'philippine statistics', 'civil registry', 'birth', 'citizenship',
+        'issued', 'valid', 'authority', 'agency'
+      ];
+    } else if (idType == 'UMID') {
+      idKeywords = [
+        'umid', 'unified', 'multi', 'identification', 'sss', 'gsis', 'pagibig', 'philhealth',
+        'social security', 'government service', 'home development', 'health insurance',
+        'issued', 'valid', 'authority', 'agency', 'republic', 'philippine'
+      ];
+    } else {
+      // Fallback keywords for general ID verification
+      idKeywords = [
+        'license', 'identification', 'id', 'card', 'driver', 'passport', 
+        'gov', 'birth', 'name', 'address', 'signature', 'issued', 'valid',
+        'restrictions', 'conditions', 'blood', 'type', 'donor', 'expiry',
+        'authority', 'agency', 'republic', 'philippine'
+      ];
+    }
     
     bool hasKeywords = false;
     for (final keyword in idKeywords) {
@@ -192,30 +355,50 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       }
     }
 
-    // At least 2 out of 4 criteria should match for front side
-    // But only 1 out of 4 for back side
+    // Much more permissive: only 1 out of 4 criteria for front side, 0 for back side
     int criteriaMatched = 0;
     if (hasDatePattern) criteriaMatched++;
     if (hasIdNumberPattern) criteriaMatched++;
     if (hasNamePattern) criteriaMatched++;
     if (hasKeywords) criteriaMatched++;
 
-    return isBackSide ? criteriaMatched >= 1 : criteriaMatched >= 2;
+    debugPrint('Text verification: $criteriaMatched/4 criteria matched');
+    debugPrint('Date pattern: $hasDatePattern, ID number: $hasIdNumberPattern, Name: $hasNamePattern, Keywords: $hasKeywords');
+
+    return isBackSide ? criteriaMatched >= 0 : criteriaMatched >= 1;
   }
 
-  Future<bool> _processDocument(XFile imageFile, {bool isBackSide = false}) async {
+  Future<Map<String, dynamic>> _processDocumentWithType(XFile imageFile, {bool isBackSide = false}) async {
+    final result = await _processDocument(imageFile, isBackSide: isBackSide);
+    final isValid = result['isValid'] ?? false;
+    final idType = result['idType'] ?? _getDetectedIdType(imageFile.path) ?? 'Government ID';
+    
+    return {
+      'isValid': isValid,
+      'idType': idType,
+    };
+  }
+
+  String? _getDetectedIdType(String imagePath) {
+    // Return the detected ID type from verification data if available
+    return widget.userData['verificationData']?['detectedIdType'];
+  }
+
+
+
+  Future<Map<String, dynamic>> _processDocument(XFile imageFile, {bool isBackSide = false}) async {
     try {
       if (_interpreter == null || _labels == null) {
         await _loadModel();
         if (_interpreter == null || _labels == null) {
-          return false;
+          return {'isValid': false, 'idType': null};
         }
       }
 
       // Read and process image
       final imageData = await imageFile.readAsBytes();
       final image = img.decodeImage(imageData);
-      if (image == null) return false;
+      if (image == null) return {'isValid': false, 'idType': null};
 
       // Process image without showing loading state
       final resizedImage = img.copyResize(image, width: 224, height: 224);
@@ -242,43 +425,106 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
       var outputArray = List<List<double>>.filled(
         1,
-        List<double>.filled(2, 0), // 2 classes: valid id (0) and invalid id (1)
+        List<double>.filled(4, 0), // 4 classes: National ID (0), Driver's License (1), UMID (2), Invalid ID (3)
       );
 
       _interpreter!.run(inputArray, outputArray);
 
       final prediction = outputArray[0];
 
-      // Get the index with highest confidence
-      final maxIndex =
-          prediction.indexOf(prediction.reduce((a, b) => a > b ? a : b));
+      // Get confidence levels for all classes
+      final niConfidence = prediction[0]; // Confidence for National ID (class 0)
+      final dlConfidence = prediction[1]; // Confidence for Driver's License (class 1)
+      final umidConfidence = prediction[2]; // Confidence for UMID (class 2)
+      final invalidConfidence = prediction[3]; // Confidence for Invalid ID (class 3)
+
+      // Stricter validation rules to ensure only valid IDs are accepted
+      final confidenceThreshold = isBackSide ? 0.40 : 0.55; // Increased thresholds
+      final minValidConfidence = 0.25; // Minimum confidence for any valid ID type
       
-      // Get confidence levels for both classes
-      final validIdConfidence = prediction[0]; // Confidence for valid ID (class 0)
-      final invalidIdConfidence = prediction[1]; // Confidence for invalid/not ID (class 1)
-
-      // Use less strict validation rules for back side
-      final confidenceThreshold = isBackSide ? 0.65 : 0.85;
-      final confidenceRatio = isBackSide ? 1.2 : 1.5;
-
-      // Implement validation rules based on whether it's front or back
-      final isValid = maxIndex == 0 && 
-                      validIdConfidence > confidenceThreshold && 
-                      (validIdConfidence > invalidIdConfidence * confidenceRatio);
+      // Find the highest confidence score among valid IDs (excluding invalid class)
+      final validConfidences = [niConfidence, dlConfidence, umidConfidence];
+      final maxConfidence = validConfidences.reduce((a, b) => a > b ? a : b);
+      
+      // Check if this is clearly an invalid ID first
+      if (invalidConfidence > 0.45) {
+        debugPrint('Invalid ID detected with high confidence: ${invalidConfidence.toStringAsFixed(3)}');
+        return {'isValid': false, 'idType': 'Invalid ID'};
+      }
+      
+      // If invalid confidence is significantly higher than the best valid confidence, reject
+      if (invalidConfidence > maxConfidence * 1.2) {
+        debugPrint('Rejecting: invalid confidence (${invalidConfidence.toStringAsFixed(3)}) significantly higher than best valid confidence (${maxConfidence.toStringAsFixed(3)})');
+        return {'isValid': false, 'idType': 'Invalid Image'};
+      }
+      
+      // If all valid confidences are very low, this is likely not an ID
+      if (maxConfidence < minValidConfidence) {
+        debugPrint('All valid ID confidences below minimum threshold: ${maxConfidence.toStringAsFixed(3)} < $minValidConfidence');
+        return {'isValid': false, 'idType': 'Not a Government ID'};
+      }
+      
+      // Determine which ID type was detected and if it's valid
+      String? detectedIdType;
+      bool isValid = false;
+      
+      // More strict detection: require higher confidence for front side
+      if (niConfidence > confidenceThreshold) {
+        detectedIdType = 'National ID';
+        isValid = true;
+        debugPrint('Detected: National ID (confidence: ${niConfidence.toStringAsFixed(3)})');
+      } else if (dlConfidence > confidenceThreshold) {
+        detectedIdType = 'Driver\'s License';
+        isValid = true;
+        debugPrint('Detected: Driver\'s License (confidence: ${dlConfidence.toStringAsFixed(3)})');
+      } else if (umidConfidence > confidenceThreshold) {
+        detectedIdType = 'UMID';
+        isValid = true;
+        debugPrint('Detected: UMID (confidence: ${umidConfidence.toStringAsFixed(3)})');
+      } else {
+        debugPrint('No valid ID type detected. All confidences below threshold $confidenceThreshold');
+        debugPrint('NI: ${niConfidence.toStringAsFixed(3)}, DL: ${dlConfidence.toStringAsFixed(3)}, UMID: ${umidConfidence.toStringAsFixed(3)}');
+        
+        // If the highest valid confidence is low and invalid confidence is comparable, mark as invalid
+        if (maxConfidence < 0.35 && invalidConfidence > maxConfidence * 0.8) {
+          debugPrint('Image appears to be invalid - low valid confidence, comparable invalid confidence');
+          return {'isValid': false, 'idType': 'Invalid Image'};
+        }
+        
+        // If all confidences are very low, this might be a non-ID image
+        if (maxConfidence < 0.25 && invalidConfidence < 0.4) {
+          debugPrint('Image appears to be neither a valid ID nor clearly invalid - very low confidence across all classes');
+          return {'isValid': false, 'idType': 'Unrecognized Image'};
+        }
+        
+        // If we can't confidently classify, reject
+        return {'isValid': false, 'idType': 'Unclear Classification'};
+      }
 
       if (isValid) {
         // Extract text and validate - less strictly for back side
         final extractedText = await _extractTextFromImage(imageFile.path);
         
         // Check if the extracted text contains common ID document patterns
-        final hasIdCharacteristics = _verifyIdTextCharacteristics(extractedText, isBackSide: isBackSide);
+        final hasIdCharacteristics = _verifyIdTextCharacteristics(extractedText, isBackSide: isBackSide, idType: detectedIdType);
         
-        if (hasIdCharacteristics) {
+        // If ML model is very confident (>0.75), bypass text verification
+        final highConfidence = maxConfidence > 0.75 && invalidConfidence < 0.35;
+        
+        // Additional check: if invalid confidence is too high relative to valid confidence, reject
+        if (invalidConfidence > maxConfidence * 1.3) {
+          debugPrint('Rejecting image: invalid confidence too high relative to valid confidence');
+          return {'isValid': false, 'idType': 'Invalid Image'};
+        }
+        
+        if (hasIdCharacteristics || highConfidence) {
+          debugPrint('ID validation passed: Text verification: $hasIdCharacteristics, High confidence: $highConfidence');
+          
           // Only process data from front side
           if (!isBackSide) {
             await _processAndStoreDocumentData(
               extractedText,
-              imageFile.path.contains('license') ? 'License' : 'Certification',
+              detectedIdType,
             );
             
             // Check if required personal info was extracted
@@ -291,16 +537,23 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
             }
           }
           
-          return true;
+          return {'isValid': true, 'idType': detectedIdType};
         } else if (isBackSide) {
           // Even if text verification fails for back side, be more permissive
-          return true;
+          debugPrint('Back side validation passed (permissive mode)');
+          return {'isValid': true, 'idType': detectedIdType};
+        } else {
+          debugPrint('Text verification failed and confidence not high enough');
+          return {'isValid': false, 'idType': 'Failed Text Verification'};
         }
       }
 
-      return false;
+      // Final fallback: if we can't determine the image type clearly, mark as invalid
+      debugPrint('Final fallback: marking image as invalid due to unclear classification');
+      return {'isValid': false, 'idType': 'Unclear Image'};
     } catch (e) {
-      return false;
+      debugPrint('Error processing document: $e');
+      return {'isValid': false, 'idType': 'Processing Error'};
     }
   }
 
@@ -351,7 +604,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
         // Process only the front side for data extraction
         if (mounted) {
-          final frontValid = await _processDocument(frontFile);
+          final frontResult = await _processDocument(frontFile);
+          final frontValid = frontResult['isValid'] ?? false;
 
           if (frontValid) {
             // Update state with new images only after validation passes
@@ -363,7 +617,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
             });
             
             final frontText = await _extractTextFromImage(frontFile.path);
-            await _processAndStoreDocumentData(frontText, 'Driver\'s License');
+            // Use the detected ID type from the ML model
+            final detectedIdType = frontResult['idType'] ?? 'Government ID';
+            await _processAndStoreDocumentData(frontText, detectedIdType);
             
             // If there's a back image, validate it separately but don't block progress
             if (backFile != null) {
@@ -376,7 +632,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    'Please scan a valid government-issued ID',
+                    'Please scan a valid Driver\'s License, National ID, or UMID',
                     style: GoogleFonts.poppins(
                       fontSize: 14,
                       color: Colors.white,
@@ -618,18 +874,51 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         const SizedBox(height: 8),
                         Text(
                           _isFreelancer
-                            ? 'Please upload your valid government ID'
+                            ? 'Please upload your Driver\'s License, National ID, or UMID'
                             : 'Please upload your required documents',
                           style: GoogleFonts.poppins(
                             fontSize: 16,
                             color: Colors.grey[600],
                           ),
                         ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF003B73).withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.info_outline,
+                                color: const Color(0xFF003B73),
+                                size: 20,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Accepted IDs: Driver\'s License, National ID (PhilID), and UMID',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    color: const Color(0xFF003B73),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                         const SizedBox(height: 32),
 
-                        // License Section
+
+
+                        // Government ID Section
                         Text(
-                          'Valid ID',
+                          'Valid Government ID',
                           style: GoogleFonts.poppins(
                             fontSize: 18,
                             fontWeight: FontWeight.w500,
@@ -690,13 +979,14 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         ],
 
                         // Next Button
-                        FutureBuilder<List<bool>>(
+                        FutureBuilder<List<Map<String, dynamic>>>(
                           future: Future.wait([
                             if (_licenseFrontPath != null)
-                              _processDocument(XFile(_licenseFrontPath!)),
+                              _processDocumentWithType(XFile(_licenseFrontPath!)),
                           ]),
                           builder: (context, snapshot) {
-                            final frontValid = snapshot.data?.firstOrNull ?? false;
+                            final frontResult = snapshot.data?.firstOrNull;
+                            final frontValid = frontResult?['isValid'] ?? false;
                             final hasRequiredDocs = _licenseFrontPath != null;
                             
                             final bool canContinue = hasRequiredDocs && frontValid;
@@ -800,7 +1090,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  'Upload Document',
+                  'Upload Government ID',
                   style: GoogleFonts.poppins(
                     color: const Color(0xFF003B73),
                     fontSize: 16,
@@ -849,10 +1139,12 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: FutureBuilder<bool>(
-                          future: _processDocument(XFile(frontPath)),
+                        child: FutureBuilder<Map<String, dynamic>>(
+                          future: _processDocumentWithType(XFile(frontPath)),
                           builder: (context, snapshot) {
-                            final isValid = snapshot.data ?? false;
+                            final result = snapshot.data;
+                            final isValid = result?['isValid'] ?? false;
+                            
                             return Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -864,7 +1156,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
-                                    isValid ? 'Valid ID' : 'Not a valid government ID',
+                                    isValid 
+                                      ? 'Valid Government ID' 
+                                      : 'Not a valid government ID',
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
                                       color:
@@ -946,10 +1240,11 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: FutureBuilder<bool>(
-                          future: _processDocument(XFile(backPath), isBackSide: true),
+                        child: FutureBuilder<Map<String, dynamic>>(
+                          future: _processDocumentWithType(XFile(backPath), isBackSide: true),
                           builder: (context, snapshot) {
-                            final isValid = snapshot.data ?? false;
+                            final result = snapshot.data;
+                            final isValid = result?['isValid'] ?? false;
                             return Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [

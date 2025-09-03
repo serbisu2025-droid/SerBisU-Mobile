@@ -157,14 +157,26 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
                 const SizedBox(height: 30),
                 // Send reset link button
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _sendResetLink,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF003B73),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 50),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF1e40af), // #1e40af
+                        Color(0xFF3b82f6), // #3b82f6
+                      ],
+                    ),
+                    borderRadius: BorderRadius.all(Radius.circular(8)),
+                  ),
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _sendResetLink,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(double.infinity, 50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
                     ),
                     elevation: 0,
                   ),
@@ -181,6 +193,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                  ),
                 ),
                 const SizedBox(height: 20),
                 // Back to Sign In button

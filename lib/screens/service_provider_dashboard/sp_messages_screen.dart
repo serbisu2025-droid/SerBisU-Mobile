@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import '../chat/real_time_chat_screen.dart';
+import '../../services/cache_service.dart';
 
 class SPMessagesScreen extends StatefulWidget {
   const SPMessagesScreen({super.key});
@@ -16,6 +18,7 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final CacheService _cacheService = CacheService();
   
   // Define color scheme variables based on primary color
   final Color primaryColor = const Color(0xFF003B73);
@@ -28,6 +31,95 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
   final Color warningColor = const Color(0xFFE6A817);  // Amber/Gold
   final Color lightAccentColor = const Color(0xFFE1EBF2);
   final Color highlightColor = const Color(0xFF60A3D9);  // Sky blue
+  
+  // Flag to track if we're loading data
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkForUnreadMessages();
+    _loadChatRoomsWithCache();
+    
+    // Enable fullscreen mode showing only the top status bar
+    SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.manual,
+      overlays: [SystemUiOverlay.top],
+    );
+  }
+  
+  // Load chat rooms with cache support
+  Future<void> _loadChatRoomsWithCache() async {
+    try {
+      final userId = _auth.currentUser?.uid;
+      if (userId == null) return;
+      
+      // Try to load from cache first
+      final cachedChatRooms = await _cacheService.getCachedChatRooms();
+      if (cachedChatRooms != null && cachedChatRooms.isNotEmpty) {
+        // If we have cached data, we can update UI immediately
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+        }
+        debugPrint('Loaded ${cachedChatRooms.length} chat rooms from cache');
+      }
+      
+      // Then load fresh data from Firestore
+      final snapshot = await _firestore
+          .collection('chat_rooms')
+          .where('providerId', isEqualTo: userId)
+          .orderBy('lastMessageTime', descending: true)
+          .get();
+      
+      // Cache the new data
+      if (snapshot.docs.isNotEmpty) {
+        await _cacheService.cacheChatRooms(snapshot.docs);
+        debugPrint('Cached ${snapshot.docs.length} chat rooms');
+      }
+      
+      // Update UI with fresh data
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading chat rooms with cache: $e');
+      // If caching fails, make sure we're not stuck in loading state
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+  
+  void _checkForUnreadMessages() {
+    try {
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) return;
+      
+      _firestore
+          .collection('chat_rooms')
+          .where('providerId', isEqualTo: currentUser.uid)
+          .limit(1)
+          .get()
+          .then((snapshot) {
+            if (snapshot.docs.isNotEmpty) {
+              final data = snapshot.docs.first.data();
+              debugPrint('Chat room fields: ${data.keys.join(', ')}');
+              debugPrint('Has unread field? ${data.containsKey('unreadProviderMessages')}');
+              if (data.containsKey('unreadProviderMessages')) {
+                debugPrint('Unread value: ${data['unreadProviderMessages']}');
+              }
+            }
+          });
+    } catch (e) {
+      debugPrint('Error checking for unread messages: $e');
+    }
+  }
 
   @override
   void dispose() {
@@ -43,169 +135,264 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: Colors.white,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         automaticallyImplyLeading: false,
+        centerTitle: false,
         title: Text(
           'Messages',
           style: GoogleFonts.poppins(
-            color: const Color(0xFF003B73),
-            fontWeight: FontWeight.w600,
-            fontSize: 22,
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 24,
           ),
         ),
       ),
       body: Column(
         children: [
-          // Contact section with white background
-          Container(
-            color: Colors.white,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          // Search bar
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: 'Search conversations...',
+                  hintStyle: GoogleFonts.poppins(
+                    color: Colors.grey[500],
+                    fontSize: 14,
+                  ),
+                  prefixIcon: Icon(Icons.search, color: secondaryColor),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+          ),
+          
+          // Recent contacts section
+          Padding(
+            padding: const EdgeInsets.only(left: 16, top: 16, bottom: 8),
+            child: Row(
               children: [
+                Text(
+                  'Recent Contacts',
+                  style: GoogleFonts.poppins(
+                    color: primaryColor,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                  ),
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () {},
+                  child: Text(
+                    'See All',
+                    style: GoogleFonts.poppins(
+                      color: secondaryColor,
+                      fontWeight: FontWeight.w500,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _buildRecentContactsStream(),
+          
+          // Divider
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Divider(color: Colors.grey[200], height: 1),
+          ),
+          
+          // All conversations header with delete hint
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'All Conversations',
+                      style: GoogleFonts.poppins(
+                        color: primaryColor,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const Spacer(),
+                    StreamBuilder<QuerySnapshot>(
+                      stream: _firestore
+                          .collection('chat_rooms')
+                          .where('providerId', isEqualTo: currentUser.uid)
+                          .snapshots(),
+                      builder: (context, snapshot) {
+                        final count = snapshot.data?.docs.length ?? 0;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            // ignore: deprecated_member_use
+                            color: secondaryColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '$count',
+                            style: GoogleFonts.poppins(
+                              color: secondaryColor,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                // Delete hint text
                 Padding(
-                  padding: const EdgeInsets.only(left: 16, top: 12, bottom: 4),
+                  padding: const EdgeInsets.only(top: 4),
                   child: Row(
                     children: [
-                      Icon(Icons.people, size: 18, color: secondaryColor),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Recent Contacts',
-                        style: GoogleFonts.poppins(
-                          color: secondaryColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
+                      Icon(
+                        Icons.touch_app_outlined,
+                        size: 14,
+                        color: Colors.grey[600],
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          'Long press or swipe left to delete a conversation',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            color: Colors.grey[600],
+                            fontStyle: FontStyle.italic,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
                   ),
                 ),
-                _buildRecentContactsStream(),
               ],
             ),
           ),
-          // Separator
-          Container(
-            height: 4,
-            color: Colors.grey[100],
-          ),
-          // All messages header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: lightAccentColor,
-            child: Row(
-              children: [
-                Icon(Icons.chat_outlined, size: 18, color: primaryColor),
-                const SizedBox(width: 8),
-                Text(
-                  'All Conversations',
-                  style: GoogleFonts.poppins(
-                    color: primaryColor,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: secondaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: StreamBuilder<QuerySnapshot>(
+          // Messages list
+          Expanded(
+            child: _isLoading 
+                ? _buildLoadingShimmer() 
+                : StreamBuilder<QuerySnapshot>(
                     stream: _firestore
                         .collection('chat_rooms')
                         .where('providerId', isEqualTo: currentUser.uid)
+                        .orderBy('lastMessageTime', descending: true)
                         .snapshots(),
                     builder: (context, snapshot) {
-                      final count = snapshot.data?.docs.length ?? 0;
-                      return Text(
-                        '$count',
-                        style: GoogleFonts.poppins(
-                          color: secondaryColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,
+                      if (snapshot.hasError) {
+                        return Center(child: Text('Error: ${snapshot.error}'));
+                      }
+          
+                      if (snapshot.connectionState == ConnectionState.waiting && _isLoading) {
+                        return _buildLoadingShimmer();
+                      }
+          
+                      final chatRooms = snapshot.data?.docs ?? [];
+          
+                      if (chatRooms.isEmpty) {
+                        return _buildEmptyState();
+                      }
+          
+                      return RefreshIndicator(
+                        onRefresh: () async {
+                          // Force refresh and update cache
+                          setState(() {
+                            _isLoading = true;
+                          });
+                          
+                          // Get fresh data
+                          final freshSnapshot = await _firestore
+                              .collection('chat_rooms')
+                              .where('providerId', isEqualTo: currentUser.uid)
+                              .orderBy('lastMessageTime', descending: true)
+                              .get();
+                              
+                          // Update cache
+                          if (freshSnapshot.docs.isNotEmpty) {
+                            await _cacheService.cacheChatRooms(freshSnapshot.docs);
+                          }
+                          
+                          setState(() {
+                            _isLoading = false;
+                          });
+                        },
+                        color: primaryColor,
+                        child: ListView.builder(
+                          itemCount: chatRooms.length + 1, // +1 for the bottom spacing
+                          padding: const EdgeInsets.all(16),
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          itemBuilder: (context, index) {
+                            // Add extra space at the bottom
+                            if (index == chatRooms.length) {
+                              return const SizedBox(height: 100);
+                            }
+                            
+                            final chatRoom = chatRooms[index].data() as Map<String, dynamic>;
+                            final jobId = chatRoom['jobId'];
+                            final customerId = chatRoom['customerId'];
+                            final lastMessage = chatRoom['lastMessage'] ?? 'No messages yet';
+                            final lastMessageTime = chatRoom['lastMessageTime'] != null 
+                                ? (chatRoom['lastMessageTime'] as Timestamp).toDate()
+                                : DateTime.now();
+                            final customerName = chatRoom['customerName'] ?? 'Unknown Customer';
+                            final hasUnread = chatRoom['unreadProviderMessages'] != null && 
+                                (chatRoom['unreadProviderMessages'] as num) > 0;
+                            
+                            return FutureBuilder<DocumentSnapshot>(
+                              future: _firestore.collection('homeowners').doc(customerId).get(),
+                              builder: (context, customerSnapshot) {
+                                String profileImageUrl = '';
+                                if (customerSnapshot.hasData && customerSnapshot.data!.exists) {
+                                  final customerData = customerSnapshot.data!.data() as Map<String, dynamic>;
+                                  profileImageUrl = customerData['profileImageUrl'] ?? customerData['profileImage'] ?? '';
+                                }
+          
+                                return _buildMessageCard(
+                                  context: context,
+                                  chatRoomId: chatRooms[index].id,
+                                  customerName: customerName,
+                                  jobId: jobId,
+                                  customerId: customerId,
+                                  lastMessage: lastMessage,
+                                  lastMessageTime: lastMessageTime,
+                                  profilePic: profileImageUrl,
+                                  hasUnread: hasUnread,
+                                  index: index,
+                                );
+                              },
+                            );
+                          },
                         ),
                       );
                     },
                   ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: _firestore
-                  .collection('chat_rooms')
-                  .where('providerId', isEqualTo: currentUser.uid)
-                  .orderBy('lastMessageTime', descending: true)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(child: Text('Error: ${snapshot.error}'));
-                }
-
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return _buildLoadingShimmer();
-                }
-
-                final chatRooms = snapshot.data?.docs ?? [];
-
-                if (chatRooms.isEmpty) {
-                  return _buildEmptyState();
-                }
-
-                return RefreshIndicator(
-                  onRefresh: () async {
-                    // Force refresh
-                    setState(() {});
-                  },
-                  color: primaryColor,
-                  child: ListView.builder(
-                    itemCount: chatRooms.length,
-                    padding: const EdgeInsets.all(16),
-                    itemBuilder: (context, index) {
-                      final chatRoom = chatRooms[index].data() as Map<String, dynamic>;
-                      final jobId = chatRoom['jobId'];
-                      final customerId = chatRoom['customerId'];
-                      final lastMessage = chatRoom['lastMessage'] ?? 'No messages yet';
-                      final lastMessageTime = chatRoom['lastMessageTime'] != null 
-                          ? (chatRoom['lastMessageTime'] as Timestamp).toDate()
-                          : DateTime.now();
-                      final customerName = chatRoom['customerName'] ?? 'Unknown Customer';
-                      final hasUnread = chatRoom['unreadProviderMessages'] != null && 
-                          (chatRoom['unreadProviderMessages'] as num) > 0;
-                      
-                      return FutureBuilder<DocumentSnapshot>(
-                        future: _firestore.collection('homeowners').doc(customerId).get(),
-                        builder: (context, customerSnapshot) {
-                          String profileImageUrl = '';
-                          if (customerSnapshot.hasData && customerSnapshot.data!.exists) {
-                            final customerData = customerSnapshot.data!.data() as Map<String, dynamic>;
-                            profileImageUrl = customerData['profileImageUrl'] ?? customerData['profileImage'] ?? '';
-                          }
-
-                          return _buildMessageCard(
-                            context: context,
-                            chatRoomId: chatRooms[index].id,
-                            customerName: customerName,
-                            jobId: jobId,
-                            customerId: customerId,
-                            lastMessage: lastMessage,
-                            lastMessageTime: lastMessageTime,
-                            profilePic: profileImageUrl,
-                            hasUnread: hasUnread,
-                            index: index,
-                          );
-                        },
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
           ),
         ],
       ),
@@ -247,8 +434,8 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
         }
 
         return Container(
-          height: 100,
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          height: 120, // Increased height to fix overflow
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -311,8 +498,8 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
 
   Widget _buildContactsLoadingShimmer() {
     return Container(
-      height: 100,
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      height: 120, // Increased height to match the actual content
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -322,23 +509,27 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
             baseColor: Colors.grey[300]!,
             highlightColor: Colors.grey[100]!,
             child: Container(
-              width: 60,
-              margin: const EdgeInsets.symmetric(horizontal: 8),
+              width: 70,
+              margin: const EdgeInsets.only(right: 16),
               child: Column(
+                mainAxisSize: MainAxisSize.min, // Prevent overflow
                 children: [
                   Container(
-                    width: 46,
-                    height: 46,
+                    width: 60,
+                    height: 60,
                     decoration: BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                   Container(
                     height: 12,
-                    width: 40,
-                    color: Colors.white,
+                    width: 50,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                   ),
                 ],
               ),
@@ -367,16 +558,22 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
     
     final avatarColor = avatarColors[index % avatarColors.length];
     
+    // Get just the first name to avoid overflow
+    final displayName = name.split(' ').first;
+    
     return Container(
-      width: 60,
-      margin: const EdgeInsets.symmetric(horizontal: 8),
+      width: 70,
+      height: 100, // Set explicit height to prevent overflow
+      margin: const EdgeInsets.only(right: 16),
       child: Column(
+        mainAxisSize: MainAxisSize.min, // Prevent overflow
+        mainAxisAlignment: MainAxisAlignment.center, // Center content vertically
         children: [
           Stack(
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 60,
+                height: 60,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
@@ -385,26 +582,40 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 4,
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
                   ],
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(23),
+                  borderRadius: BorderRadius.circular(30),
                   child: imageUrl != null && imageUrl.isNotEmpty
                     ? Image.network(
                         imageUrl,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => CircleAvatar(
                           backgroundColor: avatarColor,
-                          child: Icon(Icons.person, color: primaryColor),
+                          child: Text(
+                            displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
+                            style: TextStyle(
+                              color: primaryColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 24,
+                            ),
+                          ),
                         ),
                       )
                     : CircleAvatar(
                         backgroundColor: avatarColor,
-                        child: Icon(Icons.person, color: primaryColor),
+                        child: Text(
+                          displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
+                          style: TextStyle(
+                            color: primaryColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 24,
+                          ),
+                        ),
                       ),
                 ),
               ),
@@ -413,8 +624,8 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
                   right: 0,
                   top: 0,
                   child: Container(
-                    width: 12,
-                    height: 12,
+                    width: 16,
+                    height: 16,
                     decoration: BoxDecoration(
                       color: warningColor,
                       shape: BoxShape.circle,
@@ -424,15 +635,19 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            name.split(' ').first,
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w500,
-              color: hasUnread ? warningColor : primaryColor,
+          const SizedBox(height: 4), // Reduced height
+          SizedBox(
+            height: 20, // Fixed height for text container
+            child: Text(
+              displayName,
+              style: GoogleFonts.poppins(
+                fontSize: 12,
+                fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w500,
+                color: hasUnread ? warningColor : primaryColor,
+              ),
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
             ),
-            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -451,10 +666,6 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
     bool hasUnread = false,
     int index = 0,
   }) {
-    // Alternate subtle background colors for cards
-    final isEven = index % 2 == 0;
-    final cardBaseColor = isEven ? Colors.white : lightAccentColor;
-    
     // Create a variety of colors for avatar backgrounds
     final List<Color> avatarColors = [
       accentColor,
@@ -466,7 +677,7 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
     ];
     
     final avatarColor = avatarColors[index % avatarColors.length];
-
+    
     return Dismissible(
       key: Key(chatRoomId),
       direction: DismissDirection.endToStart,
@@ -474,48 +685,73 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20.0),
         decoration: BoxDecoration(
-          color: Colors.red,
+          color: Colors.red[600],
           borderRadius: BorderRadius.circular(16),
         ),
-        child: const Icon(
-          Icons.delete,
-          color: Colors.white,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.delete_forever,
+              color: Colors.white,
+              size: 26,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Delete',
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontWeight: FontWeight.w500,
+                fontSize: 12,
+              ),
+            ),
+          ],
         ),
       ),
       confirmDismiss: (direction) async {
+        // Show confirmation dialog
         return await showDialog(
           context: context,
-          builder: (BuildContext context) {
+          builder: (BuildContext dialogContext) {
             return AlertDialog(
-              title: Text(
-                'Delete Chat',
-                style: GoogleFonts.poppins(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              content: Text(
-                'Are you sure you want to delete this chat?',
-                style: GoogleFonts.poppins(),
-              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
-              actions: <Widget>[
+              title: Text(
+                'Delete Conversation',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  color: primaryColor,
+                ),
+              ),
+              content: Text(
+                'Are you sure you want to delete your conversation with $customerName?',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  color: Colors.grey[800],
+                ),
+              ),
+              actions: [
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.grey[700],
+                  ),
                   child: Text(
                     'Cancel',
                     style: GoogleFonts.poppins(
-                      color: Colors.grey[600],
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(true),
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.red[700],
+                  ),
                   child: Text(
                     'Delete',
                     style: GoogleFonts.poppins(
-                      color: Colors.red,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -525,61 +761,8 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
           },
         );
       },
-      onDismissed: (direction) async {
-        final currentContext = context;
-        
-        try {
-          // Delete messages in the chat room
-          final messages = await _firestore
-              .collection('chat_rooms')
-              .doc(chatRoomId)
-              .collection('messages')
-              .get();
-          
-          for (var message in messages.docs) {
-            await message.reference.delete();
-          }
-
-          // Delete the chat room
-          await _firestore
-              .collection('chat_rooms')
-              .doc(chatRoomId)
-              .delete();
-
-          if (mounted && currentContext.mounted) {
-            ScaffoldMessenger.of(currentContext).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Chat deleted',
-                  style: GoogleFonts.poppins(),
-                ),
-                backgroundColor: Colors.green,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                margin: const EdgeInsets.all(10),
-              ),
-            );
-          }
-        } catch (e) {
-          if (mounted && currentContext.mounted) {
-            ScaffoldMessenger.of(currentContext).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Error deleting chat',
-                  style: GoogleFonts.poppins(),
-                ),
-                backgroundColor: Colors.red,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                margin: const EdgeInsets.all(10),
-              ),
-            );
-          }
-        }
+      onDismissed: (direction) {
+        _deleteConversation(chatRoomId);
       },
       child: GestureDetector(
         onTap: () {
@@ -589,6 +772,7 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
                 .collection('chat_rooms')
                 .doc(chatRoomId)
                 .update({'unreadProviderMessages': 0});
+            debugPrint('Resetting unread counter for chat: $chatRoomId');
           }
           
           Navigator.push(
@@ -604,27 +788,31 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
             ),
           );
         },
+        onLongPress: () {
+          _showDeleteDialog(context, chatRoomId, customerName);
+        },
         child: Container(
           margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(
-            color: hasUnread ? accentColor.withValues(alpha: 0.3) : cardBaseColor,
+            color: hasUnread ? accentColor.withValues(alpha: 0.1) : Colors.white,
             borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: hasUnread ? warningColor : Colors.grey.withValues(alpha: 0.1),
+              width: hasUnread ? 1 : 0.5,
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 8,
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 10,
                 offset: const Offset(0, 2),
               ),
             ],
-            border: hasUnread 
-              ? Border.all(color: warningColor.withValues(alpha: 0.5), width: 1.5)
-              : null,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              _buildProfileImage(profilePic, avatarColor),
-              const SizedBox(width: 12),
+              _buildProfileImage(profilePic, avatarColor, name: customerName),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -644,34 +832,24 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Container(
-                          margin: const EdgeInsets.only(left: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: hasUnread 
-                              ? warningColor.withValues(alpha: 0.15) 
-                              : lightAccentColor,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            _formatTime(lastMessageTime),
-                            style: GoogleFonts.poppins(
-                              color: hasUnread ? warningColor : secondaryColor,
-                              fontSize: 10,
-                              fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
-                            ),
+                        Text(
+                          _formatTime(lastMessageTime),
+                          style: GoogleFonts.poppins(
+                            color: hasUnread ? warningColor : Colors.grey[500],
+                            fontSize: 12,
+                            fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             lastMessage,
                             style: GoogleFonts.poppins(
-                              color: hasUnread ? primaryColor.withValues(alpha: 0.8) : Colors.grey[600],
+                              color: hasUnread ? primaryColor : Colors.grey[600],
                               fontSize: 14,
                               fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
                             ),
@@ -681,7 +859,7 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
                         ),
                         if (hasUnread)
                           Container(
-                            margin: const EdgeInsets.only(left: 4),
+                            margin: const EdgeInsets.only(left: 8),
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
                               color: warningColor,
@@ -710,47 +888,49 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
     );
   }
   
-  Widget _buildProfileImage(String? profilePic, Color avatarColor) {
+  Widget _buildProfileImage(String? profilePic, Color avatarColor, {required String name}) {
     return Container(
-      width: 50,
-      height: 50,
+      width: 56,
+      height: 56,
       decoration: BoxDecoration(
         color: avatarColor,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: Colors.white,
-          width: 2,
-        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 4,
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 8,
             offset: const Offset(0, 2),
           ),
         ],
       ),
       child: profilePic != null && profilePic.isNotEmpty
           ? ClipRRect(
-              borderRadius: BorderRadius.circular(25),
+              borderRadius: BorderRadius.circular(28),
               child: Image.network(
                 profilePic,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) {
                   return Center(
-                    child: Icon(
-                      Icons.person,
-                      color: primaryColor,
-                      size: 24,
+                    child: Text(
+                      name.isNotEmpty ? name[0].toUpperCase() : '?',
+                      style: TextStyle(
+                        color: primaryColor,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 24,
+                      ),
                     ),
                   );
                 },
               ),
             )
           : Center(
-              child: Icon(
-                Icons.person,
-                color: primaryColor,
-                size: 24,
+              child: Text(
+                name.isNotEmpty ? name[0].toUpperCase() : '?',
+                style: TextStyle(
+                  color: primaryColor,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 24,
+                ),
               ),
             ),
     );
@@ -758,55 +938,78 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
   
   Widget _buildEmptyState() {
     return Center(
-      child: Container(
+      child: SingleChildScrollView( // Wrap in SingleChildScrollView to handle potential overflow
         padding: const EdgeInsets.all(24),
-        margin: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 15,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: accentColor,
-                shape: BoxShape.circle,
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          constraints: const BoxConstraints(maxWidth: 320), // Add max width constraint
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 20,
+                offset: const Offset(0, 4),
               ),
-              child: Icon(
-                Icons.chat_bubble_outline_rounded,
-                size: 48,
-                color: primaryColor,
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min, // Ensure column takes minimum space needed
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20), // Slightly smaller padding
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  size: 40, // Slightly smaller icon
+                  color: primaryColor,
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'No Messages Yet',
-              style: GoogleFonts.poppins(
-                fontSize: 22,
-                fontWeight: FontWeight.w600,
-                color: primaryColor,
+              const SizedBox(height: 16), // Reduced spacing
+              Text(
+                'No Messages Yet',
+                style: GoogleFonts.poppins(
+                  fontSize: 20, // Slightly smaller font
+                  fontWeight: FontWeight.w600,
+                  color: primaryColor,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Your conversations with customers will appear here',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: Colors.grey[600],
-                height: 1.5,
+              const SizedBox(height: 8), // Reduced spacing
+              Text(
+                'Your conversations with customers will appear here',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 14, // Smaller font size
+                  color: Colors.grey[600],
+                  height: 1.4,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 16), // Reduced spacing
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12), // Smaller padding
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 0,
+                ),
+                child: Text(
+                  'Back to Home',
+                  style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 14, // Smaller font size
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -823,57 +1026,65 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
             highlightColor: Colors.grey[100]!,
             child: Container(
               margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Container(
-                                  width: 120,
-                                  height: 18,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Container(
+                                width: 120,
+                                height: 16,
+                                decoration: BoxDecoration(
                                   color: Colors.white,
-                                  margin: const EdgeInsets.only(bottom: 8, right: 8),
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
+                                margin: const EdgeInsets.only(bottom: 8, right: 8),
                               ),
-                              Container(
-                                width: 40,
-                                height: 12,
+                            ),
+                            Container(
+                              width: 40,
+                              height: 12,
+                              decoration: BoxDecoration(
                                 color: Colors.white,
+                                borderRadius: BorderRadius.circular(6),
                               ),
-                            ],
-                          ),
-                          Container(
-                            width: double.infinity,
-                            height: 14,
+                            ),
+                          ],
+                        ),
+                        Container(
+                          width: double.infinity,
+                          height: 14,
+                          decoration: BoxDecoration(
                             color: Colors.white,
-                            margin: const EdgeInsets.only(bottom: 8),
+                            borderRadius: BorderRadius.circular(7),
                           ),
-                        ],
-                      ),
+                          margin: const EdgeInsets.only(bottom: 8),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           );
@@ -897,6 +1108,175 @@ class _SPMessagesScreenState extends State<SPMessagesScreen> {
       return '${difference.inMinutes}m ago';
     } else {
       return 'Just now';
+    }
+  }
+  
+  // Show delete confirmation dialog
+  void _showDeleteDialog(BuildContext context, String chatRoomId, String customerName) {
+    showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(
+            'Delete Conversation',
+            style: GoogleFonts.poppins(
+              fontWeight: FontWeight.w600,
+              color: primaryColor,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Are you sure you want to delete your conversation with $customerName?',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  color: Colors.grey[800],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'This action cannot be undone.',
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  color: Colors.red[700],
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+              },
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.grey[700],
+              ),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                _deleteConversation(chatRoomId);
+                Navigator.of(dialogContext).pop();
+              },
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.red[700],
+              ),
+              child: Text(
+                'Delete',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+  
+  // Delete conversation and associated messages
+  Future<void> _deleteConversation(String chatRoomId) async {
+    try {
+      // Show loading indicator
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Deleting conversation...',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+          duration: const Duration(seconds: 1),
+          backgroundColor: secondaryColor,
+        ),
+      );
+      
+      // First, delete all messages in the chat room
+      final messagesSnapshot = await _firestore
+          .collection('chat_rooms')
+          .doc(chatRoomId)
+          .collection('messages')
+          .get();
+          
+      // Use a batch to delete all messages
+      final batch = _firestore.batch();
+      for (var doc in messagesSnapshot.docs) {
+        batch.delete(doc.reference);
+      }
+      
+      // Also delete the chat room document itself
+      batch.delete(_firestore.collection('chat_rooms').doc(chatRoomId));
+      
+      // Commit the batch
+      await batch.commit();
+      
+      // Since we've deleted the chat room from Firestore, we should also clear the cache
+      // to ensure it reloads fresh data next time
+      try {
+        // Instead of trying to filter the cache, let's just clear it completely
+        // This is simpler and ensures we don't have stale data
+        await _cacheService.clearChatRoomsCache();
+        debugPrint('Cleared chat rooms cache after deletion');
+      } catch (e) {
+        debugPrint('Error clearing cache after deletion: $e');
+        // Continue with the process even if cache update fails
+      }
+      
+      // Show success message
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Conversation deleted successfully',
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+              ),
+            ),
+            backgroundColor: successColor,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error deleting conversation: $e');
+      
+      // Show error message
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Failed to delete conversation: ${e.toString()}',
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+              ),
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 }

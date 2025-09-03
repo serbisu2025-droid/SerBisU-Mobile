@@ -3,9 +3,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' hide Marker;
 import 'package:google_static_maps_controller/google_static_maps_controller.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:math';
+import 'dart:typed_data';
 import 'widgets/booking_timeline.dart';
 import 'booking_address_screen.dart';
 import 'booking_confirmation_screen.dart';
@@ -16,6 +19,7 @@ class BookingSummaryScreen extends StatefulWidget {
   final String selectedTime;
   final String serviceAddress;
   final String notes;
+  final Uint8List? mapSnapshot;
 
   const BookingSummaryScreen({
     super.key,
@@ -24,6 +28,7 @@ class BookingSummaryScreen extends StatefulWidget {
     required this.selectedTime,
     required this.serviceAddress,
     this.notes = '',
+    this.mapSnapshot,
   });
 
   @override
@@ -35,12 +40,13 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
   bool _agreeToTerms = true;
   late String _serviceAddress;
   LatLng? _addressCoordinates;
+  Uint8List? _mapSnapshot;
 
   @override
   void initState() {
     super.initState();
     _serviceAddress = widget.serviceAddress;
-    // We'll use a static map image instead of trying to get coordinates
+    _mapSnapshot = widget.mapSnapshot;
   }
 
   // Generate a unique reference number
@@ -76,6 +82,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         if (result['coordinates'] != null) {
           _addressCoordinates = result['coordinates'];
         }
+        // Note: We don't update mapSnapshot here as it's only captured on initial checkout
       });
     }
   }
@@ -88,10 +95,22 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
     return Scaffold(
       backgroundColor: Colors.grey[100],
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Column(
@@ -100,7 +119,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
             Text(
               'Checkout',
               style: GoogleFonts.poppins(
-                color: Colors.black,
+                color: Colors.white,
                 fontWeight: FontWeight.w600,
                 fontSize: 18,
               ),
@@ -108,7 +127,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
             Text(
               widget.provider['name'],
               style: GoogleFonts.poppins(
-                color: Colors.grey[600],
+                color: Colors.white.withValues(alpha: 0.9),
                 fontWeight: FontWeight.normal,
                 fontSize: 14,
               ),
@@ -174,57 +193,64 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                 ),
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(8),
-                                  child: _addressCoordinates != null
-                                      ? StaticMap(
-                                          width: MediaQuery.of(context).size.width - 64,
+                                  child: _mapSnapshot != null
+                                      ? Image.memory(
+                                          _mapSnapshot!,
+                                          fit: BoxFit.cover,
+                                          width: double.infinity,
                                           height: 180,
-                                          scaleToDevicePixelRatio: true,
-                                          googleApiKey: "AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g",
-                                          markers: [
-                                            Marker(
-                                              color: Colors.blue,
-                                              locations: [
-                                                Location(
-                                                  _addressCoordinates!.latitude,
-                                                  _addressCoordinates!.longitude,
+                                        )
+                                      : _addressCoordinates != null
+                                          ? StaticMap(
+                                              width: MediaQuery.of(context).size.width - 64,
+                                              height: 180,
+                                              scaleToDevicePixelRatio: true,
+                                              googleApiKey: "AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g",
+                                              markers: [
+                                                Marker(
+                                                  color: Colors.blue,
+                                                  locations: [
+                                                    Location(
+                                                      _addressCoordinates!.latitude,
+                                                      _addressCoordinates!.longitude,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                              center: Location(
+                                                _addressCoordinates!.latitude,
+                                                _addressCoordinates!.longitude,
+                                              ),
+                                              zoom: 15,
+                                            )
+                                          : Stack(
+                                              children: [
+                                                Container(
+                                                  color: Colors.grey[200],
+                                                  width: double.infinity,
+                                                  height: double.infinity,
+                                                ),
+                                                Center(
+                                                  child: Column(
+                                                    mainAxisAlignment: MainAxisAlignment.center,
+                                                    children: [
+                                                      Icon(
+                                                        Icons.location_on,
+                                                        color: Colors.blue,
+                                                        size: 36,
+                                                      ),
+                                                      const SizedBox(height: 8),
+                                                      Text(
+                                                        'Map preview not available',
+                                                        style: GoogleFonts.poppins(
+                                                          color: Colors.grey[600],
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
                                               ],
                                             ),
-                                          ],
-                                          center: Location(
-                                            _addressCoordinates!.latitude,
-                                            _addressCoordinates!.longitude,
-                                          ),
-                                          zoom: 15,
-                                        )
-                                      : Stack(
-                                          children: [
-                                            Container(
-                                              color: Colors.grey[200],
-                                              width: double.infinity,
-                                              height: double.infinity,
-                                            ),
-                                            Center(
-                                              child: Column(
-                                                mainAxisAlignment: MainAxisAlignment.center,
-                                                children: [
-                                                  Icon(
-                                                    Icons.location_on,
-                                                    color: Colors.blue,
-                                                    size: 36,
-                                                  ),
-                                                  const SizedBox(height: 8),
-                                                  Text(
-                                                    'Map preview not available',
-                                                    style: GoogleFonts.poppins(
-                                                      color: Colors.grey[600],
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
                                 ),
                               ),
                               const SizedBox(height: 16),
@@ -577,6 +603,24 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       // Generate reference number
       final referenceNumber = _generateReferenceNumber();
       
+      // Upload map snapshot to Firebase Storage if available
+      String? mapSnapshotUrl;
+      if (_mapSnapshot != null) {
+        try {
+          final storageRef = FirebaseStorage.instance
+              .ref()
+              .child('map_snapshots')
+              .child('${referenceNumber}_${DateTime.now().millisecondsSinceEpoch}.png');
+          
+          final uploadTask = storageRef.putData(_mapSnapshot!);
+          final snapshot = await uploadTask;
+          mapSnapshotUrl = await snapshot.ref.getDownloadURL();
+        } catch (e) {
+          debugPrint('Failed to upload map snapshot: $e');
+          // Continue without map snapshot if upload fails
+        }
+      }
+      
       // Create a new booking in Firestore
       final booking = {
         'customerName': finalHomeownerName,
@@ -591,6 +635,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         'createdAt': FieldValue.serverTimestamp(),
         'notificationSent': false,
         'referenceNumber': referenceNumber,
+        'mapSnapshotUrl': mapSnapshotUrl, // Store the download URL instead of the image data
         'bookingDetails': {
           'date': widget.selectedDate,
           'time': widget.selectedTime,
@@ -637,14 +682,12 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
           _isSubmitting = false;
         });
         
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Failed to send booking. Please try again.',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.red,
-          ),
+        Fluttertoast.showToast(
+          msg: 'Failed to send booking. Please try again.',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
         );
       }
     }

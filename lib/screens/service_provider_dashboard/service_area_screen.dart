@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 
 class ServiceAreaScreen extends StatefulWidget {
   const ServiceAreaScreen({super.key});
@@ -65,17 +65,12 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
     } catch (e) {
       debugPrint('Error loading user data: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Error',
-              message: 'Failed to load service area. Please try again.',
-              contentType: ContentType.failure,
-            ),
-          ),
+        Fluttertoast.showToast(
+          msg: 'Failed to load service area. Please try again.',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
         );
       }
     } finally {
@@ -87,17 +82,12 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
 
   Future<void> _saveChanges() async {
     if (_selectedRadius == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          elevation: 0,
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.transparent,
-          content: AwesomeSnackbarContent(
-            title: 'Warning',
-            message: 'Please select your service radius.',
-            contentType: ContentType.warning,
-          ),
-        ),
+      Fluttertoast.showToast(
+        msg: 'Please select your service radius.',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.orange,
+        textColor: Colors.white,
       );
       return;
     }
@@ -117,34 +107,24 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Success',
-              message: 'Your service area has been updated.',
-              contentType: ContentType.success,
-            ),
-          ),
+        Fluttertoast.showToast(
+          msg: 'Your service area has been updated.',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.green,
+          textColor: Colors.white,
         );
         Navigator.pop(context, true);
       }
     } catch (e) {
       debugPrint('Error saving changes: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Error',
-              message: 'Failed to update service area. Please try again.',
-              contentType: ContentType.failure,
-            ),
-          ),
+        Fluttertoast.showToast(
+          msg: 'Failed to update service area. Please try again.',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
         );
       }
     } finally {
@@ -173,10 +153,22 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -184,7 +176,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
           style: GoogleFonts.poppins(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: Colors.black87,
+            color: Colors.white,
           ),
         ),
       ),

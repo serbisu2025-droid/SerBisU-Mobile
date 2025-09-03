@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:homemaster/screens/service_provider_dashboard/support.dart';
 import '../../auth/sign_in_screen.dart';
 import '../../screens/service_provider_dashboard/personal_information_screen.dart';
 import '../../screens/service_provider_dashboard/qr_code_screen.dart';
@@ -127,12 +128,24 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
       child: Scaffold(
         backgroundColor: const Color(0xFFF8F9FA),
         appBar: AppBar(
-          backgroundColor: Colors.white,
+          backgroundColor: Colors.transparent,
           elevation: 0,
+          flexibleSpace: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF1e40af), // #1e40af
+                  Color(0xFF3b82f6), // #3b82f6
+                ],
+              ),
+            ),
+          ),
           title: Text(
             'Account',
             style: GoogleFonts.poppins(
-              color: Colors.black,
+              color: Colors.white,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -499,6 +512,20 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                     ),
 
                     // Support Menu Items
+                    _buildMenuItem(
+                      icon: UniconsLine.comment_dots,
+                      title: 'Contact Support',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ContactSupportScreen(),
+                          ),
+                        );
+                      },
+                      showDivider: true,
+                    ),
+                    
                     _buildMenuItem(
                       icon: UniconsLine.info_circle,
                       title: 'Privacy Policy',

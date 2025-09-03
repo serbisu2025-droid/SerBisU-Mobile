@@ -65,46 +65,59 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                 _buildRoleOption(
                     'Looking For Service', 'I am looking for home services.'),
                 const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: _selectedRole != null
-                      ? () {
-                          if (_selectedRole == 'Service Provider') {
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const ServiceProviderSelectionScreen(),
-                              ),
-                            );
-                          } else {
-                            // Get the current user's email
-                            final user = FirebaseAuth.instance.currentUser;
-                            final email = user?.email ?? '';
-
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    HomeownerLocationScreen(userEmail: email),
-                              ),
-                            );
-                          }
-                        }
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF003B73),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF1e40af), // #1e40af
+                        Color(0xFF3b82f6), // #3b82f6
+                      ],
                     ),
-                    elevation: 0,
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
                   ),
-                  child: Text(
-                    'Next',
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                  child: ElevatedButton(
+                    onPressed: _selectedRole != null
+                        ? () {
+                            if (_selectedRole == 'Service Provider') {
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const ServiceProviderSelectionScreen(),
+                                ),
+                              );
+                            } else {
+                              // Get the current user's email
+                              final user = FirebaseAuth.instance.currentUser;
+                              final email = user?.email ?? '';
+
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      HomeownerLocationScreen(userEmail: email),
+                                ),
+                              );
+                            }
+                          }
+                        : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: Text(
+                      'Next',
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),

@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:io';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
@@ -190,34 +191,57 @@ class _EditProfileScreenState extends State<EditProfileScreen>
           'updatedAt': FieldValue.serverTimestamp(),
           if (imageUrl != null) 'profileImageUrl': imageUrl,
         });
+        
+        // Log the profile update event
+        try {
+          await FirebaseFirestore.instance.collection('logs').add({
+            'userId': user.uid,
+            'event': 'Profile Updated',
+            'level': 'INFO',
+            'category': 'Profile',
+            'source': 'Mobile App',
+            'ipAddress': 'Mobile Device',
+            'userAgent': 'Flutter App',
+            'timestamp': FieldValue.serverTimestamp(),
+            'details': {
+              'email': user.email,
+              'displayName': '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
+              'userType': 'Homeowner',
+              'deviceInfo': 'Mobile Device',
+              'fieldsUpdated': {
+                'firstName': _firstNameController.text.trim(),
+                'lastName': _lastNameController.text.trim(),
+                'mobileNumber': _mobileNumberController.text.trim(),
+                'age': int.tryParse(_ageController.text.trim()) ?? 0,
+                'location': _locationController.text.trim(),
+                'profileImageUpdated': imageUrl != null,
+              }
+            }
+          });
+        } catch (e) {
+          debugPrint('Error logging profile update: $e');
+          // Continue even if logging fails
+        }
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                imageUrl != null
-                    ? 'Profile updated successfully'
-                    : 'Profile updated but image upload failed',
-                style: GoogleFonts.poppins(),
-              ),
-              backgroundColor: imageUrl != null ? Colors.green : Colors.orange,
-            ),
+          Fluttertoast.showToast(
+            msg: 'Profile updated successfully',
+            toastLength: Toast.LENGTH_SHORT,
+            gravity: ToastGravity.BOTTOM,
+            backgroundColor: Colors.green,
+            textColor: Colors.white,
           );
           Navigator.pop(context);
         }
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Error updating profile: ${e.toString()}',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Error updating profile: ${e.toString()}',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+      );
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -232,16 +256,28 @@ class _EditProfileScreenState extends State<EditProfileScreen>
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         leading: IconButton(
-          icon: const Icon(UniconsLine.angle_left_b, color: Color(0xFF1E1E1E)),
+          icon: const Icon(UniconsLine.angle_left_b, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Edit Profile',
           style: GoogleFonts.poppins(
-            color: const Color(0xFF003B73),
+            color: Colors.white,
             fontWeight: FontWeight.w600,
           ),
         ),

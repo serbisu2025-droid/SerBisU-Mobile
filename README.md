@@ -1,4 +1,4 @@
-# HomeMaster
+# Fix Up
 
 A home service booking application that connects homeowners with service providers.
 

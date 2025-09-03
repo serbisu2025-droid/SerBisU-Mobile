@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../widgets/completion_dialog.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'homeowner_registration_success_screen.dart';
 
 // Registration step model
 class RegistrationStep {
@@ -277,6 +277,7 @@ class _HomeownerRegistrationScreenState
         'mobileNumber': _mobileNumberController.text.trim(),
         'location': widget.location,
         'coordinates': widget.coordinates,
+        'profileImageUrl': '', // Default empty - will show default icon
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
         'status': 'active',
@@ -294,27 +295,12 @@ class _HomeownerRegistrationScreenState
         await _saveToFirestore();
 
         if (mounted) {
-          showGeneralDialog(
-            context: context,
-            barrierDismissible: false,
-            barrierLabel: '',
-            transitionDuration: const Duration(milliseconds: 300),
-            pageBuilder: (context, animation1, animation2) {
-              return FadeTransition(
-                opacity: animation1,
-                child: CompletionDialog(
-                  title: 'Registration completed',
-                  message:
-                      'Your registration has been completed successfully. You can now start using the app.',
-                  onButtonPressed: () {
-                    Navigator.of(context).pushNamedAndRemoveUntil(
-                      Routes.dashboard,
-                      (route) => false,
-                    );
-                  },
-                ),
-              );
-            },
+          // Navigate to the new success screen
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(
+              builder: (context) => const HomeownerRegistrationSuccessScreen(),
+            ),
+            (route) => false,
           );
         }
       } catch (e) {
@@ -440,39 +426,55 @@ class _HomeownerRegistrationScreenState
                 const Spacer(),
                 
                 // Next/Complete button
-                ElevatedButton(
-                  onPressed: _isCurrentFieldFilled() && !_isLoading && _validateCurrentStep()
-                      ? _nextStep
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _isCurrentFieldFilled() && _validateCurrentStep()
-                        ? const Color(0xFF003B73)
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: _isCurrentFieldFilled() && _validateCurrentStep()
+                        ? const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFF1e40af), // #1e40af
+                              Color(0xFF3b82f6), // #3b82f6
+                            ],
+                          )
+                        : null,
+                    color: _isCurrentFieldFilled() && _validateCurrentStep()
+                        ? null
                         : Colors.grey[300],
-                    foregroundColor: _isCurrentFieldFilled() && _validateCurrentStep()
-                        ? Colors.white
-                        : Colors.grey[600],
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 0,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
+                  child: ElevatedButton(
+                    onPressed: _isCurrentFieldFilled() && !_isLoading && _validateCurrentStep()
+                        ? _nextStep
+                        : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: _isCurrentFieldFilled() && _validateCurrentStep()
+                          ? Colors.white
+                          : Colors.grey[600],
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text(
+                            isLastStep ? 'Complete Registration' : 'Continue',
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        )
-                      : Text(
-                          isLastStep ? 'Complete Registration' : 'Continue',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                  ),
                 ),
                 
                 const SizedBox(height: 16),

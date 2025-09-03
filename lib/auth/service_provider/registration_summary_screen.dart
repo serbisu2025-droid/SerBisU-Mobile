@@ -90,13 +90,14 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'sectRegistrationUrl': sectRegistrationUrl,
         'faceScanUrl': faceScanUrl,
         'submittedAt': FieldValue.serverTimestamp(),
+        // Include OCR extracted data from ID
+        ...widget.userData['verificationData'] ?? {},
       };
+      
 
-      // Create Firestore document
-      await FirebaseFirestore.instance
-          .collection('service_providers')
-          .doc(user.uid)
-          .set({
+
+      // Create the document data
+      final documentData = {
         'uid': user.uid,
         'email': user.email,
         'personalInfo': {
@@ -116,6 +117,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'priceRate': widget.userData['priceRate'] ?? {},
         'location': widget.userData['locationInfo'] ?? {},
         'orders': 0,
+        'profileImage': '', // Default empty - will show default icon
         'idFrontUrl': idFrontUrl,
         'idBackUrl': idBackUrl,
         'businessPermitUrl': businessPermitUrl,
@@ -124,7 +126,13 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'verificationData': verificationData,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      };
+      
+      // Create Firestore document
+      await FirebaseFirestore.instance
+          .collection('service_providers')
+          .doc(user.uid)
+          .set(documentData);
 
       if (mounted) {
         Navigator.pushReplacement(
@@ -224,7 +232,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                       _buildInfoRow(
                           'Name', personalInfo['fullName'] ?? 'Not provided'),
                       _buildInfoRow('Date of Birth',
-                          personalInfo['dateOfBirth'] ?? 'Not provided'),
+                          _formatDateOfBirth(personalInfo['dateOfBirth'])),
                       _buildInfoRow('Address',
                           locationInfo['address'] ?? personalInfo['address'] ?? 'Not provided'),
                     ],
@@ -410,35 +418,37 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
 
                   const SizedBox(height: 16),
 
-                  // Document Verification Status
-                  _buildSectionCard(
-                    title: 'Document Verification',
-                    icon: Icons.verified_user,
-                    children: [
-                      _buildInfoRow(
-                        'ID Verification', 
-                        'Completed', 
-                        isVerified: true
-                      ),
-                      if (!isFreelancer) ...[
-                        _buildInfoRow(
-                          'Business Permit', 
-                          widget.userData['businessPermitPath'] != null ? 'Uploaded' : 'Not provided', 
-                          isVerified: widget.userData['businessPermitPath'] != null
-                        ),
-                        _buildInfoRow(
-                          'SECT Registration', 
-                          widget.userData['sectRegistrationPath'] != null ? 'Uploaded' : 'Not provided', 
-                          isVerified: widget.userData['sectRegistrationPath'] != null
-                        ),
-                      ],
-                      _buildInfoRow(
-                        'Face Scan', 
-                        widget.userData['faceScanPath'] != null ? 'Uploaded' : 'Not provided', 
-                        isVerified: widget.userData['faceScanPath'] != null
-                      ),
-                    ],
-                  ),
+                                     // Document Verification Status
+                   _buildSectionCard(
+                     title: 'Document Verification',
+                     icon: Icons.verified_user,
+                     children: [
+                       _buildInfoRow(
+                         'ID Verification', 
+                         'Completed', 
+                         isVerified: true
+                       ),
+                       if (!isFreelancer) ...[
+                         _buildInfoRow(
+                           'Business Permit', 
+                           widget.userData['businessPermitPath'] != null ? 'Uploaded' : 'Not provided', 
+                           isVerified: widget.userData['businessPermitPath'] != null
+                         ),
+                         _buildInfoRow(
+                           'SECT Registration', 
+                           widget.userData['sectRegistrationPath'] != null ? 'Uploaded' : 'Not provided', 
+                           isVerified: widget.userData['sectRegistrationPath'] != null
+                         ),
+                       ],
+                       _buildInfoRow(
+                         'Face Scan', 
+                         widget.userData['faceScanPath'] != null ? 'Uploaded' : 'Not provided', 
+                         isVerified: widget.userData['faceScanPath'] != null
+                       ),
+                     ],
+                   ),
+                   
+
 
                   const SizedBox(height: 24),
 
@@ -697,5 +707,18 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         ],
       ),
     );
+  }
+
+  String _formatDateOfBirth(String? dateOfBirth) {
+    if (dateOfBirth == null || dateOfBirth.isEmpty) {
+      return 'Not provided';
+    }
+    
+    try {
+      final DateTime date = DateTime.parse(dateOfBirth);
+      return '${date.day}/${date.month}/${date.year}';
+    } catch (e) {
+      return 'Invalid date';
+    }
   }
 }

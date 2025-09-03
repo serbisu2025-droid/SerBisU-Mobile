@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import 'service_working_hours.dart';
 import 'utils/registration_progress.dart';
 
@@ -21,43 +24,120 @@ class _ServiceOfferSelectionScreenState
   final Set<String> _selectedServices = {};
   String? _selectedExperience;
   String? _selectedArea;
+  
+  // Service categories - will be dynamically loaded from Firestore
+  Map<String, List<String>> _serviceCategories = {};
+  
+  // Flag to track if we're loading service categories
+  bool _loadingCategories = true;
 
-  // Add service categories and their items
-  final Map<String, List<String>> _serviceCategories = {
-    'Maintenance': [
-      'Air Condition',
-      'Electric',
-      'Sliding repair',
-      'Plumber',
-    ],
-    'Cleaning': [
-      'Home Flooring',
-      'Gutter',
-      'Laundry',
-    ],
-    'Home Improvement': [
-      'Drilling',
-      'Lawn',
-      'Weed control',
-    ],
-    'Handyman Services': [
-      'Furniture',
-      'Carpentry',
-      'Door',
-      'Shelving',
-    ],
-    'Painting Services': [
-      'Interior',
-      'Exterior',
-      'Wall',
-    ],
-    'Other services': [
-      'Dish wash',
-      'Loading',
-      'Cutting',
-      'Manicure',
-    ],
-  };
+  @override
+  void initState() {
+    super.initState();
+    _loadServiceCategories();
+  }
+  
+  // Load service categories from Firestore
+  Future<void> _loadServiceCategories() async {
+    try {
+      // First try to load from cache for immediate display
+      await _loadCachedServiceCategories();
+      
+      // Then fetch from Firestore
+      final snapshot = await FirebaseFirestore.instance
+          .collection('services')
+          .where('active', isEqualTo: true)
+          .get();
+      
+      if (snapshot.docs.isNotEmpty) {
+        // Group services by category
+        final Map<String, List<String>> categories = {};
+        
+        for (var doc in snapshot.docs) {
+          final data = doc.data();
+          final category = data['category'] ?? 'Other services';
+          final name = data['name'] ?? '';
+          
+          if (name.isNotEmpty) {
+            // Add to categories
+            if (!categories.containsKey(category)) {
+              categories[category] = [];
+            }
+            
+            if (!categories[category]!.contains(name)) {
+              categories[category]!.add(name);
+            }
+          }
+        }
+        
+        // Only update if we got categories from Firestore
+        if (categories.isNotEmpty && mounted) {
+          setState(() {
+            _serviceCategories = categories;
+            _loadingCategories = false;
+          });
+          
+          // Cache the categories
+          _cacheServiceCategories(categories);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading service categories: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingCategories = false;
+        });
+      }
+    }
+  }
+  
+  // Load cached service categories
+  Future<void> _loadCachedServiceCategories() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final categoriesString = prefs.getString('service_categories');
+      
+      if (categoriesString != null) {
+        final Map<String, dynamic> decoded = jsonDecode(categoriesString);
+        final Map<String, List<String>> result = {};
+        
+        decoded.forEach((key, value) {
+          if (value is List) {
+            result[key] = List<String>.from(value);
+          }
+        });
+        
+        if (result.isNotEmpty && mounted) {
+          setState(() {
+            _serviceCategories = result;
+            _loadingCategories = false;
+          });
+          debugPrint('Loaded service categories from cache');
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading cached service categories: $e');
+    }
+  }
+  
+  // Cache service categories
+  Future<void> _cacheServiceCategories(Map<String, List<String>> categories) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Convert to a format that can be stored in shared preferences
+      final Map<String, dynamic> serializableCategories = {};
+      categories.forEach((key, value) {
+        serializableCategories[key] = value;
+      });
+      
+      await prefs.setString('service_categories', jsonEncode(serializableCategories));
+      debugPrint('Cached service categories');
+    } catch (e) {
+      debugPrint('Error caching service categories: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -127,56 +207,91 @@ class _ServiceOfferSelectionScreenState
                               ),
                             ),
                             const SizedBox(height: 12),
-                            ..._serviceCategories.entries.map((entry) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                    child: Text(
-                                      entry.key,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                        color: Colors.grey[700],
+                            if (_loadingCategories)
+                              Center(
+                                child: Column(
+                                  children: [
+                                    const SizedBox(height: 20),
+                                    CircularProgressIndicator(
+                                      strokeWidth: 3,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        const Color(0xFF003B73),
                                       ),
                                     ),
+                                    const SizedBox(height: 16),
+                                    Text(
+                                      'Loading services...',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        color: Colors.grey[600],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 20),
+                                  ],
+                                ),
+                              )
+                            else if (_serviceCategories.isEmpty)
+                              Center(
+                                child: Text(
+                                  'No services available at the moment',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    color: Colors.grey[600],
+                                    fontStyle: FontStyle.italic,
                                   ),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: entry.value.map((service) {
-                                      final isSelected = _selectedServices.contains(service);
-                                      return FilterChip(
-                                        selected: isSelected,
-                                        label: Text(service),
-                                        onSelected: (selected) {
-                                          setState(() {
-                                            if (selected) {
-                                              _selectedServices.add(service);
-                                            } else {
-                                              _selectedServices.remove(service);
-                                            }
-                                          });
-                                        },
-                                        backgroundColor: Colors.grey[100],
-                                        selectedColor: const Color(0xFF003B73),
-                                        checkmarkColor: Colors.white,
-                                        labelStyle: GoogleFonts.poppins(
-                                          color: isSelected ? Colors.white : Colors.black87,
+                                ),
+                              )
+                            else
+                              ..._serviceCategories.entries.map((entry) {
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                      child: Text(
+                                        entry.key,
+                                        style: GoogleFonts.poppins(
                                           fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          color: Colors.grey[700],
                                         ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 8,
-                                        ),
-                                      );
-                                    }).toList(),
-                                  ),
-                                  const SizedBox(height: 16),
-                                ],
-                              );
-                            }),
+                                      ),
+                                    ),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: entry.value.map((service) {
+                                        final isSelected = _selectedServices.contains(service);
+                                        return FilterChip(
+                                          selected: isSelected,
+                                          label: Text(service),
+                                          onSelected: (selected) {
+                                            setState(() {
+                                              if (selected) {
+                                                _selectedServices.add(service);
+                                              } else {
+                                                _selectedServices.remove(service);
+                                              }
+                                            });
+                                          },
+                                          backgroundColor: Colors.grey[100],
+                                          selectedColor: const Color(0xFF003B73),
+                                          checkmarkColor: Colors.white,
+                                          labelStyle: GoogleFonts.poppins(
+                                            color: isSelected ? Colors.white : Colors.black87,
+                                            fontSize: 14,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 8,
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                    const SizedBox(height: 16),
+                                  ],
+                                );
+                              }),
                             const SizedBox(height: 24),
                             _buildDropdown(
                               'Select Your Experience',
@@ -230,9 +345,11 @@ class _ServiceOfferSelectionScreenState
                                   'serviceType': _selectedServices.isNotEmpty ? _selectedServices.first : '',
                                 },
                                 'services': _selectedServices.toList(),
+                                // Ensure verificationData is preserved
+                                'verificationData': widget.userData['verificationData'] ?? {},
                               };
-
-                              Navigator.push(
+                              
+                                                            Navigator.push(
                                 context,
                                 MaterialPageRoute(
                                   builder: (context) => ServiceWorkingHoursScreen(

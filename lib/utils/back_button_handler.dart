@@ -50,6 +50,7 @@ class BackButtonHandler extends StatelessWidget {
       return child;
     }
 
+    // ignore: deprecated_member_use
     return WillPopScope(
       onWillPop: onWillPop ?? 
         () async {

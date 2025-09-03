@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
@@ -47,7 +48,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       Query filteredQuery;
       switch (_selectedFilter) {
         case 'Upcoming':
-          filteredQuery = baseQuery.where('status', whereIn: ['Confirmed', 'Completion Requested']);
+          filteredQuery = baseQuery.where('status', whereIn: ['Pending', 'Confirmed', 'Completion Requested']);
           break;
         case 'Completed':
           filteredQuery = baseQuery.where('status', isEqualTo: 'Completed');
@@ -57,7 +58,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           break;
         default:
           // Default to Upcoming if filter is not recognized
-          filteredQuery = baseQuery.where('status', whereIn: ['Confirmed', 'Completion Requested']);
+          filteredQuery = baseQuery.where('status', whereIn: ['Pending', 'Confirmed', 'Completion Requested']);
       }
 
       final snapshot = await filteredQuery.get();
@@ -180,46 +181,25 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             'hiddenAt': FieldValue.serverTimestamp(),
           });
 
-      // Show success feedback
-      if (mounted) {
-        String message = 'Removed from ${_selectedFilter.toLowerCase()} section';
-            
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              message,
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-            margin: const EdgeInsets.all(10),
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Removed from ${_selectedFilter.toLowerCase()} section',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.green,
+        textColor: Colors.white,
+      );
       
       // Refresh the schedules list
       _loadSchedules();
     } catch (e) {
       debugPrint('Error hiding booking: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Failed to remove from view. Please try again.',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-            margin: const EdgeInsets.all(10),
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Failed to remove from view. Please try again.',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+      );
     }
   }
 
@@ -310,11 +290,23 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF1e40af), // #1e40af
+                Color(0xFF3b82f6), // #3b82f6
+              ],
+            ),
+          ),
+        ),
         title: Text(
           'Bookings',
           style: GoogleFonts.poppins(
-            color: const Color(0xFF003B73),
+            color: Colors.white,
             fontWeight: FontWeight.w600,
             fontSize: 22,
           ),
@@ -325,7 +317,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             child: IconButton(
               icon: Icon(
                 _showCalendarView ? Icons.view_list : Icons.calendar_month,
-                color: const Color(0xFF003B73),
+                color: const Color.fromARGB(255, 255, 255, 255),
                 size: 26,
               ),
               tooltip: _showCalendarView ? "Switch to List View" : "Switch to Calendar View",
@@ -1044,7 +1036,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        '2d',
+                        _getTimeAgo(schedule),
                         style: GoogleFonts.poppins(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -1153,7 +1145,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             final bookingData = bookingDoc.data() as Map<String, dynamic>;
             final jobType = bookingData['jobType'] ?? 'service';
             
-            // Create notification for service provider
+            // Only send completion verification notification (no redundant notifications)
             await FirebaseFirestore.instance.collection('notifications').add({
               'userId': providerId,
               'title': 'Completion Verification',
@@ -1168,22 +1160,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               },
             });
             
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'The service provider has been notified to verify completion',
-                    style: GoogleFonts.poppins(),
-                  ),
-                  backgroundColor: Colors.green,
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  margin: const EdgeInsets.all(10),
-                ),
-              );
-            }
+            Fluttertoast.showToast(
+              msg: 'The service provider has been notified to verify completion',
+              toastLength: Toast.LENGTH_SHORT,
+              gravity: ToastGravity.BOTTOM,
+              backgroundColor: Colors.green,
+              textColor: Colors.white,
+            );
             
             // Refresh the schedules list
             _loadSchedules();
@@ -1192,22 +1175,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       }
     } catch (e) {
       debugPrint('Error marking job as complete: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Failed to mark as complete. Please try again.',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-            margin: const EdgeInsets.all(10),
-          ),
-        );
-      }
+      Fluttertoast.showToast(
+        msg: 'Failed to mark as complete. Please try again.',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+      );
     }
   }
   
@@ -1617,4 +1591,31 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   // Helper methods for status colors and icons
   
+  // Helper method to get time ago text
+  String _getTimeAgo(Map<String, dynamic> schedule) {
+    try {
+      // Try to get the createdAt timestamp
+      final createdAt = schedule['createdAt'] as Timestamp?;
+      
+      if (createdAt == null) {
+        return 'New';
+      }
+      
+      final now = DateTime.now();
+      final createdDate = createdAt.toDate();
+      final difference = now.difference(createdDate);
+      
+      if (difference.inDays > 0) {
+        return '${difference.inDays}d';
+      } else if (difference.inHours > 0) {
+        return '${difference.inHours}h';
+      } else if (difference.inMinutes > 0) {
+        return '${difference.inMinutes}m';
+      } else {
+        return 'Now';
+      }
+    } catch (e) {
+      return 'New';
+    }
+  }
 }

@@ -10,6 +10,10 @@ import 'package:sign_in_button/sign_in_button.dart';
 import 'forgot_password_screen.dart';
 import '../services/auth_service.dart';
 import 'package:unicons/unicons.dart';
+import 'dart:io';
+import 'dart:convert';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:http/http.dart' as http;
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -35,16 +39,222 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Future<void> _updateUserOnlineStatus(String userId) async {
     try {
-      // Update user's online status in Firestore
-      await FirebaseFirestore.instance
+      // Check if user is a homeowner
+      final homeownerDoc = await FirebaseFirestore.instance
           .collection('homeowners')
           .doc(userId)
-          .update({
-        'isOnline': true,
-        'lastSeen': FieldValue.serverTimestamp(),
-      });
+          .get();
+      
+      if (homeownerDoc.exists) {
+        // Update homeowner's online status
+        await FirebaseFirestore.instance
+            .collection('homeowners')
+            .doc(userId)
+            .update({
+          'isOnline': true,
+          'lastSeen': FieldValue.serverTimestamp(),
+        });
+        debugPrint('Homeowner online status updated');
+      } else {
+        // Check if user is a service provider
+        final serviceProviderDoc = await FirebaseFirestore.instance
+            .collection('service_providers')
+            .doc(userId)
+            .get();
+        
+        if (serviceProviderDoc.exists) {
+          // Update service provider's online status
+          await FirebaseFirestore.instance
+              .collection('service_providers')
+              .doc(userId)
+              .update({
+            'isOnline': true,
+            'lastSeen': FieldValue.serverTimestamp(),
+          });
+          debugPrint('Service provider online status updated');
+        }
+      }
     } catch (e) {
       debugPrint('Error updating online status: $e');
+    }
+  }
+  
+  // Get both public and local IP addresses
+  Future<Map<String, String>> _getDeviceIpAddresses() async {
+    final result = {
+      'publicIp': 'unknown',
+      'localIp': 'unknown',
+    };
+    
+    // Get local IP first (this is more reliable)
+    result['localIp'] = await _getLocalIpAddress();
+    
+    // Then try to get public IP
+    result['publicIp'] = await _getPublicIpAddress();
+    
+    debugPrint('Device IP addresses - Public: ${result['publicIp']}, Local: ${result['localIp']}');
+    return result;
+  }
+  
+  // Get public IP address using external services
+  Future<String> _getPublicIpAddress() async {
+    try {
+      // Try multiple IP services in case one fails
+      final services = [
+        'https://api.ipify.org?format=json',
+        'https://api.myip.com',
+        'https://ipinfo.io/json'
+      ];
+      
+      for (final service in services) {
+        try {
+          final response = await http.get(Uri.parse(service))
+              .timeout(const Duration(seconds: 3));
+          
+          if (response.statusCode == 200) {
+            final data = json.decode(response.body);
+            
+            // Different services have different response formats
+            if (data.containsKey('ip')) {
+              return data['ip'];
+            } else if (data.containsKey('query')) {
+              return data['query'];
+            } else if (data.containsKey('ipAddress')) {
+              return data['ipAddress'];
+            }
+          }
+        } catch (e) {
+          debugPrint('Error getting IP from $service: $e');
+          // Continue to the next service
+          continue;
+        }
+      }
+      
+      return 'unknown';
+    } catch (e) {
+      debugPrint('Error getting public IP address: $e');
+      return 'unknown';
+    }
+  }
+  
+  // Get local IP address
+  Future<String> _getLocalIpAddress() async {
+    try {
+      // This will get the local IP, not the public one
+      final interfaces = await NetworkInterface.list(
+        includeLoopback: false,
+        type: InternetAddressType.IPv4,
+      );
+      
+      // Try to find WiFi interface first (more useful for mobile devices)
+      for (var interface in interfaces) {
+        // Common WiFi interface names
+        if (interface.name.toLowerCase().contains('wlan') || 
+            interface.name.toLowerCase().contains('wifi') ||
+            interface.name.toLowerCase().contains('wifi')) {
+          for (var addr in interface.addresses) {
+            if (!addr.isLoopback) {
+              return addr.address;
+            }
+          }
+        }
+      }
+      
+      // If no WiFi interface found, use any non-loopback address
+      for (var interface in interfaces) {
+        for (var addr in interface.addresses) {
+          if (!addr.isLoopback) {
+            return addr.address;
+          }
+        }
+      }
+      
+      return 'unknown';
+    } catch (e) {
+      debugPrint('Error getting local IP address: $e');
+      return 'unknown';
+    }
+  }
+  
+  // Log login activity to Firestore logs collection
+  Future<void> _logLoginActivity(String userId, String email, {bool isGoogle = false}) async {
+    try {
+      // Get device info
+      final deviceInfoPlugin = DeviceInfoPlugin();
+      String deviceId = 'unknown';
+      String deviceModel = 'unknown';
+      
+      if (Platform.isAndroid) {
+        final androidInfo = await deviceInfoPlugin.androidInfo;
+        deviceId = androidInfo.id;
+        deviceModel = '${androidInfo.manufacturer} ${androidInfo.model}';
+      } else if (Platform.isIOS) {
+        final iosInfo = await deviceInfoPlugin.iosInfo;
+        deviceId = iosInfo.identifierForVendor ?? 'unknown';
+        deviceModel = iosInfo.model;
+      }
+      
+      // Get IP addresses (both public and local)
+      final ipAddresses = await _getDeviceIpAddresses();
+      final publicIp = ipAddresses['publicIp'] ?? 'unknown';
+      final localIp = ipAddresses['localIp'] ?? 'unknown';
+      
+      debugPrint('Device IP addresses - Public: $publicIp, Local: $localIp');
+      
+      // Create log entry
+      await FirebaseFirestore.instance.collection('logs').add({
+        'userId': userId,
+        'event': 'User login',
+        'level': 'INFO',
+        'category': 'Authentication',
+        'source': 'Mobile App',
+        'timestamp': FieldValue.serverTimestamp(),
+        'deviceId': deviceId,
+        'ipAddress': publicIp, // Keep the main ipAddress field as public IP for compatibility
+        'localIpAddress': localIp, // Add a new field for local IP
+        'userAgent': 'FixUp Mobile App',
+        'details': {
+          'email': email,
+          'loginMethod': isGoogle ? 'Google' : 'Email/Password',
+          'deviceInfo': deviceModel,
+          'platform': Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iOS' : 'Unknown',
+          'userType': 'Unknown', // Will be updated after role check
+          'publicIp': publicIp,
+          'localIp': localIp,
+          'networkInfo': {
+            'publicIp': publicIp,
+            'localIp': localIp
+          }
+        }
+      });
+      
+      debugPrint('Login activity logged successfully');
+    } catch (e) {
+      debugPrint('Error logging login activity: $e');
+    }
+  }
+  
+  // Update user type in logs
+  Future<void> _updateUserTypeInLog(String userId, String userType) async {
+    try {
+      // Find the most recent login log for this user
+      final querySnapshot = await FirebaseFirestore.instance
+          .collection('logs')
+          .where('userId', isEqualTo: userId)
+          .where('event', isEqualTo: 'User login')
+          .orderBy('timestamp', descending: true)
+          .limit(1)
+          .get();
+      
+      if (querySnapshot.docs.isNotEmpty) {
+        final logId = querySnapshot.docs.first.id;
+        await FirebaseFirestore.instance.collection('logs').doc(logId).update({
+          'details.userType': userType
+        });
+        debugPrint('User type updated in log');
+      }
+    } catch (e) {
+      debugPrint('Error updating user type in log: $e');
     }
   }
 
@@ -56,25 +266,81 @@ class _SignInScreenState extends State<SignInScreen> {
       onBackground: () async {
         final user = FirebaseAuth.instance.currentUser;
         if (user != null) {
-          await FirebaseFirestore.instance
-              .collection('homeowners')
-              .doc(user.uid)
-              .update({
-            'isOnline': false,
-            'lastSeen': FieldValue.serverTimestamp(),
-          });
+          try {
+            // Check if user is a homeowner
+            final homeownerDoc = await FirebaseFirestore.instance
+                .collection('homeowners')
+                .doc(user.uid)
+                .get();
+            
+            if (homeownerDoc.exists) {
+              await FirebaseFirestore.instance
+                  .collection('homeowners')
+                  .doc(user.uid)
+                  .update({
+                'isOnline': false,
+                'lastSeen': FieldValue.serverTimestamp(),
+              });
+            } else {
+              // Check if user is a service provider
+              final serviceProviderDoc = await FirebaseFirestore.instance
+                  .collection('service_providers')
+                  .doc(user.uid)
+                  .get();
+              
+              if (serviceProviderDoc.exists) {
+                await FirebaseFirestore.instance
+                    .collection('service_providers')
+                    .doc(user.uid)
+                    .update({
+                  'isOnline': false,
+                  'lastSeen': FieldValue.serverTimestamp(),
+                });
+              }
+            }
+          } catch (e) {
+            debugPrint('Error updating offline status: $e');
+          }
         }
       },
       onForeground: () async {
         final user = FirebaseAuth.instance.currentUser;
         if (user != null) {
-          await FirebaseFirestore.instance
-              .collection('homeowners')
-              .doc(user.uid)
-              .update({
-            'isOnline': true,
-            'lastSeen': FieldValue.serverTimestamp(),
-          });
+          try {
+            // Check if user is a homeowner
+            final homeownerDoc = await FirebaseFirestore.instance
+                .collection('homeowners')
+                .doc(user.uid)
+                .get();
+            
+            if (homeownerDoc.exists) {
+              await FirebaseFirestore.instance
+                  .collection('homeowners')
+                  .doc(user.uid)
+                  .update({
+                'isOnline': true,
+                'lastSeen': FieldValue.serverTimestamp(),
+              });
+            } else {
+              // Check if user is a service provider
+              final serviceProviderDoc = await FirebaseFirestore.instance
+                  .collection('service_providers')
+                  .doc(user.uid)
+                  .get();
+              
+              if (serviceProviderDoc.exists) {
+                await FirebaseFirestore.instance
+                    .collection('service_providers')
+                    .doc(user.uid)
+                    .update({
+                  'isOnline': true,
+                  'lastSeen': FieldValue.serverTimestamp(),
+                });
+              }
+            }
+          } catch (e) {
+            debugPrint('Error updating online status: $e');
+          }
         }
       },
     ));
@@ -113,6 +379,9 @@ class _SignInScreenState extends State<SignInScreen> {
       // Check user role in Firestore
       final user = FirebaseAuth.instance.currentUser;
       if (user != null && mounted) {
+        // Log login activity
+        await _logLoginActivity(user.uid, _emailController.text.trim());
+        
         try {
           // First check if user is a service provider
           final serviceProviderDoc = await FirebaseFirestore.instance
@@ -129,28 +398,39 @@ class _SignInScreenState extends State<SignInScreen> {
           if (!mounted) return;
 
           if (serviceProviderDoc.exists) {
+            // Update user type in log
+            await _updateUserTypeInLog(user.uid, 'Service Provider');
+            
             // User is a service provider, navigate to service provider dashboard
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(
-                  builder: (context) => const ServiceProviderDashboard()),
-              (route) => false,
-            );
+            if (mounted) {
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(
+                    builder: (context) => const ServiceProviderDashboard()),
+                (route) => false,
+              );
+            }
           } else if (homeownerDoc.exists) {
+            // Update user type in log
+            await _updateUserTypeInLog(user.uid, 'Homeowner');
+            
             await _updateUserOnlineStatus(user.uid);
             // User is a homeowner, navigate to homeowner dashboard
-            // ignore: use_build_context_synchronously
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (context) => const HomeDashboard()),
-              (route) => false,
-            );
+            if (mounted) {
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (context) => const HomeDashboard()),
+                (route) => false,
+              );
+            }
           } else {
             // User needs to complete registration
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const RoleSelectionScreen(),
-              ),
-            );
+            if (mounted) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const RoleSelectionScreen(),
+                ),
+              );
+            }
           }
         } catch (e) {
           if (mounted) {
@@ -237,6 +517,9 @@ class _SignInScreenState extends State<SignInScreen> {
       // Check user role in Firestore
       final user = FirebaseAuth.instance.currentUser;
       if (user != null && mounted) {
+        // Log login activity with Google
+        await _logLoginActivity(user.uid, user.email ?? 'unknown', isGoogle: true);
+        
         try {
           // First check if user is a service provider
           final serviceProviderDoc = await FirebaseFirestore.instance
@@ -253,13 +536,21 @@ class _SignInScreenState extends State<SignInScreen> {
           if (!mounted) return;
 
           if (serviceProviderDoc.exists) {
+            // Update user type in log
+            await _updateUserTypeInLog(user.uid, 'Service Provider');
+            
             // User is a service provider, navigate to service provider dashboard
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(
-                  builder: (context) => const ServiceProviderDashboard()),
-              (route) => false,
-            );
+            if (mounted) {
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(
+                    builder: (context) => const ServiceProviderDashboard()),
+                (route) => false,
+              );
+            }
           } else if (homeownerDoc.exists) {
+            // Update user type in log
+            await _updateUserTypeInLog(user.uid, 'Homeowner');
+            
             await _updateUserOnlineStatus(user.uid);
             // User is a homeowner, navigate to homeowner dashboard
             // ignore: use_build_context_synchronously
@@ -470,14 +761,26 @@ class _SignInScreenState extends State<SignInScreen> {
                 ),
                 const SizedBox(height: 30),
                 // Sign in button
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _signInWithEmailAndPassword,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF003B73),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 50),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF1e40af), // #1e40af
+                        Color(0xFF3b82f6), // #3b82f6
+                      ],
+                    ),
+                    borderRadius: BorderRadius.all(Radius.circular(8)),
+                  ),
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _signInWithEmailAndPassword,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(double.infinity, 50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
                     ),
                     elevation: 0,
                   ),
@@ -494,6 +797,7 @@ class _SignInScreenState extends State<SignInScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                  ),
                 ),
                 const SizedBox(height: 20),
                 // Create account button - now an outlined button
