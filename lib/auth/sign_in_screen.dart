@@ -767,7 +767,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  'Welcome back,',
+                  'Skilled Services, Verified for You',
                   style: GoogleFonts.poppins(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
