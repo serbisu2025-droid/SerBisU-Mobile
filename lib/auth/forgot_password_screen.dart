@@ -111,9 +111,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
                     const SizedBox(width: 10),
                     Image.asset(
-                      'assets/fixit_logo.png',
-                      height: 50,
-                      width: 50,
+                      'assets/SerBisU.png',
+                      height: 80,
+                      width: 80,
                     ),
                   ],
                 ),
