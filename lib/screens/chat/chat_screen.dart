@@ -252,7 +252,7 @@ class _ChatScreenState extends State<ChatScreen> {
     
     // If user is asking about a specific service mentioned in previous response
     if (lastAIResponse.contains('What home service') && (userResponse.contains('plumbing') || userResponse.contains('electrical') || userResponse.contains('cleaning') || userResponse.contains('painting'))) {
-      return '''Great choice! ${userResponse.toUpperCase()} is a popular service in FixUp. 
+      return '''Great choice! ${userResponse.toUpperCase()} is a popular service in SerBisU. 
 
 **To find $userResponse providers:**
 1. **Search**: Type "$userResponse" in the search bar
@@ -266,7 +266,7 @@ class _ChatScreenState extends State<ChatScreen> {
     
     // If user is asking about booking process
     if (lastAIResponse.contains('How can I help') && (userResponse.contains('book') || userResponse.contains('schedule'))) {
-      return '''Perfect! Here's how to book services in FixUp:
+      return '''Perfect! Here's how to book services in SerBisU:
 
 **Step-by-Step Booking:**
 1. **Find Provider**: Search or browse for your service
@@ -293,7 +293,7 @@ class _ChatScreenState extends State<ChatScreen> {
 • Stop all communication with the scammer
 • Don't send any money or personal information
 • Block the fraudulent account
-• Report to FixUp support immediately
+• Report to SerBisU support immediately
 
 **Need immediate help?** Contact support through Settings → Customer Support → Live Chat
 
@@ -302,7 +302,7 @@ class _ChatScreenState extends State<ChatScreen> {
     
     // If user is asking about app features
     if (lastAIResponse.contains('What home service can I help you find') && (userResponse.contains('how') || userResponse.contains('what') || userResponse.contains('where'))) {
-      return '''I'd be happy to explain FixUp features! 
+      return '''I'd be happy to explain SerBisU features! 
 
 **Key Features:**
 • **Search & Browse** - Find services by category or keyword
@@ -318,19 +318,19 @@ class _ChatScreenState extends State<ChatScreen> {
     // Default follow-up response
     return '''Thanks for your response! 😊
 
-Based on what you've told me, I can help you with that through FixUp. Let me know:
+Based on what you've told me, I can help you with that through SerBisU. Let me know:
 
 • **What specific service do you need?**
 • **When do you need it done?**
 • **What's your location?**
 
-Or if you have any other questions about FixUp, just ask!''';
+Or if you have any other questions about SerBisU, just ask!''';
   }
 
   /// Get scam and support response
   String _getScamSupportResponse(String query) {
     if (query.contains('scam') || query.contains('fraud') || query.contains('fake')) {
-      return '''**🚨 Scam Reporting & Safety in FixUp**
+      return '''**🚨 Scam Reporting & Safety in SerBisU**
 
 **How to Report Scams:**
 1. **Go to Settings** → Tap the profile icon in the app
@@ -347,23 +347,23 @@ Or if you have any other questions about FixUp, just ask!''';
 • Phishing attempts
 
 **Safety Tips:**
-• Only communicate through FixUp's messaging system
+• Only communicate through SerBisU's messaging system
 • Never share personal financial information
 • Verify provider credentials before booking
 • Report suspicious activity immediately
-• Use FixUp's secure payment system
+• Use SerBisU's secure payment system
 
 **Emergency Contact:**
 • Use the "Report Scam" button in settings
 • Contact customer support through the app
 • Include screenshots and details
 
-**Remember:** FixUp will never ask for your password or payment details outside the app!''';
+**Remember:** SerBisU will never ask for your password or payment details outside the app!''';
     } else if (query.contains('customer support') || query.contains('help') || query.contains('contact')) {
-      return '''**📞 Customer Support in FixUp**
+      return '''**📞 Customer Support in SerBisU**
 
 **How to Contact Support:**
-1. **Open FixUp App** → Go to your profile
+1. **Open SerBisU App** → Go to your profile
 2. **Tap "Settings"** → Find the settings menu
 3. **Select "Customer Support"** → Look for help/support option
 4. **Choose Contact Method:**
@@ -386,16 +386,16 @@ Or if you have any other questions about FixUp, just ask!''';
 
 **Pro Tip:** Use the in-app support for fastest response!''';
     } else if (query.contains('problem') || query.contains('issue') || query.contains('complaint')) {
-      return '''**🔧 Problem Resolution in FixUp**
+      return '''**🔧 Problem Resolution in SerBisU**
 
 **For Service Issues:**
-1. **Contact Provider First** → Use FixUp messaging
+1. **Contact Provider First** → Use SerBisU messaging
 2. **Rate & Review** → Leave honest feedback
 3. **Report to Support** → If issue persists
 
 **For App Problems:**
 1. **Check Settings** → Ensure app is updated
-2. **Restart App** → Close and reopen FixUp
+2. **Restart App** → Close and reopen SerBisU
 3. **Contact Support** → Through settings menu
 
 **For Payment Issues:**
@@ -411,7 +411,7 @@ Or if you have any other questions about FixUp, just ask!''';
 **Need immediate help?** Go to Settings → Customer Support → Live Chat''';
     }
     
-    return '''**🆘 Need Help with FixUp?**
+    return '''**🆘 Need Help with SerBisU?**
 
 **Quick Support Options:**
 • **Settings** → Customer Support → Live Chat
@@ -434,55 +434,55 @@ What specific problem are you experiencing?''';
   String _getHumanLikeResponse(String query) {
     if (query.contains('hi') || query.contains('hello') || query.contains('hey')) {
       final greetings = [
-        "Hi there! 👋 How can I help you with FixUp today?",
+        "Hi there! 👋 How can I help you with SerBisU today?",
         "Hello! 😊 I'm here to help you find the best home services. What do you need?",
         "Hey! 👋 Ready to help you with your home service needs!",
         "Hi! 😊 What home service can I help you find today?"
       ];
       return greetings[DateTime.now().millisecond % greetings.length];
     } else if (query.contains('good morning')) {
-      return "Good morning! ☀️ I hope you have a great day! How can I help you with FixUp today?";
+      return "Good morning! ☀️ I hope you have a great day! How can I help you with SerBisU today?";
     } else if (query.contains('good afternoon')) {
       return "Good afternoon! 🌤️ How can I assist you with your home service needs?";
     } else if (query.contains('good evening')) {
       return "Good evening! 🌙 What home service can I help you find?";
     } else if (query.contains('how are you') || query.contains('what\'s up')) {
-      return "I'm doing great, thanks for asking! 😊 I'm here and ready to help you with FixUp. What home service do you need?";
+      return "I'm doing great, thanks for asking! 😊 I'm here and ready to help you with SerBisU. What home service do you need?";
     } else if (query.contains('thanks') || query.contains('thank you')) {
-      return "You're very welcome! 😊 Is there anything else I can help you with regarding FixUp?";
+      return "You're very welcome! 😊 Is there anything else I can help you with regarding SerBisU?";
     } else if (query.contains('bye') || query.contains('goodbye')) {
-      return "Goodbye! 👋 Have a great day and don't hesitate to come back if you need help with FixUp!";
+      return "Goodbye! 👋 Have a great day and don't hesitate to come back if you need help with SerBisU!";
     }
     
-    return "Hi! 😊 I'm here to help you with FixUp home services. What can I do for you today?";
+    return "Hi! 😊 I'm here to help you with SerBisU home services. What can I do for you today?";
   }
 
   /// Get polite decline response for non-service requests
   String _getPoliteDeclineResponse(String query) {
     if (query.contains('money') || query.contains('give me') || query.contains('loan') || query.contains('cash')) {
-      return "I'm sorry, but I can't help with money or financial requests. 😅 I'm here to help you find home service providers through FixUp. Is there a home service you need help with?";
+      return "I'm sorry, but I can't help with money or financial requests. 😅 I'm here to help you find home service providers through SerBisU. Is there a home service you need help with?";
     } else if (query.contains('job') || query.contains('work') || query.contains('hire')) {
       return "I can't help with job requests, but I can help you find service providers for your home needs! 🏠 What home service are you looking for?";
     } else if (query.contains('dating') || query.contains('relationship')) {
-      return "I'm focused on helping with home services through FixUp! 😊 Is there a home service provider you need help finding?";
+      return "I'm focused on helping with home services through SerBisU! 😊 Is there a home service provider you need help finding?";
     } else if (query.contains('weather')) {
       return "I can't check the weather, but I can help you find home service providers! 🏠 What service do you need?";
     } else if (query.contains('news') || query.contains('sports') || query.contains('entertainment')) {
-      return "I'm here to help with FixUp home services! 😊 What home service can I help you find today?";
+      return "I'm here to help with SerBisU home services! 😊 What home service can I help you find today?";
     } else if (query.contains('shopping') || query.contains('buy') || query.contains('sell')) {
       return "I can't help with shopping, but I can help you find service providers for your home! 🏠 What home service do you need?";
     } else if (query.contains('travel') || query.contains('food') || query.contains('restaurant')) {
-      return "I'm focused on home services through FixUp! 🏠 Is there a home service provider you need help finding?";
+      return "I'm focused on home services through SerBisU! 🏠 Is there a home service provider you need help finding?";
     }
     
-    return "I'm sorry, but I can only help with FixUp home services. 😊 What home service can I help you find today?";
+    return "I'm sorry, but I can only help with SerBisU home services. 😊 What home service can I help you find today?";
   }
 
   /// Get specific app feature response
   String _getAppFeatureResponse(String query, Map<String, dynamic> appData) {
     if (query.contains('how to') || query.contains('how do i')) {
       if (query.contains('book') || query.contains('schedule')) {
-        return '''**How to Book Services in FixUp:**
+        return '''**How to Book Services in SerBisU:**
 
 1. **Find a Provider**: Browse categories or search for specific services
 2. **View Provider Details**: Tap on any provider card to see their profile
@@ -496,7 +496,7 @@ What specific problem are you experiencing?''';
 
 Need help with any specific step?''';
       } else if (query.contains('search') || query.contains('find')) {
-        return '''**How to Search in FixUp:**
+        return '''**How to Search in SerBisU:**
 
 **Search Methods:**
 • **Search Bar**: Type any service name (e.g., "plumbing", "cleaning")
@@ -512,7 +512,7 @@ Need help with any specific step?''';
 • Use location services for nearby providers
 • Save favorites for repeat bookings''';
       } else if (query.contains('message') || query.contains('chat')) {
-        return '''**How to Message Providers in FixUp:**
+        return '''**How to Message Providers in SerBisU:**
 
 1. **Select Provider**: Tap on any provider card
 2. **Tap Message**: Look for the message/chat button
@@ -532,7 +532,7 @@ Need help with any specific step?''';
 • Ask about availability and pricing
 • Be specific about timing''';
       } else if (query.contains('favorite')) {
-        return '''**How to Use Favorites in FixUp:**
+        return '''**How to Use Favorites in SerBisU:**
 
 1. **Find Providers**: Browse or search for service providers
 2. **Tap Heart Icon**: Look for the favorite button on provider cards
@@ -548,7 +548,7 @@ Need help with any specific step?''';
       }
     } else if (query.contains('what is') || query.contains('what are')) {
       if (query.contains('rating') || query.contains('review')) {
-        return '''**Ratings & Reviews in FixUp:**
+        return '''**Ratings & Reviews in SerBisU:**
 
 **How Ratings Work:**
 • **Provider Ratings**: Based on completed services and customer feedback
@@ -569,7 +569,7 @@ Need help with any specific step?''';
 • Build trust in the platform
 • Improve overall service quality''';
       } else if (query.contains('service')) {
-        return '''**Services Available in FixUp:**
+        return '''**Services Available in SerBisU:**
 
 **Service Categories**: ${appData['categories']}
 
@@ -593,7 +593,7 @@ Need help with any specific step?''';
     }
     
     // Default response for app feature queries
-    return '''**FixUp App Features:**
+    return '''**SerBisU App Features:**
 
 **Core Features:**
 • **Service Discovery**: Browse categories and search for services
@@ -648,7 +648,7 @@ Need help with a specific feature? Just ask!''';
         'categories': categories.isNotEmpty ? categories.join(', ') : 'Maintenance, Cleaning, Home Improvement',
         'providerCount': providersSnapshot.docs.length,
         'popularServices': popularServices.isNotEmpty ? popularServices.join(', ') : 'Plumbing, Electrical, Cleaning',
-        'appName': 'FixUp',
+        'appName': 'SerBisU',
         'timestamp': DateTime.now().toIso8601String(),
       };
     } catch (e) {
@@ -657,7 +657,7 @@ Need help with a specific feature? Just ask!''';
         'categories': 'Maintenance, Cleaning, Home Improvement, Handyman Services',
         'providerCount': 'Multiple',
         'popularServices': 'Plumbing, Electrical, Cleaning, Painting',
-        'appName': 'FixUp',
+        'appName': 'SerBisU',
         'timestamp': DateTime.now().toIso8601String(),
       };
     }
@@ -1068,7 +1068,7 @@ Need help with a specific feature? Just ask!''';
                              });
                              try {
                                final response = '''
-# 📱 How to Use FixUp App
+# 📱 How to Use SerBisU App
 
 ## **Getting Started**
 • Open the app and create your account
@@ -1134,7 +1134,7 @@ Need help with any specific feature? Just ask me!''';
                                _isTyping = true;
                              });
                              try {
-                               final response = '''**🚨 Scam Reporting & Safety in FixUp**
+                               final response = '''**🚨 Scam Reporting & Safety in SerBisU**
 
 **How to Report Scams:**
 1. **Go to Settings** → Tap the profile icon in the app
@@ -1151,18 +1151,18 @@ Need help with any specific feature? Just ask me!''';
 • Phishing attempts
 
 **Safety Tips:**
-• Only communicate through FixUp's messaging system
+• Only communicate through SerBisU's messaging system
 • Never share personal financial information
 • Verify provider credentials before booking
 • Report suspicious activity immediately
-• Use FixUp's secure payment system
+• Use SerBisU's secure payment system
 
 **Emergency Contact:**
 • Use the "Report Scam" button in settings
 • Contact customer support through the app
 • Include screenshots and details
 
-**Remember:** FixUp will never ask for your password or payment details outside the app!
+**Remember:** SerBisU will never ask for your password or payment details outside the app!
 
 **Need immediate help?** Go to Settings → Customer Support → Live Chat''';
                                
@@ -1432,7 +1432,7 @@ Need help with any specific feature? Just ask me!''';
           response = _getAppFeatureResponse(lowerMessage, appData);
         } catch (e) {
           debugPrint('Error getting app feature response: $e');
-          response = "I'd be happy to help you with FixUp app features! Could you be more specific about what you need help with?";
+          response = "I'd be happy to help you with SerBisU app features! Could you be more specific about what you need help with?";
         }
       } else {
         debugPrint('Using enhanced AI for general query');
@@ -1442,24 +1442,24 @@ Need help with any specific feature? Just ask me!''';
           final enhancedPrompt = '''
 User Query: "$userMessage"
 
-Context about FixUp App:
+Context about SerBisU App:
 - This is a home services app connecting homeowners with service providers
 - Available service categories: ${appData['categories']}
 - Total service providers: ${appData['providerCount']}
 - Popular services: ${appData['popularServices']}
 - App features: Real-time messaging, location-based matching, rating system, favorites
 
-Please provide a helpful, specific response about FixUp app features and services.
+Please provide a helpful, specific response about SerBisU app features and services.
 Do not repeat generic welcome messages. Give direct, actionable answers related to home services.
 If the user asks about specific services, mention the available categories and how to find providers.
-If they ask about booking, explain the process in FixUp app.
+If they ask about booking, explain the process in SerBisU app.
 If they ask about features, mention the real features available in this app.
 ''';
           response = await _gemini.getResponse(enhancedPrompt);
         } catch (e) {
           debugPrint('Error getting app context: $e');
           // Fallback to basic response
-          response = "I'm sorry, I'm not able to answer that question. 😅\n\nHowever, I can help you with FixUp home services! Here are some things I can assist you with:\n\n• **Finding Service Providers** - Browse and search for home service professionals\n• **Booking Services** - Schedule appointments with verified providers\n• **App Features** - Learn how to use FixUp effectively\n• **Home Services** - Get help with plumbing, electrical, cleaning, and more\n\nWhat home service can I help you find today?";
+          response = "I'm sorry, I'm not able to answer that question. 😅\n\nHowever, I can help you with SerBisU home services! Here are some things I can assist you with:\n\n• **Finding Service Providers** - Browse and search for home service professionals\n• **Booking Services** - Schedule appointments with verified providers\n• **App Features** - Learn how to use SerBisU effectively\n• **Home Services** - Get help with plumbing, electrical, cleaning, and more\n\nWhat home service can I help you find today?";
         }
       }
       

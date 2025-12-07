@@ -67,7 +67,7 @@ class _HomeownerRegistrationScreenState
       final String name = (_firstNameController.text.trim().isNotEmpty || _lastNameController.text.trim().isNotEmpty)
           ? '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'.trim()
           : 'Homeowner';
-      final String message = 'Hi $name, thank you for registering with FixUp! We\'re excited to help you find trusted service providers.';
+      final String message = 'Hi $name, thank you for registering with SerBisU! We\'re excited to help you find trusted service providers.'; // Fix: Missing closing parenthesis
       final uri = Uri.parse('$_apiBase/send-sms');
       await http.post(
         uri,

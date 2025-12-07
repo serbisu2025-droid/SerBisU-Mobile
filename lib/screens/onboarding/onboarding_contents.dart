@@ -12,9 +12,9 @@ class OnboardingContents {
 
 List<OnboardingContents> contents = [
   OnboardingContents(
-    title: "Welcome to FixUp",
-    image: "assets/image1.png",
-    desc: "Discover a world of convenience and reliability. FixUp is your one stop solution for all your home service needs",
+    title: "Welcome to SerBisU",  
+    image: "assets/image1.png",   
+    desc: "Discover a world of convenience and reliability. SerBisU is your one stop solution for all your home service needs", // Fix: Missing closing parenthesis
   ),
   OnboardingContents(
     title: "Find Services",

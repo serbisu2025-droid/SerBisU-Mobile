@@ -55,7 +55,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
         'source': 'Mobile App',
         'timestamp': FieldValue.serverTimestamp(),
         'deviceId': deviceId,
-        'userAgent': 'FixUp Mobile App',
+        'userAgent': 'SerBisU Mobile App',
         'details': {
           'email': email,
           'signupMethod': 'Email/Password',
@@ -325,7 +325,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'FixUp Service Terms and Conditions',
+                'SerBisU Service Terms and Conditions',
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -341,7 +341,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'By using FixUp services, you agree to be bound by these terms and conditions. Our platform connects users with qualified service providers for home maintenance and repair services.',
+                'By using SerBisU services, you agree to be bound by these terms and conditions. Our platform connects users with qualified service providers for home maintenance and repair services.',
                 style: GoogleFonts.poppins(fontSize: 12),
               ),
               const SizedBox(height: 16),
@@ -380,7 +380,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Payment terms are agreed upon between you and the service provider. FixUp facilitates the connection but is not responsible for payment disputes between users and service providers.',
+                'Payment terms are agreed upon between you and the service provider. SerBisU facilitates the connection but is not responsible for payment disputes between users and service providers.',
                 style: GoogleFonts.poppins(fontSize: 12),
               ),
               const SizedBox(height: 16),
@@ -406,7 +406,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'FixUp acts as a platform connecting users with service providers. We are not liable for the quality of work performed by service providers or any damages that may occur during service provision.',
+                'SerBisU acts as a platform connecting users with service providers. We are not liable for the quality of work performed by service providers or any damages that may occur during service provision.',
                 style: GoogleFonts.poppins(fontSize: 12),
               ),
               const SizedBox(height: 16),
@@ -437,7 +437,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'By using FixUp, you acknowledge that you have read, understood, and agree to be bound by these terms and conditions.',
+                'By using SerBisU, you acknowledge that you have read, understood, and agree to be bound by these terms and conditions.',
                 style: GoogleFonts.poppins(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -578,7 +578,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         text: TextSpan(
                           style: const TextStyle(color: Color(0xFF666666), fontSize: 14),
                           children: [
-                            const TextSpan(text: 'I Agree With FixUp\'s '),
+                            const TextSpan(text: 'I Agree With SerBisU\'s '),
                             WidgetSpan(
                               child: GestureDetector(
                                 onTap: _showTermsAndConditions,

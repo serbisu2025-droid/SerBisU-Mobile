@@ -246,7 +246,7 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard>
         'source': 'Service Provider App',
         'timestamp': FieldValue.serverTimestamp(),
         'deviceId': deviceId,
-        'userAgent': 'FixUp Service Provider App',
+        'userAgent': 'SerBisU Service Provider App',
         'details': {
           'providerName': providerName,
           'providerId': currentUser.uid,
@@ -1192,7 +1192,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
         'timestamp': FieldValue.serverTimestamp(),
         'deviceId': deviceId,
         'ipAddress': ipAddress,
-        'userAgent': 'FixUp Service Provider App',
+        'userAgent': 'SerBisU Service Provider App',
         'details': {
           'providerName': providerName,
           'providerId': currentUser.uid,

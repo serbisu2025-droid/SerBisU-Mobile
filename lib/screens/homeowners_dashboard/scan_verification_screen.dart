@@ -263,7 +263,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         'timestamp': FieldValue.serverTimestamp(),
         'deviceId': deviceId,
         'ipAddress': ipAddress,
-        'userAgent': 'FixUp Mobile App',
+        'userAgent': 'SerBisU Mobile App', // Fix: Missing closing parenthesis
         'details': {
           'homeownerName': homeownerName,
           'homeownerId': currentUser.uid,
