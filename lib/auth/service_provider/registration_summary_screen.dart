@@ -562,7 +562,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                       _buildInfoRow('To', 
                         widget.userData['serviceInfo']?['workingHours']?['to'] ?? 'Not provided'),
                       _buildInfoRow(
-                        'Accept FixUp Orders', 
+                        'Accept SerBisU Orders',    // Fix: Missing closing parenthesis
                         widget.userData['serviceInfo']?['fromFixIt'] == true ? 'Yes' : 'No'),
                     ],
                   ),

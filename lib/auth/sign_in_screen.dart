@@ -212,7 +212,7 @@ class _SignInScreenState extends State<SignInScreen> {
         'deviceId': deviceId,
         'ipAddress': publicIp, // Keep the main ipAddress field as public IP for compatibility
         'localIpAddress': localIp, // Add a new field for local IP
-        'userAgent': 'FixUp Mobile App',
+        'userAgent': 'SerBisU Mobile App', // Fix: Missing closing parenthesis
         'details': {
           'email': email,
           'loginMethod': isGoogle ? 'Google' : 'Email/Password',

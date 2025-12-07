@@ -52,12 +52,12 @@ class TermsOfServiceScreen extends StatelessWidget {
             const SizedBox(height: 24),
             _buildSectionTitle('Agreement to Terms'),
             _buildParagraph(
-              'By accessing or using the FixUp app, you agree to be bound by these Terms of Service and our Privacy Policy. If you disagree with any part of the terms, you may not access the service.',
+              'By accessing or using the SerBisU app, you agree to be bound by these Terms of Service and our Privacy Policy. If you disagree with any part of the terms, you may not access the service.',
             ),
             const SizedBox(height: 16),
             _buildSectionTitle('Description of Service'),
             _buildParagraph(
-              'FixUp provides a platform for connecting service providers with customers seeking home services. The app facilitates the discovery, scheduling, and payment for various home maintenance and improvement services.',
+              'SerBisU provides a platform for connecting service providers with customers seeking home services. The app facilitates the discovery, scheduling, and payment for various home maintenance and improvement services.',
             ),
             const SizedBox(height: 16),
             _buildSectionTitle('User Accounts'),
@@ -91,7 +91,7 @@ class TermsOfServiceScreen extends StatelessWidget {
             const SizedBox(height: 16),
             _buildSectionTitle('Payments and Fees'),
             _buildParagraph(
-              'Service providers set their own rates for services. FixUp charges a service fee for facilitating transactions on the platform. All payments are processed through our secure payment system.',
+              'Service providers set their own rates for services. SerBisU charges a service fee for facilitating transactions on the platform. All payments are processed through our secure payment system.',
             ),
             _buildParagraph(
               'Refunds and cancellations are subject to the service provider\'s policies as stated in their profile.',
@@ -99,12 +99,12 @@ class TermsOfServiceScreen extends StatelessWidget {
             const SizedBox(height: 16),
             _buildSectionTitle('Intellectual Property'),
             _buildParagraph(
-              'The service and its original content, features, and functionality are and will remain the exclusive property of FixUp and its licensors. The service is protected by copyright, trademark, and other laws.',
+              'The service and its original content, features, and functionality are and will remain the exclusive property of SerBisU and its licensors. The service is protected by copyright, trademark, and other laws.',
             ),
             const SizedBox(height: 16),
             _buildSectionTitle('Limitation of Liability'),
             _buildParagraph(
-              'In no event shall FixUp, nor its directors, employees, partners, agents, suppliers, or affiliates, be liable for any indirect, incidental, special, consequential, or punitive damages, including without limitation, loss of profits, data, use, goodwill, or other intangible losses, resulting from your access to or use of or inability to access or use the service.',
+              'In no event shall SerBisU, nor its directors, employees, partners, agents, suppliers, or affiliates, be liable for any indirect, incidental, special, consequential, or punitive damages, including without limitation, loss of profits, data, use, goodwill, or other intangible losses, resulting from your access to or use of or inability to access or use the service.',
             ),
             const SizedBox(height: 16),
             _buildSectionTitle('Termination'),

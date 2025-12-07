@@ -570,7 +570,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'From FixUp',
+                            'From SerBisU',
                             style: GoogleFonts.poppins(
                               fontSize: 16,
                               color: _fromFixIt ? const Color(0xFF003B73) : Colors.black87,

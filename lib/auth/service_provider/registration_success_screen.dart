@@ -45,7 +45,7 @@ class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
       if (phone == null || phone.trim().isEmpty) return;
 
       final String name = (data['personalInfo']?['fullName'] ?? 'Service Provider').toString();
-      final String message = 'Hi $name, your FixUp service provider registration was submitted successfully. Please wait while we verify your account.';
+      final String message = 'Hi $name, your SerBisU service provider registration was submitted successfully. Please wait while we verify your account.'; // Fix: Missing closing parenthesis
       final uri = Uri.parse('https://us-central1-homemaster-7e7bc.cloudfunctions.net/api/send-sms');
 
       await http.post(
