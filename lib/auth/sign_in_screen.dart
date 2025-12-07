@@ -748,40 +748,37 @@ class _SignInScreenState extends State<SignInScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 30),
-                // Logo on the left side
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Image.asset(
-                    'assets/fixit_logo.png',
-                    height: 70,
-                    width: 70,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Welcome back,',
-                  style: GoogleFonts.poppins(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                ),
-                Text(
-                  'Please enter details below and continue',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    color: Colors.grey[600],
-                  ),
-                ),
-                const SizedBox(height: 40),
+        child: Stack(
+          children: [
+            // Logo positioned independently - won't affect other elements
+            Positioned(
+              top: -50,
+              left: -25.0,
+              child: Image.asset(
+                'assets/SerBisU.png',
+                height: 250,
+                width: 250,
+              ),
+            ),
+            // Form content with fixed top offset
+            SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Fixed spacing from top for form content
+                    const SizedBox(height: 120),
+                    Text(
+                      'Skilled Services, Verified for You!',
+                      style: GoogleFonts.poppins(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                      ),
+                    ),
+                    const SizedBox(height: 40),
                 // Email field
                 TextField(
                   controller: _emailController,
@@ -982,9 +979,11 @@ class _SignInScreenState extends State<SignInScreen> {
                     ),
                   ),
                 ),
-              ],
+                  ],
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
       resizeToAvoidBottomInset: true,

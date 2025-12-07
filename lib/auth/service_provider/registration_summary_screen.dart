@@ -376,7 +376,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
             icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
             onPressed: () => Navigator.pop(context),
           ),
-          title: Image.asset('assets/fixit_logo.png', height: 28),
+          title: Image.asset('assets/SerBisU.png', height: 42),
           centerTitle: true,
           automaticallyImplyLeading: !_isSubmitting,
         ),

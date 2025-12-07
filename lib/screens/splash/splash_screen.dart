@@ -128,9 +128,9 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
               child: Transform.scale(
                 scale: _logoScaleAnimation.value,
                 child: Image.asset(
-                  'assets/fixit_logo.png',
-                  width: 200,
-                  height: 200,
+                  'assets/SerBisU.png',
+                  width: 280,
+                  height: 280,
                 ),
               ),
             );

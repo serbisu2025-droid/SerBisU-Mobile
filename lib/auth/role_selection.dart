@@ -40,7 +40,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
             icon: const Icon(Icons.arrow_back, color: Colors.black),
             onPressed: _goToSignIn,
           ),
-          title: Image.asset('assets/fixit_logo.png', height: 24),
+          title: Image.asset('assets/SerBisU.png', height: 36),
         ),
         body: SafeArea(
           child: Padding(

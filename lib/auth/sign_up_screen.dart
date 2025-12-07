@@ -484,9 +484,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Image.asset(
-                    'assets/fixit_logo.png',
-                    height: 70,
-                    width: 70,
+                    'assets/SerBisU.png',
+                    height: 140,
+                    width: 140,
                   ),
                 ),
                 const SizedBox(height: 20),
