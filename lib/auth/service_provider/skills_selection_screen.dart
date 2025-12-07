@@ -158,7 +158,8 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(
-                ServiceProviderRegistrationScreen.skills
+                ServiceProviderRegistrationScreen.skills,
+                isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
               ),
             ),
             

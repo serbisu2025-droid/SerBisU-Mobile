@@ -14,8 +14,6 @@ class PricingScreen extends StatefulWidget {
 
 class _PricingScreenState extends State<PricingScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _baseRateController = TextEditingController();
-  String _selectedRateType = 'Per Hour'; // Default rate type
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -29,6 +27,13 @@ class _PricingScreenState extends State<PricingScreen> {
     'Per Job',
   ];
 
+  // Per-service pricing state
+  final Map<String, TextEditingController> _serviceRateControllers = {};
+  final Map<String, String> _serviceRateTypeByService = {};
+  List<String> _servicesOffered = [];
+
+  static const String _defaultRateType = 'Per Hour';
+
   @override
   void initState() {
     super.initState();
@@ -37,7 +42,10 @@ class _PricingScreenState extends State<PricingScreen> {
 
   @override
   void dispose() {
-    _baseRateController.dispose();
+    // Dispose per-service controllers
+    for (final controller in _serviceRateControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
   
@@ -55,25 +63,52 @@ class _PricingScreenState extends State<PricingScreen> {
         if (doc.exists && mounted) {
           final data = doc.data() ?? {};
           setState(() {
-            // Load price rate data
-            if (data['priceRate'] != null) {
-              final priceRate = data['priceRate'];
-              
-              if (priceRate['baseRate'] != null) {
-                // Handle different types (double, int, or String)
-                var baseRate = priceRate['baseRate'];
-                if (baseRate is int) {
-                  _baseRateController.text = baseRate.toString();
-                } else if (baseRate is double) {
-                  _baseRateController.text = baseRate.toString();
-                } else if (baseRate is String) {
-                  _baseRateController.text = baseRate;
+            // Load offered services
+            final List<dynamic> servicesRaw = List<dynamic>.from(data['services'] ?? const []);
+            final String? primaryService = data['serviceInfo']?['serviceType'];
+            final Set<String> servicesSet = {
+              ...servicesRaw.whereType<String>(),
+              if (primaryService != null && primaryService.trim().isNotEmpty) primaryService.trim(),
+            };
+            _servicesOffered = servicesSet.toList()..sort();
+
+            // Load per-service pricing and seed controllers
+            Map<String, dynamic> servicePricing = Map<String, dynamic>.from(data['servicePricing'] ?? {});
+            
+            // If no servicePricing data, try to convert from legacy priceRate format
+            if (servicePricing.isEmpty && data['priceRate'] != null) {
+              final priceRate = data['priceRate'] as Map<String, dynamic>?;
+              if (priceRate != null && priceRate.isNotEmpty) {
+                // Convert legacy priceRate to servicePricing format for the first service
+                final firstService = _servicesOffered.isNotEmpty ? _servicesOffered.first : null;
+                if (firstService != null) {
+                  servicePricing[firstService] = {
+                    'baseRate': priceRate['baseRate'] ?? 0.0,
+                    'rateType': priceRate['rateType'] ?? _defaultRateType,
+                  };
                 }
               }
-              
-              if (priceRate['rateType'] != null && _rateTypes.contains(priceRate['rateType'])) {
-                _selectedRateType = priceRate['rateType'];
+            }
+            
+            for (final service in _servicesOffered) {
+              // Controller
+              final ctrl = TextEditingController();
+              final dynamic priceEntry = servicePricing[service];
+              if (priceEntry is Map<String, dynamic>) {
+                final dynamic baseRateAny = priceEntry['baseRate'];
+                if (baseRateAny is num) {
+                  ctrl.text = baseRateAny.toString();
+                } else if (baseRateAny is String) {
+                  ctrl.text = baseRateAny;
+                }
+                final String? rateType = priceEntry['rateType'] as String?;
+                if (rateType != null && _rateTypes.contains(rateType)) {
+                  _serviceRateTypeByService[service] = rateType;
+                }
               }
+              // Defaults if not provided
+              _serviceRateControllers[service] = ctrl;
+              _serviceRateTypeByService.putIfAbsent(service, () => _defaultRateType);
             }
             
             _isLoading = false;
@@ -107,21 +142,45 @@ class _PricingScreenState extends State<PricingScreen> {
       final user = _auth.currentUser;
       if (user == null) throw Exception('User not logged in');
 
-      // Parse base rate to double
-      double baseRate;
-      try {
-        baseRate = double.parse(_baseRateController.text);
-      } catch (e) {
-        throw Exception('Invalid base rate format');
+      // Build servicePricing map
+      final Map<String, dynamic> servicePricing = {};
+      for (final service in _servicesOffered) {
+        final String raw = _serviceRateControllers[service]?.text.trim() ?? '';
+        if (raw.isEmpty) {
+          throw Exception('Please enter a price for $service');
+        }
+        double parsed;
+        try {
+          parsed = double.parse(raw);
+        } catch (e) {
+          throw Exception('Invalid price for $service');
+        }
+        if (parsed <= 0) {
+          throw Exception('Price for $service must be greater than zero');
+        }
+        servicePricing[service] = {
+          'baseRate': parsed,
+          'rateType': _serviceRateTypeByService[service] ?? _defaultRateType,
+        };
       }
 
-      await _firestore.collection('service_providers').doc(user.uid).update({
-        'priceRate': {
-          'baseRate': baseRate,
-          'rateType': _selectedRateType,
-        },
+      // Update both servicePricing and legacy priceRate for backward compatibility
+      final updateData = {
+        'servicePricing': servicePricing,
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      };
+      
+      // Also update legacy priceRate with the first service's data for backward compatibility
+      if (servicePricing.isNotEmpty) {
+        final firstService = servicePricing.keys.first;
+        final firstServiceData = servicePricing[firstService];
+        updateData['priceRate'] = {
+          'baseRate': firstServiceData['baseRate'],
+          'rateType': firstServiceData['rateType'],
+        };
+      }
+      
+      await _firestore.collection('service_providers').doc(user.uid).update(updateData);
 
       if (mounted) {
         Fluttertoast.showToast(
@@ -210,9 +269,9 @@ class _PricingScreenState extends State<PricingScreen> {
                   ),
                   const SizedBox(height: 24),
                   
-                  // Price Rate Section
+                  // Per-service skeleton
                   Container(
-                    width: 130,
+                    width: 180,
                     height: 22,
                     color: Colors.grey[200],
                   ),
@@ -250,68 +309,8 @@ class _PricingScreenState extends State<PricingScreen> {
                       ],
                     ),
                   ),
-                  
                   const SizedBox(height: 24),
-                  
-                  // Rate Type Section
-                  Container(
-                    width: 130,
-                    height: 22,
-                    color: Colors.grey[200],
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: double.infinity,
-                          height: 16,
-                          color: Colors.grey[200],
-                        ),
-                        const SizedBox(height: 16),
-                        ...List.generate(3, (index) => 
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 18,
-                                  height: 18,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.grey[400]!),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Container(
-                                  width: 120,
-                                  height: 16,
-                                  color: Colors.grey[200],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  
-                  const SizedBox(height: 24),
-                  
-                  // Save Button
+                  // Save Button skeleton
                   Container(
                     width: double.infinity,
                     height: 56,
@@ -332,16 +331,16 @@ class _PricingScreenState extends State<PricingScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Set the pricing for your services',
+                        'Set pricing for each service you offer',
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           color: Colors.grey[600],
                         ),
                       ),
                       const SizedBox(height: 24),
-                      
-                      // Price Rate Section
-                      _buildSectionHeader('Base Rate'),
+
+                      // Per-service pricing section only
+                      _buildSectionHeader('Per-Service Pricing'),
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -355,104 +354,100 @@ class _PricingScreenState extends State<PricingScreen> {
                             ),
                           ],
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'How much do you charge for your service?',
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                color: Colors.grey[600],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            TextFormField(
-                              controller: _baseRateController,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
-                              ],
-                              decoration: InputDecoration(
-                                labelText: 'Base Rate (PHP)',
-                                prefixText: 'P ',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                        child: _servicesOffered.isEmpty
+                            ? Text(
+                                'No services found. Add services in your profile to set per-service prices.',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  color: Colors.grey[600],
                                 ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 16,
-                                ),
+                              )
+                            : Column(
+                                children: _servicesOffered.map((service) {
+                                  return Container(
+                                    margin: const EdgeInsets.only(bottom: 16),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          service,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: TextFormField(
+                                                controller: _serviceRateControllers[service],
+                                                keyboardType: TextInputType.number,
+                                                inputFormatters: [
+                                                  FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
+                                                ],
+                                                decoration: InputDecoration(
+                                                  labelText: 'Price (PHP)',
+                                                  prefixText: 'P ',
+                                                  border: OutlineInputBorder(
+                                                    borderRadius: BorderRadius.circular(12),
+                                                  ),
+                                                  contentPadding: const EdgeInsets.symmetric(
+                                                    horizontal: 16,
+                                                    vertical: 14,
+                                                  ),
+                                                ),
+                                                validator: (value) {
+                                                  if (value == null || value.trim().isEmpty) {
+                                                    return 'Enter price';
+                                                  }
+                                                  try {
+                                                    final rate = double.parse(value);
+                                                    if (rate <= 0) {
+                                                      return 'Must be > 0';
+                                                    }
+                                                  } catch (_) {
+                                                    return 'Invalid number';
+                                                  }
+                                                  return null;
+                                                },
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            SizedBox(
+                                              width: 150,
+                                              child: DropdownButtonFormField<String>(
+                                                value: _serviceRateTypeByService[service] ?? _defaultRateType,
+                                                items: _rateTypes
+                                                    .map((type) => DropdownMenuItem<String>(
+                                                          value: type,
+                                                          child: Text(type),
+                                                        ))
+                                                    .toList(),
+                                                onChanged: (val) {
+                                                  setState(() {
+                                                    _serviceRateTypeByService[service] = val ?? _defaultRateType;
+                                                  });
+                                                },
+                                                decoration: InputDecoration(
+                                                  labelText: 'Rate Type',
+                                                  border: OutlineInputBorder(
+                                                    borderRadius: BorderRadius.circular(12),
+                                                  ),
+                                                  contentPadding: const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 4,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }).toList(),
                               ),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Please enter your base rate';
-                                }
-                                
-                                try {
-                                  final rate = double.parse(value);
-                                  if (rate <= 0) {
-                                    return 'Rate must be greater than zero';
-                                  }
-                                } catch (e) {
-                                  return 'Please enter a valid number';
-                                }
-                                
-                                return null;
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      
-                      const SizedBox(height: 24),
-                      
-                      // Rate Type Section
-                      _buildSectionHeader('Rate Type'),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 10,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'How do you want to charge for your service?',
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                color: Colors.grey[600],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            ..._rateTypes.map((type) {
-                              return RadioListTile<String>(
-                                title: Text(
-                                  type,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 16,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                                value: type,
-                                groupValue: _selectedRateType,
-                                activeColor: const Color(0xFF003B73),
-                                onChanged: (value) {
-                                  setState(() {
-                                    _selectedRateType = value!;
-                                  });
-                                },
-                              );
-                            }),
-                          ],
-                        ),
                       ),
                       
                       const SizedBox(height: 24),

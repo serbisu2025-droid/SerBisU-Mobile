@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'homeowner_registration.dart';
+import '../role_selection.dart';
 
 class HomeownerLocationScreen extends StatefulWidget {
   final String userEmail;
@@ -191,7 +192,15 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            // Navigate back to role selection since this screen was opened with pushReplacement
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const RoleSelectionScreen(),
+              ),
+            );
+          },
         ),
         title: Text(
           'Your Location',

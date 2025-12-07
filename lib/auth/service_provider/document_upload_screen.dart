@@ -8,6 +8,9 @@ import 'package:image/image.dart' as img;
 import 'package:flutter/services.dart' show rootBundle;
 import 'dart:io';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'document_scanner_screen.dart';
 import 'utils/registration_progress.dart';
 import 'face_scan_screen.dart';
@@ -29,6 +32,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   String? _licenseBackPath;
   String? _businessPermitPath;
   String? _sectRegistrationPath;
+  String? _brgyClearancePath;
+  final List<String> _proofOfWorkPaths = [];
   bool _isProcessing = false;
   Interpreter? _interpreter;
   List<String>? _labels;
@@ -39,12 +44,12 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   @override
   void initState() {
     super.initState();
-    _loadModel();
-    
     // Initialize service type flag - check the providerType field
     final providerType = widget.userData['serviceInfo']?['providerType'];
     if (providerType == 'Freelancer') {
       _isFreelancer = true;
+      // Only load the ID validation model for freelancers
+      _loadModel();
     }
   }
 
@@ -665,6 +670,12 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     setState(() => _isProcessing = true);
 
     try {
+      // Determine if this document type should only allow PDFs
+      final bool pdfOnly = documentType == 'BusinessPermit' || documentType == 'SECTRegistration';
+      final String acceptedFileTypes = pdfOnly 
+          ? 'PDF files only'
+          : 'Images (JPG, PNG) or PDF files';
+
       // Show bottom sheet to choose between camera and file upload
       final choice = await showModalBottomSheet<String>(
         context: context,
@@ -685,11 +696,19 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                     color: const Color(0xFF003B73),
                   ),
                 ),
+                const SizedBox(height: 8),
+                Text(
+                  acceptedFileTypes,
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    color: Colors.grey[600],
+                  ),
+                ),
                 const SizedBox(height: 20),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    InkWell(
+                    if (!pdfOnly) InkWell(
                       onTap: () => Navigator.pop(context, 'camera'),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -728,15 +747,15 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                               color: const Color(0xFF003B73).withValues(alpha: 0.1),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              Icons.file_present,
-                              color: Color(0xFF003B73),
+                            child: Icon(
+                              pdfOnly ? Icons.picture_as_pdf : Icons.file_present,
+                              color: const Color(0xFF003B73),
                               size: 32,
                             ),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'File',
+                            pdfOnly ? 'PDF File' : 'File',
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
@@ -767,7 +786,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       if (choice == null) return;
 
       if (choice == 'camera') {
-        // Use camera
+        // Use camera (only for non-PDF documents)
         final ImagePicker picker = ImagePicker();
         final XFile? image = await picker.pickImage(
           source: ImageSource.camera, 
@@ -778,28 +797,56 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
         if (image != null && mounted) {
           setState(() {
-            if (documentType == 'BusinessPermit') {
-              _businessPermitPath = image.path;
-            } else if (documentType == 'SECTRegistration') {
-              _sectRegistrationPath = image.path;
+            if (documentType == 'BrgyClearance') {
+              _brgyClearancePath = image.path;
+            } else if (documentType == 'ProofOfWork') {
+              _proofOfWorkPaths.add(image.path);
             }
           });
+          
+          // If this is a proof of work, also save to gallery
+          if (documentType == 'ProofOfWork') {
+            _saveProofOfWorkToGallery(image.path);
+          }
         }
       } else if (choice == 'file') {
-        // Use file picker
+        // Use file picker with appropriate extensions
         final FilePickerResult? result = await FilePicker.platform.pickFiles(
           type: FileType.custom,
-          allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+          allowedExtensions: pdfOnly ? ['pdf'] : ['jpg', 'jpeg', 'png', 'pdf'],
         );
 
         if (result != null && result.files.single.path != null && mounted) {
+          final String filePath = result.files.single.path!;
+          final bool isPdf = filePath.toLowerCase().endsWith('.pdf');
+          
+          // Validate file type
+          if (pdfOnly && !isPdf) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Please select a PDF file for $documentType'),
+                backgroundColor: Colors.red,
+              ),
+            );
+            return;
+          }
+          
           setState(() {
             if (documentType == 'BusinessPermit') {
-              _businessPermitPath = result.files.single.path;
+              _businessPermitPath = filePath;
             } else if (documentType == 'SECTRegistration') {
-              _sectRegistrationPath = result.files.single.path;
+              _sectRegistrationPath = filePath;
+            } else if (documentType == 'BrgyClearance') {
+              _brgyClearancePath = filePath;
+            } else if (documentType == 'ProofOfWork') {
+              _proofOfWorkPaths.add(filePath);
             }
           });
+          
+          // If this is a proof of work and not a PDF, also save to gallery
+          if (documentType == 'ProofOfWork' && !isPdf) {
+            _saveProofOfWorkToGallery(filePath);
+          }
         }
       }
     } catch (e) {
@@ -814,6 +861,99 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     } finally {
       if (mounted) {
         setState(() => _isProcessing = false);
+      }
+    }
+  }
+  
+  Future<void> _saveProofOfWorkToGallery(String imagePath) async {
+    try {
+      // Get current user
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        debugPrint('No user found, cannot save to gallery');
+        return;
+      }
+      
+      debugPrint('Starting to save proof of work to gallery: $imagePath');
+      
+      // Upload image to Firebase Storage
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final storageRef = FirebaseStorage.instance.ref()
+          .child('service_providers/${user.uid}/gallery/proof_of_work_$timestamp.jpg');
+      
+      await storageRef.putFile(File(imagePath));
+      final imageUrl = await storageRef.getDownloadURL();
+      
+      debugPrint('Image uploaded to storage: $imageUrl');
+      
+      // Default caption for proof of work
+      String caption = "Proof of Work";
+      
+      // Add to Firestore gallery collection
+      await FirebaseFirestore.instance
+          .collection('service_providers')
+          .doc(user.uid)
+          .collection('gallery')
+          .add({
+            'imageUrl': imageUrl,
+            'caption': caption,
+            'timestamp': FieldValue.serverTimestamp(),
+            'isProofOfWork': true,
+          });
+      
+      debugPrint('Added to gallery subcollection');
+      
+      // Add to main document's gallery array for easy access
+      await FirebaseFirestore.instance
+          .collection('service_providers')
+          .doc(user.uid)
+          .update({
+            'gallery': FieldValue.arrayUnion([{
+              'imageUrl': imageUrl,
+              'caption': caption,
+              'timestamp': FieldValue.serverTimestamp(),
+              'isProofOfWork': true,
+            }]),
+          });
+          
+      debugPrint('Proof of work saved to gallery successfully');
+      
+      // Show success message to user
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Proof of work added to your gallery',
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                color: Colors.white,
+              ),
+            ),
+            backgroundColor: Colors.green[700],
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error saving proof of work to gallery: $e');
+      
+      // Show error message to user
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Failed to add proof of work to gallery',
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                color: Colors.white,
+              ),
+            ),
+            backgroundColor: Colors.red[700],
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
     }
   }
@@ -853,7 +993,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
                   child: RegistrationProgress.buildProgressIndicator(
-                    ServiceProviderRegistrationScreen.documentUpload
+                    ServiceProviderRegistrationScreen.documentUpload,
+                    isFreelancer: _isFreelancer,
                   ),
                 ),
                 
@@ -916,26 +1057,60 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
 
 
-                        // Government ID Section
-                        Text(
-                          'Valid Government ID',
-                          style: GoogleFonts.poppins(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF1A1A1A),
+                        if (_isFreelancer) ...[
+                          // Government ID Section (Freelancer only)
+                          Text(
+                            'Valid Government ID',
+                            style: GoogleFonts.poppins(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF1A1A1A),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        _buildUploadButton(
-                          isUploaded:
-                              _licenseFrontPath != null || _licenseBackPath != null,
-                          frontPath: _licenseFrontPath,
-                          backPath: _licenseBackPath,
-                          onUpload: () => _uploadDocument(true),
-                          onChange: () => _uploadDocument(true),
-                          documentType: 'License',
-                        ),
-                        const SizedBox(height: 32),
+                          const SizedBox(height: 8),
+                          _buildUploadButton(
+                            isUploaded:
+                                _licenseFrontPath != null || _licenseBackPath != null,
+                            frontPath: _licenseFrontPath,
+                            backPath: _licenseBackPath,
+                            onUpload: () => _uploadDocument(true),
+                            onChange: () => _uploadDocument(true),
+                            documentType: 'License',
+                          ),
+                          const SizedBox(height: 32),
+
+                          // Barangay Clearance (required)
+                          Text(
+                            'Barangay Clearance (required)',
+                            style: GoogleFonts.poppins(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF1A1A1A),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _buildSimpleUploadButton(
+                            isUploaded: _brgyClearancePath != null,
+                            imagePath: _brgyClearancePath,
+                            onUpload: () => _uploadAdditionalDocument('BrgyClearance'),
+                            onChange: () => _uploadAdditionalDocument('BrgyClearance'),
+                            documentType: 'Barangay Clearance',
+                          ),
+                          const SizedBox(height: 32),
+
+                          // Proof of Work (optional, multiple images)
+                          Text(
+                            'Proof of Work (optional)',
+                            style: GoogleFonts.poppins(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF1A1A1A),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _buildProofOfWorkSection(),
+                          const SizedBox(height: 32),
+                        ],
                         
                         // Only show these sections for Business type (not Freelancer)
                         if (!_isFreelancer) ...[
@@ -960,7 +1135,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           
                           // SECT Registration Section
                           Text(
-                            'SECT Registration (required)',
+                            'SEC Registration Certificate (required)',
                             style: GoogleFonts.poppins(
                               fontSize: 18,
                               fontWeight: FontWeight.w500,
@@ -979,63 +1154,107 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         ],
 
                         // Next Button
-                        FutureBuilder<List<Map<String, dynamic>>>(
-                          future: Future.wait([
-                            if (_licenseFrontPath != null)
-                              _processDocumentWithType(XFile(_licenseFrontPath!)),
-                          ]),
-                          builder: (context, snapshot) {
-                            final frontResult = snapshot.data?.firstOrNull;
-                            final frontValid = frontResult?['isValid'] ?? false;
-                            final hasRequiredDocs = _licenseFrontPath != null;
-                            
-                            final bool canContinue = hasRequiredDocs && frontValid;
-                            final bool isMissingRequiredBusinessDocs = !_isFreelancer && 
-                                                                   (_businessPermitPath == null || 
-                                                                    _sectRegistrationPath == null);
+                        if (_isFreelancer)
+                          FutureBuilder<List<Map<String, dynamic>>>(
+                            future: Future.wait([
+                              if (_licenseFrontPath != null)
+                                _processDocumentWithType(XFile(_licenseFrontPath!)),
+                            ]),
+                            builder: (context, snapshot) {
+                              final frontResult = snapshot.data?.firstOrNull;
+                              final frontValid = frontResult?['isValid'] ?? false;
+                              final hasRequiredDocs = _licenseFrontPath != null && _brgyClearancePath != null;
 
-                            return ElevatedButton(
-                              onPressed: (canContinue && !isMissingRequiredBusinessDocs)
-                                  ? () {
-                                      final updatedUserData = {
-                                        ...widget.userData,
-                                        'idFrontPath': _licenseFrontPath,
-                                        'idBackPath': _licenseBackPath,
-                                        'businessPermitPath': _businessPermitPath,
-                                        'sectRegistrationPath': _sectRegistrationPath,
-                                      };
+                              final bool canContinue = hasRequiredDocs && frontValid;
 
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              FaceScanScreen(
-                                            userData: updatedUserData,
+                              return ElevatedButton(
+                                onPressed: canContinue
+                                    ? () {
+                                        final updatedUserData = {
+                                          ...widget.userData,
+                                          'idFrontPath': _licenseFrontPath,
+                                          'idBackPath': _licenseBackPath,
+                                          'brgyClearancePath': _brgyClearancePath,
+                                          'proofOfWorkPaths': _proofOfWorkPaths,
+                                          'businessPermitPath': null, // Not required for freelancers
+                                          'sectRegistrationPath': null, // Not required for freelancers
+                                        };
+
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                FaceScanScreen(
+                                              userData: updatedUserData,
+                                            ),
                                           ),
+                                        );
+                                      }
+                                    : null,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF003B73),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 16),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  elevation: 0,
+                                  minimumSize: const Size(double.infinity, 56),
+                                ),
+                                child: Text(
+                                  'Continue',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              );
+                            },
+                          )
+                        else
+                          ElevatedButton(
+                            onPressed: (_businessPermitPath != null && _sectRegistrationPath != null)
+                                ? () {
+                                    final updatedUserData = {
+                                      ...widget.userData,
+                                      // For business, IDs are not required
+                                      'idFrontPath': null,
+                                      'idBackPath': null,
+                                      'brgyClearancePath': null,
+                                      'proofOfWorkPaths': [],
+                                      'businessPermitPath': _businessPermitPath,
+                                      'sectRegistrationPath': _sectRegistrationPath,
+                                    };
+
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            FaceScanScreen(
+                                          userData: updatedUserData,
                                         ),
-                                      );
-                                    }
-                                  : null,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF003B73),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                elevation: 0,
-                                minimumSize: const Size(double.infinity, 56),
+                                      ),
+                                    );
+                                  }
+                                : null,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF003B73),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Text(
-                                'Continue',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              elevation: 0,
+                              minimumSize: const Size(double.infinity, 56),
+                            ),
+                            child: Text(
+                              'Continue',
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -1354,6 +1573,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       );
     }
 
+    // Check if file is PDF
+    final bool isPdf = imagePath.toLowerCase().endsWith('.pdf');
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -1374,10 +1596,71 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
             child: AspectRatio(
               aspectRatio: 16 / 9,
-              child: Image.file(
-                File(imagePath),
-                fit: BoxFit.cover,
-              ),
+              child: isPdf
+                ? Container(
+                    color: Colors.grey[100],
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.picture_as_pdf,
+                            size: 64,
+                            color: Colors.red[700],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'PDF Document',
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.grey[800],
+                            ),
+                          ),
+                          Text(
+                            imagePath.split('/').last,
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              color: Colors.grey[600],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : Image.file(
+                    File(imagePath),
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      // Fallback for any image loading errors
+                      return Container(
+                        color: Colors.grey[100],
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.insert_drive_file,
+                                size: 64,
+                                color: Colors.blue[700],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Document',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.grey[800],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
             ),
           ),
           Padding(
@@ -1428,6 +1711,79 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildProofOfWorkSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_proofOfWorkPaths.isNotEmpty)
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 1,
+            ),
+            itemCount: _proofOfWorkPaths.length,
+            itemBuilder: (context, index) {
+              final path = _proofOfWorkPaths[index];
+              return Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.file(
+                      File(path),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                    ),
+                  ),
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: InkWell(
+                      onTap: () {
+                        setState(() {
+                          _proofOfWorkPaths.removeAt(index);
+                        });
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.5),
+                          shape: BoxShape.circle,
+                        ),
+                        padding: const EdgeInsets.all(4),
+                        child: const Icon(
+                          Icons.close,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => _uploadAdditionalDocument('ProofOfWork'),
+          icon: const Icon(Icons.add_photo_alternate),
+          label: Text(
+            _proofOfWorkPaths.isEmpty ? 'Add Photos' : 'Add More Photos',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
+          ),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            side: BorderSide(color: Colors.grey[300]!),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+      ],
     );
   }
 

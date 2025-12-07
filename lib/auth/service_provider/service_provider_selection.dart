@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homemaster/auth/service_provider/location_screen.dart';
 import 'package:homemaster/auth/service_provider/utils/registration_progress.dart';
+import '../role_selection.dart';
 
 class ServiceProviderSelectionScreen extends StatefulWidget {
   const ServiceProviderSelectionScreen({super.key});
@@ -24,7 +25,15 @@ class ServiceProviderSelectionScreenState
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            // Navigate back to role selection since this screen was opened with pushReplacement
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const RoleSelectionScreen(),
+              ),
+            );
+          },
         ),
         title: Text(
           'Service Provider Setup',

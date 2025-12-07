@@ -5,7 +5,7 @@ import 'dart:convert';
 
 class GeminiService {
   static const String apiKey =
-      'AIzaSyANpRiDo6yBRp7d4sM3HZmbLq9lpM67Ijk';
+      'AIzaSyACPI7f97UzaT6beGz8VzEnJ8cQRy6Fs2Q';
   late final GenerativeModel _model;
   late final ChatSession _chat;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -366,7 +366,9 @@ Let me know how I can assist you with your home service needs! 🏠✨
       }
       
       if (allProviders.isNotEmpty) {
-        realTimeData['providers'] = allProviders;
+        // Keep only verified providers
+        final verifiedOnly = allProviders.where((p) => (p['isVerified'] == true)).toList();
+        realTimeData['providers'] = verifiedOnly;
       } else {
         // Add some sample data for testing
         realTimeData['providers'] = [
@@ -638,6 +640,7 @@ Remember to:
           final providers = appData['providers'] as List;
           relevantProviders = providers.where((p) {
             if (p is Map<String, dynamic>) {
+              if (p['isVerified'] != true) return false;
               final serviceType = p['serviceType']?.toString().toLowerCase() ?? '';
               final skills = p['skills'] as List? ?? [];
               return serviceType.contains(service.toLowerCase()) ||
@@ -1663,6 +1666,7 @@ What would you recommend as the best option considering:
         // Filter providers by service type and skills - more flexible matching
         relevantProviders = providers.where((p) {
           if (p is Map<String, dynamic>) {
+            if (p['isVerified'] != true) return false;
             final serviceTypeLower = serviceType.toLowerCase();
             final providerServiceType = p['serviceType']?.toString().toLowerCase() ?? '';
             final providerSkills = p['skills'] as List? ?? [];

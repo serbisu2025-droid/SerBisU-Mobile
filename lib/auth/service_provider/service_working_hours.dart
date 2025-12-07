@@ -232,7 +232,8 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(
-                ServiceProviderRegistrationScreen.workingHours
+                ServiceProviderRegistrationScreen.workingHours,
+                isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
               ),
             ),
             

@@ -18,8 +18,6 @@ class PriceRateScreen extends StatefulWidget {
 
 class _PriceRateScreenState extends State<PriceRateScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _baseRateController = TextEditingController();
-  String _selectedRateType = 'Per Hour'; // Default rate type
 
   final List<String> _rateTypes = [
     'Per Hour',
@@ -27,10 +25,43 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
     'Per Job',
   ];
 
+  // Per-service pricing state
+  final Map<String, TextEditingController> _serviceRateControllers = {};
+  final Map<String, String> _serviceRateTypeByService = {};
+  List<String> _servicesOffered = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadServices();
+  }
+
   @override
   void dispose() {
-    _baseRateController.dispose();
+    // Dispose per-service controllers
+    for (final controller in _serviceRateControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
+  }
+
+  void _loadServices() {
+    // Load services from userData
+    final List<dynamic> servicesRaw = List<dynamic>.from(widget.userData['services'] ?? []);
+    final String? primaryService = widget.userData['serviceInfo']?['serviceType'];
+    
+    final Set<String> servicesSet = {
+      ...servicesRaw.whereType<String>(),
+      if (primaryService != null && primaryService.trim().isNotEmpty) primaryService.trim(),
+    };
+    
+    _servicesOffered = servicesSet.toList()..sort();
+    
+    // Initialize controllers for each service
+    for (final service in _servicesOffered) {
+      _serviceRateControllers[service] = TextEditingController();
+      _serviceRateTypeByService[service] = 'Per Hour'; // Default rate type
+    }
   }
 
   @override
@@ -60,7 +91,8 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(
-                ServiceProviderRegistrationScreen.priceRate
+                ServiceProviderRegistrationScreen.priceRate,
+                isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
               ),
             ),
             
@@ -100,93 +132,124 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'Base Rate (PHP)',
-                              style: GoogleFonts.poppins(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.black87,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            TextFormField(
-                              controller: _baseRateController,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
-                              ],
-                              decoration: InputDecoration(
-                                hintText: 'Enter your base rate',
-                                prefixText: 'P ',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(color: Colors.grey[300]!),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(color: Colors.grey[300]!),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Color(0xFF003B73)),
+                            // Per-Service Pricing
+                            if (_servicesOffered.isNotEmpty) ...[
+                              Text(
+                                'Set rates for each service',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.black87,
                                 ),
                               ),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Please enter your base rate';
-                                }
-                                final rate = double.tryParse(value);
-                                if (rate == null || rate <= 0) {
-                                  return 'Please enter a valid rate';
-                                }
-                                if (rate > 20000) {
-                                  return 'Maximum rate allowed is ₱20,000';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 24),
-                            Text(
-                              'Rate Type',
-                              style: GoogleFonts.poppins(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.black87,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              decoration: BoxDecoration(
-                                border: Border.all(color: Colors.grey[300]!),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: _selectedRateType,
-                                  isExpanded: true,
-                                  items: _rateTypes.map((String type) {
-                                    return DropdownMenuItem<String>(
-                                      value: type,
-                                      child: Text(
-                                        type,
+                              const SizedBox(height: 16),
+                              ..._servicesOffered.map((service) {
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 16),
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey[50],
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: Colors.grey[200]!),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        service,
                                         style: GoogleFonts.poppins(
-                                          fontSize: 16,
-                                          color: Colors.black87,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF003B73),
                                         ),
                                       ),
-                                    );
-                                  }).toList(),
-                                  onChanged: (String? newValue) {
-                                    if (newValue != null) {
-                                      setState(() {
-                                        _selectedRateType = newValue;
-                                      });
-                                    }
-                                  },
+                                      const SizedBox(height: 12),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: TextFormField(
+                                              controller: _serviceRateControllers[service],
+                                              keyboardType: TextInputType.number,
+                                              inputFormatters: [
+                                                FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
+                                              ],
+                                              decoration: InputDecoration(
+                                                labelText: 'Price (PHP)',
+                                                prefixText: 'P ',
+                                                border: OutlineInputBorder(
+                                                  borderRadius: BorderRadius.circular(8),
+                                                ),
+                                                contentPadding: const EdgeInsets.symmetric(
+                                                  horizontal: 12,
+                                                  vertical: 12,
+                                                ),
+                                              ),
+                                              validator: (value) {
+                                                if (value == null || value.trim().isEmpty) {
+                                                  return 'Enter price for $service';
+                                                }
+                                                try {
+                                                  final rate = double.parse(value);
+                                                  if (rate <= 0) {
+                                                    return 'Must be > 0';
+                                                  }
+                                                  if (rate > 20000) {
+                                                    return 'Max ₱20,000';
+                                                  }
+                                                } catch (_) {
+                                                  return 'Invalid number';
+                                                }
+                                                return null;
+                                              },
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          SizedBox(
+                                            width: 120,
+                                            child: DropdownButtonFormField<String>(
+                                              value: _serviceRateTypeByService[service] ?? 'Per Hour',
+                                              items: _rateTypes
+                                                  .map((type) => DropdownMenuItem<String>(
+                                                        value: type,
+                                                        child: Text(
+                                                          type,
+                                                          style: GoogleFonts.poppins(fontSize: 14),
+                                                        ),
+                                                      ))
+                                                  .toList(),
+                                              onChanged: (val) {
+                                                setState(() {
+                                                  _serviceRateTypeByService[service] = val ?? 'Per Hour';
+                                                });
+                                              },
+                                              decoration: InputDecoration(
+                                                labelText: 'Rate Type',
+                                                border: OutlineInputBorder(
+                                                  borderRadius: BorderRadius.circular(8),
+                                                ),
+                                                contentPadding: const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 4,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                            ] else ...[
+                              // Fallback for no services
+                              Text(
+                                'No services found. Please go back and select services first.',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  color: Colors.grey[600],
                                 ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
@@ -194,19 +257,38 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                     Padding(
                       padding: const EdgeInsets.all(24.0),
                       child: ElevatedButton(
-                        onPressed: () {
+                        onPressed: _servicesOffered.isNotEmpty ? () {
                           if (_formKey.currentState!.validate()) {
+                            // Per-service pricing
+                            final Map<String, dynamic> servicePricing = {};
+                            for (final service in _servicesOffered) {
+                              final String raw = _serviceRateControllers[service]?.text.trim() ?? '';
+                              if (raw.isNotEmpty) {
+                                final double rate = double.parse(raw);
+                                servicePricing[service] = {
+                                  'baseRate': rate,
+                                  'rateType': _serviceRateTypeByService[service] ?? 'Per Hour',
+                                };
+                              }
+                            }
+                            
                             final updatedUserData = {
                               ...widget.userData,
+                              'servicePricing': servicePricing,
+                              // Keep legacy priceRate for backward compatibility
                               'priceRate': {
-                                'baseRate': double.parse(_baseRateController.text),
-                                'rateType': _selectedRateType,
+                                'baseRate': servicePricing.isNotEmpty 
+                                    ? servicePricing.values.first['baseRate'] 
+                                    : 0.0,
+                                'rateType': servicePricing.isNotEmpty 
+                                    ? servicePricing.values.first['rateType'] 
+                                    : 'Per Hour',
                               },
                               // Ensure verificationData is preserved
                               'verificationData': widget.userData['verificationData'] ?? {},
                             };
                             
-                                                        Navigator.push(
+                            Navigator.push(
                               context,
                               MaterialPageRoute(
                                 builder: (context) => DocumentUploadScreen(
@@ -215,10 +297,14 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                               ),
                             );
                           }
-                        },
+                        } : null,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF003B73),
-                          foregroundColor: Colors.white,
+                          backgroundColor: _servicesOffered.isNotEmpty 
+                              ? const Color(0xFF003B73) 
+                              : Colors.grey[300],
+                          foregroundColor: _servicesOffered.isNotEmpty 
+                              ? Colors.white 
+                              : Colors.grey[600],
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),

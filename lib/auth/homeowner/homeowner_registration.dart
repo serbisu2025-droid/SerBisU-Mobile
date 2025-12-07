@@ -3,6 +3,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'homeowner_registration_success_screen.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:flutter/services.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 
 // Registration step model
 class RegistrationStep {
@@ -41,8 +46,43 @@ class _HomeownerRegistrationScreenState
   final _lastNameController = TextEditingController();
   final _ageController = TextEditingController();
   final _mobileNumberController = TextEditingController(text: '09');
+  final TextEditingController _otpController = TextEditingController();
+  final FocusNode _otpFocusNode = FocusNode();
   late final TextEditingController _emailController;
   bool _isLoading = false;
+  bool _otpSending = false;
+// toggles resend label and could be used for UX cues
+  bool _otpVerified = false;
+  bool _otpSent = false;
+  bool _isInitialOtpLoad = true;
+  bool _isValidatingPhone = false;
+  int _resendSeconds = 0;
+  Timer? _resendTimer;
+  static const String _apiBase = 'https://us-central1-homemaster-7e7bc.cloudfunctions.net/api';
+
+  Future<void> _notifyHomeownerSms() async {
+    try {
+      final String phone = _mobileNumberController.text.trim();
+      if (phone.isEmpty) return;
+      final String name = (_firstNameController.text.trim().isNotEmpty || _lastNameController.text.trim().isNotEmpty)
+          ? '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'.trim()
+          : 'Homeowner';
+      final String message = 'Hi $name, thank you for registering with FixUp! We\'re excited to help you find trusted service providers.';
+      final uri = Uri.parse('$_apiBase/send-sms');
+      await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'message': message,
+          'recipients': [phone],
+          'campaignTitle': 'Homeowner Registration',
+          'draw': 1,
+        }),
+      );
+    } catch (_) {
+      // ignore errors
+    }
+  }
   
   // Current step index
   int _currentStepIndex = 0;
@@ -78,6 +118,9 @@ class _HomeownerRegistrationScreenState
     _emailController.dispose();
     _ageController.dispose();
     _mobileNumberController.dispose();
+    _otpController.dispose();
+    _otpFocusNode.dispose();
+    _resendTimer?.cancel();
     super.dispose();
   }
 
@@ -162,25 +205,60 @@ class _HomeownerRegistrationScreenState
     RegistrationStep(
       title: 'Your Phone Number',
       description: 'Please enter your mobile number',
-      content: _buildTextField(
-        controller: _mobileNumberController,
-        label: 'Mobile Number',
-        keyboardType: TextInputType.phone,
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            return 'Please enter your mobile number';
-          }
-          // Check if it starts with 09 and has 11 total characters (09 + 9 digits)
-          if (!value.startsWith('09') || value.length != 11) {
-            return 'Please enter a valid Philippine mobile number (09XXXXXXXXX)';
-          }
-          // Check if all characters after 09 are digits
-          if (!RegExp(r'^09[0-9]{9}$').hasMatch(value)) {
-            return 'Please enter a valid Philippine mobile number';
-          }
-          return null;
-        },
+      content: Column(
+        children: [
+          _buildTextField(
+            controller: _mobileNumberController,
+            label: 'Mobile Number',
+            keyboardType: TextInputType.phone,
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Please enter your mobile number';
+              }
+              // Check if it starts with 09 and has 11 total characters (09 + 9 digits)
+              if (!value.startsWith('09') || value.length != 11) {
+                return 'Please enter a valid Philippine mobile number (09XXXXXXXXX)';
+              }
+              // Check if all characters after 09 are digits
+              if (!RegExp(r'^09[0-9]{9}$').hasMatch(value)) {
+                return 'Please enter a valid Philippine mobile number';
+              }
+              return null;
+            },
+          ),
+          if (_isValidatingPhone) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.grey[600]!),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Checking phone number availability...',
+                  style: GoogleFonts.poppins(
+                    color: Colors.grey[600],
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
+    ),
+
+    // Step 6: OTP Verification
+    RegistrationStep(
+      title: 'Verify Phone Number',
+      description: _otpSent ? 'Enter the 6-digit code sent to your phone' : 'Enter verification code',
+      content: _buildOtpSection(),
     ),
   ];
 
@@ -197,6 +275,8 @@ class _HomeownerRegistrationScreenState
         return _ageController.text.trim().isNotEmpty;
       case 4:
         return _mobileNumberController.text.trim().length == 11;
+      case 5:
+        return _otpController.text.trim().length == 6;
       default:
         return false;
     }
@@ -223,6 +303,9 @@ class _HomeownerRegistrationScreenState
         return _mobileNumberController.text.trim().length == 11 &&
             RegExp(r'^09[0-9]{9}$').hasMatch(_mobileNumberController.text.trim());
       },
+      (value) {
+        return _otpController.text.trim().length == 6;
+      },
     ];
     
     // Validate current step
@@ -238,7 +321,8 @@ class _HomeownerRegistrationScreenState
         _lastNameController.text.trim().isNotEmpty &&
         _emailController.text.trim().isNotEmpty &&
         _ageController.text.trim().isNotEmpty &&
-        _mobileNumberController.text.trim().length == 11;
+        _mobileNumberController.text.trim().length == 11 &&
+        _otpVerified;
   }
 
   // Move to the next step
@@ -293,6 +377,9 @@ class _HomeownerRegistrationScreenState
 
       try {
         await _saveToFirestore();
+        // Fire-and-forget: thank-you SMS to homeowner
+        // ignore: discarded_futures
+        _notifyHomeownerSms();
 
         if (mounted) {
           // Navigate to the new success screen
@@ -324,7 +411,7 @@ class _HomeownerRegistrationScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Please fill in all fields',
+            _otpVerified ? 'Please fill in all fields' : 'Please verify your phone number first',
             style: GoogleFonts.poppins(),
           ),
           backgroundColor: Colors.red,
@@ -339,6 +426,7 @@ class _HomeownerRegistrationScreenState
     final isLastStep = _currentStepIndex == _registrationSteps.length - 1;
     
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -361,9 +449,11 @@ class _HomeownerRegistrationScreenState
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
           child: Form(
             key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                 // Progress bar
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -422,68 +512,67 @@ class _HomeownerRegistrationScreenState
                 
                 // Step content
                 currentStep.content,
-                
-                const Spacer(),
-                
-                // Next/Complete button
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: _isCurrentFieldFilled() && _validateCurrentStep()
-                        ? const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Color(0xFF1e40af), // #1e40af
-                              Color(0xFF3b82f6), // #3b82f6
-                            ],
-                          )
-                        : null,
-                    color: _isCurrentFieldFilled() && _validateCurrentStep()
-                        ? null
-                        : Colors.grey[300],
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: ElevatedButton(
-                    onPressed: _isCurrentFieldFilled() && !_isLoading && _validateCurrentStep()
-                        ? _nextStep
-                        : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      foregroundColor: _isCurrentFieldFilled() && _validateCurrentStep()
-                          ? Colors.white
-                          : Colors.grey[600],
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 0,
+                const SizedBox(height: 24),
+                // Next/Complete button (hidden on OTP step; OTP section has its own Verify)
+                if (_currentStepIndex != 5)
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: _isCurrentFieldFilled() && _validateCurrentStep()
+                          ? const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0xFF1e40af), // #1e40af
+                                Color(0xFF3b82f6), // #3b82f6
+                              ],
+                            )
+                          : null,
+                      color: _isCurrentFieldFilled() && _validateCurrentStep()
+                          ? null
+                          : Colors.grey[300],
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
+                    child: ElevatedButton(
+                      onPressed: _isCurrentFieldFilled() && !_isLoading && _validateCurrentStep()
+                          ? _handleContinue
+                          : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        foregroundColor: _isCurrentFieldFilled() && _validateCurrentStep()
+                            ? Colors.white
+                            : Colors.grey[600],
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Text(
+                              isLastStep ? 'Complete Registration' : 'Continue',
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          )
-                        : Text(
-                            isLastStep ? 'Complete Registration' : 'Continue',
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                    ),
                   ),
-                ),
-                
                 const SizedBox(height: 16),
               ],
             ),
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildTextField({
@@ -535,6 +624,345 @@ class _HomeownerRegistrationScreenState
         }
       },
     );
+  }
+
+  // ----- OTP UI and handlers -----
+  Widget _buildOtpSection() {
+    // Hidden input captures digits; visible row shows 6 boxes
+    final boxes = List<Widget>.generate(6, (i) {
+      final text = i < _otpController.text.length
+          ? _otpController.text[i]
+          : '';
+      final hasText = text.isNotEmpty;
+      return Expanded(
+        child: Container(
+          height: 56,
+          margin: EdgeInsets.only(right: i == 5 ? 0 : 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: hasText ? const Color(0xFF003B73) : Colors.grey[300]!,
+              width: hasText ? 2 : 1,
+            ),
+            color: Colors.white,
+            boxShadow: hasText ? [
+              BoxShadow(
+                color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ] : null,
+          ),
+          child: Text(
+            text,
+            style: GoogleFonts.poppins(
+              fontSize: 20, 
+              fontWeight: FontWeight.w600,
+              color: hasText ? const Color(0xFF003B73) : const Color(0xFF1E1E1E),
+            ),
+          ),
+        ),
+      );
+    });
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Phone display
+        Text(
+          _mobileNumberController.text.trim(),
+          style: GoogleFonts.poppins(fontSize: 14, color: const Color(0xFF666666)),
+        ),
+        const SizedBox(height: 16),
+        // Show sending status
+        if (_otpSending) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.grey[600]!),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Sending OTP...',
+                style: GoogleFonts.poppins(
+                  color: Colors.grey[600],
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        // Visible boxes
+        GestureDetector(
+          onTap: () {
+            FocusScope.of(context).requestFocus(_otpFocusNode);
+          },
+          child: Row(children: boxes),
+        ),
+        // Hidden TextField for input
+        Opacity(
+          opacity: 0.0,
+          child: SizedBox(
+            height: 0,
+            child: TextField(
+              focusNode: _otpFocusNode,
+              controller: _otpController,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+              onChanged: (val) {
+                setState(() {});
+              },
+              decoration: const InputDecoration(counterText: ''),
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        // Verify button
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _otpController.text.trim().length == 6 ? _verifyOtp : null,
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: const Color(0xFF003B73),
+              foregroundColor: Colors.white,
+            ),
+            child: Text('Verify', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        // Resend line with countdown
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              "Didn't receive code? ", 
+              style: GoogleFonts.poppins(color: const Color(0xFF666666))
+            ),
+            TextButton(
+              onPressed: (_otpSending || _resendSeconds > 0) ? null : _requestOtp,
+              style: TextButton.styleFrom(
+                foregroundColor: (_otpSending || _resendSeconds > 0) 
+                    ? Colors.grey 
+                    : const Color(0xFF003B73),
+              ),
+              child: Text(
+                _otpSending 
+                    ? 'Sending...' 
+                    : _resendSeconds > 0 
+                        ? 'Resend in ${_formatSeconds(_resendSeconds)}' 
+                        : 'Resend',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (_otpSent && _resendSeconds == 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            'You can request a new code now',
+            style: GoogleFonts.poppins(
+              color: Colors.green[600],
+              fontSize: 12,
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        if (_otpVerified)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: const [
+              Icon(Icons.check_circle, color: Colors.green),
+              SizedBox(width: 6),
+              Text('Phone verified'),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Future<bool> _isPhoneNumberAvailable(String phone) async {
+    try {
+      // Check in service_providers collection
+      final serviceProviderQuery = await FirebaseFirestore.instance
+          .collection('service_providers')
+          .where('personalInfo.phoneNumber', isEqualTo: phone)
+          .limit(1)
+          .get();
+      
+      if (serviceProviderQuery.docs.isNotEmpty) {
+        return false;
+      }
+      
+      // Check in homeowners collection
+      final homeownerQuery = await FirebaseFirestore.instance
+          .collection('homeowners')
+          .where('mobileNumber', isEqualTo: phone)
+          .limit(1)
+          .get();
+      
+      if (homeownerQuery.docs.isNotEmpty) {
+        return false;
+      }
+      
+      return true;
+    } catch (e) {
+      debugPrint('Error checking phone availability: $e');
+      return true; // Allow if check fails to avoid blocking users
+    }
+  }
+
+  Future<void> _requestOtp() async {
+    // Prevent multiple simultaneous requests
+    if (_otpSending) return;
+    
+    try {
+      setState(() { 
+        _otpSending = true; 
+        _otpSent = false;
+      });
+      
+      final mobile = _mobileNumberController.text.trim();
+      
+      // Check if phone number is already in use
+      final isAvailable = await _isPhoneNumberAvailable(mobile);
+      if (!isAvailable) {
+        setState(() { _otpSending = false; });
+        _showSnack('This phone number is already registered. Please use a different number.', isError: true);
+        return;
+      }
+      
+      final uri = Uri.parse('$_apiBase/otp/request');
+      final resp = await http.post(
+        uri,
+        headers: { 'Content-Type': 'application/json' },
+        body: jsonEncode({ 'phone': mobile, 'validityMinutes': 5 }),
+      );
+      
+      if (resp.statusCode == 200) {
+        setState(() { 
+          _otpSent = true;
+          _startResendCountdown(60);
+        });
+        _showSnack('OTP sent to $mobile');
+      } else {
+        setState(() { _otpSent = false; });
+        final msg = _safeError(resp.body);
+        _showSnack(msg, isError: true);
+      }
+    } catch (e) {
+      setState(() { _otpSent = false; });
+      _showSnack('Network error. Please check your connection.', isError: true);
+    } finally {
+      if (mounted) setState(() { _otpSending = false; });
+    }
+  }
+
+  Future<void> _verifyOtp() async {
+    try {
+      final mobile = _mobileNumberController.text.trim();
+      final code = _otpController.text.trim();
+      final uri = Uri.parse('$_apiBase/otp/verify');
+      final resp = await http.post(
+        uri,
+        headers: { 'Content-Type': 'application/json' },
+        body: jsonEncode({ 'phone': mobile, 'code': code }),
+      );
+      if (resp.statusCode == 200) {
+        setState(() { _otpVerified = true; });
+        Fluttertoast.showToast(msg: 'Phone verified');
+        // Auto-complete registration now
+        _completeRegistration();
+      } else {
+        final msg = _safeError(resp.body);
+        Fluttertoast.showToast(msg: msg.isNotEmpty ? msg : 'Wrong code', backgroundColor: Colors.red, textColor: Colors.white);
+      }
+    } catch (e) {
+      Fluttertoast.showToast(msg: 'Verification failed', backgroundColor: Colors.red, textColor: Colors.white);
+    }
+  }
+
+  void _startResendCountdown(int seconds) {
+    _resendTimer?.cancel();
+    setState(() { _resendSeconds = seconds; });
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (_resendSeconds <= 1) {
+        t.cancel();
+        setState(() { _resendSeconds = 0; });
+      } else {
+        setState(() { _resendSeconds -= 1; });
+      }
+    });
+  }
+
+  void _showSnack(String msg, {bool isError = false}) {
+    if (!mounted) return;
+    Fluttertoast.showToast(
+      msg: msg,
+      backgroundColor: isError ? Colors.red : const Color(0xFF003B73),
+      textColor: Colors.white,
+      toastLength: Toast.LENGTH_SHORT,
+    );
+  }
+
+  String _safeError(String body) {
+    try { final m = jsonDecode(body); return m['error']?.toString() ?? 'Request failed'; } catch (_) { return 'Request failed'; }
+  }
+
+  String _formatSeconds(int s) {
+    final m = (s ~/ 60).toString().padLeft(2, '0');
+    final ss = (s % 60).toString().padLeft(2, '0');
+    return '$m:$ss';
+  }
+
+  Future<void> _handleContinue() async {
+    // If just finished phone step, validate phone number first
+    if (_currentStepIndex == 4) {
+      final phone = _mobileNumberController.text.trim();
+      if (phone.length == 11 && RegExp(r'^09[0-9]{9}$').hasMatch(phone)) {
+        setState(() { _isValidatingPhone = true; });
+        
+        final isAvailable = await _isPhoneNumberAvailable(phone);
+        setState(() { _isValidatingPhone = false; });
+        
+        if (!isAvailable) {
+          _showSnack('This phone number is already registered. Please use a different number.', isError: true);
+          return;
+        }
+        
+        setState(() { _currentStepIndex = 5; });
+        // Only send OTP on initial load of OTP step
+        if (_isInitialOtpLoad) {
+          await _requestOtp();
+          _isInitialOtpLoad = false;
+        }
+      } else {
+        _showSnack('Please enter a valid phone number first', isError: true);
+      }
+      return;
+    }
+    // If on OTP step, require verification
+    if (_currentStepIndex == 5) {
+      if (!_otpVerified) {
+        _showSnack('Please verify your phone number', isError: true);
+        return;
+      }
+      // We're on the last step and OTP is verified → complete registration
+      _completeRegistration();
+      return;
+    }
+    _nextStep();
   }
 }
 

@@ -225,9 +225,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       // Always fetch complete provider data from Firestore for search results
       final querySnapshot = await FirebaseFirestore.instance
           .collection('service_providers')
+          .where('status', isEqualTo: 'verified')
           .get();
 
-              final providers = querySnapshot.docs.map((doc) {
+              final providers = querySnapshot.docs
+          .where((doc) {
+            // Filter by availability - if isAvailable is not set, consider it available (backward compatibility)
+            final data = doc.data();
+            final isAvailable = data['isAvailable'] ?? true;
+            return isAvailable;
+          })
+          .map((doc) {
           final data = doc.data();
           
           // Debug: Print the raw data structure to see what fields exist
@@ -909,6 +917,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                     'priceRate': data['priceRate'] ?? {},
                                     'location': data['location'] ?? {},
                                     'businessInfo': data['businessInfo'] ?? {},
+                                    'personalInfo': data['personalInfo'] ?? {},
+                                    'address': data['personalInfo']?['address'] ?? data['location']?['address'] ?? '',
                                     'orders': data['orders'] ?? 0,
                                     'gallery': data['gallery'] ?? [],
                                   },

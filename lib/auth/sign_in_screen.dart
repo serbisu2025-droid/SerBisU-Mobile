@@ -379,6 +379,58 @@ class _SignInScreenState extends State<SignInScreen> {
       // Check user role in Firestore
       final user = FirebaseAuth.instance.currentUser;
       if (user != null && mounted) {
+        // Check if email is verified
+        if (!user.emailVerified) {
+          // Sign out the user
+          await FirebaseAuth.instance.signOut();
+          
+          // Show verification required dialog
+          showDialog(
+            // ignore: use_build_context_synchronously
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(
+                'Email Verification Required',
+                style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+              ),
+              content: Text(
+                'Please verify your email address before signing in. Check your email for a verification link.',
+                style: GoogleFonts.poppins(fontSize: 14),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    // Navigate to sign up screen
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (context) => const SignUpScreen()),
+                    );
+                  },
+                  child: Text(
+                    'Go to Sign Up',
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF003B73),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(
+                    'OK',
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF003B73),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+          return;
+        }
+        
         // Log login activity
         await _logLoginActivity(user.uid, _emailController.text.trim());
         
@@ -454,52 +506,107 @@ class _SignInScreenState extends State<SignInScreen> {
         }
       }
     } on FirebaseAuthException catch (e) {
-      // Handle auth errors
-      String errorMessage = 'An error occurred. Please try again.';
-
-      if (e.code == 'user-not-found') {
-        errorMessage = 'No user found with this email.';
-      } else if (e.code == 'wrong-password') {
-        errorMessage = 'Wrong password provided.';
+      if (!mounted) return;
+      
+      String errorTitle = 'Sign In Error';
+      String errorMessage = 'An error occurred during sign in';
+      
+      // Handle specific Firebase Auth errors
+      switch (e.code) {
+        case 'user-not-found':
+          errorTitle = 'Account Not Found';
+          errorMessage = 'No account found with this email address. Please check your email or create a new account.';
+          break;
+        case 'wrong-password':
+          errorTitle = 'Incorrect Password';
+          errorMessage = 'The password you entered is incorrect. Please try again or reset your password.';
+          break;
+        case 'invalid-email':
+          errorTitle = 'Invalid Email';
+          errorMessage = 'Please enter a valid email address.';
+          break;
+        case 'user-disabled':
+          errorTitle = 'Account Disabled';
+          errorMessage = 'This account has been disabled. Please contact support for assistance.';
+          break;
+        case 'too-many-requests':
+          errorTitle = 'Too Many Attempts';
+          errorMessage = 'Too many failed sign-in attempts. Please wait a few minutes before trying again.';
+          break;
+        case 'network-request-failed':
+          errorTitle = 'Network Error';
+          errorMessage = 'Please check your internet connection and try again.';
+          break;
+        case 'invalid-credential':
+          errorTitle = 'Invalid Credentials';
+          errorMessage = 'The email or password you entered is incorrect. Please check your credentials and try again.';
+          break;
+        case 'account-exists-with-different-credential':
+          errorTitle = 'Account Exists';
+          errorMessage = 'An account already exists with this email but different sign-in method. Please try signing in with Google or reset your password.';
+          break;
+        case 'operation-not-allowed':
+          errorTitle = 'Sign In Disabled';
+          errorMessage = 'Email/password sign-in is currently disabled. Please contact support.';
+          break;
+        default:
+          errorTitle = 'Sign In Error';
+          errorMessage = e.message ?? 'An unexpected error occurred. Please try again.';
       }
-
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(
-              'Authentication Error',
-              style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
-            ),
-            content: Text(errorMessage),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('OK'),
-              ),
-            ],
+      
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            errorTitle,
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
           ),
-        );
-      }
+          content: Text(
+            errorMessage,
+            style: GoogleFonts.poppins(fontSize: 14),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'OK',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF003B73),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     } catch (e) {
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(
-              'Error',
-              style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
-            ),
-            content: Text('Error: ${e.toString()}'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('OK'),
-              ),
-            ],
+      if (!mounted) return;
+      
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            'Unexpected Error',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
           ),
-        );
-      }
+          content: Text(
+            'An unexpected error occurred. Please try again later.',
+            style: GoogleFonts.poppins(fontSize: 14),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'OK',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF003B73),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -587,24 +694,48 @@ class _SignInScreenState extends State<SignInScreen> {
         }
       }
     } catch (e) {
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(
-              'Error',
-              style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
-            ),
-            content: Text('Failed to sign in with Google: ${e.toString()}'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        );
+      if (!mounted) return;
+      
+      String errorTitle = 'Google Sign In Error';
+      String errorMessage = 'Failed to sign in with Google. Please try again.';
+      
+      // Handle specific Google sign-in errors
+      if (e.toString().contains('sign_in_canceled')) {
+        errorTitle = 'Sign In Cancelled';
+        errorMessage = 'Google sign-in was cancelled. Please try again if you want to continue.';
+      } else if (e.toString().contains('network_error')) {
+        errorTitle = 'Network Error';
+        errorMessage = 'Please check your internet connection and try again.';
+      } else if (e.toString().contains('sign_in_failed')) {
+        errorTitle = 'Sign In Failed';
+        errorMessage = 'Google sign-in failed. Please try again or use email/password sign-in.';
       }
+      
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            errorTitle,
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            errorMessage,
+            style: GoogleFonts.poppins(fontSize: 14),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'OK',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF003B73),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

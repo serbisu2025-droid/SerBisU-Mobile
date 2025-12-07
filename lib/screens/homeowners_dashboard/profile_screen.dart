@@ -183,7 +183,14 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 backgroundColor: Colors.grey[200],
                                 backgroundImage: _profileImageUrl.isNotEmpty
                                     ? NetworkImage(_profileImageUrl) as ImageProvider
-                                    : const AssetImage('assets/profile_picture.jpg'),
+                                    : null,
+                                child: _profileImageUrl.isEmpty
+                                    ? Icon(
+                                        UniconsLine.user,
+                                        size: 40,
+                                        color: const Color(0xFF003B73),
+                                      )
+                                    : null,
                               ),
                             ),
                             const SizedBox(width: 20),
@@ -347,9 +354,9 @@ class _ProfileScreenState extends State<ProfileScreen>
 
                   _buildMenuItem(
                     icon: UniconsLine.info_circle,
-                    title: 'Help Center',
+                    title: 'Visit Our Website',
                     onTap: () async {
-                      final Uri url = Uri.parse('https://fixit.com/help');
+                      final Uri url = Uri.parse('https://fixup-playstore.web.app/');
                       if (await canLaunchUrl(url)) {
                         await launchUrl(url);
                       }

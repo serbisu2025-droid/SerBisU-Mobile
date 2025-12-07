@@ -43,3 +43,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# App signing
+android/key.properties
+android/app/upload-keystore.jks
+
+#Ignore cursor AI rules
+.cursor\rules\codacy.mdc

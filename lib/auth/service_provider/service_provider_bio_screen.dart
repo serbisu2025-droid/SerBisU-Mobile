@@ -55,7 +55,8 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(
-                ServiceProviderRegistrationScreen.bio
+                ServiceProviderRegistrationScreen.bio,
+                isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
               ),
             ),
             
@@ -84,6 +85,7 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                         ),
                       ),
                       const SizedBox(height: 24),
+                      // Phone number removed – now collected at the end with OTP verification
                       
                       // Name field
                       Text(
@@ -239,11 +241,6 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                                               ElevatedButton(
                                                   onPressed: () {
                           if (_formKey.currentState!.validate() && _selectedDate != null) {
-                            // Create or update personalInfo with the user-provided name
-                            if (widget.userData['personalInfo'] == null) {
-                              widget.userData['personalInfo'] = {};
-                            }
-                            
                             final userData = {
                               ...widget.userData,
                               'personalInfo': {

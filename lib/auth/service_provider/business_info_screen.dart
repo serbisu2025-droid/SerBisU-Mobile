@@ -19,7 +19,6 @@ class BusinessInfoScreen extends StatefulWidget {
 class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   final _formKey = GlobalKey<FormState>();
   final _businessNameController = TextEditingController();
-  final _businessPhoneController = TextEditingController();
   String? _selectedBusinessType;
   bool _isLoading = false;
 
@@ -38,8 +37,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
 
   bool get _isFormValid {
     return _businessNameController.text.isNotEmpty && 
-           _selectedBusinessType != null && 
-           _businessPhoneController.text.isNotEmpty;
+           _selectedBusinessType != null;
   }
 
   void _submitForm() {
@@ -53,7 +51,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
           ...widget.userData['businessInfo'] ?? {},
           'businessName': _businessNameController.text,
           'businessType': _selectedBusinessType,
-          'businessPhone': _businessPhoneController.text,
+          // Phone captured later with OTP verification
         },
         // Ensure verificationData is preserved
         'verificationData': widget.userData['verificationData'] ?? {},
@@ -158,47 +156,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
             ),
             const SizedBox(height: 20),
 
-            // Business Phone Field
-            TextFormField(
-              controller: _businessPhoneController,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: 'Mobile Number',
-                hintText: '09XXXXXXXXX',
-                labelStyle: GoogleFonts.poppins(color: Colors.grey[700]),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.grey[300]!),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                      color: Color(0xFF003B73), width: 1.5),
-                ),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Please enter your business phone';
-                }
-                if (value.length != 11) {
-                  return 'Phone number must be 11 digits';
-                }
-                if (!value.startsWith('09')) {
-                  return 'Phone number must start with 09';
-                }
-                if (!RegExp(r'^[0-9]+$').hasMatch(value)) {
-                  return 'Phone number must contain only digits';
-                }
-                return null;
-              },
-              onChanged: (_) => setState(() {}),
-              maxLength: 11,
-            ),
+            // Mobile number removed – now captured at the end with OTP
           ],
         ),
       ),
@@ -208,7 +166,6 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   @override
   void dispose() {
     _businessNameController.dispose();
-    _businessPhoneController.dispose();
     super.dispose();
   }
 }

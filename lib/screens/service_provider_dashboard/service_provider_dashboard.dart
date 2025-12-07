@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../widgets/service_provider_nav_bar.dart';
 import 'sp_jobs_screen.dart';
@@ -15,10 +16,12 @@ import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:fluttertoast/fluttertoast.dart';
 
 import '../../services/notification_service.dart';
 import '../../utils/ui_mode_service.dart';
-import '../../utils/back_button_handler.dart';
+import '../../auth/service_provider/service_provider_selection.dart';
+import 'tips_screen.dart';
 
 class ServiceProviderDashboard extends StatefulWidget {
   const ServiceProviderDashboard({super.key});
@@ -28,11 +31,13 @@ class ServiceProviderDashboard extends StatefulWidget {
       _ServiceProviderDashboardState();
 }
 
-class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> with WidgetsBindingObserver {
+class _ServiceProviderDashboardState extends State<ServiceProviderDashboard>
+    with WidgetsBindingObserver {
   int _selectedIndex = 0;
   final PageController _pageController = PageController();
   StreamSubscription<QuerySnapshot>? _bookingsSubscription;
   bool _hasNewBookings = false;
+  bool _isInResubmitProcess = false;
 
   // Initialize _screens directly
   final List<Widget> _screens = [
@@ -45,61 +50,136 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
   // Track app idle time
   DateTime? _lastActiveTime;
   DateTime? _appBackgroundTime;
-  
+
   @override
   void initState() {
     super.initState();
     _checkForNewBookings();
     WidgetsBinding.instance.addObserver(this);
-    
+
     // Initialize last active time
     _lastActiveTime = DateTime.now();
-    
+
     // Ensure fullscreen mode is set
     UIModeService().setFullScreenMode();
+    _watchVerificationStatus();
+    _checkResubmitStatus();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Ensure fullscreen mode is maintained when dependencies change
-    UIModeService().setFullScreenMode();
+    // Check if user returned from resubmit process
+    _checkResubmitStatus();
+  }
+
+  @override
+  void didUpdateWidget(ServiceProviderDashboard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Check resubmit status when widget updates
+    _checkResubmitStatus();
+  }
+
+  void _watchVerificationStatus() {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return;
+    FirebaseFirestore.instance
+        .collection('service_providers')
+        .doc(currentUser.uid)
+        .snapshots()
+        .listen((providerSnap) {
+      final status =
+          (providerSnap.data()?['status'] ?? '').toString().toLowerCase();
+
+      // If status changed to verified and we were in resubmit process, clear the flag
+      if (status == 'verified' && _isInResubmitProcess) {
+        _clearResubmitFlag();
+      }
+
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  void _checkResubmitStatus() {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return;
+
+    FirebaseFirestore.instance
+        .collection('service_providers')
+        .doc(currentUser.uid)
+        .get()
+        .then((providerDoc) {
+      if (providerDoc.exists && mounted) {
+        final data = providerDoc.data() as Map<String, dynamic>;
+        final isResubmit = data['reapplyStarted'] == true;
+        debugPrint('Resubmit status check: isResubmit = $isResubmit');
+        setState(() {
+          _isInResubmitProcess = isResubmit;
+        });
+      }
+    });
+  }
+
+  // Method to clear resubmit flag when user successfully completes resubmission
+  Future<void> _clearResubmitFlag() async {
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser != null) {
+        await FirebaseFirestore.instance
+            .collection('service_providers')
+            .doc(currentUser.uid)
+            .update({
+          'reapplyStarted': false,
+          'reapplyCompletedAt': FieldValue.serverTimestamp(),
+        });
+
+        if (mounted) {
+          setState(() {
+            _isInResubmitProcess = false;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Error clearing resubmit flag: $e');
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    
+
     final currentUser = FirebaseAuth.instance.currentUser;
     final now = DateTime.now();
-    
+
     if (state == AppLifecycleState.resumed) {
       // App is resumed from background
       // Ensure fullscreen mode when app is resumed
       UIModeService().setFullScreenMode();
-      
+
       // Calculate idle time if we have background timestamp
       if (_appBackgroundTime != null && currentUser != null) {
         final idleDuration = now.difference(_appBackgroundTime!);
-        
+
         // Only log if idle time was significant (more than 1 minute)
         if (idleDuration.inSeconds > 60) {
           _logServiceProviderIdleTime(idleDuration);
         }
       }
-      
+
       // Reset active time
       _lastActiveTime = now;
       _appBackgroundTime = null;
-    } 
-    else if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
       // App is going to background
       _appBackgroundTime = now;
-      
+
       // Calculate active session duration
       if (_lastActiveTime != null && currentUser != null) {
         final activeDuration = now.difference(_lastActiveTime!);
-        
+
         // Only log if active session was significant (more than 1 minute)
         if (activeDuration.inSeconds > 60) {
           _logServiceProviderActiveSession(activeDuration);
@@ -107,51 +187,56 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
       }
     }
   }
-  
+
   // Log service provider idle time
   Future<void> _logServiceProviderIdleTime(Duration idleDuration) async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser == null) return;
-      
+
       // Get device info
       final deviceInfoPlugin = DeviceInfoPlugin();
       String deviceId = 'unknown';
       String deviceModel = 'unknown';
-      
+
       if (Platform.isAndroid) {
         final androidInfo = await deviceInfoPlugin.androidInfo;
         deviceId = androidInfo.id;
         deviceModel = '${androidInfo.manufacturer} ${androidInfo.model}';
       } else if (Platform.isIOS) {
         final iosInfo = await deviceInfoPlugin.iosInfo;
-        deviceId = iosInfo.identifierForVendor != null ? iosInfo.identifierForVendor! : 'unknown';
+        deviceId = iosInfo.identifierForVendor != null
+            ? iosInfo.identifierForVendor!
+            : 'unknown';
         deviceModel = iosInfo.model;
       }
-      
+
       // Get provider details
       final providerDoc = await FirebaseFirestore.instance
           .collection('service_providers')
           .doc(currentUser.uid)
           .get();
-      
+
       String providerName = 'Unknown Provider';
       if (providerDoc.exists) {
         final providerData = providerDoc.data() as Map<String, dynamic>;
-        final personalInfo = providerData['personalInfo'] as Map<String, dynamic>?;
+        final personalInfo =
+            providerData['personalInfo'] as Map<String, dynamic>?;
         providerName = personalInfo?['fullName'] ?? 'Unknown Provider';
       }
-      
+
       // Format duration for display
       String formattedDuration = '';
       if (idleDuration.inHours > 0) {
-        formattedDuration = '${idleDuration.inHours}h ${idleDuration.inMinutes.remainder(60)}m';
+        formattedDuration =
+            '${idleDuration.inHours}h ${idleDuration.inMinutes.remainder(60)}m';
       } else if (idleDuration.inMinutes > 0) {
-        formattedDuration = '${idleDuration.inMinutes}m ${idleDuration.inSeconds.remainder(60)}s';
+        formattedDuration =
+            '${idleDuration.inMinutes}m ${idleDuration.inSeconds.remainder(60)}s';
       } else {
         formattedDuration = '${idleDuration.inSeconds}s';
       }
-      
+
       // Prepare log entry
       final logEntry = {
         'userId': currentUser.uid,
@@ -169,35 +254,41 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
           'idleDurationFormatted': formattedDuration,
           'returnTime': DateTime.now().toString(),
           'deviceInfo': deviceModel,
-          'platform': Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iOS' : 'Unknown',
+          'platform': Platform.isAndroid
+              ? 'Android'
+              : Platform.isIOS
+                  ? 'iOS'
+                  : 'Unknown',
         }
       };
-      
+
       // Add log entry to Firestore
       await FirebaseFirestore.instance.collection('logs').add(logEntry);
-      
+
       debugPrint('Service provider idle time logged: $formattedDuration');
     } catch (e) {
       debugPrint('Error logging service provider idle time: $e');
     }
   }
-  
+
   // Log service provider active session
   Future<void> _logServiceProviderActiveSession(Duration activeDuration) async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser == null) return;
-      
+
       // Format duration for display
       String formattedDuration = '';
       if (activeDuration.inHours > 0) {
-        formattedDuration = '${activeDuration.inHours}h ${activeDuration.inMinutes.remainder(60)}m';
+        formattedDuration =
+            '${activeDuration.inHours}h ${activeDuration.inMinutes.remainder(60)}m';
       } else if (activeDuration.inMinutes > 0) {
-        formattedDuration = '${activeDuration.inMinutes}m ${activeDuration.inSeconds.remainder(60)}s';
+        formattedDuration =
+            '${activeDuration.inMinutes}m ${activeDuration.inSeconds.remainder(60)}s';
       } else {
         formattedDuration = '${activeDuration.inSeconds}s';
       }
-      
+
       // Prepare log entry
       final logEntry = {
         'userId': currentUser.uid,
@@ -213,10 +304,10 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
           'sessionEndTime': DateTime.now().toString(),
         }
       };
-      
+
       // Add log entry to Firestore
       await FirebaseFirestore.instance.collection('logs').add(logEntry);
-      
+
       debugPrint('Service provider active session logged: $formattedDuration');
     } catch (e) {
       debugPrint('Error logging service provider active session: $e');
@@ -227,41 +318,56 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
 
-    _bookingsSubscription = FirebaseFirestore.instance
-        .collection('bookings')
-        .where('providerId', isEqualTo: currentUser.uid)
-        .where('status', isEqualTo: 'Pending')
-        .where('notificationSent', isEqualTo: false)
+    // Only listen for bookings if provider is verified
+    FirebaseFirestore.instance
+        .collection('service_providers')
+        .doc(currentUser.uid)
         .snapshots()
-        .listen((snapshot) {
-          if (snapshot.docs.isNotEmpty) {
-            setState(() {
-              _hasNewBookings = true;
-            });
-            
-            // Mark the newest booking with notification sent
-            if (snapshot.docs.isNotEmpty) {
-              // Get the most recent booking
-              final latestDoc = snapshot.docs.first;
-              
-              // Send a local notification
-              NotificationService().sendLocalNotification(
-                title: 'New Booking Request',
-                body: 'You have a new ${latestDoc['jobType']} booking request from ${latestDoc['customerName']}',
-                data: {
-                  'type': 'booking_request',
-                  'bookingId': latestDoc.id,
-                },
-              );
-              
-              // Mark notification as sent
-              FirebaseFirestore.instance
-                .collection('bookings')
-                .doc(latestDoc.id)
-                .update({'notificationSent': true});
-            }
-          }
+        .listen((providerSnap) {
+      final status =
+          (providerSnap.data()?['status'] ?? '').toString().toLowerCase();
+      if (status != 'verified') {
+        _bookingsSubscription?.cancel();
+        setState(() {
+          _hasNewBookings = false;
         });
+        return;
+      }
+
+      _bookingsSubscription?.cancel();
+      _bookingsSubscription = FirebaseFirestore.instance
+          .collection('bookings')
+          .where('providerId', isEqualTo: currentUser.uid)
+          .where('status', isEqualTo: 'Pending')
+          .where('notificationSent', isEqualTo: false)
+          .snapshots()
+          .listen((snapshot) {
+        if (snapshot.docs.isNotEmpty) {
+          setState(() {
+            _hasNewBookings = true;
+          });
+          // Mark the newest booking with notification sent
+          final latestDoc = snapshot.docs.first;
+          NotificationService().sendLocalNotification(
+            title: 'New Booking Request',
+            body:
+                'You have a new ${latestDoc['jobType']} booking request from ${latestDoc['customerName']}',
+            data: {
+              'type': 'booking_request',
+              'bookingId': latestDoc.id,
+            },
+          );
+          FirebaseFirestore.instance
+              .collection('bookings')
+              .doc(latestDoc.id)
+              .update({'notificationSent': true});
+        } else {
+          setState(() {
+            _hasNewBookings = false;
+          });
+        }
+      });
+    });
   }
 
   @override
@@ -271,15 +377,125 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
-  
 
+  // Show exit confirmation dialog
+  void _showExitConfirmationDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Row(
+            children: [
+              Icon(
+                Icons.exit_to_app,
+                color: const Color(0xFF003B73),
+                size: 24,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Exit App',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF003B73),
+                  fontSize: 18,
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'Are you sure you want to exit the app?',
+            style: GoogleFonts.poppins(
+              fontSize: 14,
+              color: Colors.grey[800],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+              },
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.grey[700],
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              ),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w500,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.of(dialogContext).pop();
+
+                // Prepare for exit by restoring normal UI mode
+                await UIModeService().prepareForExit();
+
+                // Try multiple exit methods
+                try {
+                  SystemNavigator.pop();
+                } catch (e) {
+                  debugPrint('SystemNavigator.pop() failed: $e');
+                  try {
+                    exit(0);
+                  } catch (e2) {
+                    debugPrint('exit(0) failed: $e2');
+                    // Last resort - try to pop to root and then exit
+                    // ignore: use_build_context_synchronously
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                  }
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF003B73),
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                elevation: 0,
+              ),
+              child: Text(
+                'Exit',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Ensure fullscreen mode is set when building the widget
-    UIModeService().setFullScreenMode();
-    
-    return BackButtonHandler(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (!didPop) {
+          if (_isInResubmitProcess) {
+            // If in resubmit process, just pop back to dashboard
+            debugPrint(
+                'Back button pressed during resubmit process - returning to dashboard');
+            Navigator.of(context).pop();
+          } else {
+            // For dashboard, show exit confirmation dialog
+            debugPrint(
+                'Back button pressed in dashboard - showing exit confirmation');
+            _showExitConfirmationDialog();
+          }
+        }
+      },
       child: Scaffold(
         backgroundColor: Colors.grey[50],
         body: PageView.builder(
@@ -288,7 +504,8 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
           onPageChanged: (index) {
             setState(() {
               _selectedIndex = index;
-              if (index == 1) { // Jobs screen
+              if (index == 1) {
+                // Jobs screen
                 _hasNewBookings = false;
               }
             });
@@ -309,8 +526,9 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
                     transform: Matrix4.identity()
                       ..setEntry(3, 2, 0.001)
                       ..rotateY(value - 1),
-                    alignment:
-                        value >= 0 ? Alignment.centerRight : Alignment.centerLeft,
+                    alignment: value >= 0
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
                     child: Opacity(
                       opacity: value,
                       child: child,
@@ -327,7 +545,8 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard> wit
           onItemSelected: (index) {
             setState(() {
               _selectedIndex = index;
-              if (index == 1) { // Jobs screen
+              if (index == 1) {
+                // Jobs screen
                 _hasNewBookings = false;
               }
             });
@@ -371,7 +590,13 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
   int _todayJobsCount = 0;
   String? _processingJobId; // Track which job is currently being processed
   int _newBookingsCount = 0;
-  
+  bool _isVerified = true;
+  bool _isRejected = false;
+  String? _rejectionReason;
+  bool _promptedReapply = false;
+  bool _isAvailable = true;
+  bool _isUpdatingAvailability = false;
+
   // Add user data variables
   String _userName = '';
   String _userAddress = '';
@@ -383,6 +608,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
     _loadUpcomingJobs();
     _checkNewBookings();
     _loadUserData();
+    _watchVerificationStatus();
+    _loadAvailabilityStatus();
   }
 
   Future<void> _loadUpcomingJobs() async {
@@ -395,7 +622,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       if (currentUser == null) {
         return;
       }
-      
+
       // Get today's date at midnight
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
@@ -430,7 +657,11 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
           'jobType': data['jobType'] ?? 'Service',
           'address': data['address'] ?? 'No address provided',
           'date': data['date'] ?? 'No date specified',
-          'price': data['price']?.toString().replaceAll('₱', '').replaceAll('P', '') ?? '0.00',
+          'price': data['price']
+                  ?.toString()
+                  .replaceAll('₱', '')
+                  .replaceAll('P', '') ??
+              '0.00',
           'status': data['status'] ?? 'Pending',
           'notes': data['notes'],
           'mapSnapshotUrl': data['mapSnapshotUrl'], // Include map snapshot URL
@@ -448,10 +679,98 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
     }
   }
 
+  void _watchVerificationStatus() {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return;
+    FirebaseFirestore.instance
+        .collection('service_providers')
+        .doc(currentUser.uid)
+        .snapshots()
+        .listen((providerSnap) {
+      final status =
+          (providerSnap.data()?['status'] ?? '').toString().toLowerCase();
+      final reason = (providerSnap.data()?['rejectionReason'] ?? '').toString();
+      final isAvailable = providerSnap.data()?['isAvailable'] ?? true;
+      if (mounted) {
+        setState(() {
+          _isVerified = status == 'verified';
+          _isRejected = status == 'rejected';
+          _rejectionReason = reason.isNotEmpty ? reason : null;
+          _isAvailable = isAvailable;
+        });
+      }
+      if (status == 'rejected' && !_promptedReapply && mounted) {
+        _promptedReapply = true;
+        _showRejectedDialog();
+      }
+    });
+  }
+
+  void _showRejectedDialog() {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Text(
+            'Application Rejected',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+          ),
+          content: Text(
+            _rejectionReason != null && _rejectionReason!.isNotEmpty
+                ? 'Reason: ${_rejectionReason!}\n\nYou need to re-apply to receive bookings.'
+                : 'Your application was rejected. You need to re-apply to receive bookings.',
+            style: GoogleFonts.poppins(),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+              },
+              child: Text('Later', style: GoogleFonts.poppins()),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                _startReapplication();
+              },
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF003B73)),
+              child: Text('Re-apply Now',
+                  style: GoogleFonts.poppins(color: Colors.white)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _startReapplication() async {
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser != null) {
+        await FirebaseFirestore.instance
+            .collection('service_providers')
+            .doc(currentUser.uid)
+            .update({
+          // Keep status as 'rejected' until resubmission is completed
+          // Set a lightweight marker to know the reapply flow was started
+          'reapplyStarted': true,
+          'reapplyAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ServiceProviderSelectionScreen()),
+    );
+  }
+
   void _checkNewBookings() {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
-    
+
     // Listen for new bookings that haven't been shown yet
     FirebaseFirestore.instance
         .collection('bookings')
@@ -459,12 +778,93 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
         .where('status', isEqualTo: 'Pending')
         .snapshots()
         .listen((snapshot) {
-          if (mounted) {
+      if (mounted) {
+        setState(() {
+          _newBookingsCount = snapshot.docs.length;
+        });
+      }
+    });
+  }
+
+  // Load availability status from Firestore
+  Future<void> _loadAvailabilityStatus() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final userData = await FirebaseFirestore.instance
+            .collection('service_providers')
+            .doc(user.uid)
+            .get();
+
+        if (userData.exists && mounted) {
+          final data = userData.data();
+          if (data != null) {
             setState(() {
-              _newBookingsCount = snapshot.docs.length;
+              _isAvailable = data['isAvailable'] ?? true;
             });
           }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading availability status: $e');
+    }
+  }
+
+  // Toggle availability status
+  Future<void> _toggleAvailability() async {
+    if (!_isVerified || _isUpdatingAvailability) return;
+
+    setState(() {
+      _isUpdatingAvailability = true;
+    });
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final newAvailability = !_isAvailable;
+
+        await FirebaseFirestore.instance
+            .collection('service_providers')
+            .doc(user.uid)
+            .update({
+          'isAvailable': newAvailability,
+          'availabilityUpdatedAt': FieldValue.serverTimestamp(),
         });
+
+        if (mounted) {
+          setState(() {
+            _isAvailable = newAvailability;
+          });
+
+          Fluttertoast.showToast(
+            msg: newAvailability
+                ? 'You are now available for bookings'
+                : 'You are now unavailable for bookings',
+            toastLength: Toast.LENGTH_SHORT,
+            gravity: ToastGravity.BOTTOM,
+            backgroundColor: newAvailability ? Colors.green : Colors.orange,
+            textColor: Colors.white,
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('Error updating availability: $e');
+      if (mounted) {
+        Fluttertoast.showToast(
+          msg: 'Failed to update availability. Please try again.',
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUpdatingAvailability = false;
+        });
+      }
+    }
   }
 
   // Add method to load user data
@@ -483,9 +883,11 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
             final personalInfo = data['personalInfo'] as Map<String, dynamic>?;
             final fullName = personalInfo?['fullName'] ?? 'Service Provider';
             final location = data['location'] as Map<String, dynamic>?;
-            final address = location?['address'] ?? personalInfo?['address'] ?? 'Set your address';
+            final address = location?['address'] ??
+                personalInfo?['address'] ??
+                'Set your address';
             final profileImageUrl = data['profileImage'] ?? '';
-            
+
             setState(() {
               _userName = fullName;
               _userAddress = address;
@@ -499,7 +901,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
     }
   }
 
-  Future<void> _updateJobStatus(String jobId, String status, {String? reason}) async {
+  Future<void> _updateJobStatus(String jobId, String status,
+      {String? reason}) async {
     // Set the current job as processing
     setState(() {
       _processingJobId = jobId;
@@ -510,14 +913,13 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       if (currentUser == null) return;
 
       // Store context in a local variable before async operations
-      
 
       // Get the job details
       final jobDoc = await FirebaseFirestore.instance
           .collection('bookings')
           .doc(jobId)
           .get();
-      
+
       if (!jobDoc.exists) {
         setState(() {
           _processingJobId = null;
@@ -530,17 +932,19 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       final providerId = jobData['providerId'];
       final customerName = jobData['customerName'];
       final jobType = jobData['jobType'] ?? 'Service';
+      final referenceNumber = jobData['referenceNumber'] ??
+          jobId; // Use reference number if available
 
       // Update job status
       await FirebaseFirestore.instance
           .collection('bookings')
           .doc(jobId)
           .update({
-            'status': status,
-            if (reason != null) 'reason': reason,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-      
+        'status': status,
+        if (reason != null) 'reason': reason,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
       // Log this action
       String actionName = '';
       if (status == 'Confirmed') {
@@ -552,83 +956,39 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       } else {
         actionName = 'Update Job Status to $status';
       }
-      
-      await _logServiceProviderAction(actionName, {
-        'id': jobId,
-        'homeownerId': customerId,
-        'providerId': providerId,
-        'customerName': customerName,
-        'jobType': jobType,
-        'status': jobData['status'] // Previous status
-      }, reason: reason);
-      
-      // Create notification for the homeowner
-      // Get provider details for the notification
-      final providerDoc = await FirebaseFirestore.instance
-          .collection('service_providers')
-          .doc(currentUser.uid)
-          .get();
-      
-      if (providerDoc.exists) {
-        final providerData = providerDoc.data() as Map<String, dynamic>;
-        final personalInfo = providerData['personalInfo'] as Map<String, dynamic>?;
-        final providerName = personalInfo?['fullName'] ?? 'Service Provider';
-        
-        // Only send essential notifications with provider name
-        if (status == 'Confirmed') {
-          // Send confirmation notification with provider name
-          await FirebaseFirestore.instance.collection('notifications').add({
-            'userId': customerId,
-            'title': 'Booking Confirmed',
-            'message': '$providerName has accepted your $jobType booking request.',
-            'type': 'booking',
-            'timestamp': FieldValue.serverTimestamp(),
-            'isRead': false,
-            'actionData': {
-              'bookingId': jobId,
-              'status': status,
-            },
-          });
-        } else if (status == 'Cancelled' || status == 'Declined') {
-          // Send decline notification with provider name and reason
-          String declineMessage = '$providerName has declined your $jobType booking request.';
-          if (reason != null && reason.isNotEmpty) {
-            declineMessage += ' Reason: $reason';
-          }
-          
-          await FirebaseFirestore.instance.collection('notifications').add({
-            'userId': customerId,
-            'title': 'Booking Declined',
-            'message': declineMessage,
-            'type': 'booking',
-            'timestamp': FieldValue.serverTimestamp(),
-            'isRead': false,
-            'actionData': {
-              'bookingId': jobId,
-              'status': status,
-            },
-          });
-        }
-        // Remove redundant "Booking Update" notifications
-      }
-      
+
+      await _logServiceProviderAction(
+          actionName,
+          {
+            'id': jobId,
+            'homeownerId': customerId,
+            'providerId': providerId,
+            'customerName': customerName,
+            'jobType': jobType,
+            'status': jobData['status'] // Previous status
+          },
+          reason: reason);
+
+      // Notification is handled by Cloud Functions (sendBookingStatusNotification)
+
       // If job is accepted, increment the orders count
       if (status == 'Confirmed') {
         // Get provider reference
         final providerRef = FirebaseFirestore.instance
             .collection('service_providers')
             .doc(currentUser.uid);
-            
+
         // Get current orders count
         final providerDoc = await providerRef.get();
-        final currentOrders = (providerDoc.data()?['orders'] as num?)?.toInt() ?? 0;
-        
+        final currentOrders =
+            (providerDoc.data()?['orders'] as num?)?.toInt() ?? 0;
+
         // Increment orders count
         await providerRef.update({
           'orders': currentOrders + 1,
         });
       }
-      
+
       // Create chat room if job is accepted
       if (status == 'Confirmed') {
         // First check if a chat room for this specific job already exists
@@ -636,11 +996,10 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
             .collection('chat_rooms')
             .where('jobId', isEqualTo: jobId)
             .get();
-        
+
         if (jobChatRoomQuery.docs.isNotEmpty) {
           // Chat room for this job already exists, no need to create a new one
           debugPrint('Chat room for job $jobId already exists');
-          
         } else {
           // Then check if there's an existing chat room between this provider and customer
           final existingChatRoomQuery = await FirebaseFirestore.instance
@@ -648,93 +1007,100 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
               .where('customerId', isEqualTo: customerId)
               .where('providerId', isEqualTo: currentUser.uid)
               .get();
-          
+
           if (existingChatRoomQuery.docs.isNotEmpty) {
             // Update the existing chat room to associate it with this job
-            debugPrint('Updating existing chat room for customer $customerId and provider ${currentUser.uid}');
+            debugPrint(
+                'Updating existing chat room for customer $customerId and provider ${currentUser.uid}');
             await FirebaseFirestore.instance
                 .collection('chat_rooms')
                 .doc(existingChatRoomQuery.docs.first.id)
                 .update({
-                  'jobId': jobId,
-                  'lastMessage': 'New booking confirmed',
-                  'lastMessageTime': FieldValue.serverTimestamp(),
-                });
-            
+              'jobId': jobId,
+              'bookingId': referenceNumber, // Use reference number for display
+              'serviceName': jobType, // Add service name
+              'lastMessage': 'New booking confirmed',
+              'lastMessageTime': FieldValue.serverTimestamp(),
+            });
+
             // Add a system message about the new booking
             await FirebaseFirestore.instance
                 .collection('chat_rooms')
                 .doc(existingChatRoomQuery.docs.first.id)
                 .collection('messages')
                 .add({
-                  'senderId': 'system',
-                  'text': 'A new booking has been confirmed.',
-                  'timestamp': FieldValue.serverTimestamp(),
-                  'type': 'system',
-                });
+              'senderId': 'system',
+              'text': 'A new booking has been confirmed.',
+              'timestamp': FieldValue.serverTimestamp(),
+              'type': 'system',
+            });
           } else {
             // No existing chat room found, create a new one
             debugPrint('Creating new chat room for job $jobId');
-          // Get provider details
-          final providerDoc = await FirebaseFirestore.instance
-              .collection('service_providers')
-              .doc(currentUser.uid)
-              .get();
-          
-          if (!providerDoc.exists) {
-            setState(() {
-              _processingJobId = null;
-            });
-            return;
-          }
+            // Get provider details
+            final providerDoc = await FirebaseFirestore.instance
+                .collection('service_providers')
+                .doc(currentUser.uid)
+                .get();
 
-          final providerData = providerDoc.data() as Map<String, dynamic>;
-          
-          // Get fullName from personalInfo object
-          final personalInfo = providerData['personalInfo'] as Map<String, dynamic>?;
-          if (personalInfo == null || !personalInfo.containsKey('fullName') || personalInfo['fullName'] == null || personalInfo['fullName'].toString().isEmpty) {
-            setState(() {
-              _processingJobId = null;
-            });
-            return;
-          }
-
-          final providerName = personalInfo['fullName'];
-          final providerProfilePic = providerData['profileImage'];
-
-          // Get customer details
-          final customerDoc = await FirebaseFirestore.instance
-              .collection('homeowners')
-              .doc(customerId)
-              .get();
-          
-          final customerData = customerDoc.data() as Map<String, dynamic>;
-          final customerProfilePic = customerData['profileImage'];
-          
-          // Create new chat room
-          await FirebaseFirestore.instance
-              .collection('chat_rooms')
-              .add({
-                'jobId': jobId,
-                'customerId': customerId,
-                'providerId': providerId,
-                'createdAt': FieldValue.serverTimestamp(),
-                'lastMessage': 'Chat room created',
-                'lastMessageTime': FieldValue.serverTimestamp(),
-                'customerName': customerName,
-                'customerProfilePic': customerProfilePic,
-                'providerName': providerName,
-                'providerProfilePic': providerProfilePic,
+            if (!providerDoc.exists) {
+              setState(() {
+                _processingJobId = null;
               });
+              return;
+            }
+
+            final providerData = providerDoc.data() as Map<String, dynamic>;
+
+            // Get fullName from personalInfo object
+            final personalInfo =
+                providerData['personalInfo'] as Map<String, dynamic>?;
+            if (personalInfo == null ||
+                !personalInfo.containsKey('fullName') ||
+                personalInfo['fullName'] == null ||
+                personalInfo['fullName'].toString().isEmpty) {
+              setState(() {
+                _processingJobId = null;
+              });
+              return;
+            }
+
+            final providerName = personalInfo['fullName'];
+            final providerProfilePic = providerData['profileImage'];
+
+            // Get customer details
+            final customerDoc = await FirebaseFirestore.instance
+                .collection('homeowners')
+                .doc(customerId)
+                .get();
+
+            final customerData = customerDoc.data() as Map<String, dynamic>;
+            final customerProfilePic = customerData['profileImage'];
+
+            // Create new chat room
+            await FirebaseFirestore.instance.collection('chat_rooms').add({
+              'jobId': jobId,
+              'customerId': customerId,
+              'providerId': providerId,
+              'createdAt': FieldValue.serverTimestamp(),
+              'lastMessage': 'Chat room created',
+              'lastMessageTime': FieldValue.serverTimestamp(),
+              'customerName': customerName,
+              'customerProfilePic': customerProfilePic,
+              'providerName': providerName,
+              'providerProfilePic': providerProfilePic,
+              'bookingId': referenceNumber, // Use reference number for display
+              'serviceName': jobType, // Add service name
+            });
           }
         }
       }
-      
+
       // Clear processing job ID and refresh jobs list
       setState(() {
         _processingJobId = null;
       });
-      
+
       // Refresh the jobs list
       _loadUpcomingJobs();
     } catch (e) {
@@ -742,7 +1108,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       setState(() {
         _processingJobId = null;
       });
-      
+
       if (mounted) {
         final currentContext = context;
         if (currentContext.mounted) {
@@ -759,32 +1125,37 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       }
     }
   }
-  
+
   // Log service provider actions to Firestore
-  Future<void> _logServiceProviderAction(String action, Map<String, dynamic> jobData, {String? reason}) async {
+  Future<void> _logServiceProviderAction(
+      String action, Map<String, dynamic> jobData,
+      {String? reason}) async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser == null) return;
-      
+
       // Get device info
       final deviceInfoPlugin = DeviceInfoPlugin();
       String deviceId = 'unknown';
       String deviceModel = 'unknown';
-      
+
       if (Platform.isAndroid) {
         final androidInfo = await deviceInfoPlugin.androidInfo;
         deviceId = androidInfo.id;
         deviceModel = '${androidInfo.manufacturer} ${androidInfo.model}';
       } else if (Platform.isIOS) {
         final iosInfo = await deviceInfoPlugin.iosInfo;
-        deviceId = iosInfo.identifierForVendor != null ? iosInfo.identifierForVendor! : 'unknown';
+        deviceId = iosInfo.identifierForVendor != null
+            ? iosInfo.identifierForVendor!
+            : 'unknown';
         deviceModel = iosInfo.model;
       }
-      
+
       // Get IP address
       String ipAddress = 'unknown';
       try {
-        final response = await http.get(Uri.parse('https://api.ipify.org?format=json'))
+        final response = await http
+            .get(Uri.parse('https://api.ipify.org?format=json'))
             .timeout(const Duration(seconds: 3));
         if (response.statusCode == 200) {
           final data = json.decode(response.body);
@@ -793,25 +1164,29 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       } catch (e) {
         debugPrint('Error getting IP address: $e');
       }
-      
+
       // Get provider details
       final providerDoc = await FirebaseFirestore.instance
           .collection('service_providers')
           .doc(currentUser.uid)
           .get();
-      
+
       String providerName = 'Unknown Provider';
       if (providerDoc.exists) {
         final providerData = providerDoc.data() as Map<String, dynamic>;
-        final personalInfo = providerData['personalInfo'] as Map<String, dynamic>?;
+        final personalInfo =
+            providerData['personalInfo'] as Map<String, dynamic>?;
         providerName = personalInfo?['fullName'] ?? 'Unknown Provider';
       }
-      
+
       // Prepare log entry
       final logEntry = {
         'userId': currentUser.uid,
         'event': action,
-        'level': action.toLowerCase().contains('decline') || action.toLowerCase().contains('cancel') ? 'WARNING' : 'INFO',
+        'level': action.toLowerCase().contains('decline') ||
+                action.toLowerCase().contains('cancel')
+            ? 'WARNING'
+            : 'INFO',
         'category': 'Service Provider Action',
         'source': 'Service Provider App',
         'timestamp': FieldValue.serverTimestamp(),
@@ -826,20 +1201,29 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
           'customerName': jobData['customerName'] ?? 'Unknown Customer',
           'customerId': jobData['homeownerId'] ?? '',
           'status': jobData['status'] ?? '',
-          'newStatus': action.contains('Accept') ? 'Confirmed' : 
-                      action.contains('Decline') ? 'Declined' : 
-                      action.contains('Complete') ? 'Completed' : 
-                      action.contains('Cancel') ? 'Cancelled' : 'Unknown',
+          'newStatus': action.contains('Accept')
+              ? 'Confirmed'
+              : action.contains('Decline')
+                  ? 'Declined'
+                  : action.contains('Complete')
+                      ? 'Completed'
+                      : action.contains('Cancel')
+                          ? 'Cancelled'
+                          : 'Unknown',
           'actionTime': DateTime.now().toString(),
           if (reason != null) 'reason': reason,
           'deviceInfo': deviceModel,
-          'platform': Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iOS' : 'Unknown',
+          'platform': Platform.isAndroid
+              ? 'Android'
+              : Platform.isIOS
+                  ? 'iOS'
+                  : 'Unknown',
         }
       };
-      
+
       // Add log entry to Firestore
       await FirebaseFirestore.instance.collection('logs').add(logEntry);
-      
+
       debugPrint('Service provider action logged: $action');
     } catch (e) {
       debugPrint('Error logging service provider action: $e');
@@ -881,7 +1265,9 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                         color: Colors.white.withValues(alpha: 0.3),
                         width: 2,
                       ),
-                      color: _profileImageUrl.isEmpty ? Colors.white.withValues(alpha: 0.2) : null,
+                      color: _profileImageUrl.isEmpty
+                          ? Colors.white.withValues(alpha: 0.2)
+                          : null,
                     ),
                     child: _profileImageUrl.isNotEmpty
                         ? Center(
@@ -954,7 +1340,6 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                 ],
               ),
             ),
-
           ],
         ),
       ),
@@ -968,8 +1353,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // New Booking Requests Banner (if there are any)
-              if (_newBookingsCount > 0)
+              // New Booking Requests Banner (only if verified)
+              if (_isVerified && _newBookingsCount > 0)
                 GestureDetector(
                   onTap: () {
                     if (mounted && context.mounted) {
@@ -1002,7 +1387,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                            color:
+                                const Color(0xFF003B73).withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
@@ -1031,7 +1417,257 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                     ),
                   ),
                 ),
-              
+              SizedBox(
+                height: 12,
+              ),
+
+              // Availability Toggle (only for verified providers)
+              if (_isVerified)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                    border: Border.all(
+                      color: _isAvailable
+                          ? Colors.green.withValues(alpha: 0.2)
+                          : Colors.red.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: _isAvailable
+                              ? Colors.green.withValues(alpha: 0.1)
+                              : Colors.red.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          _isAvailable
+                              ? Icons.work_outline
+                              : Icons.work_off_outlined,
+                          color: _isAvailable ? Colors.green : Colors.red,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Availability Status',
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF1E1E1E),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _isAvailable
+                                  ? 'You are available for new bookings'
+                                  : 'You are unavailable for new bookings',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                color: Colors.grey[600],
+                                height: 1.3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: _isAvailable,
+                        onChanged: _isUpdatingAvailability
+                            ? null
+                            : (_) => _toggleAvailability(),
+                        activeColor: Colors.green,
+                        inactiveThumbColor: Colors.red[300],
+                        inactiveTrackColor: Colors.red[100],
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ],
+                  ),
+                ),
+
+              // Rejected account notice
+              if (_isRejected)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                    border: Border.all(
+                      color: Colors.red.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 6,
+                          decoration: BoxDecoration(
+                            color: Colors.red.withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.error_outline,
+                                    color: Colors.red,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Application Rejected',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF7A0000),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _rejectionReason != null &&
+                                        _rejectionReason!.isNotEmpty
+                                    ? 'Reason: ${_rejectionReason!}'
+                                    : 'Please review your information and re-apply.',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  color: Colors.black87,
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: ElevatedButton(
+                                  onPressed: _startReapplication,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF003B73),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 8),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    elevation: 0,
+                                  ),
+                                  child: Text(
+                                    'Re-apply Now',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+              // Unverified account notice
+              if (!_isVerified)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                    border: Border.all(
+                      color: Colors.orange.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 6,
+                          decoration: BoxDecoration(
+                            color: Colors.orange.withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.info_outline,
+                                    color: Colors.orange,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Account Not Verified',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF7A4A00),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'You will not receive bookings until your account is verified. The availability toggle will be enabled once you are verified.',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  color: Colors.black87,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
               // Stats Summary
               Container(
                 margin: const EdgeInsets.all(16),
@@ -1057,13 +1693,51 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
               // Upcoming Jobs
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'Upcoming Jobs',
-                  style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Upcoming Jobs',
+                      style: GoogleFonts.poppins(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    // Show note for unverified users
+                    if (!_isVerified)
+                      Container(
+                        margin: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: Colors.orange.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              color: Colors.orange[700],
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'You will not receive new bookings until your account is verified.',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  color: Colors.orange[700],
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
               ),
 
@@ -1071,8 +1745,9 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
-                    children: List.generate(3, (index) => 
-                      Shimmer.fromColors(
+                    children: List.generate(
+                      3,
+                      (index) => Shimmer.fromColors(
                         baseColor: Colors.grey[300]!,
                         highlightColor: Colors.grey[100]!,
                         child: Container(
@@ -1096,14 +1771,16 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Container(
                                           width: 80,
                                           height: 24,
                                           decoration: BoxDecoration(
                                             color: Colors.white,
-                                            borderRadius: BorderRadius.circular(20),
+                                            borderRadius:
+                                                BorderRadius.circular(20),
                                           ),
                                         ),
                                         Container(
@@ -1111,7 +1788,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                                           height: 20,
                                           decoration: BoxDecoration(
                                             color: Colors.white,
-                                            borderRadius: BorderRadius.circular(6),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
                                           ),
                                         ),
                                       ],
@@ -1138,14 +1816,16 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                                         ),
                                         const SizedBox(width: 12),
                                         Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Container(
                                               width: 60,
                                               height: 12,
                                               decoration: BoxDecoration(
                                                 color: Colors.white,
-                                                borderRadius: BorderRadius.circular(4),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
                                               ),
                                             ),
                                             const SizedBox(height: 4),
@@ -1154,7 +1834,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                                               height: 16,
                                               decoration: BoxDecoration(
                                                 color: Colors.white,
-                                                borderRadius: BorderRadius.circular(4),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
                                               ),
                                             ),
                                           ],
@@ -1174,14 +1855,16 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                                         ),
                                         const SizedBox(width: 12),
                                         Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Container(
                                               width: 60,
                                               height: 12,
                                               decoration: BoxDecoration(
                                                 color: Colors.white,
-                                                borderRadius: BorderRadius.circular(4),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
                                               ),
                                             ),
                                             const SizedBox(height: 4),
@@ -1190,7 +1873,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                                               height: 16,
                                               decoration: BoxDecoration(
                                                 color: Colors.white,
-                                                borderRadius: BorderRadius.circular(4),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
                                               ),
                                             ),
                                           ],
@@ -1216,7 +1900,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                                           height: 16,
                                           decoration: BoxDecoration(
                                             color: Colors.white,
-                                            borderRadius: BorderRadius.circular(4),
+                                            borderRadius:
+                                                BorderRadius.circular(4),
                                           ),
                                         ),
                                       ),
@@ -1234,7 +1919,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                                           height: 16,
                                           decoration: BoxDecoration(
                                             color: Colors.white,
-                                            borderRadius: BorderRadius.circular(4),
+                                            borderRadius:
+                                                BorderRadius.circular(4),
                                           ),
                                         ),
                                       ),
@@ -1306,7 +1992,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const WorkingHoursScreen(),
+                                builder: (context) =>
+                                    const WorkingHoursScreen(),
                               ),
                             );
                           },
@@ -1332,7 +2019,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const PerformanceStatsScreen(),
+                                builder: (context) =>
+                                    const PerformanceStatsScreen(),
                               ),
                             );
                           },
@@ -1370,7 +2058,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                              color: const Color(0xFF003B73)
+                                  .withValues(alpha: 0.1),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
@@ -1405,7 +2094,12 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                         children: [
                           TextButton(
                             onPressed: () {
-                              // Navigate to tips screen
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ProviderTipsScreen(),
+                                ),
+                              );
                             },
                             style: TextButton.styleFrom(
                               padding: EdgeInsets.zero,
@@ -1494,6 +2188,92 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
     );
   }
 
+  void _showDeclineDialog(String jobId) {
+    final TextEditingController reasonController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          'Decline Booking',
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF003B73),
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Please provide a reason for declining this booking:',
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: reasonController,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: 'Enter reason here...',
+                hintStyle: GoogleFonts.poppins(
+                  fontSize: 14,
+                  color: Colors.grey[400],
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding: const EdgeInsets.all(12),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.poppins(
+                color: Colors.grey[600],
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final reason = reasonController.text.trim();
+              if (reason.isEmpty) {
+                Fluttertoast.showToast(
+                  msg: 'Please enter a reason',
+                  backgroundColor: Colors.red,
+                  textColor: Colors.white,
+                );
+                return;
+              }
+              Navigator.pop(context);
+              _updateJobStatus(jobId, 'Declined', reason: reason);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: Text(
+              'Decline',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildJobCard(Map<String, dynamic> job) {
     Color statusColor = Colors.orange;
     final bool isProcessing = _processingJobId == job['id'];
@@ -1521,7 +2301,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: statusColor.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(16),
@@ -1628,7 +2409,8 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                   Icons.access_time_outlined,
                   job['date'],
                 ),
-                if (job['notes'] != null && job['notes'].toString().isNotEmpty) ...[
+                if (job['notes'] != null &&
+                    job['notes'].toString().isNotEmpty) ...[
                   const SizedBox(height: 8),
                   _buildInfoRow(
                     Icons.note_alt_outlined,
@@ -1683,7 +2465,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                 Expanded(
                   child: TextButton(
                     onPressed: () {
-                      _updateJobStatus(job['id'], 'Cancelled', reason: 'Service provider declined');
+                      _showDeclineDialog(job['id']);
                     },
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),

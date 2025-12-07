@@ -1,9 +1,71 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import '../../screens/service_provider_dashboard/service_provider_dashboard.dart';
 
-class RegistrationSuccessScreen extends StatelessWidget {
+class RegistrationSuccessScreen extends StatefulWidget {
   const RegistrationSuccessScreen({super.key});
+
+  @override
+  State<RegistrationSuccessScreen> createState() => _RegistrationSuccessScreenState();
+}
+
+class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
+  bool _smsSent = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sendConfirmationSms();
+  }
+
+  Future<void> _sendConfirmationSms() async {
+    if (_smsSent) return; // Prevent multiple sends
+    
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+
+      // Get provider data from Firestore
+      final doc = await FirebaseFirestore.instance
+          .collection('service_providers')
+          .doc(user.uid)
+          .get();
+
+      if (!doc.exists) return;
+
+      final data = doc.data()!;
+      final dynamic phoneDyn = data['personalInfo']?['phoneNumber'] ??
+          data['businessInfo']?['businessPhone'];
+      final String? phone = phoneDyn?.toString();
+      
+      if (phone == null || phone.trim().isEmpty) return;
+
+      final String name = (data['personalInfo']?['fullName'] ?? 'Service Provider').toString();
+      final String message = 'Hi $name, your FixUp service provider registration was submitted successfully. Please wait while we verify your account.';
+      final uri = Uri.parse('https://us-central1-homemaster-7e7bc.cloudfunctions.net/api/send-sms');
+
+      await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'message': message,
+          'recipients': [phone],
+          'campaignTitle': 'Provider Registration',
+          'draw': 1,
+        }),
+      );
+      
+      setState(() {
+        _smsSent = true;
+      });
+    } catch (e) {
+      // Do not block UI if SMS fails
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +141,7 @@ class RegistrationSuccessScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Your service provider application has been submitted successfully. Our team will review your information within 1-2 business days and you\'ll receive an email notification once your account is verified.',
+                        'Your service provider application has been submitted successfully. A confirmation text message has been sent to your registered phone number. Our team will review your information within 1-2 business days and you\'ll receive an email notification once your account is verified.',
                         style: GoogleFonts.poppins(
                           fontSize: 14,
                           height: 1.5,
@@ -122,12 +184,6 @@ class RegistrationSuccessScreen extends StatelessWidget {
                         'Complete Your Profile',
                         'Add more details to your dashboard',
                       ),
-                      const SizedBox(height: 12),
-                      _buildStep(
-                        Icons.handshake_outlined,
-                        'Start Accepting Jobs',
-                        'Receive and respond to service requests',
-                      ),
                     ],
                   ),
                 ),
@@ -157,25 +213,6 @@ class RegistrationSuccessScreen extends StatelessWidget {
                     style: GoogleFonts.poppins(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextButton.icon(
-                  onPressed: () {
-                    // Navigate to a help or FAQ screen
-                  },
-                  icon: const Icon(
-                    Icons.help_outline_rounded,
-                    size: 20,
-                    color: Color(0xFF003B73),
-                  ),
-                  label: Text(
-                    'Need Help?',
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: const Color(0xFF003B73),
                     ),
                   ),
                 ),

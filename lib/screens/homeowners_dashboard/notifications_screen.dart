@@ -913,7 +913,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             margin: const EdgeInsets.only(right: 16),
             decoration: BoxDecoration(
               color: _notifications.isEmpty 
-                  ? Colors.grey[200] 
+                  ? const Color.fromARGB(255, 30, 45, 209) 
                   : Colors.black.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
@@ -1046,12 +1046,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ],
                         ),
                       ),
-                      // Notifications list
+                      // Notifications list - using Expanded with ListView for better scrolling
                       Expanded(
                         child: ListView.builder(
-                          itemCount: _notifications.length,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.only(bottom: 20),
+                          itemCount: _notifications.length,
                           itemBuilder: (context, index) {
                             final notification = _notifications[index];
                             
@@ -1077,7 +1077,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                       ),
                                     ),
                                   ),
-                                _buildNotificationCard(notification),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                  child: _buildNotificationCard(notification),
+                                ),
                               ],
                             );
                           },
@@ -1171,15 +1174,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         _deleteNotification(notification['id']);
       },
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
+              blurRadius: 6,
+              offset: const Offset(0, 1),
             ),
           ],
           border: isRatingRequest 
@@ -1190,22 +1193,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
         child: Material(
           color: isRead ? Colors.white : const Color(0xFFF0F8FF),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           child: InkWell(
             onTap: () => _handleNotificationTap(notification),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(12),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Icon with animated container
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 300),
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: isRead ? 0.1 : 0.15),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: color.withValues(alpha: isRead ? 0.3 : 0.5),
                         width: isRead ? 1 : 1.5,
@@ -1213,18 +1216,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       boxShadow: isRead ? [] : [
                         BoxShadow(
                           color: color.withValues(alpha: 0.2),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
                         ),
                       ],
                     ),
                     child: Icon(
                       icon,
                       color: color,
-                      size: 20,
+                      size: 16,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1237,7 +1240,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               child: Text(
                                 notification['title'],
                                 style: GoogleFonts.poppins(
-                                  fontSize: 15,
+                                  fontSize: 14,
                                   fontWeight: isRead
                                       ? FontWeight.w500
                                       : FontWeight.w600,
@@ -1246,7 +1249,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                       : const Color(0xFF003B73),
                                 ),
                                 overflow: TextOverflow.ellipsis,
-                                maxLines: 2,
+                                maxLines: 1,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -1317,20 +1320,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         // Message with better styling and overflow protection
                         Text(
                           notification['message'],
                           style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            height: 1.5,
+                            fontSize: 12,
+                            height: 1.4,
                             color: isRead ? Colors.grey[700] : Colors.black87,
                             fontWeight: isRead ? FontWeight.normal : FontWeight.w500,
                           ),
                           overflow: TextOverflow.ellipsis,
-                          maxLines: 3,
+                          maxLines: 2,
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         // Time ago with better styling
                         Wrap(
                           alignment: WrapAlignment.spaceBetween,
@@ -1454,15 +1457,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildLoadingShimmer() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Column(
       children: [
         // Header shimmer
         Shimmer.fromColors(
           baseColor: Colors.grey[300]!,
           highlightColor: Colors.grey[100]!,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 16, 8, 16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -1487,106 +1489,97 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ),
         
-        // Date header shimmer
-        Shimmer.fromColors(
-          baseColor: Colors.grey[300]!,
-          highlightColor: Colors.grey[100]!,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-            child: Container(
-              width: 80,
-              height: 16,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-          ),
-        ),
-        
-        // Notification items shimmer
-        for (int i = 0; i < 5; i++)
-          Shimmer.fromColors(
-            baseColor: Colors.grey[300]!,
-            highlightColor: Colors.grey[100]!,
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+        // Notifications list shimmer
+        Expanded(
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 20),
+            itemCount: 5,
+            itemBuilder: (context, index) {
+              return Shimmer.fromColors(
+                baseColor: Colors.grey[300]!,
+                highlightColor: Colors.grey[100]!,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  width: 150,
+                                  height: 18,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                Container(
+                                  width: 60,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
                             Container(
-                              width: 150,
-                              height: 18,
+                              width: double.infinity,
+                              height: 14,
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(4),
                               ),
                             ),
+                            const SizedBox(height: 8),
                             Container(
-                              width: 60,
-                              height: 20,
+                              width: 200,
+                              height: 14,
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              width: 100,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(4),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        Container(
-                          width: double.infinity,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          width: 200,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          width: 100,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
+        ),
       ],
     );
   }

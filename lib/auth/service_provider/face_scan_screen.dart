@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:camera/camera.dart';
 import 'dart:io';
-import 'registration_summary_screen.dart';
+// import 'registration_summary_screen.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'dart:math' as math;
 import 'package:image/image.dart' as img;
+import 'phone_verification_screen.dart';
 
 class FaceScanScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -330,10 +331,8 @@ class _FaceScanScreenState extends State<FaceScanScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => RegistrationSummaryScreen(
+        builder: (context) => ServiceProviderPhoneScreen(
           userData: updatedUserData,
-          documentId: widget.userData['personalInfo']?['licenseNumber'] ??
-              'DOC_${DateTime.now().millisecondsSinceEpoch}',
         ),
       ),
     );

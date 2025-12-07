@@ -166,7 +166,8 @@ class _ServiceOfferSelectionScreenState
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(
-                ServiceProviderRegistrationScreen.offerSelection
+                ServiceProviderRegistrationScreen.offerSelection,
+                isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
               ),
             ),
             

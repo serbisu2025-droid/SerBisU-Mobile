@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:unicons/unicons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'search_results_screen.dart';
 import 'all_services_screen.dart';
 
@@ -98,10 +100,31 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  Future<void> _logSearchToFirestore(String query) async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await FirebaseFirestore.instance.collection('search_logs').add({
+          'searchTerm': query,
+          'timestamp': FieldValue.serverTimestamp(),
+          'source': 'homeowner_app',
+          'userId': user.uid,
+        });
+        debugPrint('Search logged to Firestore: $query');
+      }
+    } catch (e) {
+      debugPrint('Error logging search to Firestore: $e');
+      // Don't show error to user, just log it
+    }
+  }
+
   void _handleSearch(String query) async {
     if (query.trim().isNotEmpty) {
       // Save to recent searches
       await _saveRecentSearch(query.trim());
+      
+      // Log search to Firestore for analytics
+      await _logSearchToFirestore(query.trim());
       
       // Find services that match the query
       List<ServiceItem> matchingServices = [];

@@ -80,39 +80,49 @@ class _ServiceProviderNavBarState extends State<ServiceProviderNavBar> {
       },
     ];
 
-    // Get the bottom padding (safe area)
-    final bottomPadding = MediaQuery.of(context).viewPadding.bottom;
+    // Get the bottom insets (safe area)
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     
-    return Material(
-      color: Colors.white,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border(
-            top: BorderSide(
-              color: Colors.grey[200]!,
-              width: 1,
-            ),
-          ),
-        ),
-        child: Padding(
-          padding: EdgeInsets.only(bottom: bottomPadding),
-          child: SizedBox(
-            height: 65, // Increased height for better visibility and touch targets
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: List.generate(
-                navItems.length,
-                (index) => _buildNavItem(
-                  context,
-                  navItems[index]['icon'],
-                  navItems[index]['activeIcon'],
-                  navItems[index]['label'],
-                  index,
-                  navItems[index]['hasBadge'] ?? false,
-                ),
+    return SafeArea(
+      child: Material(
+        color: Colors.white,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border(
+              top: BorderSide(
+                color: Colors.grey[200]!,
+                width: 1,
               ),
             ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 65, // Increased height for better visibility and touch targets
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: List.generate(
+                    navItems.length,
+                    (index) => _buildNavItem(
+                      context,
+                      navItems[index]['icon'],
+                      navItems[index]['activeIcon'],
+                      navItems[index]['label'],
+                      index,
+                      navItems[index]['hasBadge'] ?? false,
+                    ),
+                  ),
+                ),
+              ),
+              // Additional padding for system UI
+              if (bottomInset > 0)
+                Container(
+                  height: bottomInset,
+                  color: Colors.white,
+                ),
+            ],
           ),
         ),
       ),
@@ -133,11 +143,7 @@ class _ServiceProviderNavBarState extends State<ServiceProviderNavBar> {
       onTap: () {
         widget.onItemSelected(index);
         if (widget.pageController.hasClients) {
-          widget.pageController.animateToPage(
-            index,
-            duration: const Duration(milliseconds: 400),
-            curve: Curves.easeOutCubic,
-          );
+          widget.pageController.jumpToPage(index);
         }
       },
       child: SizedBox(

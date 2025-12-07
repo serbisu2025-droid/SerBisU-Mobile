@@ -6,7 +6,6 @@ import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:intl/intl.dart';
 
-
 class SPJobsScreen extends StatefulWidget {
   const SPJobsScreen({super.key});
 
@@ -18,11 +17,17 @@ class _SPJobsScreenState extends State<SPJobsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _isLoading = true;
+  bool _isVerified = true;
   List<Map<String, dynamic>> _upcomingJobs = [];
   List<Map<String, dynamic>> _completedJobs = [];
   List<Map<String, dynamic>> _cancelledJobs = [];
-  final formatter = NumberFormat.currency(locale: 'en_PH', symbol: 'P', decimalDigits: 2);
+  final formatter =
+      NumberFormat.currency(locale: 'en_PH', symbol: 'P', decimalDigits: 2);
   final Map<String, Map<String, dynamic>> _serviceIcons = {};
+
+  // Date filter state
+  DateTime? _filterStartDate;
+  DateTime? _filterEndDate;
 
   @override
   void initState() {
@@ -36,14 +41,14 @@ class _SPJobsScreenState extends State<SPJobsScreen>
     });
     _loadServiceIcons();
     _loadJobs();
+    _checkVerificationStatus();
   }
 
   Future<void> _loadServiceIcons() async {
     try {
-      final servicesSnapshot = await FirebaseFirestore.instance
-          .collection('services')
-          .get();
-      
+      final servicesSnapshot =
+          await FirebaseFirestore.instance.collection('services').get();
+
       for (var doc in servicesSnapshot.docs) {
         final data = doc.data();
         _serviceIcons[doc.id] = {
@@ -56,10 +61,29 @@ class _SPJobsScreenState extends State<SPJobsScreen>
     }
   }
 
+  void _checkVerificationStatus() {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return;
+
+    FirebaseFirestore.instance
+        .collection('service_providers')
+        .doc(currentUser.uid)
+        .snapshots()
+        .listen((providerSnap) {
+      final status =
+          (providerSnap.data()?['status'] ?? '').toString().toLowerCase();
+      if (mounted) {
+        setState(() {
+          _isVerified = status == 'verified';
+        });
+      }
+    });
+  }
+
   Future<void> _loadJobs() async {
     // Prevent setState calls if the widget is disposed
     if (!mounted) return;
-    
+
     setState(() {
       _isLoading = true;
     });
@@ -80,9 +104,11 @@ class _SPJobsScreenState extends State<SPJobsScreen>
       final jobs = jobsSnapshot.docs.map((doc) {
         final data = doc.data();
         // Format price properly
-        String priceStr = data['price']?.toString().replaceAll('₱', '').replaceAll('P', '') ?? '0.00';
+        String priceStr =
+            data['price']?.toString().replaceAll('₱', '').replaceAll('P', '') ??
+                '0.00';
         double price = double.tryParse(priceStr) ?? 0.0;
-        
+
         return {
           'id': doc.id,
           'customerName': data['customerName'] ?? 'Customer',
@@ -108,45 +134,154 @@ class _SPJobsScreenState extends State<SPJobsScreen>
 
       setState(() {
         // Upcoming jobs include both Confirmed and Completion Requested statuses
-        _upcomingJobs = jobs.where((job) => 
-          job['status'] == 'Confirmed' || job['status'] == 'Completion Requested'
-        ).toList();
-        
-        _completedJobs = jobs.where((job) => 
-          job['status'] == 'Completed'
-        ).toList();
-        
-        _cancelledJobs = jobs.where((job) => 
-          job['status'] == 'Cancelled'
-        ).toList();
-        
+        _upcomingJobs = _sortAndFilterJobs(jobs
+            .where((job) =>
+                job['status'] == 'Confirmed' ||
+                job['status'] == 'Completion Requested')
+            .toList());
+
+        _completedJobs = _sortAndFilterJobs(
+            jobs.where((job) => job['status'] == 'Completed').toList());
+
+        _cancelledJobs = _sortAndFilterJobs(
+            jobs.where((job) => job['status'] == 'Cancelled').toList());
+
         _isLoading = false;
       });
     } catch (e) {
       // Check mounted before setting state
       if (!mounted) return;
-      
+
       setState(() {
         _isLoading = false;
       });
     }
   }
 
+  // Sort jobs chronologically (newest first) and apply date filter
+  List<Map<String, dynamic>> _sortAndFilterJobs(
+      List<Map<String, dynamic>> jobs) {
+    // First, filter by date if a filter is active
+    List<Map<String, dynamic>> filteredJobs = jobs;
+
+    if (_filterStartDate != null && _filterEndDate != null) {
+      filteredJobs = jobs.where((job) {
+        final jobDate = _parseJobDate(job['date']);
+        if (jobDate == null) return false;
+
+        // Normalize dates to compare only date parts (ignore time)
+        final normalizedJobDate =
+            DateTime(jobDate.year, jobDate.month, jobDate.day);
+        final normalizedStartDate = DateTime(_filterStartDate!.year,
+            _filterStartDate!.month, _filterStartDate!.day);
+        final normalizedEndDate = DateTime(
+            _filterEndDate!.year, _filterEndDate!.month, _filterEndDate!.day);
+
+        return (normalizedJobDate.isAtSameMomentAs(normalizedStartDate) ||
+                normalizedJobDate.isAfter(normalizedStartDate)) &&
+            (normalizedJobDate.isAtSameMomentAs(normalizedEndDate) ||
+                normalizedJobDate.isBefore(normalizedEndDate));
+      }).toList();
+    }
+
+    // Then sort chronologically (newest first)
+    filteredJobs.sort((a, b) {
+      final dateA = _parseJobDate(a['date']);
+      final dateB = _parseJobDate(b['date']);
+
+      // Handle null dates - put them at the end
+      if (dateA == null && dateB == null) return 0;
+      if (dateA == null) return 1;
+      if (dateB == null) return -1;
+
+      // Sort descending (newest first)
+      return dateB.compareTo(dateA);
+    });
+
+    return filteredJobs;
+  }
+
+  // Parse job date string to DateTime
+  DateTime? _parseJobDate(String dateString) {
+    try {
+      // Try different date formats
+      final formats = [
+        'MMMM d, y', // December 25, 2024
+        'yyyy-MM-dd', // 2024-12-25
+        'MM/dd/yyyy', // 12/25/2024
+        'd/M/yyyy', // 25/12/2024
+      ];
+
+      for (final format in formats) {
+        try {
+          return DateFormat(format).parse(dateString);
+        } catch (e) {
+          continue;
+        }
+      }
+
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Show date range picker dialog
+  Future<void> _showDateFilterDialog() async {
+    final DateTimeRange? picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+      initialDateRange: _filterStartDate != null && _filterEndDate != null
+          ? DateTimeRange(start: _filterStartDate!, end: _filterEndDate!)
+          : null,
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF003B73),
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: Colors.black,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        _filterStartDate = picked.start;
+        _filterEndDate = picked.end;
+      });
+      _loadJobs();
+    }
+  }
+
+  // Clear date filter
+  void _clearDateFilter() {
+    setState(() {
+      _filterStartDate = null;
+      _filterEndDate = null;
+    });
+    _loadJobs();
+  }
+
   // Utility function to get customer ID from booking data
   String? _getCustomerId(Map<String, dynamic> data) {
     // Try all possible field names for the customer ID
-    return data['customerId'] ?? 
-           data['homeownerId'] ?? 
-           data['userId'] ?? 
-           data['customerUid'] ?? 
-           data['customerID'];
+    return data['customerId'] ??
+        data['homeownerId'] ??
+        data['userId'] ??
+        data['customerUid'] ??
+        data['customerID'];
   }
-
 
   Future<void> _deleteJob(String jobId) async {
     // Store context in a local variable before async operation
     final currentContext = context;
-    
+
     try {
       await FirebaseFirestore.instance
           .collection('bookings')
@@ -170,7 +305,7 @@ class _SPJobsScreenState extends State<SPJobsScreen>
           ),
         );
       }
-      
+
       // Refresh the jobs list
       _loadJobs();
     } catch (e) {
@@ -264,17 +399,16 @@ class _SPJobsScreenState extends State<SPJobsScreen>
     );
   }
 
-
   String _formatDate(String dateString) {
     try {
       // Try to parse and format the date for better readability
       if (dateString.contains(',')) {
         return dateString; // Already formatted
       }
-      
+
       // Try to parse with different formats
       DateTime? date;
-      
+
       try {
         date = DateFormat('MMMM d, y').parse(dateString);
       } catch (e) {
@@ -284,7 +418,7 @@ class _SPJobsScreenState extends State<SPJobsScreen>
           return dateString; // Return original if parsing fails
         }
       }
-      
+
       return DateFormat('MMMM d, y').format(date);
     } catch (e) {
       return dateString;
@@ -295,28 +429,28 @@ class _SPJobsScreenState extends State<SPJobsScreen>
   Future<void> _verifyCompletion(String jobId) async {
     // Store context in a local variable before async operation
     final currentContext = context;
-    
+
     try {
       // Update job status to "Completed"
       await FirebaseFirestore.instance
           .collection('bookings')
           .doc(jobId)
           .update({
-            'status': 'Completed',
-            'completedAt': FieldValue.serverTimestamp(),
-          });
-      
+        'status': 'Completed',
+        'completedAt': FieldValue.serverTimestamp(),
+      });
+
       // Get booking details to create notification for homeowner
       final booking = await FirebaseFirestore.instance
           .collection('bookings')
           .doc(jobId)
           .get();
-      
+
       if (booking.exists) {
         final data = booking.data() as Map<String, dynamic>;
         final customerId = _getCustomerId(data);
         final jobType = data['jobType'] ?? 'service';
-        
+
         if (customerId != null) {
           // Get service provider information
           final currentUser = FirebaseAuth.instance.currentUser;
@@ -325,17 +459,20 @@ class _SPJobsScreenState extends State<SPJobsScreen>
                 .collection('service_providers')
                 .doc(currentUser.uid)
                 .get();
-            
+
             if (providerDoc.exists) {
               final providerData = providerDoc.data() as Map<String, dynamic>;
-              final personalInfo = providerData['personalInfo'] as Map<String, dynamic>?;
-              final providerName = personalInfo?['fullName'] ?? 'Service Provider';
-              
+              final personalInfo =
+                  providerData['personalInfo'] as Map<String, dynamic>?;
+              final providerName =
+                  personalInfo?['fullName'] ?? 'Service Provider';
+
               // Create rating request notification for homeowner
               await FirebaseFirestore.instance.collection('notifications').add({
                 'userId': customerId,
                 'title': 'Service Completed',
-                'message': 'Your $jobType service with $providerName has been completed. Please rate your experience.',
+                'message':
+                    'Your $jobType service with $providerName has been completed. Please rate your experience.',
                 'type': 'rating_request',
                 'timestamp': FieldValue.serverTimestamp(),
                 'isRead': false,
@@ -349,7 +486,7 @@ class _SPJobsScreenState extends State<SPJobsScreen>
           }
         }
       }
-      
+
       // Show success message
       if (mounted && currentContext.mounted) {
         ScaffoldMessenger.of(currentContext).showSnackBar(
@@ -367,7 +504,7 @@ class _SPJobsScreenState extends State<SPJobsScreen>
           ),
         );
       }
-      
+
       // Refresh jobs list
       _loadJobs();
     } catch (e) {
@@ -470,7 +607,7 @@ class _SPJobsScreenState extends State<SPJobsScreen>
         return entry.value;
       }
     }
-    
+
     // Try partial match
     for (var entry in _serviceIcons.entries) {
       if (entry.key.toLowerCase().contains(jobType.toLowerCase()) ||
@@ -478,7 +615,7 @@ class _SPJobsScreenState extends State<SPJobsScreen>
         return entry.value;
       }
     }
-    
+
     // Default fallback
     return {
       'icon': null,
@@ -500,11 +637,13 @@ class _SPJobsScreenState extends State<SPJobsScreen>
   }
 
   // Build service icon widget
-  Widget _buildServiceIcon(String jobType, {double size = 48, double iconSize = 24}) {
+  Widget _buildServiceIcon(String jobType,
+      {double size = 48, double iconSize = 24}) {
     final iconData = _getServiceIconData(jobType);
     final iconUrl = iconData['icon'] as String?;
-    final bgColor = _parseColor(iconData['iconBgColor'] as String? ?? '#003B73');
-    
+    final bgColor =
+        _parseColor(iconData['iconBgColor'] as String? ?? '#003B73');
+
     return Container(
       width: size,
       height: size,
@@ -580,11 +719,48 @@ class _SPJobsScreenState extends State<SPJobsScreen>
           ),
         ),
         actions: [
+          // Filter button with indicator
+          Stack(
+            children: [
+              IconButton(
+                onPressed: _showDateFilterDialog,
+                icon: const Icon(
+                  UniconsLine.calendar_alt,
+                  color: Colors.white,
+                ),
+                tooltip: 'Filter by Date',
+              ),
+              if (_filterStartDate != null && _filterEndDate != null)
+                Positioned(
+                  right: 8,
+                  top: 8,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: Colors.amber,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          // Clear filter button (only show when filter is active)
+          if (_filterStartDate != null && _filterEndDate != null)
+            IconButton(
+              onPressed: _clearDateFilter,
+              icon: const Icon(
+                UniconsLine.times_circle,
+                color: Colors.white,
+              ),
+              tooltip: 'Clear Filter',
+            ),
           IconButton(
             onPressed: _loadJobs,
             icon: const Icon(
               UniconsLine.sync,
-              color: Color(0xFF003B73),
+              color: Colors.white,
             ),
             tooltip: 'Refresh',
           ),
@@ -643,17 +819,105 @@ class _SPJobsScreenState extends State<SPJobsScreen>
       body: RefreshIndicator(
         onRefresh: _loadJobs,
         color: const Color(0xFF003B73),
-        child: TabBarView(
-          controller: _tabController,
+        child: Column(
           children: [
-            // Upcoming Jobs Tab
-            _buildJobsList(_upcomingJobs, isUpcoming: true),
+            // Show verification notice for unverified users
+            if (!_isVerified)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Colors.orange.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      color: Colors.orange[700],
+                      size: 16,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'You will not receive new bookings until your account is verified.',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: Colors.orange[700],
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            // Active filter indicator
+            if (_filterStartDate != null && _filterEndDate != null)
+              Container(
+                width: double.infinity,
+                margin: EdgeInsets.only(
+                  left: 16,
+                  right: 16,
+                  top: _isVerified ? 16 : 0,
+                  bottom: 8,
+                ),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: const Color(0xFF003B73).withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      UniconsLine.calendar_alt,
+                      color: const Color(0xFF003B73),
+                      size: 16,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Filtered: ${DateFormat('MMM d, y').format(_filterStartDate!)} - ${DateFormat('MMM d, y').format(_filterEndDate!)}',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: const Color(0xFF003B73),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: _clearDateFilter,
+                      child: Icon(
+                        UniconsLine.times,
+                        color: const Color(0xFF003B73),
+                        size: 16,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            // TabBarView
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  // Upcoming Jobs Tab
+                  _buildJobsList(_upcomingJobs, isUpcoming: true),
 
-            // Completed Jobs Tab
-            _buildJobsList(_completedJobs, isCompleted: true),
+                  // Completed Jobs Tab
+                  _buildJobsList(_completedJobs, isCompleted: true),
 
-            // Cancelled Jobs Tab
-            _buildJobsList(_cancelledJobs, isCancelled: true),
+                  // Cancelled Jobs Tab
+                  _buildJobsList(_cancelledJobs, isCancelled: true),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -802,22 +1066,6 @@ class _SPJobsScreenState extends State<SPJobsScreen>
                 fontWeight: FontWeight.w400,
               ),
             ),
-            const SizedBox(height: 24),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                'Pull down to refresh',
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  color: Colors.grey[500],
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
           ],
         ),
       ),
@@ -865,344 +1113,354 @@ class _SPJobsScreenState extends State<SPJobsScreen>
     String formattedPrice = formatter.format(job['price']);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-            spreadRadius: 0,
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onLongPress: () => _showDeleteConfirmation(job['id']),
-          child: Column(
-            children: [
-              // Status header
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(16),
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+              spreadRadius: 0,
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onLongPress: () => _showDeleteConfirmation(job['id']),
+            child: Column(
+              children: [
+                // Status header
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
+                  decoration: BoxDecoration(
+                    color: statusColor,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(16),
+                    ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(statusIcon, color: Colors.white, size: 16),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        job['status'],
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        formattedPrice,
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              
-              // Content
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Service type and customer info
-                    Row(
-                      children: [
-                        // Service icon
-                        _buildServiceIcon(job['jobType'], size: 56, iconSize: 28),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                job['jobType'],
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF1E1E1E),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Icon(UniconsLine.user, 
-                                    size: 14, 
-                                    color: Colors.grey[600],
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    job['customerName'],
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 14,
-                                      color: Colors.grey[700],
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    
-                    const SizedBox(height: 16),
-                    
-                    // Location info
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.grey[50],
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey[200]!),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(
-                              UniconsLine.location_point,
-                              size: 16,
-                              color: const Color(0xFF003B73),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              job['address'],
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                color: Colors.grey[800],
-                                fontWeight: FontWeight.w500,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    
-                    // Map snapshot display
-                    if (job['mapSnapshotUrl'] != null) ...[
-                      const SizedBox(height: 12),
+                  child: Row(
+                    children: [
                       Container(
-                        height: 120,
-                        width: double.infinity,
+                        padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey[200]!),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            job['mapSnapshotUrl'],
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            height: 120,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Container(
-                                color: Colors.grey[100],
-                                child: Center(
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        UniconsLine.map,
-                                        color: Colors.grey[400],
-                                        size: 28,
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Map not available',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 12,
-                                          color: Colors.grey[500],
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
+                        child: Icon(statusIcon, color: Colors.white, size: 16),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          job['status'],
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          formattedPrice,
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
                           ),
                         ),
                       ),
                     ],
-                    
-                    const SizedBox(height: 16),
-                    
-                    // Date and reference info
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.grey[50],
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey[200]!),
-                      ),
-                      child: Row(
+                  ),
+                ),
+
+                // Content
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Service type and customer info
+                      Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(
-                              UniconsLine.schedule,
-                              size: 16,
-                              color: const Color(0xFF003B73),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
+                          // Service icon
+                          _buildServiceIcon(job['jobType'],
+                              size: 56, iconSize: 28),
+                          const SizedBox(width: 16),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  formattedDate,
+                                  job['jobType'],
                                   style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    color: Colors.grey[800],
-                                    fontWeight: FontWeight.w500,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF1E1E1E),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  "Booking #${job['referenceNumber']}",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    color: Colors.grey[600],
-                                  ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      UniconsLine.user,
+                                      size: 14,
+                                      color: Colors.grey[600],
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      job['customerName'],
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        color: Colors.grey[700],
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    
-                    // Rating badge for completed jobs
-                    if (isCompleted && job.containsKey('rating') && job['rating'] != null) ...[
+
                       const SizedBox(height: 16),
+
+                      // Location info
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.amber[50],
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.amber[200]!),
+                          color: Colors.grey[50],
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey[200]!),
                         ),
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              UniconsLine.star,
-                              size: 16,
-                              color: Colors.amber[700],
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF003B73)
+                                    .withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                UniconsLine.location_point,
+                                size: 16,
+                                color: const Color(0xFF003B73),
+                              ),
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${job['rating']}/5',
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.amber[800],
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                job['address'],
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  color: Colors.grey[800],
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
                         ),
                       ),
+
+                      // Map snapshot display
+                      if (job['mapSnapshotUrl'] != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          height: 120,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey[200]!),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.05),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.network(
+                              job['mapSnapshotUrl'],
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              height: 120,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Container(
+                                  color: Colors.grey[100],
+                                  child: Center(
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          UniconsLine.map,
+                                          color: Colors.grey[400],
+                                          size: 28,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Map not available',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 12,
+                                            color: Colors.grey[500],
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 16),
+
+                      // Date and reference info
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.grey[50],
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey[200]!),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF003B73)
+                                    .withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                UniconsLine.schedule,
+                                size: 16,
+                                color: const Color(0xFF003B73),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    formattedDate,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 14,
+                                      color: Colors.grey[800],
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    "Booking #${job['referenceNumber']}",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      color: Colors.grey[600],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Rating badge for completed jobs
+                      if (isCompleted &&
+                          job.containsKey('rating') &&
+                          job['rating'] != null) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.amber[50],
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: Colors.amber[200]!),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                UniconsLine.star,
+                                size: 16,
+                                color: Colors.amber[700],
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                '${job['rating']}/5',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.amber[800],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
-                ],
-              ),
-            ),
-            
-            // Action buttons
-            if (job['status'] == 'Completion Requested') ...[
-              Container(
-                margin: const EdgeInsets.all(20),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _showVerifyCompletionDialog(job['id']),
-                    icon: const Icon(
-                      UniconsLine.check_circle,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                    label: Text(
-                      'Verify Completion',
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 2,
-                    ),
                   ),
                 ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    ));
+
+                // Action buttons
+                if (job['status'] == 'Completion Requested') ...[
+                  Container(
+                    margin: const EdgeInsets.all(20),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _showVerifyCompletionDialog(job['id']),
+                        icon: const Icon(
+                          UniconsLine.check_circle,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                        label: Text(
+                          'Verify Completion',
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ));
   }
 
   // Simplified info row builder

@@ -158,6 +158,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           .collection('service_providers')
           .doc(providerId)
           .get();
+      final status = (providerDoc.data()?['status'] ?? '').toString().toLowerCase();
+      if (status != 'verified') {
+        return; // skip unverified favorites from display
+      }
 
       if (providerDoc.exists) {
         final completeProviderData = providerDoc.data()!;

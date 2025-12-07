@@ -18,6 +18,7 @@ import 'all_services_screen.dart';
 import 'messages_screen.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:geolocator/geolocator.dart';
 import 'provider_details_screen.dart';
 import 'service_details_screen.dart';
 import 'search_screen.dart';
@@ -66,10 +67,21 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF1e40af),
-      extendBody: true, // This ensures the body extends behind the bottom navigation bar
-      body: PageView.builder(
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF1e40af), // #1e40af
+            Color(0xFF3b82f6), // #3b82f6
+          ],
+        ),
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBody: true, // This ensures the body extends behind the bottom navigation bar
+        body: PageView.builder(
         controller: _pageController,
         itemCount: _screens.length,
         onPageChanged: (index) {
@@ -81,15 +93,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
         itemBuilder: (context, index) {
           return _screens[index];
         },
-      ),
-      bottomNavigationBar: AnimatedBottomNav(
-        selectedIndex: _selectedIndex,
-        onItemSelected: (index) {
-          setState(() {
-            _selectedIndex = index;
-            _pageController.jumpToPage(index);
-          });
-        },
+        ),
+        bottomNavigationBar: AnimatedBottomNav(
+          selectedIndex: _selectedIndex,
+          onItemSelected: (index) {
+            setState(() {
+              _selectedIndex = index;
+              _pageController.jumpToPage(index);
+            });
+          },
+        ),
       ),
     );
   }
@@ -162,6 +175,9 @@ class _HomeContentState extends State<HomeContent> {
   
   // Initialize cache service
   final CacheService _cacheService = CacheService();
+  // Nearest providers state
+  List<Map<String, dynamic>> _nearestProviders = [];
+  bool _nearestLoading = true;
 
   @override
   void initState() {
@@ -179,6 +195,8 @@ class _HomeContentState extends State<HomeContent> {
     
     // Load services data
     _loadPopularServices();
+    // Load nearest providers
+    _loadNearestProviders();
     
     // Debug: Print initial state
     debugPrint('HomeDashboard initialized');
@@ -191,36 +209,56 @@ class _HomeContentState extends State<HomeContent> {
         _isLoading = true;
       });
       
-      // Try to load cached data first (in parallel)
+      // Load cached data first (in parallel) - this will only load if cache is valid
       await Future.wait([
         _loadCachedUserData(),
         _loadCachedBanners(),
         _loadCachedProviders(),
+        _loadCachedCategories(),
+        _loadCachedServices(),
+        _loadCachedNearestProviders(),
       ]);
       
-      // If we have all cached data, we can stop showing shimmer
-      if (_providers.isNotEmpty && _bannerImages.isNotEmpty && _userName.isNotEmpty) {
+      // If we have cached data, stop showing shimmer immediately
+      if (_providers.isNotEmpty || _bannerImages.isNotEmpty || _userName.isNotEmpty) {
         setState(() {
           _isLoading = false;
         });
       }
       
-      // Then load fresh data from Firestore (in parallel)
-      await Future.wait([
-        _loadUserData(),
-        _loadBannerImages(),
-        _loadProviders(),
-      ]);
+      // Only load fresh data from Firestore if cache is missing or expired
+      // This will run in background and update UI when complete
+      _loadFreshDataInBackground();
       
-      // Update UI with fresh data
-      setState(() {
-        _isLoading = false;
-      });
     } catch (e) {
       debugPrint('Error loading data with cache: $e');
       
       // Fallback to direct loading if caching fails
       _loadData();
+    }
+  }
+
+  // Load fresh data in background without blocking UI
+  Future<void> _loadFreshDataInBackground() async {
+    try {
+      // Load fresh data from Firestore (in parallel)
+      await Future.wait([
+        _loadUserData(),
+        _loadBannerImages(),
+        _loadProviders(),
+        _loadCategories(),
+        _loadPopularServices(),
+        _loadNearestProviders(),
+      ]);
+      
+      // Update UI with fresh data
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading fresh data in background: $e');
     }
   }
 
@@ -238,6 +276,328 @@ class _HomeContentState extends State<HomeContent> {
           _isLoading = false;
         });
       }
+    }
+  }
+
+  // Location helper
+  Future<Position?> _getCurrentPosition() async {
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        return null;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          return null;
+        }
+      }
+      if (permission == LocationPermission.deniedForever) {
+        return null;
+      }
+
+      final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      return position;
+    } catch (e) {
+      debugPrint('Error getting current position: $e');
+      return null;
+    }
+  }
+
+  double _distanceKm(double fromLat, double fromLng, double toLat, double toLng) {
+    return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
+  }
+
+  Future<void> _loadNearestProviders() async {
+    try {
+      setState(() {
+        _nearestLoading = true;
+      });
+
+      // Get homeowner's current location
+      final homeownerLocation = await _getHomeownerLocation();
+      
+      if (homeownerLocation == null) {
+        debugPrint('No homeowner location available for nearest providers');
+        setState(() {
+          _nearestProviders = [];
+          _nearestLoading = false;
+        });
+        return;
+      }
+
+      debugPrint('Homeowner location: ${homeownerLocation['lat']}, ${homeownerLocation['lng']}');
+
+      // Fetch verified and available service providers
+      final snapshot = await FirebaseFirestore.instance
+          .collection('service_providers')
+          .where('status', isEqualTo: 'verified')
+          .limit(200) // Increased limit for better coverage
+          .get();
+
+      final List<Map<String, dynamic>> providersWithDistance = [];
+      int processed = 0;
+      int withValidCoords = 0;
+
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        processed++;
+        
+        // Check availability
+        final isAvailable = data['isAvailable'] ?? true;
+        if (!isAvailable) {
+          continue;
+        }
+        
+        // Extract provider coordinates using improved logic
+        final providerCoords = _extractProviderCoordinates(data);
+        
+        if (providerCoords == null) {
+          debugPrint('No valid coordinates for provider ${doc.id}');
+          continue;
+        }
+        
+        withValidCoords++;
+        
+        // Calculate distance
+        final distanceKm = _distanceKm(
+          homeownerLocation['lat']!, 
+          homeownerLocation['lng']!, 
+          providerCoords['lat']!, 
+          providerCoords['lng']!
+        );
+        
+        // Only include providers within reasonable distance (e.g., 50km)
+        if (distanceKm <= 50.0) {
+          providersWithDistance.add({
+            'id': doc.id,
+            'name': data['personalInfo']?['fullName'] ?? data['name'] ?? 'Unknown',
+            'serviceType': data['serviceInfo']?['serviceType'] ?? 'Unknown',
+            'profileImage': data['profileImage'] ?? '',
+            'rating': (data['rating'] is num) ? (data['rating'] as num).toDouble() : 4.8,
+            'isVerified': data['status'] == 'verified',
+            'location': data['location'] ?? {},
+            'distanceKm': distanceKm,
+            'coordinates': providerCoords,
+          });
+        }
+      }
+      
+      debugPrint('Processed $processed providers, with valid coords: $withValidCoords, within 50km: ${providersWithDistance.length}');
+
+      // Sort by distance (nearest first)
+      providersWithDistance.sort((a, b) => (a['distanceKm'] as double).compareTo(b['distanceKm'] as double));
+
+      // Take top 10 nearest providers
+      final nearestProviders = providersWithDistance.take(10).toList();
+
+      setState(() {
+        _nearestProviders = nearestProviders;
+        _nearestLoading = false;
+      });
+
+      // Cache the nearest providers
+      await _cacheService.cacheNearestProviders(nearestProviders);
+      debugPrint('Cached ${nearestProviders.length} nearest providers');
+    } catch (e) {
+      debugPrint('Error loading nearest providers: $e');
+      setState(() {
+        _nearestProviders = [];
+        _nearestLoading = false;
+      });
+    }
+  }
+
+  /// Get homeowner's current location from GPS or stored profile data
+  Future<Map<String, double>?> _getHomeownerLocation() async {
+    try {
+      // First try to get current GPS location
+      final currentPos = await _getCurrentPosition();
+      if (currentPos != null) {
+        return {
+          'lat': currentPos.latitude,
+          'lng': currentPos.longitude,
+        };
+      }
+
+      // Fallback to stored homeowner location
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final doc = await FirebaseFirestore.instance
+            .collection('homeowners')
+            .doc(user.uid)
+            .get();
+        
+        if (doc.exists) {
+          final data = doc.data()!;
+          return _extractHomeownerCoordinates(data);
+        }
+      }
+      
+      return null;
+    } catch (e) {
+      debugPrint('Error getting homeowner location: $e');
+      return null;
+    }
+  }
+
+  /// Extract coordinates from homeowner data
+  Map<String, double>? _extractHomeownerCoordinates(Map<String, dynamic> data) {
+    try {
+      // Try coordinates field first (GeoPoint)
+      final coords = data['coordinates'];
+      if (coords is GeoPoint) {
+        return {
+          'lat': coords.latitude,
+          'lng': coords.longitude,
+        };
+      }
+      
+      // Try location field
+      final loc = data['location'];
+      if (loc is Map) {
+        final lat = loc['latitude'] ?? loc['lat'];
+        final lng = loc['longitude'] ?? loc['lng'] ?? loc['long'];
+        
+        if (lat is num && lng is num) {
+          return {
+            'lat': lat.toDouble(),
+            'lng': lng.toDouble(),
+          };
+        } else if (lat is String && lng is String) {
+          final latDouble = double.tryParse(lat);
+          final lngDouble = double.tryParse(lng);
+          if (latDouble != null && lngDouble != null) {
+            return {
+              'lat': latDouble,
+              'lng': lngDouble,
+            };
+          }
+        }
+      }
+      
+      return null;
+    } catch (e) {
+      debugPrint('Error extracting homeowner coordinates: $e');
+      return null;
+    }
+  }
+
+  /// Extract coordinates from service provider data
+  Map<String, double>? _extractProviderCoordinates(Map<String, dynamic> data) {
+    try {
+      // 1) Try coordinates field (GeoPoint)
+      final coords = data['coordinates'];
+      if (coords is GeoPoint) {
+        return {
+          'lat': coords.latitude,
+          'lng': coords.longitude,
+        };
+      }
+      
+      // 2) Try location field (most common for service providers)
+      final loc = data['location'];
+      if (loc is Map) {
+        // Check for lat/lng format (service provider format)
+        final lat = loc['lat'];
+        final lng = loc['lng'];
+        
+        if (lat is num && lng is num) {
+          return {
+            'lat': lat.toDouble(),
+            'lng': lng.toDouble(),
+          };
+        }
+        
+        // Check for latitude/longitude format
+        final latitude = loc['latitude'];
+        final longitude = loc['longitude'] ?? loc['long'];
+        
+        if (latitude is num && longitude is num) {
+          return {
+            'lat': latitude.toDouble(),
+            'lng': longitude.toDouble(),
+          };
+        }
+        
+        // Check for nested coordinates
+        final nestedCoords = loc['coordinates'];
+        if (nestedCoords is GeoPoint) {
+          return {
+            'lat': nestedCoords.latitude,
+            'lng': nestedCoords.longitude,
+          };
+        }
+      }
+      
+      // 3) Try serviceInfo.coordinates
+      final serviceInfo = data['serviceInfo'];
+      if (serviceInfo is Map) {
+        final siCoords = serviceInfo['coordinates'];
+        if (siCoords is GeoPoint) {
+          return {
+            'lat': siCoords.latitude,
+            'lng': siCoords.longitude,
+          };
+        }
+        
+        final siLoc = serviceInfo['location'];
+        if (siLoc is Map) {
+          final lat = siLoc['lat'] ?? siLoc['latitude'];
+          final lng = siLoc['lng'] ?? siLoc['longitude'] ?? siLoc['long'];
+          
+          if (lat is num && lng is num) {
+            return {
+              'lat': lat.toDouble(),
+              'lng': lng.toDouble(),
+            };
+          }
+        }
+      }
+      
+      // 4) Try businessInfo.coordinates
+      final businessInfo = data['businessInfo'];
+      if (businessInfo is Map) {
+        final biCoords = businessInfo['coordinates'];
+        if (biCoords is GeoPoint) {
+          return {
+            'lat': biCoords.latitude,
+            'lng': biCoords.longitude,
+          };
+        }
+        
+        final biLoc = businessInfo['location'];
+        if (biLoc is Map) {
+          final lat = biLoc['lat'] ?? biLoc['latitude'];
+          final lng = biLoc['lng'] ?? biLoc['longitude'] ?? biLoc['long'];
+          
+          if (lat is num && lng is num) {
+            return {
+              'lat': lat.toDouble(),
+              'lng': lng.toDouble(),
+            };
+          }
+        }
+      }
+      
+      // 5) Try serviceArea.center
+      final serviceArea = data['serviceArea'];
+      if (serviceArea is Map) {
+        final center = serviceArea['center'];
+        if (center is GeoPoint) {
+          return {
+            'lat': center.latitude,
+            'lng': center.longitude,
+          };
+        }
+      }
+      
+      return null;
+    } catch (e) {
+      debugPrint('Error extracting provider coordinates: $e');
+      return null;
     }
   }
 
@@ -288,6 +648,54 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
+  // Load cached categories
+  Future<void> _loadCachedCategories() async {
+    try {
+      final categories = await _cacheService.getCachedCategories();
+      if (categories != null && categories.isNotEmpty && mounted) {
+        setState(() {
+          _categories = categories;
+          _categoriesLoading = false;
+        });
+        debugPrint('Loaded ${categories.length} categories from cache');
+      }
+    } catch (e) {
+      debugPrint('Error loading cached categories: $e');
+    }
+  }
+
+  // Load cached services
+  Future<void> _loadCachedServices() async {
+    try {
+      final services = await _cacheService.getCachedServices();
+      if (services != null && services.isNotEmpty && mounted) {
+        setState(() {
+          _popularServices = services;
+          _servicesLoading = false;
+        });
+        debugPrint('Loaded ${services.length} services from cache');
+      }
+    } catch (e) {
+      debugPrint('Error loading cached services: $e');
+    }
+  }
+
+  // Load cached nearest providers
+  Future<void> _loadCachedNearestProviders() async {
+    try {
+      final providers = await _cacheService.getCachedNearestProviders();
+      if (providers != null && providers.isNotEmpty && mounted) {
+        setState(() {
+          _nearestProviders = providers;
+          _nearestLoading = false;
+        });
+        debugPrint('Loaded ${providers.length} nearest providers from cache');
+      }
+    } catch (e) {
+      debugPrint('Error loading cached nearest providers: $e');
+    }
+  }
+
   Future<void> _loadBannerImages() async {
     try {
       // Fetch banners from Firestore
@@ -331,26 +739,53 @@ class _HomeContentState extends State<HomeContent> {
 
   Future<void> _loadProviders() async {
     try {
-      // Fetch only top rated providers for the dashboard
+      // Get homeowner's current location for distance calculation
+      final homeownerLocation = await _getHomeownerLocation();
+      
+      // Fetch only top rated verified providers for the dashboard
       final snapshot = await FirebaseFirestore.instance
           .collection('service_providers')
-          .orderBy('rating', descending: true)  // Order by rating
-          .limit(10)  // Only get top 10 providers
+          .where('status', isEqualTo: 'verified')
+          .orderBy('rating', descending: true)
+          .limit(20)
           .get();
 
       if (mounted) {
-        final loadedProviders = snapshot.docs
-            .map((doc) => {
-                  'id': doc.id,
-                  'name': doc.data()['personalInfo']?['fullName'] ?? 'Unknown',
-                  'serviceType': doc.data()['serviceInfo']?['serviceType'] ?? 'Unknown',
-                  'profileImage': doc.data()['profileImage'] ?? '',
-                  'rating': doc.data()['rating'] ?? 4.8,
-                  'isVerified': doc.data()['status'] == 'verified',
-                  'location': doc.data()['location'] ?? {},
-                  'personalInfo': doc.data()['personalInfo'] ?? {},
-                })
-            .toList();
+        final List<Map<String, dynamic>> loadedProviders = [];
+        
+        for (final doc in snapshot.docs) {
+          final data = doc.data();
+          
+          // Filter by availability - if isAvailable is not set, consider it available
+          final isAvailable = data['isAvailable'] ?? true;
+          if (!isAvailable) continue;
+          
+          // Calculate distance if homeowner location is available
+          double? distanceKm;
+          if (homeownerLocation != null) {
+            final providerCoords = _extractProviderCoordinates(data);
+            if (providerCoords != null) {
+              distanceKm = _distanceKm(
+                homeownerLocation['lat']!,
+                homeownerLocation['lng']!,
+                providerCoords['lat']!,
+                providerCoords['lng']!
+              );
+            }
+          }
+          
+          loadedProviders.add({
+            'id': doc.id,
+            'name': data['personalInfo']?['fullName'] ?? 'Unknown',
+            'serviceType': data['serviceInfo']?['serviceType'] ?? 'Unknown',
+            'profileImage': data['profileImage'] ?? '',
+            'rating': data['rating'] ?? 4.8,
+            'isVerified': data['status'] == 'verified',
+            'location': data['location'] ?? {},
+            'personalInfo': data['personalInfo'] ?? {},
+            'distanceKm': distanceKm,
+          });
+        }
             
         setState(() {
           _providers = loadedProviders;
@@ -411,8 +846,10 @@ class _HomeContentState extends State<HomeContent> {
         builder: (context) => const EditProfileScreen(),
       ),
     ).then((_) {
-      // Reload user data when returning from edit profile
-      _loadUserData();
+      // Clear user data cache and reload when returning from edit profile
+      _cacheService.clearUserDataCache().then((_) {
+        _loadUserData();
+      });
     });
   }
 
@@ -436,6 +873,9 @@ class _HomeContentState extends State<HomeContent> {
         _isLoading = true;
       });
       
+      // Clear all cache to force fresh data loading
+      await _cacheService.clearAllCache();
+      
       // Refresh all data in parallel
       await Future.wait([
         _loadUserData(),
@@ -444,6 +884,7 @@ class _HomeContentState extends State<HomeContent> {
         _loadCategories(),
         _loadPopularServices(),
         _loadAllServicesForSearch(),
+        _loadNearestProviders(),
       ]);
       
       // Update UI
@@ -451,19 +892,8 @@ class _HomeContentState extends State<HomeContent> {
         _isLoading = false;
       });
       
-      // Show success message
-     
     } catch (e) {
       debugPrint('Error refreshing data: $e');
-
-      
-      Fluttertoast.showToast(
-        msg: 'Failed to refresh data. Please try again.',
-        toastLength: Toast.LENGTH_SHORT,
-        gravity: ToastGravity.BOTTOM,
-        backgroundColor: Colors.red,
-        textColor: Colors.white,
-      );
       
       // Reset loading state
       setState(() {
@@ -471,6 +901,7 @@ class _HomeContentState extends State<HomeContent> {
       });
     }
   }
+
   
   // Load all services from Firestore or cache for search functionality
   Future<void> _loadAllServicesForSearch() async {
@@ -633,6 +1064,13 @@ class _HomeContentState extends State<HomeContent> {
           
       for (var doc in snapshot.docs) {
         final data = doc.data();
+        
+        // Check availability - if isAvailable is not set, consider it available
+        final isAvailable = data['isAvailable'] ?? true;
+        if (!isAvailable) {
+          continue; // Skip unavailable providers
+        }
+        
         final providerSkills = data['skills'] as List<dynamic>?;
         final serviceType = data['serviceInfo']?['serviceType'] as String?;
         
@@ -821,9 +1259,20 @@ class _HomeContentState extends State<HomeContent> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF1e40af),
-      body: Stack(
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF1e40af), // #1e40af
+            Color(0xFF3b82f6), // #3b82f6
+          ],
+        ),
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Stack(
         children: [
           // Main content with CustomScrollView and SliverAppBar
           CustomScrollView(
@@ -868,64 +1317,72 @@ class _HomeContentState extends State<HomeContent> {
                 ),
               ),
               
-              // Main content area with pull to refresh
-              SliverToBoxAdapter(
-                child: RefreshIndicator(
-                  onRefresh: _refreshData,
-                  color: const Color(0xFF003B73),
-                  backgroundColor: Colors.white,
-                  child: Container(
-                    margin: const EdgeInsets.only(top: 5),
-                    decoration: const BoxDecoration(
-                      color: Color.fromARGB(255, 255, 255, 255),
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(24),
-                        topRight: Radius.circular(24),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Banner section
-                        _isLoading ? _buildBannerShimmer() : _buildBannerCarousel(),
-                        
-                        // Categories/Quick links row
-                        _buildCategoriesRow(),
-                        
-                        // Popular Services
-                        _buildSectionHeader('Popular Services', 
-                          icon: UniconsLine.star,
-                          onViewAll: () {
-                            _navigateToAllServices(context);
-                        }),
-                        
-                        // Services list with shimmer
-                        _isLoading ? _buildServicesShimmer() : _buildServicesList(),
+          // Main content area with pull to refresh
+          SliverFillRemaining(
+            child: Container(
+              margin: const EdgeInsets.only(top: 5),
+              decoration: const BoxDecoration(
+                color: Color.fromARGB(255, 255, 255, 255),
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(24),
+                  topRight: Radius.circular(24),
+                ),
+              ),
+              child: RefreshIndicator(
+                onRefresh: _refreshData,
+                color: const Color(0xFF003B73),
+                backgroundColor: Colors.white,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Banner section
+                      _isLoading ? _buildBannerShimmer() : _buildBannerCarousel(),
+                      
+                      // Categories/Quick links row
+                      _buildCategoriesRow(),
+                      
+                      // Popular Services
+                      _buildSectionHeader('Popular Services', 
+                        icon: UniconsLine.star,
+                        onViewAll: () {
+                          _navigateToAllServices(context);
+                      }),
+                      
+                      // Services list with shimmer
+                      _isLoading ? _buildServicesShimmer() : _buildServicesList(),
 
-                        // Top Rated Service Providers
-                        _buildSectionHeader('Top Rated Service Providers', 
-                          icon: UniconsLine.users_alt,
-                          onViewAll: () {
-                            _navigateToAllProviders(context);
-                        }),
-                        
-                        // Providers list with shimmer
-                        _isLoading ? _buildProvidersShimmer() : _buildProvidersList(),
-                        
-                        // Bottom spacing
-                        SizedBox(height: MediaQuery.of(context).size.height * 0.15),
-                      ],
-                    ),
+                      // Top Rated Service Providers
+                      _buildSectionHeader('Top Rated Service Providers', 
+                        icon: UniconsLine.users_alt,
+                        onViewAll: () {
+                          _navigateToAllProviders(context);
+                      }),
+                      
+                      // Providers list with shimmer
+                      _isLoading ? _buildProvidersShimmer() : _buildProvidersList(),
+                      
+                      // Nearest Service Providers
+                      _buildNearestProvidersSectionHeader(),
+                      _nearestLoading ? _buildProvidersShimmer() : _buildNearestProvidersList(),
+                      
+                      // Bottom spacing
+                      SizedBox(height: MediaQuery.of(context).size.height * 0.15),
+                    ],
                   ),
                 ),
               ),
+            ),
+          ),
             ],
           ),
           
 
         ],
       ),
-    );
+    ),
+  );
     }
   
   // Method to build search bar for SliverAppBar title (extracted from original)
@@ -1020,8 +1477,8 @@ class _HomeContentState extends State<HomeContent> {
                                         fit: BoxFit.cover,
                                         errorBuilder: (context, error, stackTrace) {
                                           return Icon(
-                                            Icons.person,
-                                            color: const Color(0xFF003B73),
+                                            UniconsLine.user,
+                                            color: Colors.white,
                                             size: 20,
                                           );
                                         },
@@ -1031,8 +1488,8 @@ class _HomeContentState extends State<HomeContent> {
                                 )
                               : Center(
                                   child: Icon(
-                                    Icons.person,
-                                    color: const Color(0xFF003B73),
+                                    UniconsLine.user,
+                                    color: Colors.white,
                                     size: 20,
                                   ),
                                 ),
@@ -1402,6 +1859,68 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
+  /// Build section header for nearest providers with refresh button
+  Widget _buildNearestProvidersSectionHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Icon(UniconsLine.map_marker, size: 20, color: Color(0xFF003B73)),
+                SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Nearest Service Providers',
+                    style: GoogleFonts.poppins(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // View All button
+          Hero(
+            tag: 'view-all-button-nearest-providers',
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => _navigateToAllProviders(context),
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'View All',
+                        style: GoogleFonts.poppins(
+                          color: const Color(0xFF003B73),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        UniconsLine.angle_right,
+                        size: 14,
+                        color: Color(0xFF003B73),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // Categories data
   List<Map<String, dynamic>> _categories = [];
   bool _categoriesLoading = true;
@@ -1468,7 +1987,7 @@ class _HomeContentState extends State<HomeContent> {
   }
   
   // Handle categories snapshot changes
-  void _handleCategoriesSnapshot(QuerySnapshot snapshot) {
+  void _handleCategoriesSnapshot(QuerySnapshot snapshot) async {
     if (snapshot.docs.isNotEmpty) {
       final categories = snapshot.docs.map((doc) {
         final data = doc.data() as Map<String, dynamic>;
@@ -1492,7 +2011,9 @@ class _HomeContentState extends State<HomeContent> {
         });
       }
       
-      debugPrint('Loaded ${activeCategories.length} categories from Firestore');
+      // Cache the categories
+      await _cacheService.cacheCategories(activeCategories);
+      debugPrint('Cached ${activeCategories.length} categories');
     } else {
       debugPrint('No categories found in Firestore, using fallback');
       // Use fallback categories if none found
@@ -1636,6 +2157,7 @@ class _HomeContentState extends State<HomeContent> {
       }).toList();
       
              // Cache services
+       // ignore: body_might_complete_normally_catch_error
        _cacheService.cacheServices(services).catchError((e) {
          debugPrint('Error caching services: $e');
        });
@@ -1814,7 +2336,7 @@ class _HomeContentState extends State<HomeContent> {
   Widget _buildProvidersList() {
     return AnimationLimiter(
       child: SizedBox(
-        height: 280,
+        height: 300,
         child: ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           scrollDirection: Axis.horizontal,
@@ -1832,12 +2354,12 @@ class _HomeContentState extends State<HomeContent> {
                     margin: const EdgeInsets.only(right: 16),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
+                          color: Colors.black.withValues(alpha: 0.1),
+                          blurRadius: 15,
+                          offset: const Offset(0, 5),
                           spreadRadius: 0,
                         ),
                       ],
@@ -1850,18 +2372,32 @@ class _HomeContentState extends State<HomeContent> {
                             Container(
                               height: 90,
                               decoration: BoxDecoration(
-                                color: Colors.grey[100],
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    const Color(0xFF003B73).withValues(alpha: 0.1),
+                                    const Color(0xFF3b82f6).withValues(alpha: 0.1),
+                                  ],
+                                ),
                                 borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(16),
+                                  top: Radius.circular(20),
                                 ),
                               ),
                               child: Center(
                                 child: Container(
-                                  width: 64,
-                                  height: 64,
+                                  width: 60,
+                                  height: 60,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                                    color: Colors.white,
                                     shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.1),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
                                   child: provider['profileImage'].isNotEmpty
                                       ? ClipOval(
@@ -1900,147 +2436,455 @@ class _HomeContentState extends State<HomeContent> {
                             ),
                           ],
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                provider['name'],
-                                style: GoogleFonts.poppins(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF1A1A1A),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                provider['serviceType'],
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: Colors.grey[600],
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 6),
-                              // Address display
-                              Row(
-                                children: [
-                                  Icon(
-                                    UniconsLine.map_marker,
-                                    size: 14,
-                                    color: Colors.grey[600],
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Expanded(
-                                    child: Text(
-                                      provider['location']?['address'] ?? provider['personalInfo']?['address'] ?? 'Address not specified',
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      provider['name'],
                                       style: GoogleFonts.poppins(
-                                        fontSize: 11,
-                                        color: Colors.grey[600],
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFF1A1A1A),
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.star,
-                                    color: Color(0xFFFFD700),
-                                    size: 16,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    provider['rating'].toStringAsFixed(1),
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              SizedBox(
-                                width: double.infinity,
-                                child: TextButton(
-                                  onPressed: () async {
-                                    // Store context in a local variable
-                                    final currentContext = context;
-                                    try {
-                                      // Fetch the complete provider data from Firestore
-                                      final providerDoc = await FirebaseFirestore.instance
-                                          .collection('service_providers')
-                                          .doc(provider['id'])
-                                          .get();
-
-                                      if (providerDoc.exists && currentContext.mounted) {
-                                        final completeProviderData = providerDoc.data()!;
-
-                                        // Create a properly structured provider object
-                                        final providerDetails = {
-                                          'uid': provider['id'],
-                                          'name': provider['name'],
-                                          'serviceType': provider['serviceType'],
-                                          'profileImage': provider['profileImage'],
-                                          'rating': provider['rating'],
-                                          'serviceInfo': completeProviderData['serviceInfo'] ?? {},
-                                          'skills': List<String>.from(completeProviderData['skills'] ?? []),
-                                          'experience': completeProviderData['serviceInfo']?['experience'] ?? '0-1 years',
-                                          'priceRate': completeProviderData['priceRate'],
-                                          'location': completeProviderData['location'] ?? {},
-                                          'personalInfo': completeProviderData['personalInfo'] ?? {},
-                                          'businessInfo': completeProviderData['businessInfo'] ?? {},
-                                          'orders': completeProviderData['orders'] ?? 0,
-                                          'gallery': completeProviderData['gallery'] ?? [],
-                                          'isVerified': completeProviderData['status'] == 'verified',
-                                        };
-
-                                        Navigator.push(
-                                          currentContext,
-                                          MaterialPageRoute(
-                                            builder: (context) => ProviderDetailsScreen(
-                                              provider: providerDetails,
+                                    const SizedBox(height: 6),
+                                    // Distance display (if available)
+                                    if (provider['distanceKm'] != null)
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.near_me,
+                                            color: Color(0xFF003B73),
+                                            size: 14,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '${(provider['distanceKm'] as double).toStringAsFixed(1)} km away',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11,
+                                              color: Colors.grey[700],
+                                              fontWeight: FontWeight.w500,
                                             ),
                                           ),
+                                        ],
+                                      ),
+                                    if (provider['distanceKm'] != null) const SizedBox(height: 4),
+                                    // Address display
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          UniconsLine.map_marker,
+                                          size: 12,
+                                          color: Colors.grey[600],
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            provider['location']?['address'] ?? provider['personalInfo']?['address'] ?? 'Location not available',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11,
+                                              color: Colors.grey[600],
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.star,
+                                          color: Color(0xFFFFD700),
+                                          size: 14,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          provider['rating'].toStringAsFixed(1),
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF1A1A1A),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton(
+                                    onPressed: () async {
+                                      // Store context in a local variable
+                                      final currentContext = context;
+                                      try {
+                                        // Fetch the complete provider data from Firestore
+                                        final providerDoc = await FirebaseFirestore.instance
+                                            .collection('service_providers')
+                                            .doc(provider['id'])
+                                            .get();
+
+                                        if (providerDoc.exists && currentContext.mounted) {
+                                          final completeProviderData = providerDoc.data()!;
+
+                                          // Create a properly structured provider object
+                                          final providerDetails = {
+                                            'uid': provider['id'],
+                                            'name': provider['name'],
+                                            'serviceType': provider['serviceType'],
+                                            'profileImage': provider['profileImage'],
+                                            'rating': provider['rating'],
+                                            'serviceInfo': completeProviderData['serviceInfo'] ?? {},
+                                            'skills': List<String>.from(completeProviderData['skills'] ?? []),
+                                            'experience': completeProviderData['serviceInfo']?['experience'] ?? '0-1 years',
+                                            'priceRate': completeProviderData['priceRate'],
+                                            'location': completeProviderData['location'] ?? {},
+                                            'personalInfo': completeProviderData['personalInfo'] ?? {},
+                                            'businessInfo': completeProviderData['businessInfo'] ?? {},
+                                            'orders': completeProviderData['orders'] ?? 0,
+                                            'gallery': completeProviderData['gallery'] ?? [],
+                                            'isVerified': completeProviderData['status'] == 'verified',
+                                          };
+
+                                          Navigator.push(
+                                            currentContext,
+                                            MaterialPageRoute(
+                                              builder: (context) => ProviderDetailsScreen(
+                                                provider: providerDetails,
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        Fluttertoast.showToast(
+                                          msg: 'Error loading provider details',
+                                          toastLength: Toast.LENGTH_SHORT,
+                                          gravity: ToastGravity.BOTTOM,
+                                          backgroundColor: Colors.red,
+                                          textColor: Colors.white,
                                         );
                                       }
-                                    } catch (e) {
-                                      Fluttertoast.showToast(
-                                        msg: 'Error loading provider details',
-                                        toastLength: Toast.LENGTH_SHORT,
-                                        gravity: ToastGravity.BOTTOM,
-                                        backgroundColor: Colors.red,
-                                        textColor: Colors.white,
-                                      );
-                                    }
-                                  },
-                                  style: TextButton.styleFrom(
-                                    backgroundColor: const Color(0xFF003B73),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF003B73),
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      minimumSize: const Size(0, 40),
                                     ),
-                                    padding: const EdgeInsets.symmetric(vertical: 6),
-                                    minimumSize: const Size(0, 32),
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  child: Text(
-                                    'Details',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
+                                    child: Text(
+                                      'View Details',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildNearestProvidersList() {
+    if (_nearestLoading) {
+      return _buildProvidersShimmer();
+    }
+
+    if (_nearestProviders.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Text(
+          'No nearby providers found',
+          style: GoogleFonts.poppins(
+            color: Colors.grey[600],
+            fontSize: 13,
+          ),
+        ),
+      );
+    }
+
+    return AnimationLimiter(
+      child: SizedBox(
+        height: 300,
+        child: ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          scrollDirection: Axis.horizontal,
+          itemCount: _nearestProviders.length,
+          itemBuilder: (context, index) {
+            final provider = _nearestProviders[index];
+            final distanceKm = (provider['distanceKm'] as double);
+            return AnimationConfiguration.staggeredList(
+              position: index,
+              duration: const Duration(milliseconds: 375),
+              child: SlideAnimation(
+                horizontalOffset: 50.0,
+                child: FadeInAnimation(
+                  child: Container(
+                    width: 180,
+                    margin: const EdgeInsets.only(right: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.1),
+                          blurRadius: 15,
+                          offset: const Offset(0, 5),
+                          spreadRadius: 0,
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Stack(
+                          children: [
+                            Container(
+                              height: 90,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    const Color(0xFF003B73).withValues(alpha: 0.1),
+                                    const Color(0xFF3b82f6).withValues(alpha: 0.1),
+                                  ],
+                                ),
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(20),
+                                ),
                               ),
-                            ],
+                              child: Center(
+                                child: Container(
+                                  width: 60,
+                                  height: 60,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.1),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: provider['profileImage'].toString().isNotEmpty
+                                      ? ClipOval(
+                                          child: Image.network(
+                                            provider['profileImage'],
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (context, error, stackTrace) {
+                                              return Center(
+                                                child: Icon(
+                                                  UniconsLine.user,
+                                                  color: const Color(0xFF003B73),
+                                                  size: 28,
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        )
+                                      : Center(
+                                          child: Icon(
+                                            UniconsLine.user,
+                                            color: const Color(0xFF003B73),
+                                            size: 28,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                            // Favorite button
+                            Positioned(
+                              top: 8,
+                              right: 8,
+                              child: FavoriteButton(
+                                providerId: provider['id'],
+                                providerData: provider,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      provider['name'],
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFF1A1A1A),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.near_me,
+                                          color: Color(0xFF003B73),
+                                          size: 14,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '${distanceKm.toStringAsFixed(1)} km away',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11,
+                                            color: Colors.grey[700],
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    // Address display
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          UniconsLine.map_marker,
+                                          size: 12,
+                                          color: Colors.grey[600],
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            provider['location']?['address'] ?? provider['personalInfo']?['address'] ?? 'Location not available',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11,
+                                              color: Colors.grey[600],
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.star,
+                                          color: Color(0xFFFFD700),
+                                          size: 14,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          (provider['rating'] as double).toStringAsFixed(1),
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF1A1A1A),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton(
+                                    onPressed: () async {
+                                      final currentContext = context;
+                                      try {
+                                        final providerDoc = await FirebaseFirestore.instance
+                                            .collection('service_providers')
+                                            .doc(provider['id'])
+                                            .get();
+
+                                        if (providerDoc.exists && currentContext.mounted) {
+                                          final completeProviderData = providerDoc.data()!;
+                                          final providerDetails = {
+                                            'uid': provider['id'],
+                                            'name': provider['name'],
+                                            'serviceType': provider['serviceType'],
+                                            'profileImage': provider['profileImage'],
+                                            'rating': provider['rating'],
+                                            'serviceInfo': completeProviderData['serviceInfo'] ?? {},
+                                            'skills': List<String>.from(completeProviderData['skills'] ?? []),
+                                            'experience': completeProviderData['serviceInfo']?['experience'] ?? '0-1 years',
+                                            'priceRate': completeProviderData['priceRate'],
+                                            'location': completeProviderData['location'] ?? {},
+                                            'personalInfo': completeProviderData['personalInfo'] ?? {},
+                                            'businessInfo': completeProviderData['businessInfo'] ?? {},
+                                            'orders': completeProviderData['orders'] ?? 0,
+                                            'gallery': completeProviderData['gallery'] ?? [],
+                                            'isVerified': completeProviderData['status'] == 'verified',
+                                          };
+
+                                          Navigator.push(
+                                            currentContext,
+                                            MaterialPageRoute(
+                                              builder: (context) => ProviderDetailsScreen(
+                                                provider: providerDetails,
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        Fluttertoast.showToast(
+                                          msg: 'Error loading provider details',
+                                          toastLength: Toast.LENGTH_SHORT,
+                                          gravity: ToastGravity.BOTTOM,
+                                          backgroundColor: Colors.red,
+                                          textColor: Colors.white,
+                                        );
+                                      }
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF003B73),
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      minimumSize: const Size(0, 40),
+                                    ),
+                                    child: Text(
+                                      'View Details',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],

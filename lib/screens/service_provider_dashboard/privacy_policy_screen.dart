@@ -42,7 +42,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Last Updated: July 1, 2023',
+              'Last Updated: October 29, 2025',
               style: GoogleFonts.poppins(
                 fontSize: 14,
                 color: Colors.grey[600],
@@ -105,7 +105,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'support@fixit.com',
+              'fixupofficialph@gmail.com',
               style: GoogleFonts.poppins(
                 fontSize: 16,
                 color: const Color(0xFF003B73),

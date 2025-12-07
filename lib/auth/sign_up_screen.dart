@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'sign_in_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../widgets/custom_dialog.dart';
 import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:io';
@@ -129,36 +128,177 @@ class _SignUpScreenState extends State<SignUpScreen> {
       // Send verification email
       await userCredential.user?.sendEmailVerification();
 
-      // Show success dialog
+      // Show verification required dialog
       if (!mounted) return;
       
       await showDialog(
         context: context,
-        builder: (context) => CustomDialog(
-          title: 'Verification Email Sent',
-          content:
-              'A verification email has been sent to your email address. Please verify to continue.',
-          onPressed: () {
-            Navigator.pop(context);
-            // Add your navigation logic here
-          },
+        builder: (context) => AlertDialog(
+          title: Text(
+            'Email Verification Required',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            'A verification email has been sent to ${_emailController.text.trim()}. Please check your email and click the verification link to complete your registration.',
+            style: GoogleFonts.poppins(fontSize: 14),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                // Sign out the user since they haven't verified yet
+                FirebaseAuth.instance.signOut();
+                // Navigate back to sign in screen
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (context) => const SignInScreen()),
+                );
+              },
+              child: Text(
+                'OK',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF003B73),
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(context);
+                // Resend verification email
+                try {
+                  await userCredential.user?.sendEmailVerification();
+                  if (mounted) {
+                    // ignore: use_build_context_synchronously
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Verification email resent!',
+                          style: GoogleFonts.poppins(),
+                        ),
+                        backgroundColor: const Color(0xFF003B73),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    // ignore: use_build_context_synchronously
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Failed to resend email. Please try again.',
+                          style: GoogleFonts.poppins(),
+                        ),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                }
+                // Sign out and go to sign in
+                FirebaseAuth.instance.signOut();
+                Navigator.pushReplacement(
+                  // ignore: use_build_context_synchronously
+                  context,
+                  MaterialPageRoute(builder: (context) => const SignInScreen()),
+                );
+              },
+              child: Text(
+                'Resend Email',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF003B73),
+                ),
+              ),
+            ),
+          ],
         ),
       );
     } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      
+      String errorTitle = 'Registration Error';
+      String errorMessage = 'An error occurred during registration';
+      
+      // Handle specific Firebase Auth errors
+      switch (e.code) {
+        case 'email-already-in-use':
+          errorTitle = 'Email Already Registered';
+          errorMessage = 'This email address is already registered. Please try signing in instead or use a different email.';
+          break;
+        case 'invalid-email':
+          errorTitle = 'Invalid Email';
+          errorMessage = 'Please enter a valid email address.';
+          break;
+        case 'weak-password':
+          errorTitle = 'Weak Password';
+          errorMessage = 'Password is too weak. Please choose a stronger password with at least 6 characters.';
+          break;
+        case 'operation-not-allowed':
+          errorTitle = 'Registration Disabled';
+          errorMessage = 'Email/password registration is currently disabled. Please contact support.';
+          break;
+        case 'network-request-failed':
+          errorTitle = 'Network Error';
+          errorMessage = 'Please check your internet connection and try again.';
+          break;
+        case 'too-many-requests':
+          errorTitle = 'Too Many Attempts';
+          errorMessage = 'Too many registration attempts. Please wait a few minutes before trying again.';
+          break;
+        default:
+          errorTitle = 'Registration Error';
+          errorMessage = e.message ?? 'An unexpected error occurred. Please try again.';
+      }
+      
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            errorTitle,
+            style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            errorMessage,
+            style: GoogleFonts.poppins(fontSize: 14),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'OK',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF003B73),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
       if (!mounted) return;
       
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(
-            'Registration Error',
+            'Unexpected Error',
             style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
           ),
-          content: Text(e.message ?? 'An error occurred'),
+          content: Text(
+            'An unexpected error occurred. Please try again later.',
+            style: GoogleFonts.poppins(fontSize: 14),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
+              child: Text(
+                'OK',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF003B73),
+                ),
+              ),
             ),
           ],
         ),
@@ -168,6 +308,159 @@ class _SignUpScreenState extends State<SignUpScreen> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  // Function to show terms and conditions dialog
+  void _showTermsAndConditions() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          'Terms and Conditions',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'FixUp Service Terms and Conditions',
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '1. Service Agreement',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'By using FixUp services, you agree to be bound by these terms and conditions. Our platform connects users with qualified service providers for home maintenance and repair services.',
+                style: GoogleFonts.poppins(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '2. User Responsibilities',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '• Provide accurate information when creating your account\n• Ensure all contact details are current and valid\n• Treat service providers with respect and professionalism\n• Pay for services as agreed upon with the service provider',
+                style: GoogleFonts.poppins(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '3. Service Provider Standards',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'All service providers on our platform are verified and licensed professionals. They are required to maintain high standards of service and customer satisfaction.',
+                style: GoogleFonts.poppins(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '4. Payment and Billing',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Payment terms are agreed upon between you and the service provider. FixUp facilitates the connection but is not responsible for payment disputes between users and service providers.',
+                style: GoogleFonts.poppins(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '5. Privacy and Data Protection',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'We are committed to protecting your privacy. Your personal information is collected, used, and stored in accordance with our Privacy Policy and applicable data protection laws.',
+                style: GoogleFonts.poppins(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '6. Limitation of Liability',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'FixUp acts as a platform connecting users with service providers. We are not liable for the quality of work performed by service providers or any damages that may occur during service provision.',
+                style: GoogleFonts.poppins(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '7. Account Termination',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'We reserve the right to suspend or terminate accounts that violate these terms or engage in fraudulent or inappropriate behavior.',
+                style: GoogleFonts.poppins(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '8. Changes to Terms',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'We may update these terms from time to time. Continued use of our services after changes constitutes acceptance of the new terms.',
+                style: GoogleFonts.poppins(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'By using FixUp, you acknowledge that you have read, understood, and agree to be bound by these terms and conditions.',
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF003B73),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              'Close',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF003B73),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // Function to generate a 6-digit OTP
@@ -282,15 +575,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                     Expanded(
                       child: RichText(
-                        text: const TextSpan(
-                          style: TextStyle(color: Color(0xFF666666), fontSize: 14),
+                        text: TextSpan(
+                          style: const TextStyle(color: Color(0xFF666666), fontSize: 14),
                           children: [
-                            TextSpan(text: 'I Agree With FixUp\'s '),
-                            TextSpan(
-                              text: 'Term & Conditions',
-                              style: TextStyle(
-                                color: Color(0xFF003B73),
-                                fontWeight: FontWeight.w500,
+                            const TextSpan(text: 'I Agree With FixUp\'s '),
+                            WidgetSpan(
+                              child: GestureDetector(
+                                onTap: _showTermsAndConditions,
+                                child: Text(
+                                  'Term & Conditions',
+                                  style: GoogleFonts.poppins(
+                                    color: const Color(0xFF003B73),
+                                    fontWeight: FontWeight.w500,
+                                    decoration: TextDecoration.underline,
+                                    decorationColor: const Color(0xFF003B73),
+                                  ),
+                                ),
                               ),
                             ),
                           ],

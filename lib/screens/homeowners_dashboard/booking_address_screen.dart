@@ -18,6 +18,7 @@ class BookingAddressScreen extends StatefulWidget {
   final DateTime selectedDate;
   final String selectedTime;
   final String notes;
+  final String? selectedService;
   final bool isEditing;
 
   const BookingAddressScreen({
@@ -26,6 +27,7 @@ class BookingAddressScreen extends StatefulWidget {
     required this.selectedDate,
     required this.selectedTime,
     this.notes = '',
+    this.selectedService,
     this.isEditing = false,
   });
 
@@ -536,6 +538,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                                   serviceAddress: _addressController.text,
                                                   notes: widget.notes,
                                                   mapSnapshot: mapSnapshot,
+                                                  selectedService: widget.selectedService,
                                                 ),
                                               ),
                                             );

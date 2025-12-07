@@ -40,27 +40,17 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
   }
   
   @override
   void dispose() {
     // Clean up connectivity service
     ConnectivityService().dispose();
-    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
-  }
-  
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      // Ensure fullscreen mode is maintained when app is resumed
-      UIModeService().setFullScreenMode();
-    }
   }
 
   @override
@@ -78,19 +68,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         useMaterial3: true,
       ),
       home: const SplashScreen(),
-      navigatorObservers: [
-        SystemUINavigatorObserver(),
-      ],
     );
   }
 }
 
-// This observer ensures consistent system UI behavior across navigation events
-class SystemUINavigatorObserver extends NavigatorObserver {
-  @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    super.didPop(route, previousRoute);
-    // Maintain fullscreen mode when navigating back
-    UIModeService().setFullScreenMode();
-  }
-}

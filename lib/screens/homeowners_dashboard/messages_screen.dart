@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:shimmer/shimmer.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:async';
 import '../chat/real_time_chat_screen.dart';
@@ -48,12 +46,6 @@ class _MessagesScreenState extends State<MessagesScreen> {
     
     // Start timer for real-time updates
     _startUpdateTimer();
-    
-    // Enable fullscreen mode showing only the top status bar
-    SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.manual,
-      overlays: [SystemUiOverlay.top],
-    );
   }
   
   // Load chat rooms with cache support
@@ -631,44 +623,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   Widget _buildContactsLoadingShimmer() {
     return Container(
-      height: 120, // Increased height to match the actual content
+      height: 120,
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: 5,
-        itemBuilder: (context, index) {
-          return Shimmer.fromColors(
-            baseColor: Colors.grey[300]!,
-            highlightColor: Colors.grey[100]!,
-            child: Container(
-              width: 70,
-              margin: const EdgeInsets.only(right: 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min, // Prevent overflow
-                children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    height: 12,
-                    width: 50,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+      child: Center(
+        child: CircularProgressIndicator(
+          valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
+        ),
       ),
     );
   }
@@ -718,8 +678,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: hasUnread ? warningColor : Colors.transparent,
-                    width: 2,
+                    color: Colors.transparent,
+                    width: 0,
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -760,20 +720,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       ),
                 ),
               ),
-              if (hasUnread)
-                Positioned(
-                  right: 0,
-                  top: 0,
-                  child: Container(
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: warningColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2),
-                    ),
-                  ),
-                ),
+              // Unread bubble removed
               // Online/Offline status dot
               Positioned(
                 right: 0,
@@ -797,8 +744,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
               displayName,
               style: GoogleFonts.poppins(
                 fontSize: 12,
-                fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w500,
-                color: hasUnread ? warningColor : primaryColor,
+                fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w500,
+                color: primaryColor,
               ),
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
@@ -866,11 +813,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(
-          color: hasUnread ? accentColor.withValues(alpha: 0.1) : Colors.white,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: hasUnread ? warningColor : Colors.grey.withValues(alpha: 0.1),
-            width: hasUnread ? 1 : 0.5,
+            color: Colors.grey.withValues(alpha: 0.1),
+            width: 0.5,
           ),
           boxShadow: [
             BoxShadow(
@@ -896,9 +843,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         child: Text(
                           providerName,
                           style: GoogleFonts.poppins(
-                            fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w500,
+                            fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w500,
                             fontSize: 16,
-                            color: hasUnread ? warningColor : primaryColor,
+                            color: primaryColor,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -910,9 +857,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           Text(
                             _formatTime(lastMessageTime),
                             style: GoogleFonts.poppins(
-                              color: hasUnread ? warningColor : Colors.grey[500],
+                              color: Colors.grey[500],
                               fontSize: 12,
-                              fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
+                              fontWeight: FontWeight.normal,
                             ),
                           ),
                           if (!isOnline && lastSeen != null) ...[
@@ -937,33 +884,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         child: Text(
                           lastMessage,
                           style: GoogleFonts.poppins(
-                            color: hasUnread ? primaryColor : Colors.grey[600],
+                            color: Colors.grey[700],
                             fontSize: 14,
-                            fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
+                            fontWeight: hasUnread ? FontWeight.w700 : FontWeight.normal,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (hasUnread)
-                        Container(
-                          margin: const EdgeInsets.only(left: 8),
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: warningColor,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Center(
-                            child: Text(
-                              '1',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
+                      // Unread count badge removed
                     ],
                   ),
                 ],
@@ -1102,79 +1031,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
   
   Widget _buildLoadingShimmer() {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: ListView.builder(
-        itemCount: 5,
-        itemBuilder: (_, index) {
-          return Shimmer.fromColors(
-            baseColor: Colors.grey[300]!,
-            highlightColor: Colors.grey[100]!,
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Container(
-                                width: 120,
-                                height: 16,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                margin: const EdgeInsets.only(bottom: 8, right: 8),
-                              ),
-                            ),
-                            Container(
-                              width: 40,
-                              height: 12,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          width: double.infinity,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(7),
-                          ),
-                          margin: const EdgeInsets.only(bottom: 8),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+    return Center(
+      child: CircularProgressIndicator(
+        valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
       ),
     );
   }

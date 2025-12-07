@@ -87,13 +87,29 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
   
   Future<void> _pickAndUploadImage() async {
     try {
+      debugPrint('Starting image picker...');
+      
+      // Show bottom sheet to choose between camera and gallery
+      final ImageSource? source = await _showImageSourceDialog();
+      if (source == null) {
+        debugPrint('User cancelled image source selection');
+        return;
+      }
+      
+      debugPrint('Selected source: $source');
+      
       final XFile? image = await _picker.pickImage(
-        source: ImageSource.gallery,
+        source: source,
         maxWidth: 1200,
         imageQuality: 85,
       );
       
-      if (image == null) return;
+      if (image == null) {
+        debugPrint('No image selected');
+        return;
+      }
+      
+      debugPrint('Image selected: ${image.path}');
       
       setState(() => _isUploading = true);
       
@@ -134,6 +150,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
             'gallery': FieldValue.arrayUnion([{
               'imageUrl': imageUrl,
               'caption': caption,
+              'timestamp': FieldValue.serverTimestamp(),
             }]),
           });
       
@@ -152,9 +169,19 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
     } catch (e) {
       debugPrint('Error uploading image: $e');
       if (mounted) {
+        String errorMessage = 'Failed to upload image. Please try again.';
+        
+        if (e.toString().contains('permission')) {
+          errorMessage = 'Permission denied. Please check app permissions.';
+        } else if (e.toString().contains('network')) {
+          errorMessage = 'Network error. Please check your connection.';
+        } else if (e.toString().contains('storage')) {
+          errorMessage = 'Storage error. Please try again.';
+        }
+        
         Fluttertoast.showToast(
-          msg: 'Failed to upload image. Please try again.',
-          toastLength: Toast.LENGTH_SHORT,
+          msg: errorMessage,
+          toastLength: Toast.LENGTH_LONG,
           gravity: ToastGravity.BOTTOM,
           backgroundColor: Colors.red,
           textColor: Colors.white,
@@ -165,6 +192,104 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
         setState(() => _isUploading = false);
       }
     }
+  }
+  
+  Future<ImageSource?> _showImageSourceDialog() {
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Select Image Source',
+              style: GoogleFonts.poppins(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF003B73),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                InkWell(
+                  onTap: () => Navigator.pop(context, ImageSource.camera),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt,
+                          color: Color(0xFF003B73),
+                          size: 32,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Camera',
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                InkWell(
+                  onTap: () => Navigator.pop(context, ImageSource.gallery),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.photo_library,
+                          color: Color(0xFF003B73),
+                          size: 32,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Gallery',
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.poppins(
+                  color: Colors.grey[700],
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
   
   Future<String?> _showCaptionDialog() {
@@ -330,7 +455,15 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.info_outline, color: Colors.black54),
+            icon: const Icon(Icons.add_photo_alternate, color: Colors.white),
+            onPressed: () {
+              debugPrint('App bar add button pressed');
+              _pickAndUploadImage();
+            },
+            tooltip: 'Add Image',
+          ),
+          IconButton(
+            icon: const Icon(Icons.info_outline, color: Colors.white),
             onPressed: () {
               showDialog(
                 context: context,
@@ -614,7 +747,10 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
         ],
       ),
       child: FloatingActionButton(
-        onPressed: _isUploading ? null : _pickAndUploadImage,
+        onPressed: _isUploading ? null : () {
+          debugPrint('Floating action button pressed');
+          _pickAndUploadImage();
+        },
         backgroundColor: Colors.transparent,
         elevation: 0,
         child: _isUploading

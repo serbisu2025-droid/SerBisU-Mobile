@@ -1,4 +1,4 @@
-import 'dart:math' show pi, sin, Random;
+import 'dart:math' show pi, sin;
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -8,9 +8,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
-import 'package:record/record.dart';
-import 'package:audioplayers/audioplayers.dart';
-import 'package:path_provider/path_provider.dart';
 // Added for jsonEncode/Decode // Added for SharedPreferences
 
 class RealTimeChatScreen extends StatefulWidget {
@@ -40,61 +37,27 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
   final FirebaseStorage _storage = FirebaseStorage.instance;
   final ScrollController _scrollController = ScrollController();
   final ImagePicker _imagePicker = ImagePicker();
-  final AudioRecorder _audioRecorder = AudioRecorder();
-  final AudioPlayer _audioPlayer = AudioPlayer();
   
   bool _isTyping = false;
   bool _isUploading = false;
-  bool _isRecording = false;
-  String? _recordingPath;
   Timer? _typingTimer;
   StreamSubscription? _typingSubscription;
-  bool _audioRecorderInitialized = false;
   
-  // Added for recording animation and UI
-  int _recordingDuration = 0;
-  Timer? _recordingTimer;
-  // ValueNotifier for recording duration to reduce UI rebuilds
-  final ValueNotifier<int> _recordingDurationNotifier = ValueNotifier<int>(0);
-  // Add a ValueNotifier for audio levels to reduce UI rebuilds
-  final ValueNotifier<List<double>> _audioLevelsNotifier = ValueNotifier<List<double>>(List.filled(30, 0.0));
+  // Add variables to store booking information
+  String? _bookingId;
+  String? _serviceName;
 
   @override
   void initState() {
     super.initState();
-    // Initialize recorder as soon as possible
-    Future.delayed(Duration.zero, () {
-      if (mounted) {
-        _initializeAudioRecorder();
-      }
-    });
     _markMessagesAsRead();
     _listenForTypingIndicator();
+    _loadBookingInfo();
     
     // Add text change listener to detect typing
     _messageController.addListener(_onTextChanged);
   }
 
-  Future<void> _initializeAudioRecorder() async {
-    if (!mounted) return;
-    
-    try {
-      // Check permissions first
-      bool hasPermission = await _audioRecorder.hasPermission();
-      // We'll just store the permission status
-      if (mounted) {
-        setState(() {
-          _audioRecorderInitialized = hasPermission;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _audioRecorderInitialized = false;
-        });
-      }
-    }
-  }
 
   @override
   void dispose() {
@@ -110,13 +73,57 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
       });
     }
     
-    _audioRecorder.dispose();
-    _audioPlayer.dispose();
     _messageController.dispose();
     _scrollController.dispose();
-    _recordingDurationNotifier.dispose();
-    _audioLevelsNotifier.dispose();
     super.dispose();
+  }
+
+  // Load booking information from chat room
+  Future<void> _loadBookingInfo() async {
+    try {
+      final chatRoomDoc = await _firestore
+          .collection('chat_rooms')
+          .doc(widget.chatRoomId)
+          .get();
+      
+      if (chatRoomDoc.exists && mounted) {
+        final data = chatRoomDoc.data() as Map<String, dynamic>;
+        debugPrint('Chat room data: ${data.keys.join(', ')}');
+        debugPrint('bookingId: ${data['bookingId']}');
+        debugPrint('jobId: ${data['jobId']}');
+        debugPrint('serviceName: ${data['serviceName']}');
+        
+        String? bookingId = data['bookingId'];
+        String? serviceName = data['serviceName'];
+        
+        // If bookingId is not available or is the same as jobId, fetch from booking document
+        if (bookingId == null || bookingId == data['jobId']) {
+          final jobId = data['jobId'];
+          if (jobId != null) {
+            debugPrint('Fetching reference number from booking document: $jobId');
+            final bookingDoc = await _firestore
+                .collection('bookings')
+                .doc(jobId)
+                .get();
+            
+            if (bookingDoc.exists) {
+              final bookingData = bookingDoc.data() as Map<String, dynamic>;
+              bookingId = bookingData['referenceNumber'] ?? bookingId;
+              serviceName = bookingData['jobType'] ?? serviceName;
+              debugPrint('Reference number from booking: $bookingId');
+              debugPrint('Service name from booking: $serviceName');
+            }
+          }
+        }
+        
+        setState(() {
+          _bookingId = bookingId;
+          _serviceName = serviceName;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading booking info: $e');
+    }
   }
 
   void _onTextChanged() {
@@ -338,220 +345,8 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
     }
   }
 
-  Future<void> _startRecording() async {
-    if (!_audioRecorderInitialized) {
-      await _initializeAudioRecorder();
-      if (!_audioRecorderInitialized) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Cannot start recording. Microphone not available.'),
-            ),
-          );
-        }
-        return;
-      }
-    }
-    
-    try {
-      final hasPermission = await _audioRecorder.hasPermission();
-      if (hasPermission) {
-        // Get temp directory
-        final tempDir = await getTemporaryDirectory();
-        _recordingPath = '${tempDir.path}/${const Uuid().v4()}.m4a';
-        
-        // Configure recording
-        await _audioRecorder.start(
-          RecordConfig(
-            encoder: AudioEncoder.aacLc,
-            bitRate: 128000,
-            sampleRate: 44100,
-          ),
-          path: _recordingPath!,
-        );
-        
-        // Initialize values
-        _recordingDuration = 0;
-        _recordingDurationNotifier.value = 0;
-        _audioLevelsNotifier.value = List.filled(30, 0.0);
-        
-        setState(() {
-          _isRecording = true;
-        });
-        
-        // Start a timer to update recording duration
-        _recordingTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-          _recordingDuration++;
-          _recordingDurationNotifier.value = _recordingDuration;
-        });
-        
-        // Start listening to amplitude
-        _startAmplitudeListening();
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Microphone permission not granted')),
-          );
-        }
-      }
-    } catch (e) {
-      setState(() {
-        _isRecording = false;
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error starting recording: $e')),
-        );
-      }
-    }
-  }
   
-  void _startAmplitudeListening() {
-    // Reduce the amplitude update frequency to reduce stuttering
-    Timer.periodic(const Duration(milliseconds: 200), (timer) async {
-      if (!_isRecording || !mounted) {
-        timer.cancel();
-        return;
-      }
-      
-      try {
-        final amp = await _audioRecorder.getAmplitude();
-        if (_isRecording && mounted) {
-          // Create a new copy of the audio levels
-          final newLevels = List<double>.from(_audioLevelsNotifier.value);
-          
-          // Only update every third bar to reduce CPU load
-          for (int i = 0; i < newLevels.length - 3; i += 3) {
-            newLevels[i] = newLevels[i + 3];
-            
-            // Generate random values for neighboring bars instead of shifting
-            if (i + 1 < newLevels.length) {
-              newLevels[i + 1] = 0.1 + (Random().nextDouble() * 0.6);
-            }
-            if (i + 2 < newLevels.length) {
-              newLevels[i + 2] = 0.1 + (Random().nextDouble() * 0.6);
-            }
-          }
-          
-          // Add new amplitude value
-          double normalized = 0.1 + (amp.current + 60) / 60;
-          normalized = normalized.clamp(0.1, 1.0);
-          newLevels[newLevels.length - 1] = normalized;
-          
-          // Update the notifier instead of using setState
-          _audioLevelsNotifier.value = newLevels;
-          
-          // Also update _audioLevels so it stays in sync
-        }
-      } catch (e) {
-        // Ignore errors during amplitude listening
-      }
-    });
-  }
   
-  String _formatDuration(int seconds) {
-    final minutes = seconds ~/ 60;
-    final remainingSeconds = seconds % 60;
-    return '${minutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
-  }
-  
-  Future<void> _stopRecording() async {
-    _recordingTimer?.cancel();
-    _recordingTimer = null;
-    
-    if (!_isRecording || !_audioRecorderInitialized) {
-      setState(() {
-        _isRecording = false;
-      });
-      return; // Don't try to stop if not recording or recorder not initialized
-    }
-    
-    try {
-      final path = await _audioRecorder.stop();
-      
-      setState(() {
-        _isRecording = false;
-      });
-      
-      if (path != null) {
-        _uploadVoiceMessage(path);
-      }
-    } catch (e) {
-      setState(() {
-        _isRecording = false;
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error stopping recording: $e')),
-        );
-      }
-    }
-  }
-  
-  Future<void> _uploadVoiceMessage(String filePath) async {
-    try {
-      setState(() => _isUploading = true);
-
-      final currentUser = _auth.currentUser;
-      if (currentUser == null) return;
-
-      final String fileName = const Uuid().v4();
-      final Reference ref = _storage.ref().child('chat_audio/$fileName.m4a');
-      
-      await ref.putFile(File(filePath));
-      final String audioUrl = await ref.getDownloadURL();
-      
-      // Get audio file duration
-      final audioDuration = await _getAudioDuration(filePath);
-      
-      // Add audio message to chat room
-      await _firestore
-          .collection('chat_rooms')
-          .doc(widget.chatRoomId)
-          .collection('messages')
-          .add({
-            'audioUrl': audioUrl,
-            'audioDuration': audioDuration,
-            'senderId': currentUser.uid,
-            'receiverId': widget.otherUserId,
-            'timestamp': FieldValue.serverTimestamp(),
-            'isRead': false,
-            'type': 'audio',
-          });
-
-      // Update chat room's last message
-      await _firestore
-          .collection('chat_rooms')
-          .doc(widget.chatRoomId)
-          .update({
-            'lastMessage': '🎤 Voice message',
-            'lastMessageTime': FieldValue.serverTimestamp(),
-          });
-
-      setState(() => _isUploading = false);
-    } catch (e) {
-      setState(() => _isUploading = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to upload voice message: $e')),
-        );
-      }
-    }
-  }
-  
-  Future<int> _getAudioDuration(String filePath) async {
-    try {
-      // Use AudioPlayer to get duration
-      final player = AudioPlayer();
-      await player.setSourceDeviceFile(filePath);
-      final duration = await player.getDuration();
-      await player.dispose();
-      
-      return duration?.inSeconds ?? 0;
-    } catch (e) {
-      return 0; // Return 0 if duration cannot be determined
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -562,14 +357,6 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
       );
     }
 
-    // Ensure audio recorder is initialized
-    if (!_audioRecorderInitialized) {
-      Future.microtask(() {
-        if (mounted) {
-          _initializeAudioRecorder();
-        }
-      });
-    }
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -647,6 +434,117 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
               height: 1,
               color: Colors.grey[200],
             ),
+            // Display booking information if available
+            if (_bookingId != null || _serviceName != null) ...[
+              Container(
+                margin: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF003B73).withValues(alpha: 0.05),
+                      const Color(0xFF003B73).withValues(alpha: 0.02),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                    width: 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            Icons.receipt_long_outlined,
+                            size: 16,
+                            color: const Color(0xFF003B73),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Order Details',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF003B73),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (_bookingId != null) ...[
+                      Row(
+                        children: [
+                          Text(
+                            'Order ID: ',
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.grey[700],
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              _bookingId!,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF003B73),
+                              ).copyWith(
+                                fontFamily: 'monospace',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                    if (_serviceName != null) ...[
+                      Row(
+                        children: [
+                          Text(
+                            'Service: ',
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.grey[700],
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              _serviceName!,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF003B73),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
             Expanded(
               child: StreamBuilder<QuerySnapshot>(
                 stream: _firestore
@@ -716,8 +614,6 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                       final isMe = message['senderId'] == currentUser.uid;
                       final text = message['text'] as String?;
                       final imageUrl = message['imageUrl'] as String?;
-                      final audioUrl = message['audioUrl'] as String?;
-                      final audioDuration = message['audioDuration'] as int?;
                       final timestamp = message['timestamp'] != null 
                           ? (message['timestamp'] as Timestamp).toDate()
                           : DateTime.now();
@@ -731,12 +627,10 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                       return ChatMessage(
                         text: text,
                         imageUrl: imageUrl,
-                        audioUrl: audioUrl,
-                        audioDuration: audioDuration,
                         isUser: isMe,
                         timestamp: timestamp,
                         profilePic: isMe ? null : widget.otherUserProfilePic,
-                        onLongPress: isMe ? () => _showDeleteDialog(context, messageId, imageUrl, audioUrl) : null,
+                        onLongPress: isMe ? () => _showDeleteDialog(context, messageId, imageUrl, null) : null,
                         isFirstInGroup: !isPreviousSameSender,
                         isLastInGroup: !isNextSameSender,
                       );
@@ -753,95 +647,6 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                   children: [
                     const TypingIndicator(),
                   ],
-                ),
-              ),
-            if (_isRecording)
-              // Use RepaintBoundary to isolate repainting for recording UI
-              RepaintBoundary(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  color: Colors.grey[100],
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(
-                          color: Colors.red,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.mic,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Recording...',
-                              style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w500,
-                                color: Colors.red,
-                                fontSize: 13,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            // Use ValueListenableBuilder for more efficient redraws
-                            SizedBox(
-                              height: 20,
-                              child: RepaintBoundary(
-                                child: ValueListenableBuilder<List<double>>(
-                                  valueListenable: _audioLevelsNotifier,
-                                  builder: (context, levels, _) {
-                                    return CustomPaint(
-                                      painter: AudioLevelsPainter(
-                                        levels: levels,
-                                        color: Colors.red,
-                                      ),
-                                      size: const Size(double.infinity, 20),
-                                    );
-                                  }
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      // Separate timer display to avoid rebuilding entire UI
-                      ValueListenableBuilder<int>(
-                        valueListenable: _recordingDurationNotifier,
-                        builder: (context, duration, _) {
-                          return Text(
-                            _formatDuration(duration),
-                            style: GoogleFonts.poppins(
-                              color: Colors.red,
-                              fontWeight: FontWeight.w500,
-                              fontSize: 13,
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(width: 12),
-                      GestureDetector(
-                        onTap: _stopRecording,
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.stop,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             Container(
@@ -896,48 +701,6 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 14,
                         ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onLongPress: () {
-                      if (!_audioRecorderInitialized) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Microphone not available. Please check permissions'),
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                        }
-                        return;
-                      }
-                      _startRecording();
-                    },
-                    onLongPressEnd: (_) {
-                      if (_isRecording) {
-                        _stopRecording();
-                      }
-                    },
-                    onLongPressCancel: () {
-                      if (_isRecording) {
-                        _stopRecording();
-                      }
-                    },
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: _isRecording ? Colors.red : Colors.grey[200],
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        _isRecording ? Icons.stop : Icons.mic,
-                        color: _isRecording 
-                            ? Colors.white 
-                            : const Color(0xFF003B73),
-                        size: 20,
                       ),
                     ),
                   ),
@@ -1047,16 +810,6 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
         }
       }
       
-      // Delete audio from Firebase Storage if exists
-      if (audioUrl != null) {
-        try {
-          final ref = FirebaseStorage.instance.refFromURL(audioUrl);
-          await ref.delete();
-        } catch (e) {
-          // Continue even if audio deletion fails
-        }
-      }
-      
       // Update lastMessage in chat room if this was the last message
       await _updateLastMessageAfterDelete();
       
@@ -1121,8 +874,6 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
         messageText = lastMessage['text'];
       } else if (lastMessage['imageUrl'] != null) {
         messageText = '📷 Image';
-      } else if (lastMessage['audioUrl'] != null) {
-        messageText = '🎤 Voice message';
       }
       
       // Update the chat room with the new last message
@@ -1142,8 +893,6 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
 class ChatMessage extends StatefulWidget {
   final String? text;
   final String? imageUrl;
-  final String? audioUrl;
-  final int? audioDuration;
   final bool isUser;
   final DateTime timestamp;
   final String? profilePic;
@@ -1155,8 +904,6 @@ class ChatMessage extends StatefulWidget {
     super.key,
     this.text,
     this.imageUrl,
-    this.audioUrl,
-    this.audioDuration,
     required this.isUser,
     required this.timestamp,
     this.profilePic,
@@ -1170,83 +917,6 @@ class ChatMessage extends StatefulWidget {
 }
 
 class _ChatMessageState extends State<ChatMessage> {
-  final AudioPlayer _audioPlayer = AudioPlayer();
-  bool _isPlaying = false;
-  Duration _position = Duration.zero;
-  Duration _duration = Duration.zero;
-  // Added for limiting rebuild frequency during playback
-  final List<double> _cachedWaveformHeights = [];
-  
-  @override
-  void initState() {
-    super.initState();
-    
-    if (widget.audioUrl != null) {
-      _setupAudioPlayer();
-      // Pre-generate waveform heights to reduce CPU usage
-      _generateWaveformHeights();
-    }
-  }
-  
-  void _generateWaveformHeights() {
-    final random = Random();
-    _cachedWaveformHeights.clear();
-    for (int i = 0; i < 20; i++) {
-      _cachedWaveformHeights.add(4 + random.nextDouble() * 16);
-    }
-  }
-  
-  @override
-  void dispose() {
-    _audioPlayer.dispose();
-    super.dispose();
-  }
-  
-  void _setupAudioPlayer() {
-    // Set up audio duration
-    if (widget.audioDuration != null) {
-      _duration = Duration(seconds: widget.audioDuration!);
-    }
-    
-    // Listen to audio position changes
-    _audioPlayer.onPositionChanged.listen((position) {
-      if (mounted) {
-        setState(() {
-          _position = position;
-        });
-      }
-    });
-    
-    // Listen to audio player state changes
-    _audioPlayer.onPlayerComplete.listen((_) {
-      if (mounted) {
-        setState(() {
-          _isPlaying = false;
-          _position = Duration.zero;
-        });
-      }
-    });
-  }
-  
-  Future<void> _playPause() async {
-    if (_isPlaying) {
-      await _audioPlayer.pause();
-    } else {
-      await _audioPlayer.stop();
-      await _audioPlayer.play(UrlSource(widget.audioUrl!));
-    }
-    
-    setState(() {
-      _isPlaying = !_isPlaying;
-    });
-  }
-  
-  String _formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-    final minutes = twoDigits(duration.inMinutes.remainder(60));
-    final seconds = twoDigits(duration.inSeconds.remainder(60));
-    return '$minutes:$seconds';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1349,8 +1019,6 @@ class _ChatMessageState extends State<ChatMessage> {
     
     if (widget.imageUrl != null) {
       content = _buildImageContent(borderRadius);
-    } else if (widget.audioUrl != null) {
-      content = _buildAudioContent(borderRadius);
     } else {
       content = _buildTextContent(borderRadius);
     }
@@ -1445,101 +1113,6 @@ class _ChatMessageState extends State<ChatMessage> {
     );
   }
   
-  Widget _buildAudioContent(BorderRadius borderRadius) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onLongPress: widget.isUser ? widget.onLongPress : null,
-        borderRadius: borderRadius,
-        child: Ink(
-          decoration: BoxDecoration(
-            color: widget.isUser 
-                ? const Color(0xFF003B73) 
-                : Colors.grey[100],
-            borderRadius: borderRadius,
-          ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            width: 200,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: _playPause,
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: widget.isUser 
-                              ? Colors.white.withAlpha(40)
-                              : Colors.grey[300],
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          _isPlaying ? Icons.pause : Icons.play_arrow,
-                          color: widget.isUser 
-                              ? Colors.white
-                              : Colors.black54,
-                          size: 18,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _isPlaying 
-                        ? SizedBox(
-                            height: 20,
-                            child: RepaintBoundary(
-                              child: OptimizedSoundWaves(
-                                key: ValueKey('${widget.audioUrl}-$_isPlaying'),
-                                color: widget.isUser
-                                    ? Colors.white
-                                    : Colors.black54,
-                                heights: _cachedWaveformHeights,
-                              ),
-                            ),
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              LinearProgressIndicator(
-                                value: _duration.inSeconds > 0
-                                    ? _position.inSeconds / _duration.inSeconds
-                                    : 0.0,
-                                backgroundColor: widget.isUser
-                                    ? Colors.white.withAlpha(40)
-                                    : Colors.grey[300],
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  widget.isUser
-                                      ? Colors.white
-                                      : Colors.black54,
-                                ),
-                                minHeight: 3,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                _formatDuration(_duration),
-                                style: TextStyle(
-                                  color: widget.isUser
-                                      ? Colors.white.withAlpha(180)
-                                      : Colors.black54,
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ],
-                          ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   String _formatTime(DateTime time) {
     return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
@@ -1610,161 +1183,5 @@ class _TypingIndicatorState extends State<TypingIndicator>
         }),
       ),
     );
-  }
-}
-
-// More efficient sound waves implementation
-class OptimizedSoundWaves extends StatefulWidget {
-  final Color color;
-  final List<double> heights;
-
-  const OptimizedSoundWaves({
-    super.key,
-    required this.color,
-    required this.heights,
-  });
-
-  @override
-  State<OptimizedSoundWaves> createState() => _OptimizedSoundWavesState();
-}
-
-class _OptimizedSoundWavesState extends State<OptimizedSoundWaves> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  int _animationIndex = 0;
-  
-  @override
-  void initState() {
-    super.initState();
-    // Use a slower animation to reduce CPU usage
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    )..addListener(() {
-      if (_controller.value == 1.0) {
-        _animationIndex = (_animationIndex + 1) % 4;
-        _controller.reset();
-        _controller.forward();
-      }
-    });
-    _controller.forward();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: OptimizedWaveformPainter(
-        heights: widget.heights,
-        color: widget.color,
-        animationValue: _controller.value,
-        animationIndex: _animationIndex,
-      ),
-      size: const Size(double.infinity, 24),
-    );
-  }
-}
-
-class OptimizedWaveformPainter extends CustomPainter {
-  final List<double> heights;
-  final Color color;
-  final double animationValue;
-  final int animationIndex;
-  
-  OptimizedWaveformPainter({
-    required this.heights, 
-    required this.color,
-    required this.animationValue,
-    required this.animationIndex,
-  });
-  
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color.withValues(alpha: 0.7)
-      ..style = PaintingStyle.fill;
-    
-    final barWidth = 3.0;
-    final space = 2.0;
-    final totalWidth = (barWidth + space) * heights.length;
-    final startX = (size.width - totalWidth) / 2;
-    
-    for (int i = 0; i < heights.length; i++) {
-      // Animate only a few bars based on the animation index to reduce calculations
-      final heightMultiplier = (i % 4 == animationIndex) 
-          ? 0.5 + (animationValue * 0.5) 
-          : (i % 4 == (animationIndex + 2) % 4)
-              ? 1.0 - (animationValue * 0.5)
-              : 0.7;
-      
-      final height = heights[i] * heightMultiplier;
-      final left = startX + i * (barWidth + space);
-      final top = (size.height - height) / 2; // Center vertically
-      
-      final rect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(left, top, barWidth, height),
-        const Radius.circular(1.5),
-      );
-      
-      canvas.drawRRect(rect, paint);
-    }
-  }
-  
-  @override
-  bool shouldRepaint(OptimizedWaveformPainter oldDelegate) {
-    return oldDelegate.animationValue != animationValue || 
-           oldDelegate.animationIndex != animationIndex;
-  }
-}
-
-// Add a custom painter for more efficient audio level visualization
-class AudioLevelsPainter extends CustomPainter {
-  final List<double> levels;
-  final Color color;
-  
-  AudioLevelsPainter({required this.levels, required this.color});
-  
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    
-    final barWidth = 3.0;
-    final space = 1.0;
-    final totalWidth = (barWidth + space) * levels.length;
-    final startX = (size.width - totalWidth) / 2;
-    
-    for (int i = 0; i < levels.length; i++) {
-      final height = size.height * levels[i];
-      final left = startX + i * (barWidth + space);
-      final top = size.height - height;
-      
-      final rect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(left, top, barWidth, height),
-        const Radius.circular(1.5),
-      );
-      
-      canvas.drawRRect(rect, paint);
-    }
-  }
-  
-  @override
-  bool shouldRepaint(AudioLevelsPainter oldDelegate) {
-    // Only repaint if the levels have changed significantly
-    if (oldDelegate.levels.length != levels.length) return true;
-    
-    // Check a few sample points instead of the entire array
-    const samplePoints = [0, 10, 20, 29];
-    for (final i in samplePoints) {
-      if (i < levels.length && i < oldDelegate.levels.length) {
-        if ((levels[i] - oldDelegate.levels[i]).abs() > 0.2) return true;
-      }
-    }
-    return false;
   }
 }

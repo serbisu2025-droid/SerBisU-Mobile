@@ -25,6 +25,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
   bool _acceptedTerms = false;
   bool _isSubmitting = false;
 
+
   Future<void> _submitRegistration() async {
     setState(() => _isSubmitting = true);
 
@@ -33,51 +34,112 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
       if (user == null) {
         throw Exception('User not authenticated');
       }
+      
+      // Determine if this is a freelancer
+      final isFreelancer = widget.userData['serviceInfo']?['providerType'] == 'Freelancer';
 
-      // Upload ID documents if available
+      // SMS notification will be sent from the success screen
+
+      // Upload all documents in parallel for faster submission
       String? idFrontUrl, idBackUrl, businessPermitUrl, sectRegistrationUrl, faceScanUrl;
+      String? brgyClearanceUrl;
+      List<String> proofOfWorkUrls = [];
+      
+      // Create list of upload tasks
+      List<Future<void>> uploadTasks = [];
+      
+      // ID Front upload
       if (widget.userData['idFrontPath'] != null) {
-        final frontRef = FirebaseStorage.instance
-            .ref()
-            .child('service_providers/${user.uid}/id_front.jpg');
-        await frontRef.putFile(File(widget.userData['idFrontPath']));
-        idFrontUrl = await frontRef.getDownloadURL();
+        uploadTasks.add(() async {
+          final frontRef = FirebaseStorage.instance
+              .ref()
+              .child('service_providers/${user.uid}/id_front.jpg');
+          await frontRef.putFile(File(widget.userData['idFrontPath']));
+          idFrontUrl = await frontRef.getDownloadURL();
+        }());
       }
 
+      // ID Back upload
       if (widget.userData['idBackPath'] != null) {
-        final backRef = FirebaseStorage.instance
-            .ref()
-            .child('service_providers/${user.uid}/id_back.jpg');
-        await backRef.putFile(File(widget.userData['idBackPath']));
-        idBackUrl = await backRef.getDownloadURL();
+        uploadTasks.add(() async {
+          final backRef = FirebaseStorage.instance
+              .ref()
+              .child('service_providers/${user.uid}/id_back.jpg');
+          await backRef.putFile(File(widget.userData['idBackPath']));
+          idBackUrl = await backRef.getDownloadURL();
+        }());
       }
       
-      // Upload business permit if available
+      // Business Permit upload
       if (widget.userData['businessPermitPath'] != null) {
-        final permitRef = FirebaseStorage.instance
-            .ref()
-            .child('service_providers/${user.uid}/business_permit.jpg');
-        await permitRef.putFile(File(widget.userData['businessPermitPath']));
-        businessPermitUrl = await permitRef.getDownloadURL();
+        uploadTasks.add(() async {
+          final file = File(widget.userData['businessPermitPath']);
+          final fileName = file.path.split('/').last;
+          final isPdf = fileName.toLowerCase().endsWith('.pdf');
+          final permitRef = FirebaseStorage.instance
+              .ref()
+              .child('service_providers/${user.uid}/business_permit${isPdf ? '.pdf' : '.jpg'}');
+          await permitRef.putFile(file);
+          businessPermitUrl = await permitRef.getDownloadURL();
+        }());
       }
       
-      // Upload SECT registration if available
+      // SECT Registration upload
       if (widget.userData['sectRegistrationPath'] != null) {
-        final sectRef = FirebaseStorage.instance
-            .ref()
-            .child('service_providers/${user.uid}/sect_registration.jpg');
-        await sectRef.putFile(File(widget.userData['sectRegistrationPath']));
-        sectRegistrationUrl = await sectRef.getDownloadURL();
+        uploadTasks.add(() async {
+          final file = File(widget.userData['sectRegistrationPath']);
+          final fileName = file.path.split('/').last;
+          final isPdf = fileName.toLowerCase().endsWith('.pdf');
+          final sectRef = FirebaseStorage.instance
+              .ref()
+              .child('service_providers/${user.uid}/sect_registration${isPdf ? '.pdf' : '.jpg'}');
+          await sectRef.putFile(file);
+          sectRegistrationUrl = await sectRef.getDownloadURL();
+        }());
       }
       
-      // Upload face scan if available
+      // Face Scan upload
       if (widget.userData['faceScanPath'] != null) {
-        final faceScanRef = FirebaseStorage.instance
-            .ref()
-            .child('service_providers/${user.uid}/face_scan.jpg');
-        await faceScanRef.putFile(File(widget.userData['faceScanPath']));
-        faceScanUrl = await faceScanRef.getDownloadURL();
+        uploadTasks.add(() async {
+          final faceScanRef = FirebaseStorage.instance
+              .ref()
+              .child('service_providers/${user.uid}/face_scan.jpg');
+          await faceScanRef.putFile(File(widget.userData['faceScanPath']));
+          faceScanUrl = await faceScanRef.getDownloadURL();
+        }());
       }
+      
+      // Barangay Clearance upload (for freelancers)
+      if (widget.userData['brgyClearancePath'] != null) {
+        uploadTasks.add(() async {
+          final file = File(widget.userData['brgyClearancePath']);
+          final fileName = file.path.split('/').last;
+          final isPdf = fileName.toLowerCase().endsWith('.pdf');
+          final brgyRef = FirebaseStorage.instance
+              .ref()
+              .child('service_providers/${user.uid}/brgy_clearance${isPdf ? '.pdf' : '.jpg'}');
+          await brgyRef.putFile(file);
+          brgyClearanceUrl = await brgyRef.getDownloadURL();
+        }());
+      }
+      
+      // Proof of Work uploads (for freelancers)
+      if (widget.userData['proofOfWorkPaths'] != null) {
+        final proofPaths = (widget.userData['proofOfWorkPaths'] as List<dynamic>).cast<String>();
+        for (int i = 0; i < proofPaths.length; i++) {
+          uploadTasks.add(() async {
+            final proofRef = FirebaseStorage.instance
+                .ref()
+                .child('service_providers/${user.uid}/proof_of_work_$i.jpg');
+            await proofRef.putFile(File(proofPaths[i]));
+            final proofUrl = await proofRef.getDownloadURL();
+            proofOfWorkUrls.add(proofUrl);
+          }());
+        }
+      }
+      
+      // Execute all uploads in parallel
+      await Future.wait(uploadTasks);
 
       // Create verification data
       final verificationData = {
@@ -89,13 +151,26 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'businessPermitUrl': businessPermitUrl,
         'sectRegistrationUrl': sectRegistrationUrl,
         'faceScanUrl': faceScanUrl,
+        'brgyClearanceUrl': brgyClearanceUrl,
+        'proofOfWorkUrls': proofOfWorkUrls,
         'submittedAt': FieldValue.serverTimestamp(),
+        // Store original file names
+        'businessPermitFileName': widget.userData['businessPermitPath'] != null ? 
+            File(widget.userData['businessPermitPath']).path.split('/').last : null,
+        'sectRegistrationFileName': widget.userData['sectRegistrationPath'] != null ? 
+            File(widget.userData['sectRegistrationPath']).path.split('/').last : null,
+        'brgyClearanceFileName': widget.userData['brgyClearancePath'] != null ? 
+            File(widget.userData['brgyClearancePath']).path.split('/').last : null,
         // Include OCR extracted data from ID
         ...widget.userData['verificationData'] ?? {},
       };
       
 
 
+      // Calculate age from date of birth
+      final dateOfBirth = widget.userData['personalInfo']?['dateOfBirth'];
+      final int age = _calculateAge(dateOfBirth);
+      
       // Create the document data
       final documentData = {
         'uid': user.uid,
@@ -103,6 +178,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'personalInfo': {
           ...widget.userData['personalInfo'] ?? {},
           'address': widget.userData['location']?['address'] ?? widget.userData['personalInfo']?['address'],
+          'age': age, // Add calculated age
         },
         'businessInfo': widget.userData['businessInfo'] ?? {},
         'serviceInfo': widget.userData['serviceInfo'] ?? {},
@@ -115,7 +191,9 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'totalRatings': 0,
         'skills': widget.userData['skills'] ?? [],
         'priceRate': widget.userData['priceRate'] ?? {},
-        'location': widget.userData['locationInfo'] ?? {},
+        'servicePricing': widget.userData['servicePricing'] ?? {},
+        'location': widget.userData['location'] ?? {},
+        'coordinates': widget.userData['coordinates'],
         'orders': 0,
         'profileImage': '', // Default empty - will show default icon
         'idFrontUrl': idFrontUrl,
@@ -123,7 +201,17 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'businessPermitUrl': businessPermitUrl,
         'sectRegistrationUrl': sectRegistrationUrl,
         'faceScanUrl': faceScanUrl,
+        'brgyClearanceUrl': brgyClearanceUrl,
+        'proofOfWorkUrls': proofOfWorkUrls,
         'verificationData': verificationData,
+        'age': age, // Add age at top level for easy access
+        // Store original file names at top level for easy access
+        'businessPermitFileName': widget.userData['businessPermitPath'] != null ? 
+            File(widget.userData['businessPermitPath']).path.split('/').last : null,
+        'sectRegistrationFileName': widget.userData['sectRegistrationPath'] != null ? 
+            File(widget.userData['sectRegistrationPath']).path.split('/').last : null,
+        'brgyClearanceFileName': widget.userData['brgyClearancePath'] != null ? 
+            File(widget.userData['brgyClearancePath']).path.split('/').last : null,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
@@ -133,6 +221,40 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
           .collection('service_providers')
           .doc(user.uid)
           .set(documentData);
+
+      // For freelancers, add Proof of Work images to gallery
+      if (isFreelancer && proofOfWorkUrls.isNotEmpty) {
+        final galleryRef = FirebaseFirestore.instance
+            .collection('service_providers')
+            .doc(user.uid)
+            .collection('gallery');
+        
+        for (int i = 0; i < proofOfWorkUrls.length; i++) {
+          await galleryRef.add({
+            'imageUrl': proofOfWorkUrls[i],
+            'caption': 'Proof of Work',
+            'timestamp': FieldValue.serverTimestamp(),
+            'isProofOfWork': true,
+          });
+        }
+        
+        // Also add to the main document's gallery array
+        final List<Map<String, dynamic>> galleryItems = proofOfWorkUrls.map((url) => {
+          'imageUrl': url,
+          'caption': 'Proof of Work',
+          'timestamp': FieldValue.serverTimestamp(),
+          'isProofOfWork': true,
+        }).toList();
+        
+        await FirebaseFirestore.instance
+            .collection('service_providers')
+            .doc(user.uid)
+            .update({
+              'gallery': galleryItems,
+            });
+      }
+
+      // SMS already triggered earlier
 
       if (mounted) {
         Navigator.pushReplacement(
@@ -158,6 +280,76 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
     }
   }
 
+  Future<bool> _showExitConfirmationDialog() async {
+    return await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: Row(
+          children: [
+            Icon(
+              Icons.warning_amber_rounded,
+              color: Colors.orange[600],
+              size: 28,
+            ),
+            const SizedBox(width: 12),
+            Text(
+              'Exit Registration?',
+              style: GoogleFonts.poppins(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF1E1E1E),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'You have already verified your phone number. Going back will require you to verify your phone number again. Are you sure you want to continue?',
+          style: GoogleFonts.poppins(
+            fontSize: 14,
+            color: Colors.grey[700],
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.grey[600],
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red[600],
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: Text(
+              'Exit',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ) ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final personalInfo = widget.userData['personalInfo'] ?? {};
@@ -166,19 +358,29 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
     final locationInfo = widget.userData['location'] ?? {};
     final isFreelancer = serviceInfo['providerType'] == 'Freelancer';
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
-          onPressed: () => Navigator.pop(context),
+    return WillPopScope(
+      onWillPop: () async {
+        // Prevent back button during submission
+        if (_isSubmitting) {
+          return false;
+        }
+        // Prevent going back to OTP screen - show confirmation dialog
+        return await _showExitConfirmationDialog();
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F9FA),
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          leading: _isSubmitting ? null : IconButton(
+            icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
+            onPressed: () => Navigator.pop(context),
+          ),
+          title: Image.asset('assets/fixit_logo.png', height: 28),
+          centerTitle: true,
+          automaticallyImplyLeading: !_isSubmitting,
         ),
-        title: Image.asset('assets/fixit_logo.png', height: 28),
-        centerTitle: true,
-      ),
-      body: SafeArea(
+        body: SafeArea(
         child: Stack(
           children: [
             SingleChildScrollView(
@@ -233,6 +435,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                           'Name', personalInfo['fullName'] ?? 'Not provided'),
                       _buildInfoRow('Date of Birth',
                           _formatDateOfBirth(personalInfo['dateOfBirth'])),
+                      _buildInfoRow('Age',
+                          '${_calculateAge(personalInfo['dateOfBirth'])} years'),
                       _buildInfoRow('Address',
                           locationInfo['address'] ?? personalInfo['address'] ?? 'Not provided'),
                     ],
@@ -294,7 +498,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
-                        children: (widget.userData['skills'] as List<String>? ?? []).map((skill) {
+                        children: ((widget.userData['skills'] as List<dynamic>?)?.cast<String>() ?? []).map((skill) {
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
@@ -373,7 +577,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
-                        children: (widget.userData['availability']?['workingDays'] as List<dynamic>? ?? []).map((day) {
+                        children: ((widget.userData['availability']?['workingDays'] as List<dynamic>?)?.cast<String>() ?? []).map((day) {
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
@@ -428,7 +632,19 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                          'Completed', 
                          isVerified: true
                        ),
-                       if (!isFreelancer) ...[
+                       if (isFreelancer) ...[
+                         _buildInfoRow(
+                           'Barangay Clearance', 
+                           widget.userData['brgyClearancePath'] != null ? 'Uploaded' : 'Not provided', 
+                           isVerified: widget.userData['brgyClearancePath'] != null
+                         ),
+                         _buildInfoRow(
+                           'Proof of Work', 
+                           widget.userData['proofOfWorkPaths'] != null && (widget.userData['proofOfWorkPaths'] as List).isNotEmpty ? 
+                             'Uploaded (${(widget.userData['proofOfWorkPaths'] as List).length} images)' : 'Not provided (optional)', 
+                           isVerified: widget.userData['proofOfWorkPaths'] != null && (widget.userData['proofOfWorkPaths'] as List).isNotEmpty
+                         ),
+                       ] else ...[
                          _buildInfoRow(
                            'Business Permit', 
                            widget.userData['businessPermitPath'] != null ? 'Uploaded' : 'Not provided', 
@@ -556,13 +772,27 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                       disabledForegroundColor: Colors.grey[600],
                     ),
                     child: _isSubmitting
-                        ? const SizedBox(
-                            height: 24,
-                            width: 24,
-                            child: CircularProgressIndicator(
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                              strokeWidth: 2.5,
-                            ),
+                        ? Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                  strokeWidth: 2.5,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                'Submitting...',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
                           )
                         : Text(
                             'Submit Registration',
@@ -590,6 +820,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -719,6 +950,31 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
       return '${date.day}/${date.month}/${date.year}';
     } catch (e) {
       return 'Invalid date';
+    }
+  }
+  
+  int _calculateAge(String? dateOfBirth) {
+    if (dateOfBirth == null || dateOfBirth.isEmpty) {
+      return 0;
+    }
+    
+    try {
+      final DateTime birthDate = DateTime.parse(dateOfBirth);
+      final DateTime today = DateTime.now();
+      
+      int age = today.year - birthDate.year;
+      
+      // Adjust age if birthday hasn't occurred yet this year
+      final bool hasHadBirthdayThisYear = today.month > birthDate.month || 
+          (today.month == birthDate.month && today.day >= birthDate.day);
+          
+      if (!hasHadBirthdayThisYear) {
+        age--;
+      }
+      
+      return age;
+    } catch (e) {
+      return 0;
     }
   }
 }

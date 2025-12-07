@@ -5,9 +5,15 @@ const express = require("express");
 const cors = require("cors");
 const axios = require("axios");
 const admin = require("firebase-admin");
+const crypto = require("crypto");
 
 // Initialize Firebase Admin SDK
 admin.initializeApp();
+
+// Notification configuration constants
+const ANDROID_NOTIFICATION_CHANNEL_ID = process.env.ANDROID_NOTIFICATION_CHANNEL_ID || 'high_importance_channel_v2';
+const ANDROID_NOTIFICATION_SOUND = process.env.ANDROID_NOTIFICATION_SOUND || 'notification_sound';
+const IOS_NOTIFICATION_SOUND = 'notification_sound.wav';
 
 const app = express();
 
@@ -52,7 +58,7 @@ function getApiKeys() {
         semaphore: process.env.SEMAPHORE_API_KEY
       };
     }
-    
+
     console.log('No Semaphore API key found in environment variables');
     // Fallback for local development
     return {
@@ -96,7 +102,7 @@ app.get("/places", async (req, res) => {
     console.error("Error fetching places:", error);
     res.status(500).json({ error: error.message });
   }
- });
+});
 
 // 🔒 SECURE SMS ENDPOINT - API key is hidden server-side
 app.post("/send-sms", async (req, res) => {
@@ -104,12 +110,12 @@ app.post("/send-sms", async (req, res) => {
     // Set proper headers immediately
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'no-cache');
-    
+
     const { message, recipients, senderName, campaignTitle, draw } = req.body;
-    
+
     // Validate required fields
     if (!message || !recipients || !Array.isArray(recipients) || recipients.length === 0) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         success: false,
         error: "Message and recipients array are required",
         data: [],
@@ -118,13 +124,13 @@ app.post("/send-sms", async (req, res) => {
         recordsFiltered: 0
       });
     }
-    
+
     const apiKeys = getApiKeys();
-    
+
     // Check if API key is configured
     if (!apiKeys.semaphore) {
       console.error("Semaphore API key not configured");
-      return res.status(500).json({ 
+      return res.status(500).json({
         success: false,
         error: "SMS service not configured. Please contact administrator.",
         data: [],
@@ -133,10 +139,10 @@ app.post("/send-sms", async (req, res) => {
         recordsFiltered: 0
       });
     }
-    
+
     // Validate message length (Semaphore limit is 160 characters)
     if (message.length > 160) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         success: false,
         error: "Message exceeds 160 character limit",
         data: [],
@@ -145,7 +151,7 @@ app.post("/send-sms", async (req, res) => {
         recordsFiltered: 0
       });
     }
-    
+
     // Prepare recipients for Semaphore API
     const phoneNumbers = recipients.map(recipient => {
       // Ensure phone number format is correct (+63XXXXXXXXXX)
@@ -159,7 +165,7 @@ app.post("/send-sms", async (req, res) => {
       }
       return phone;
     }).filter(phone => phone && phone.length >= 10);
-    
+
     if (phoneNumbers.length === 0) {
       return res.status(400).json({
         success: false,
@@ -170,9 +176,9 @@ app.post("/send-sms", async (req, res) => {
         recordsFiltered: 0
       });
     }
-    
+
     console.log(`Sending SMS to ${phoneNumbers.length} recipients`);
-    
+
     // Send SMS via Semaphore API
     const smsPromises = phoneNumbers.map(async (phone) => {
       try {
@@ -183,14 +189,14 @@ app.post("/send-sms", async (req, res) => {
         formData.append('number', phone.replace('+', ''));
         formData.append('message', message.trim());
         // Note: Removed sendername to use Semaphore's default "SEMAPHORE"
-        
+
         const response = await axios.post('https://api.semaphore.co/api/v4/messages', formData, {
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded'
           },
           timeout: 30000
         });
-        
+
         return {
           phone,
           success: true,
@@ -207,17 +213,17 @@ app.post("/send-sms", async (req, res) => {
         };
       }
     });
-    
+
     // Wait for all SMS to be sent
     const results = await Promise.all(smsPromises);
-    
+
     // Count success/failure
     const successful = results.filter(r => r.success).length;
     const failed = results.filter(r => !r.success).length;
-    
+
     // Log campaign details
     console.log(`SMS Campaign "${campaignTitle}": ${successful} sent, ${failed} failed`);
-    
+
     // Format results for DataTables compatibility
     const formattedResults = results.map((result, index) => {
       return {
@@ -229,7 +235,7 @@ app.post("/send-sms", async (req, res) => {
         success: result.success
       };
     });
-    
+
     // Return results with proper JSON structure for DataTables
     const responseData = {
       success: true,
@@ -242,12 +248,12 @@ app.post("/send-sms", async (req, res) => {
       recordsTotal: formattedResults.length,
       recordsFiltered: formattedResults.length
     };
-    
+
     res.status(200).json(responseData);
-    
+
   } catch (error) {
     console.error("Error in SMS endpoint:", error);
-    
+
     // Ensure error response is also valid JSON and DataTables compatible
     const errorResponse = {
       success: false,
@@ -258,8 +264,180 @@ app.post("/send-sms", async (req, res) => {
       recordsTotal: 0,
       recordsFiltered: 0
     };
-    
+
     res.status(500).json(errorResponse);
+  }
+});
+
+// OTP: Generate and send code using Semaphore OTP endpoint
+app.post("/otp/request", async (req, res) => {
+  try {
+    const { phone, message, validityMinutes } = req.body || {};
+
+    if (!phone || !phone.toString().trim()) {
+      return res.status(400).json({ success: false, error: "phone is required" });
+    }
+
+    const apiKeys = getApiKeys();
+    if (!apiKeys.semaphore) {
+      return res.status(500).json({ success: false, error: "SMS service not configured" });
+    }
+
+    // Normalize PH phone to +63XXXXXXXXXX
+    let formattedPhone = phone.toString().trim();
+    if (formattedPhone.startsWith('09')) {
+      formattedPhone = '+63' + formattedPhone.substring(1);
+    } else if (formattedPhone.startsWith('9')) {
+      formattedPhone = '+63' + formattedPhone;
+    } else if (!formattedPhone.startsWith('+63')) {
+      formattedPhone = '+63' + formattedPhone.replace(/[^0-9]/g, '');
+    }
+
+    // Validate format +63 followed by 9 or 10 digits
+    if (!/^\+63[0-9]{9,10}$/.test(formattedPhone)) {
+      return res.status(400).json({ success: false, error: "Invalid PH phone format" });
+    }
+
+    // Generate 6-digit code and store hashed in Firestore
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const salt = crypto.randomBytes(8).toString('hex');
+    const codeHash = crypto.createHash('sha256').update(code + salt).digest('hex');
+    const now = admin.firestore.Timestamp.now();
+    const ttlMinutes = Number.isFinite(validityMinutes) && validityMinutes > 0 ? validityMinutes : 5;
+    const expiresAt = admin.firestore.Timestamp.fromDate(new Date(now.toMillis() + ttlMinutes * 60 * 1000));
+
+    // Persist (one active per phone)
+    const phoneKey = formattedPhone.replace('+', '');
+    await admin.firestore().collection('otp_codes').doc(phoneKey).set({
+      phone: formattedPhone,
+      codeHash,
+      salt,
+      createdAt: now,
+      expiresAt,
+      attempts: 0,
+      maxAttempts: 5,
+      status: 'sent'
+    });
+
+    // Prepare message
+    const msg = (message && message.toString().trim().length > 0)
+      ? message.toString()
+      : 'Your One Time Password is {otp}. Please use it within 5 minutes.';
+
+    const formData = new URLSearchParams();
+    formData.append('apikey', apiKeys.semaphore);
+    formData.append('number', formattedPhone.replace('+', ''));
+    formData.append('message', msg);
+    formData.append('code', code); // specify our own code
+
+    try {
+      const response = await axios.post('https://api.semaphore.co/api/v4/otp', formData, {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        timeout: 20000,
+      });
+
+      // Basic validation; we won't expose code to client
+      if (!response.data || (Array.isArray(response.data) && response.data.length === 0)) {
+        return res.status(502).json({ success: false, error: 'Invalid response from SMS gateway' });
+      }
+
+      return res.status(200).json({ success: true, phone: formattedPhone, expiresIn: ttlMinutes * 60 });
+    } catch (error) {
+      console.error('Semaphore OTP send error:', error.response?.data || error.message);
+      return res.status(502).json({ success: false, error: error.response?.data?.message || 'Failed to send OTP' });
+    }
+  } catch (err) {
+    console.error('/otp/request error:', err);
+    return res.status(500).json({ success: false, error: 'Internal server error' });
+  }
+});
+
+// OTP: Verify code
+app.post('/otp/verify', async (req, res) => {
+  try {
+    const { phone, code } = req.body || {};
+    if (!phone || !code) {
+      return res.status(400).json({ success: false, error: 'phone and code are required' });
+    }
+
+    // Normalize phone
+    let formattedPhone = phone.toString().trim();
+    if (formattedPhone.startsWith('09')) {
+      formattedPhone = '+63' + formattedPhone.substring(1);
+    } else if (formattedPhone.startsWith('9')) {
+      formattedPhone = '+63' + formattedPhone;
+    } else if (!formattedPhone.startsWith('+63')) {
+      formattedPhone = '+63' + formattedPhone.replace(/[^0-9]/g, '');
+    }
+    const phoneKey = formattedPhone.replace('+', '');
+
+    const docRef = admin.firestore().collection('otp_codes').doc(phoneKey);
+    const snap = await docRef.get();
+    if (!snap.exists) {
+      return res.status(404).json({ success: false, error: 'OTP not found. Please request a new code.' });
+    }
+    const data = snap.data();
+    const now = admin.firestore.Timestamp.now();
+    if (data.expiresAt && data.expiresAt.toMillis() < now.toMillis()) {
+      await docRef.delete().catch(() => { });
+      return res.status(410).json({ success: false, error: 'OTP expired. Please request a new code.' });
+    }
+    if (data.attempts >= (data.maxAttempts || 5)) {
+      return res.status(429).json({ success: false, error: 'Too many attempts. Please request a new code.' });
+    }
+
+    const providedHash = crypto.createHash('sha256').update(code.toString() + data.salt).digest('hex');
+    const match = providedHash === data.codeHash;
+
+    if (!match) {
+      await docRef.update({ attempts: admin.firestore.FieldValue.increment(1) }).catch(() => { });
+      return res.status(401).json({ success: false, error: 'Invalid code' });
+    }
+
+    // Success: delete the OTP doc and return success
+    await docRef.delete().catch(() => { });
+    return res.status(200).json({ success: true, phone: formattedPhone });
+  } catch (err) {
+    console.error('/otp/verify error:', err);
+    return res.status(500).json({ success: false, error: 'Internal server error' });
+  }
+});
+
+// Geocode a free-form address to lat/lng (country restricted to PH)
+app.get("/geocode", async (req, res) => {
+  try {
+    const { address } = req.query;
+    if (!address || !address.toString().trim()) {
+      return res.status(400).json({ success: false, error: "address is required" });
+    }
+
+    const apiKeys = getApiKeys();
+    const response = await axios.get(
+      `https://maps.googleapis.com/maps/api/geocode/json`,
+      {
+        params: {
+          address,
+          components: "country:PH",
+          key: apiKeys.googlePlaces,
+        },
+        timeout: 15000,
+      }
+    );
+
+    if (!response.data || !Array.isArray(response.data.results) || response.data.results.length === 0) {
+      return res.status(404).json({ success: false, error: "No results" });
+    }
+
+    const best = response.data.results[0];
+    const location = best.geometry && best.geometry.location ? best.geometry.location : null;
+    if (!location) {
+      return res.status(404).json({ success: false, error: "No location in result" });
+    }
+
+    return res.status(200).json({ success: true, lat: location.lat, lng: location.lng, result: best });
+  } catch (error) {
+    console.error("/geocode error:", error.response?.data || error.message);
+    return res.status(500).json({ success: false, error: error.message });
   }
 });
 
@@ -267,10 +445,10 @@ app.post("/send-sms", async (req, res) => {
 app.post("/create-sms-campaign", async (req, res) => {
   try {
     const { title, message, recipientGroups, customRecipients, draw } = req.body;
-    
+
     // Validate required fields
     if (!title || !message) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         success: false,
         error: "Campaign title and message are required",
         data: [],
@@ -279,14 +457,14 @@ app.post("/create-sms-campaign", async (req, res) => {
         recordsFiltered: 0
       });
     }
-    
+
     // Get recipients based on groups
     let allRecipients = [];
-    
+
     if (recipientGroups && Array.isArray(recipientGroups)) {
       for (const group of recipientGroups) {
         let users = [];
-        
+
         switch (group) {
           case 'homeowners':
             try {
@@ -299,7 +477,7 @@ app.post("/create-sms-campaign", async (req, res) => {
               console.error('Error fetching homeowners:', error);
             }
             break;
-            
+
           case 'service_providers':
             try {
               const providersSnapshot = await admin.firestore()
@@ -311,23 +489,23 @@ app.post("/create-sms-campaign", async (req, res) => {
               console.error('Error fetching service providers:', error);
             }
             break;
-            
+
           case 'active_users':
             try {
               // Get users who have been active in the last 30 days
               const thirtyDaysAgo = new Date();
               thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-              
+
               const activeHomeowners = await admin.firestore()
                 .collection('homeowners')
                 .where('lastActive', '>=', admin.firestore.Timestamp.fromDate(thirtyDaysAgo))
                 .get();
-              
+
               const activeProviders = await admin.firestore()
                 .collection('service_providers')
                 .where('lastActive', '>=', admin.firestore.Timestamp.fromDate(thirtyDaysAgo))
                 .get();
-              
+
               users = [
                 ...activeHomeowners.docs.map(doc => doc.data().phone),
                 ...activeProviders.docs.map(doc => doc.data().phone)
@@ -337,24 +515,24 @@ app.post("/create-sms-campaign", async (req, res) => {
             }
             break;
         }
-        
+
         allRecipients.push(...users);
       }
     }
-    
+
     // Add custom recipients
     if (customRecipients && Array.isArray(customRecipients)) {
       allRecipients.push(...customRecipients.filter(phone => phone && phone.trim()));
     }
-    
+
     // Remove duplicates and filter valid phone numbers
     allRecipients = [...new Set(allRecipients)].filter(phone => {
       const cleanPhone = phone.trim();
       return cleanPhone && cleanPhone.length >= 10;
     });
-    
+
     if (allRecipients.length === 0) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         success: false,
         error: "No valid recipients found",
         data: [],
@@ -363,7 +541,7 @@ app.post("/create-sms-campaign", async (req, res) => {
         recordsFiltered: 0
       });
     }
-    
+
     // Create campaign document in Firestore
     const campaignData = {
       title: title.trim(),
@@ -380,18 +558,18 @@ app.post("/create-sms-campaign", async (req, res) => {
         pending: allRecipients.length
       }
     };
-    
+
     const campaignRef = await admin.firestore()
       .collection('sms_campaigns')
       .add(campaignData);
-    
+
     // Send SMS immediately and update status
     try {
       console.log(`Starting SMS campaign ${campaignRef.id}...`);
-      
+
       // Send SMS and wait for completion
       const result = await sendSmsCampaign(campaignRef.id, allRecipients, message, title);
-      
+
       if (result && result.success) {
         // Update campaign status to completed
         await admin.firestore()
@@ -427,7 +605,7 @@ app.post("/create-sms-campaign", async (req, res) => {
         console.error('Failed to update campaign status to failed:', updateError);
       }
     }
-    
+
     // Set proper headers for JSON response
     res.setHeader('Content-Type', 'application/json');
     res.status(200).json({
@@ -441,13 +619,13 @@ app.post("/create-sms-campaign", async (req, res) => {
       recordsTotal: 0,
       recordsFiltered: 0
     });
-    
+
   } catch (error) {
     console.error("Error creating SMS campaign:", error);
-    
+
     // Set proper headers for error response
     res.setHeader('Content-Type', 'application/json');
-    res.status(500).json({ 
+    res.status(500).json({
       success: false,
       error: "Internal server error. Please try again.",
       details: error.message,
@@ -466,21 +644,21 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
     console.log(`Campaign title: ${campaignTitle}`);
     console.log(`Message: ${message}`);
     console.log(`Recipients: ${JSON.stringify(recipients)}`);
-    
+
     const apiKeys = getApiKeys();
     console.log(`API keys configured: ${apiKeys.semaphore ? 'Yes' : 'No'}`);
-    
+
     if (!apiKeys.semaphore) {
       throw new Error('Semaphore API key not configured');
     }
-    
+
     // Send SMS directly via Semaphore API to avoid circular calls
     const smsPromises = recipients.map(async (phone) => {
       try {
         // Format phone number
         let formattedPhone = phone.trim();
         console.log(`Original phone number: ${phone}`);
-        
+
         if (formattedPhone.startsWith('09')) {
           formattedPhone = '+63' + formattedPhone.substring(1);
           console.log(`Formatted from 09: ${formattedPhone}`);
@@ -493,7 +671,7 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
         } else {
           console.log(`Phone already formatted: ${formattedPhone}`);
         }
-        
+
         // Validate phone number format - allow 9 or 10 digits after +63
         if (!formattedPhone.match(/^\+63[0-9]{9,10}$/)) {
           console.error(`Phone number ${formattedPhone} failed validation. Expected format: +63XXXXXXXXX or +63XXXXXXXXXX`);
@@ -504,13 +682,13 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
             status: 'failed'
           };
         }
-        
+
         console.log(`Sending SMS to ${formattedPhone}...`);
-        
+
         // ✅ DEBUG: Log final values being sent to Semaphore
         console.log("FINAL number sent:", formattedPhone.replace('+', ''));
         console.log("Message being sent:", message);
-        
+
         // Use form data as required by Semaphore API
         const formData = new URLSearchParams();
         formData.append('apikey', apiKeys.semaphore);
@@ -518,60 +696,60 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
         formData.append('number', formattedPhone.replace('+', ''));
         formData.append('message', message);
         // Note: Removed sendername to use Semaphore's default "SEMAPHORE"
-        
+
         const response = await axios.post('https://api.semaphore.co/api/v4/messages', formData, {
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded'
           },
           timeout: 30000 // 30 second timeout
         });
-        
+
         console.log(`SMS response for ${formattedPhone}:`, response.data);
         console.log(`Response status: ${response.status}`);
         console.log(`Response headers:`, response.headers);
-        
+
         // Validate response from Semaphore
         if (!response.data || !Array.isArray(response.data) || response.data.length === 0) {
           console.error(`Invalid response format from Semaphore for ${formattedPhone}:`, response.data);
           throw new Error('Invalid response from Semaphore API');
         }
-        
+
         // Get the first (and only) message result
         const messageResult = response.data[0];
         console.log(`Message result:`, messageResult);
-        
+
         // Check if Semaphore returned an error
         if (messageResult.error || messageResult.errors) {
           console.error(`Semaphore API error for ${formattedPhone}:`, messageResult.error || messageResult.errors);
           throw new Error(`Semaphore API error: ${messageResult.error || JSON.stringify(messageResult.errors)}`);
         }
-        
+
         // Check if message was accepted
         if (!messageResult.message_id && !messageResult.id) {
           console.error(`No message ID returned for ${formattedPhone}:`, messageResult);
           throw new Error('Semaphore API did not return message ID');
         }
-        
+
         // Check if Semaphore actually accepted the message (not just queued it)
         if (messageResult.status && messageResult.status.toLowerCase() === 'failed') {
           console.error(`Semaphore rejected message for ${formattedPhone}:`, messageResult);
           throw new Error(`Semaphore rejected message: ${messageResult.error || 'Unknown error'}`);
         }
-        
+
         // Check if we should verify delivery status
         if (messageResult.message_id) {
           console.log(`Message accepted by Semaphore with ID: ${messageResult.message_id}`);
           console.log(`Initial status: ${messageResult.status}`);
           console.log(`Network: ${messageResult.network || 'Unknown'}`);
           console.log(`Account: ${messageResult.account || 'Unknown'}`);
-          
+
           // If status is 'Pending', the message is being processed
           if (messageResult.status && messageResult.status.toLowerCase() === 'pending') {
             console.log(`Message is being processed by Semaphore for ${formattedPhone}`);
             console.log(`✅ Message accepted and queued for delivery`);
           }
         }
-        
+
         return {
           phone: formattedPhone,
           success: true,
@@ -583,7 +761,7 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
         // ✅ DEBUG: Enhanced error logging for Semaphore
         console.error("Semaphore API error:", error.response?.data || error.message);
         console.error(`Failed to send SMS to ${phone}:`, error.response?.data || error.message);
-        
+
         // Handle specific Semaphore API errors
         let errorMessage = 'Unknown error';
         if (error.response?.data?.message) {
@@ -591,7 +769,7 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
         } else if (error.message) {
           errorMessage = error.message;
         }
-        
+
         return {
           phone: phone,
           success: false,
@@ -601,11 +779,11 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
         };
       }
     });
-    
+
     // Wait for all SMS to be sent with better error handling
     console.log(`Waiting for ${recipients.length} SMS to be sent...`);
     const results = await Promise.allSettled(smsPromises);
-    
+
     // Process results
     const processedResults = results.map((result, index) => {
       if (result.status === 'fulfilled') {
@@ -620,11 +798,11 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
         };
       }
     });
-    
+
     // Count success/failure
     const successful = processedResults.filter(r => r.success).length;
     const failed = processedResults.filter(r => !r.success).length;
-    
+
     // Format results for DataTables compatibility
     const formattedResults = {
       data: processedResults.map((result, index) => {
@@ -641,7 +819,7 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
       recordsTotal: processedResults.length,
       recordsFiltered: processedResults.length
     };
-    
+
     // Update campaign status
     await admin.firestore()
       .collection('sms_campaigns')
@@ -657,9 +835,9 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
         },
         results: formattedResults
       });
-    
+
     console.log(`SMS campaign ${campaignId} completed: ${successful} sent, ${failed} failed`);
-    
+
     // Return success result
     return {
       success: true,
@@ -673,10 +851,10 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
         pending: 0
       }
     };
-    
+
   } catch (error) {
     console.error(`Error sending SMS campaign ${campaignId}:`, error);
-    
+
     // Update campaign status to failed
     try {
       await admin.firestore()
@@ -691,7 +869,7 @@ async function sendSmsCampaign(campaignId, recipients, message, campaignTitle) {
     } catch (updateError) {
       console.error('Failed to update campaign status to failed:', updateError);
     }
-    
+
     // Return error result
     return {
       success: false,
@@ -708,7 +886,7 @@ app.get("/health", async (req, res) => {
   try {
     console.log('Health check started');
     res.setHeader('Content-Type', 'application/json');
-    
+
     // Test Firestore connection
     let firestoreStatus = 'unknown';
     try {
@@ -720,15 +898,15 @@ app.get("/health", async (req, res) => {
       firestoreStatus = 'error';
       console.error('Firestore health check failed:', firestoreError.message);
     }
-    
+
     // Get API keys
     console.log('Getting API keys...');
     const apiKeys = getApiKeys();
-    console.log('API keys retrieved:', { 
-      hasSemaphore: !!apiKeys.semaphore, 
-      semaphoreLength: apiKeys.semaphore ? apiKeys.semaphore.length : 0 
+    console.log('API keys retrieved:', {
+      hasSemaphore: !!apiKeys.semaphore,
+      semaphoreLength: apiKeys.semaphore ? apiKeys.semaphore.length : 0
     });
-    
+
     // Test Semaphore API key
     let semaphoreStatus = 'not_configured';
     if (apiKeys.semaphore) {
@@ -737,7 +915,7 @@ app.get("/health", async (req, res) => {
         // Test Semaphore API with a simple request using form data
         const formData = new URLSearchParams();
         formData.append('apikey', apiKeys.semaphore);
-        
+
         const testResponse = await axios.get(`https://api.semaphore.co/api/v4/account?${formData.toString()}`, {
           timeout: 10000
         });
@@ -750,7 +928,7 @@ app.get("/health", async (req, res) => {
     } else {
       console.log('No Semaphore API key found');
     }
-    
+
     console.log('Health check completed successfully');
     res.status(200).json({
       success: true,
@@ -775,11 +953,11 @@ app.get("/health", async (req, res) => {
 // Global error handler to ensure all responses are valid JSON and DataTables compatible
 app.use((error, req, res, next) => {
   console.error('Global error handler caught:', error);
-  
+
   // Ensure response headers are set
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-cache');
-  
+
   // Send valid JSON error response that's also DataTables compatible
   res.status(500).json({
     success: false,
@@ -813,426 +991,546 @@ exports.api = onRequest(app);
 
 // Function to send push notification when a new notification is created
 exports.sendPushNotification = onDocumentCreated('notifications/{notificationId}', async (event) => {
-    try {
-      const snapshot = event.data;
-      const notificationData = snapshot.data();
-      
-      // If missing required fields, exit
-      if (!notificationData.userId || !notificationData.title || !notificationData.message) {
-        console.log('Notification missing required fields:', notificationData);
-        return null;
-      }
-      
-      console.log('New notification created:', notificationData);
-      
-      // Get the user's FCM token based on user type
-      let fcmToken = null;
-      
-      // First check if user is a homeowner
-      const homeownerSnapshot = await admin.firestore()
-        .collection('homeowners')
+  try {
+    const snapshot = event.data;
+    const notificationData = snapshot.data();
+
+    // If missing required fields, exit
+    if (!notificationData.userId || !notificationData.title || !notificationData.message) {
+      console.log('Notification missing required fields:', notificationData);
+      return null;
+    }
+
+    console.log('New notification created:', notificationData);
+
+    // Get the user's FCM token based on user type
+    let fcmToken = null;
+
+    // First check if user is a homeowner
+    const homeownerSnapshot = await admin.firestore()
+      .collection('homeowners')
+      .doc(notificationData.userId)
+      .get();
+
+    if (homeownerSnapshot.exists) {
+      fcmToken = homeownerSnapshot.data().fcmToken;
+    } else {
+      // If not a homeowner, check if user is a service provider
+      const serviceProviderSnapshot = await admin.firestore()
+        .collection('service_providers')
         .doc(notificationData.userId)
         .get();
-        
-      if (homeownerSnapshot.exists) {
-        fcmToken = homeownerSnapshot.data().fcmToken;
-      } else {
-        // If not a homeowner, check if user is a service provider
-        const serviceProviderSnapshot = await admin.firestore()
-          .collection('service_providers')
-          .doc(notificationData.userId)
-          .get();
-          
-        if (serviceProviderSnapshot.exists) {
-          fcmToken = serviceProviderSnapshot.data().fcmToken;
-        }
+
+      if (serviceProviderSnapshot.exists) {
+        fcmToken = serviceProviderSnapshot.data().fcmToken;
       }
-      
-      // If no token found, exit
-      if (!fcmToken) {
-        console.log('No FCM token found for user:', notificationData.userId);
-        return null;
-      }
-      
-      console.log('FCM token found:', fcmToken);
-      
-      // Prepare notification data
-      const notificationType = notificationData.type || 'general';
-      
-      // Create message payload
-      const message = {
-        token: fcmToken,
-        notification: {
-          title: notificationData.title,
-          body: notificationData.message,
-        },
-        data: {
-          notificationId: event.params.notificationId,
-          type: notificationType,
-          click_action: 'FLUTTER_NOTIFICATION_CLICK',
-        },
-        android: {
-          priority: 'high',
-          notification: {
-            channelId: 'high_importance_channel',
-            color: '#003B73',
-            priority: 'high',
-            defaultSound: false,
-            sound: 'notification_sound',
-            defaultVibrateTimings: true,
-          },
-        },
-        apns: {
-          payload: {
-            aps: {
-              sound: 'notification_sound.wav',
-              badge: 1,
-            },
-          },
-        },
-      };
-      
-      // Add action data if available
-      if (notificationData.actionData) {
-        // Convert actionData to proper format for FCM
-        if (typeof notificationData.actionData === 'object') {
-          Object.keys(notificationData.actionData).forEach(key => {
-            message.data[key] = String(notificationData.actionData[key]);
-          });
-        } else if (typeof notificationData.actionData === 'string') {
-          message.data.actionData = notificationData.actionData;
-        }
-      }
-      
-      // Send the message
-      const response = await admin.messaging().send(message);
-      console.log('Successfully sent notification:', response);
-      
-      return { success: true };
-    } catch (error) {
-      console.error('Error sending notification:', error);
-      return { error: error.message };
     }
+
+    // If no token found, exit
+    if (!fcmToken) {
+      console.log('No FCM token found for user:', notificationData.userId);
+      return null;
+    }
+
+    console.log('FCM token found:', fcmToken);
+
+    // Prepare notification data
+    const notificationType = notificationData.type || 'general';
+
+    // Create message payload
+    const message = {
+      token: fcmToken,
+      notification: {
+        title: notificationData.title,
+        body: notificationData.message,
+      },
+      data: {
+        notificationId: event.params.notificationId,
+        type: notificationType,
+        click_action: 'FLUTTER_NOTIFICATION_CLICK',
+      },
+      android: {
+        priority: 'high',
+        notification: {
+          channelId: ANDROID_NOTIFICATION_CHANNEL_ID,
+          color: '#003B73',
+          priority: 'high',
+          defaultSound: false,
+          sound: ANDROID_NOTIFICATION_SOUND,
+          defaultVibrateTimings: true,
+        },
+      },
+      apns: {
+        payload: {
+          aps: {
+            sound: IOS_NOTIFICATION_SOUND,
+            badge: 1,
+          },
+        },
+      },
+    };
+
+    // Add action data if available
+    if (notificationData.actionData) {
+      // Convert actionData to proper format for FCM
+      if (typeof notificationData.actionData === 'object') {
+        Object.keys(notificationData.actionData).forEach(key => {
+          message.data[key] = String(notificationData.actionData[key]);
+        });
+      } else if (typeof notificationData.actionData === 'string') {
+        message.data.actionData = notificationData.actionData;
+      }
+    }
+
+    // Send the message
+    const response = await admin.messaging().send(message);
+    console.log('Successfully sent notification:', response);
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error sending notification:', error);
+    return { error: error.message };
+  }
 });
 
 // Handle booking status change notifications
 exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}', async (event) => {
-    try {
-      const beforeData = event.data.before.data();
-      const afterData = event.data.after.data();
-      const bookingId = event.params.bookingId;
-      
-      // Only send notification if status has changed
-      if (afterData.status === beforeData.status) {
-        return null;
-      }
-      
-      console.log(`Booking status changed from ${beforeData.status} to ${afterData.status}`);
-      
-      // Get user ID (could be homeowner or service provider)
-      const userId = afterData.userId || afterData.homeownerId;
-      const providerId = afterData.providerId;
-      
-      // Determine who should receive the notification
-      let recipientId;
-      let recipientType;
-      let title;
-      let message;
-      
-      switch(afterData.status) {
-        case 'accepted':
-        case 'Confirmed':
-          recipientId = userId; // Notify homeowner
-          recipientType = 'homeowner';
-          title = 'Booking Accepted';
-          message = `Your booking for ${afterData.jobType} has been accepted by the service provider.`;
-          break;
-        case 'completed':
-        case 'Completed':
-          recipientId = userId; // Notify homeowner
-          recipientType = 'homeowner';
-          title = 'Service Completed';
-          message = `Your ${afterData.jobType} service has been marked as completed. Please rate your experience.`;
-          break;
-        case 'cancelled':
-        case 'Cancelled':
-          // Determine which party cancelled
-          if (afterData.cancelledBy === 'provider') {
-            recipientId = userId; // Notify homeowner
-            recipientType = 'homeowner';
-            title = 'Booking Cancelled';
-            message = `Your ${afterData.jobType} booking has been cancelled by the service provider.`;
-          } else {
-            recipientId = providerId; // Notify service provider
-            recipientType = 'service_provider';
-            title = 'Booking Cancelled';
-            message = `The booking for ${afterData.jobType} has been cancelled by the homeowner.`;
-          }
-          break;
-        case 'declined':
-        case 'Declined':
-          recipientId = userId; // Notify homeowner
-          recipientType = 'homeowner';
-          title = 'Booking Declined';
-          message = `Your ${afterData.jobType} booking request has been declined by the service provider.`;
-          break;
-        default:
-          console.log(`No notification needed for status: ${afterData.status}`);
-          return null;
-      }
-      
-      // Create notification document
-      const notificationRef = admin.firestore().collection('notifications').doc();
-      await notificationRef.set({
-        userId: recipientId,
-        userType: recipientType,
-        title: title,
-        message: message,
-        type: 'booking',
-        bookingId: bookingId,
-        timestamp: admin.firestore.FieldValue.serverTimestamp(),
-        isRead: false,
-        actionData: {
-          bookingId: bookingId,
-          status: afterData.status,
-        }
-      });
-      
-      // Get user's FCM token
-      const userCollection = recipientType === 'homeowner' ? 'homeowners' : 'service_providers';
-      const userDoc = await admin.firestore().collection(userCollection).doc(recipientId).get();
-      
-      if (userDoc.exists) {
-        const fcmToken = userDoc.data().fcmToken;
-        
-        if (fcmToken) {
-          // Create message payload
-          const message = {
-            token: fcmToken,
-            notification: {
-              title: title,
-              body: message,
-            },
-            data: {
-              notificationId: notificationRef.id,
-              type: 'booking',
-              click_action: 'FLUTTER_NOTIFICATION_CLICK',
-              bookingId: bookingId,
-              status: afterData.status,
-            },
-            android: {
-              priority: 'high',
-              notification: {
-                channelId: 'high_importance_channel_v2',
-                color: '#003B73',
-                priority: 'high',
-                defaultSound: false,
-                sound: 'notification_sound',
-                defaultVibrateTimings: true,
-              },
-            },
-            apns: {
-              payload: {
-                aps: {
-                  sound: 'notification_sound.wav',
-                  badge: 1,
-                },
-              },
-            },
-          };
-          
-          // Send the message
-          await admin.messaging().send(message);
-          console.log(`Sent booking status notification to ${recipientType}`);
-        }
-      }
-      
-      console.log(`Created notification for ${recipientType} with ID: ${notificationRef.id}`);
-      return { success: true };
-      
-    } catch (error) {
-      console.error('Error handling booking status change:', error);
-      return { error: error.message };
+  try {
+    const beforeData = event.data.before.data();
+    const afterData = event.data.after.data();
+    const bookingId = event.params.bookingId;
+
+    // Only send notification if status has changed
+    if (afterData.status === beforeData.status) {
+      return null;
     }
+
+    console.log(`Booking status changed from ${beforeData.status} to ${afterData.status}`);
+
+    // Get user ID (could be homeowner or service provider)
+    const userId = afterData.userId || afterData.homeownerId;
+    const providerId = afterData.providerId;
+
+    // Determine who should receive the notification
+    let recipientId;
+    let recipientType;
+    let title;
+    let message;
+
+    // Get provider name if needed
+    let providerName = 'the service provider';
+    if (providerId && (afterData.status === 'declined' || afterData.status === 'Declined')) {
+      try {
+        const providerDoc = await admin.firestore().collection('service_providers').doc(providerId).get();
+        if (providerDoc.exists) {
+          const pData = providerDoc.data();
+          if (pData.personalInfo && pData.personalInfo.fullName) {
+            providerName = pData.personalInfo.fullName;
+          }
+        }
+      } catch (e) {
+        console.error('Error fetching provider name:', e);
+      }
+    }
+
+    switch (afterData.status) {
+      case 'accepted':
+      case 'Confirmed':
+        recipientId = userId; // Notify homeowner
+        recipientType = 'homeowner';
+        title = 'Booking Accepted';
+        message = `Your booking for ${afterData.jobType} has been accepted by the service provider.`;
+        break;
+      case 'Completion Requested':
+        // Notify service provider that homeowner requested completion verification
+        recipientId = providerId;
+        recipientType = 'service_provider';
+        title = 'Completion Verification Requested';
+        message = `${afterData.customerName || 'The homeowner'} has marked the ${afterData.jobType} booking as complete. Please verify to finalize the job.`;
+        break;
+      case 'completed':
+      case 'Completed':
+        recipientId = userId; // Notify homeowner
+        recipientType = 'homeowner';
+        title = 'Service Completed';
+        message = `Your ${afterData.jobType} service has been marked as completed. Please rate your experience.`;
+        break;
+      case 'cancelled':
+      case 'Cancelled':
+        // Determine which party cancelled
+        if (afterData.cancelledBy === 'provider') {
+          recipientId = userId; // Notify homeowner
+          recipientType = 'homeowner';
+          title = 'Booking Cancelled';
+          message = `Your ${afterData.jobType} booking has been cancelled by the service provider.`;
+        } else {
+          recipientId = providerId; // Notify service provider
+          recipientType = 'service_provider';
+          title = 'Booking Cancelled';
+          message = `The booking for ${afterData.jobType} has been cancelled by the homeowner.`;
+        }
+        break;
+      case 'declined':
+      case 'Declined':
+        recipientId = userId; // Notify homeowner
+        recipientType = 'homeowner';
+        title = 'Booking Declined';
+        message = `Your ${afterData.jobType} booking request has been declined by ${providerName}.`;
+        if (afterData.reason) {
+          message += ` Reason: ${afterData.reason}`;
+        }
+        break;
+      default:
+        console.log(`No notification needed for status: ${afterData.status}`);
+        return null;
+    }
+
+    // Create notification document
+    const notificationRef = admin.firestore().collection('notifications').doc();
+    await notificationRef.set({
+      userId: recipientId,
+      userType: recipientType,
+      title: title,
+      message: message,
+      type: 'booking',
+      bookingId: bookingId,
+      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      isRead: false,
+      actionData: {
+        bookingId: bookingId,
+        status: afterData.status,
+      }
+    });
+
+    // Get user's FCM token
+    const userCollection = recipientType === 'homeowner' ? 'homeowners' : 'service_providers';
+    const userDoc = await admin.firestore().collection(userCollection).doc(recipientId).get();
+
+    if (userDoc.exists) {
+      const fcmToken = userDoc.data().fcmToken;
+
+      if (fcmToken) {
+        // Create message payload
+        const message = {
+          token: fcmToken,
+          notification: {
+            title: title,
+            body: message,
+          },
+          data: {
+            notificationId: notificationRef.id,
+            type: 'booking',
+            click_action: 'FLUTTER_NOTIFICATION_CLICK',
+            bookingId: bookingId,
+            status: afterData.status,
+          },
+          android: {
+            priority: 'high',
+            notification: {
+              channelId: ANDROID_NOTIFICATION_CHANNEL_ID,
+              color: '#003B73',
+              priority: 'high',
+              defaultSound: false,
+              sound: ANDROID_NOTIFICATION_SOUND,
+              defaultVibrateTimings: true,
+            },
+          },
+          apns: {
+            payload: {
+              aps: {
+                sound: IOS_NOTIFICATION_SOUND,
+                badge: 1,
+              },
+            },
+          },
+        };
+
+        // Send the message
+        await admin.messaging().send(message);
+        console.log(`Sent booking status notification to ${recipientType}`);
+      }
+    }
+
+    console.log(`Created notification for ${recipientType} with ID: ${notificationRef.id}`);
+    return { success: true };
+
+  } catch (error) {
+    console.error('Error handling booking status change:', error);
+    return { error: error.message };
+  }
 });
 
 // Send rating request notification after a certain time period
 exports.sendRatingReminder = onSchedule('every 30 minutes', async (event) => {
-    try {
-      // Find completed bookings within last 7 days that haven't been rated
-      const now = admin.firestore.Timestamp.now();
-      const oneWeekAgo = new Date(now.toMillis() - 7 * 24 * 60 * 60 * 1000);
-      
-      const bookingsSnapshot = await admin.firestore()
-        .collection('bookings')
-        .where('status', '==', 'completed')
-        .where('completedAt', '>=', admin.firestore.Timestamp.fromDate(oneWeekAgo))
-        .where('rating', '==', null)
+  try {
+    // Find completed bookings within last 7 days that haven't been rated
+    const now = admin.firestore.Timestamp.now();
+    const oneWeekAgo = new Date(now.toMillis() - 7 * 24 * 60 * 60 * 1000);
+
+    const bookingsSnapshot = await admin.firestore()
+      .collection('bookings')
+      .where('status', '==', 'completed')
+      .where('completedAt', '>=', admin.firestore.Timestamp.fromDate(oneWeekAgo))
+      .where('rating', '==', null)
+      .get();
+
+    console.log(`Found ${bookingsSnapshot.size} completed bookings without ratings`);
+
+    const batch = admin.firestore().batch();
+    let notificationsCreated = 0;
+
+    for (const doc of bookingsSnapshot.docs) {
+      const bookingData = doc.data();
+      const userId = bookingData.userId || bookingData.homeownerId;
+
+      if (!userId) continue;
+
+      // Check if notification already exists for this booking
+      const existingNotifications = await admin.firestore()
+        .collection('notifications')
+        .where('userId', '==', userId)
+        .where('type', '==', 'rating_request')
+        .where('actionData.bookingId', '==', doc.id)
         .get();
-      
-      console.log(`Found ${bookingsSnapshot.size} completed bookings without ratings`);
-      
-      const batch = admin.firestore().batch();
-      let notificationsCreated = 0;
-      
-      for (const doc of bookingsSnapshot.docs) {
-        const bookingData = doc.data();
-        const userId = bookingData.userId || bookingData.homeownerId;
-        
-        if (!userId) continue;
-        
-        // Check if notification already exists for this booking
-        const existingNotifications = await admin.firestore()
-          .collection('notifications')
-          .where('userId', '==', userId)
-          .where('type', '==', 'rating_request')
-          .where('actionData.bookingId', '==', doc.id)
-          .get();
-        
-        if (!existingNotifications.empty) {
-          console.log(`Rating notification already exists for booking ${doc.id}`);
-          continue;
-        }
-        
-        // Create new notification
-        const notificationRef = admin.firestore().collection('notifications').doc();
-        batch.set(notificationRef, {
-          userId,
-          title: 'Rate Your Experience',
-          message: `Please take a moment to rate your recent ${bookingData.jobType} service.`,
-          type: 'rating_request',
-          timestamp: admin.firestore.FieldValue.serverTimestamp(),
-          isRead: false,
-          actionData: {
-            bookingId: doc.id,
-            requiresRating: true,
-          },
-        });
-        
-        notificationsCreated++;
+
+      if (!existingNotifications.empty) {
+        console.log(`Rating notification already exists for booking ${doc.id}`);
+        continue;
       }
-      
-      // Commit batch if notifications were created
-      if (notificationsCreated > 0) {
-        await batch.commit();
-        console.log(`Created ${notificationsCreated} rating request notifications`);
-      }
-      
-      return { success: true, notificationsCreated };
-    } catch (error) {
-      console.error('Error sending rating reminders:', error);
-      return { error: error.message };
+
+      // Create new notification
+      const notificationRef = admin.firestore().collection('notifications').doc();
+      batch.set(notificationRef, {
+        userId,
+        title: 'Rate Your Experience',
+        message: `Please take a moment to rate your recent ${bookingData.jobType} service.`,
+        type: 'rating_request',
+        timestamp: admin.firestore.FieldValue.serverTimestamp(),
+        isRead: false,
+        actionData: {
+          bookingId: doc.id,
+          requiresRating: true,
+        },
+      });
+
+      notificationsCreated++;
     }
+
+    // Commit batch if notifications were created
+    if (notificationsCreated > 0) {
+      await batch.commit();
+      console.log(`Created ${notificationsCreated} rating request notifications`);
+    }
+
+    return { success: true, notificationsCreated };
+  } catch (error) {
+    console.error('Error sending rating reminders:', error);
+    return { error: error.message };
+  }
 });
 
 // New function to send notification when a new booking is created
 exports.sendNewBookingNotification = onDocumentCreated('bookings/{bookingId}', async (event) => {
-    try {
-      const snapshot = event.data;
-      const bookingData = snapshot.data();
-      const bookingId = event.params.bookingId;
-      
-      // Only send notification if booking is Pending
-      if (bookingData.status !== 'Pending') {
-        return null;
-      }
-      
-      console.log(`New booking created with ID: ${bookingId}`);
-      
-      // Get the service provider's FCM token
-      const providerId = bookingData.providerId;
-      if (!providerId) {
-        console.log('No provider ID found in booking');
-        return null;
-      }
-      
-      const providerSnapshot = await admin.firestore()
-        .collection('service_providers')
-        .doc(providerId)
-        .get();
-        
-      if (!providerSnapshot.exists) {
-        console.log(`Provider document not found for ID: ${providerId}`);
-        return null;
-      }
-      
-      const fcmToken = providerSnapshot.data().fcmToken;
-      if (!fcmToken) {
-        console.log(`No FCM token found for provider: ${providerId}`);
-        return null;
-      }
-      
-      // Get job details
-      const jobType = bookingData.jobType || 'Service';
-      const customerName = bookingData.customerName || 'A customer';
-      
-      // Prepare notification message
-      const title = 'New Booking Request';
-      const body = `${customerName} has requested ${jobType} service`;
-      
-      // Create message payload
-      const message = {
-        token: fcmToken,
-        notification: {
-          title: title,
-          body: body,
-        },
-        data: {
-          notificationId: bookingId,
-          type: 'booking_request',
-          click_action: 'FLUTTER_NOTIFICATION_CLICK',
-          bookingId: bookingId,
-        },
-        android: {
-          priority: 'high',
-          notification: {
-            channelId: 'high_importance_channel_v2',
-            color: '#003B73',
-            priority: 'high',
-            defaultSound: false,
-            sound: 'notification_sound',
-            defaultVibrateTimings: true,
-          },
-        },
-        apns: {
-          payload: {
-            aps: {
-              sound: 'notification_sound.wav',
-              badge: 1,
-            },
-          },
-        },
-      };
-      
-      // Send the message
-      const response = await admin.messaging().send(message);
-      console.log('Successfully sent booking notification:', response);
-      
-      // Also create a notification document
-      await admin.firestore().collection('notifications').add({
-        userId: providerId,
+  try {
+    const snapshot = event.data;
+    const bookingData = snapshot.data();
+    const bookingId = event.params.bookingId;
+
+    // Only send notification if booking is Pending
+    if (bookingData.status !== 'Pending') {
+      return null;
+    }
+
+    console.log(`New booking created with ID: ${bookingId}`);
+
+    // Get the service provider's FCM token
+    const providerId = bookingData.providerId;
+    if (!providerId) {
+      console.log('No provider ID found in booking');
+      return null;
+    }
+
+    const providerSnapshot = await admin.firestore()
+      .collection('service_providers')
+      .doc(providerId)
+      .get();
+
+    if (!providerSnapshot.exists) {
+      console.log(`Provider document not found for ID: ${providerId}`);
+      return null;
+    }
+
+    const fcmToken = providerSnapshot.data().fcmToken;
+    if (!fcmToken) {
+      console.log(`No FCM token found for provider: ${providerId}`);
+      return null;
+    }
+
+    // Get job details
+    const jobType = bookingData.jobType || 'Service';
+    const customerName = bookingData.customerName || 'A customer';
+
+    // Prepare notification message
+    const title = 'New Booking Request';
+    const body = `${customerName} has requested ${jobType} service`;
+
+    // Create message payload
+    const message = {
+      token: fcmToken,
+      notification: {
         title: title,
-        message: body,
+        body: body,
+      },
+      data: {
+        notificationId: bookingId,
         type: 'booking_request',
+        click_action: 'FLUTTER_NOTIFICATION_CLICK',
+        bookingId: bookingId,
+      },
+      android: {
+        priority: 'high',
+        notification: {
+          channelId: ANDROID_NOTIFICATION_CHANNEL_ID,
+          color: '#003B73',
+          priority: 'high',
+          defaultSound: false,
+          sound: ANDROID_NOTIFICATION_SOUND,
+          defaultVibrateTimings: true,
+        },
+      },
+      apns: {
+        payload: {
+          aps: {
+            sound: IOS_NOTIFICATION_SOUND,
+            badge: 1,
+          },
+        },
+      },
+    };
+
+    // Send the message
+    const response = await admin.messaging().send(message);
+    console.log('Successfully sent booking notification:', response);
+
+    // Also create a notification document
+    await admin.firestore().collection('notifications').add({
+      userId: providerId,
+      title: title,
+      message: body,
+      type: 'booking_request',
+      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      isRead: false,
+      actionData: {
+        bookingId: bookingId,
+        requiresAction: true,
+      },
+    });
+
+    // Update the booking to mark notification as sent
+    await admin.firestore()
+      .collection('bookings')
+      .doc(bookingId)
+      .update({
+        notificationSent: true,
+      });
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error sending booking notification:', error);
+    return { error: error.message };
+  }
+});
+
+// Notify on new chat message (homeowner <-> service provider)
+exports.sendNewMessageNotification = onDocumentCreated('chat_rooms/{chatRoomId}/messages/{messageId}', async (event) => {
+  try {
+    const messageSnap = event.data;
+    if (!messageSnap) return null;
+    const messageData = messageSnap.data();
+
+    // Ignore system messages or empty content
+    const msgType = (messageData.type || '').toString().toLowerCase();
+    if (msgType === 'system') return null;
+
+    const chatRoomId = event.params.chatRoomId;
+    const chatRoomRef = admin.firestore().collection('chat_rooms').doc(chatRoomId);
+    const chatRoomDoc = await chatRoomRef.get();
+    if (!chatRoomDoc.exists) return null;
+    const chat = chatRoomDoc.data();
+
+    const customerId = chat.customerId;
+    const providerId = chat.providerId;
+    const customerName = chat.customerName || 'Customer';
+    const providerName = chat.providerName || 'Service Provider';
+
+    // Determine sender and recipient
+    const senderId = messageData.senderId || messageData.sender || messageData.from || '';
+    let recipientId;
+    let recipientType;
+    let senderDisplay = 'Someone';
+    if (senderId && senderId === providerId) {
+      // Provider sent → notify homeowner
+      recipientId = customerId;
+      recipientType = 'homeowner';
+      senderDisplay = providerName;
+      // increment unread for homeowner
+      await chatRoomRef.update({ unreadCustomerMessages: admin.firestore.FieldValue.increment(1) });
+    } else if (senderId && senderId === customerId) {
+      // Homeowner sent → notify provider
+      recipientId = providerId;
+      recipientType = 'service_provider';
+      senderDisplay = customerName;
+      // increment unread for provider
+      await chatRoomRef.update({ unreadProviderMessages: admin.firestore.FieldValue.increment(1) });
+    } else {
+      // Fallback: if we cannot determine sender, notify both sides once
+      const snippet = (messageData.text || messageData.message || '[New message]').toString();
+      const payloadBase = {
+        title: 'New Message',
+        message: `${snippet.substring(0, 80)}${snippet.length > 80 ? '…' : ''}`,
+        type: 'chat',
+        chatRoomId: chatRoomId,
         timestamp: admin.firestore.FieldValue.serverTimestamp(),
         isRead: false,
-        actionData: {
-          bookingId: bookingId,
-          requiresAction: true,
-        },
-      });
-      
-      // Update the booking to mark notification as sent
-      await admin.firestore()
-        .collection('bookings')
-        .doc(bookingId)
-        .update({
-          notificationSent: true,
-        });
-      
-      return { success: true };
-    } catch (error) {
-      console.error('Error sending booking notification:', error);
-      return { error: error.message };
+      };
+      await Promise.all([
+        admin.firestore().collection('notifications').add({
+          userId: customerId,
+          userType: 'homeowner',
+          ...payloadBase,
+        }),
+        admin.firestore().collection('notifications').add({
+          userId: providerId,
+          userType: 'service_provider',
+          ...payloadBase,
+        }),
+      ]);
+      return { success: true, notified: 'both' };
     }
+
+    // Compose message snippet
+    const snippet = (messageData.text || messageData.message || '[New message]').toString();
+    const title = 'New Message';
+    const body = `${senderDisplay}: ${snippet.substring(0, 80)}${snippet.length > 80 ? '…' : ''}`;
+
+    // Create a notification document (triggers sendPushNotification)
+    await admin.firestore().collection('notifications').add({
+      userId: recipientId,
+      userType: recipientType,
+      title: title,
+      message: body,
+      type: 'chat',
+      chatRoomId: chatRoomId,
+      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      isRead: false,
+      actionData: {
+        chatRoomId: chatRoomId,
+      },
+    });
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error sending new message notification:', error);
+    return { error: error.message };
+  }
 });

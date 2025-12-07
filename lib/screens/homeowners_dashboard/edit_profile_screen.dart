@@ -312,7 +312,14 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                                       ? FileImage(_imageFile!)
                                       : _profileImageUrl.isNotEmpty
                                           ? NetworkImage(_profileImageUrl) as ImageProvider
-                                          : const AssetImage('assets/profile_picture.jpg'),
+                                          : null,
+                                  child: (_imageFile == null && _profileImageUrl.isEmpty)
+                                      ? Icon(
+                                          UniconsLine.user,
+                                          size: 50,
+                                          color: const Color(0xFF003B73),
+                                        )
+                                      : null,
                                 ),
                               ),
                               Positioned(

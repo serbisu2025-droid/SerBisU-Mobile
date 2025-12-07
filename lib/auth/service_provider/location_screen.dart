@@ -6,6 +6,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:homemaster/auth/service_provider/utils/registration_progress.dart';
 
 import 'business_info_screen.dart';
@@ -217,7 +218,8 @@ class _LocationScreenState extends State<LocationScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
             child: RegistrationProgress.buildProgressIndicator(
-              ServiceProviderRegistrationScreen.location
+              ServiceProviderRegistrationScreen.location,
+              isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
             ),
           ),
           
@@ -416,6 +418,11 @@ class _LocationScreenState extends State<LocationScreen> {
                                         'lng': _selectedPosition!.longitude,
                                         'address': _addressController.text,
                                       },
+                                      // Also store as GeoPoint for consistency
+                                      'coordinates': GeoPoint(
+                                        _selectedPosition!.latitude,
+                                        _selectedPosition!.longitude,
+                                      ),
                                       // Ensure verificationData is preserved
                                       'verificationData': widget.userData['verificationData'] ?? {},
                                     };

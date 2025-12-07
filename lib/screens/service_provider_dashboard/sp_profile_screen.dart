@@ -19,7 +19,6 @@ import '../../screens/service_provider_dashboard/booking_history_screen.dart';
 import '../../services/auth_service.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
-import '../../utils/ui_mode_service.dart';
 import '../../utils/back_button_handler.dart';
 
 class SPProfileScreen extends StatefulWidget {
@@ -43,26 +42,13 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
     super.initState();
     _loadUserData();
     WidgetsBinding.instance.addObserver(this);
-    
-    // Ensure fullscreen mode is set
-    UIModeService().setFullScreenMode();
   }
   
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Ensure fullscreen mode is maintained when dependencies change
-    UIModeService().setFullScreenMode();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    super.didChangeAppLifecycleState(state);
-    if (state == AppLifecycleState.resumed) {
-      // Ensure fullscreen mode when app is resumed
-      UIModeService().setFullScreenMode();
-    }
-  }
   
   @override
   void dispose() {
@@ -121,9 +107,6 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
 
   @override
   Widget build(BuildContext context) {
-    // Ensure fullscreen mode is set when building the widget
-    UIModeService().setFullScreenMode();
-    
     return BackButtonHandler(
       child: Scaffold(
         backgroundColor: const Color(0xFFF8F9FA),

@@ -5,13 +5,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' hide Marker;
-import 'package:google_static_maps_controller/google_static_maps_controller.dart';
+import 'package:google_static_maps_controller/google_static_maps_controller.dart' as smap;
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:math';
 import 'dart:typed_data';
 import 'widgets/booking_timeline.dart';
 import 'booking_address_screen.dart';
 import 'booking_confirmation_screen.dart';
+import 'package:lottie/lottie.dart';
 
 class BookingSummaryScreen extends StatefulWidget {
   final Map<String, dynamic> provider;
@@ -20,6 +21,7 @@ class BookingSummaryScreen extends StatefulWidget {
   final String serviceAddress;
   final String notes;
   final Uint8List? mapSnapshot;
+  final String? selectedService;
 
   const BookingSummaryScreen({
     super.key,
@@ -29,6 +31,7 @@ class BookingSummaryScreen extends StatefulWidget {
     required this.serviceAddress,
     this.notes = '',
     this.mapSnapshot,
+    this.selectedService,
   });
 
   @override
@@ -201,23 +204,23 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                           height: 180,
                                         )
                                       : _addressCoordinates != null
-                                          ? StaticMap(
+                                          ? smap.StaticMap(
                                               width: MediaQuery.of(context).size.width - 64,
                                               height: 180,
                                               scaleToDevicePixelRatio: true,
                                               googleApiKey: "AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g",
                                               markers: [
-                                                Marker(
+                                                smap.Marker(
                                                   color: Colors.blue,
                                                   locations: [
-                                                    Location(
+                                                    smap.Location(
                                                       _addressCoordinates!.latitude,
                                                       _addressCoordinates!.longitude,
                                                     ),
                                                   ],
                                                 ),
                                               ],
-                                              center: Location(
+                                              center: smap.Location(
                                                 _addressCoordinates!.latitude,
                                                 _addressCoordinates!.longitude,
                                               ),
@@ -357,7 +360,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    '${widget.provider['serviceType']} Service',
+                                    '${(widget.selectedService ?? widget.provider['serviceType'])} Service',
                                     style: GoogleFonts.poppins(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w500,
@@ -549,12 +552,13 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox(
-                  width: 50,
-                  height: 50,
-                  child: CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF003B73)),
-                    strokeWidth: 5,
+                SizedBox(
+                  width: 180,
+                  height: 180,
+                  child: Lottie.asset(
+                    'assets/animations/circular_loader.json',
+                    fit: BoxFit.contain,
+                    repeat: true,
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -583,6 +587,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
   }
 
   Future<void> _submitBooking() async {
+    if (_isSubmitting) {
+      return;
+    }
     setState(() {
       _isSubmitting = true;
     });
@@ -622,9 +629,10 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       }
       
       // Create a new booking in Firestore
+      final selectedService = widget.selectedService ?? widget.provider['serviceType'];
       final booking = {
         'customerName': finalHomeownerName,
-        'jobType': widget.provider['serviceType'],
+        'jobType': selectedService,
         'address': _serviceAddress,
         'date': '${DateFormat('MMMM d, y').format(widget.selectedDate)}, ${widget.selectedTime}',
         'price': 'P${widget.provider['priceRate']?['baseRate']?.toString() ?? '0.00'}',
@@ -644,7 +652,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         },
         'provider': {
           'name': widget.provider['name'],
-          'serviceType': widget.provider['serviceType'],
+          'serviceType': selectedService,
           'profileImage': widget.provider['profileImage'],
         }
       };
@@ -667,7 +675,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
             builder: (context) => BookingConfirmationScreen(
               serviceNumber: referenceNumber,
               providerName: widget.provider['name'],
-              serviceType: widget.provider['serviceType'],
+              serviceType: selectedService,
               serviceAddress: _serviceAddress,
               serviceDate: '${DateFormat('MMMM d, y').format(widget.selectedDate)}, ${widget.selectedTime}',
               price: 'P${widget.provider['priceRate']?['baseRate']?.toString() ?? '0.00'}',

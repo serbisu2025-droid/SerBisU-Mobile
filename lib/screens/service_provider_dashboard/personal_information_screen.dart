@@ -7,6 +7,13 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:io';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'phone_verification_screen.dart';
 
 class PersonalInformationScreen extends StatefulWidget {
   const PersonalInformationScreen({super.key});
@@ -30,6 +37,15 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _bioController = TextEditingController();
   final TextEditingController _serviceTypeController = TextEditingController();
+  final TextEditingController _mobileController = TextEditingController();
+  String _originalPhoneNumber = '';
+  String _verifiedPhoneNumber = '';
+
+  // Location-related variables
+  LatLng? _currentLocation;
+  LatLng? _selectedLocation;
+  List<dynamic> _places = [];
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -45,6 +61,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     _emailController.dispose();
     _bioController.dispose();
     _serviceTypeController.dispose();
+    _mobileController.dispose();
+    _debounce?.cancel();
     super.dispose();
   }
 
@@ -63,12 +81,51 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
             final personalInfo = data['personalInfo'] ?? {};
             final serviceInfo = data['serviceInfo'] ?? {};
             
+            // Format date of birth for display
+            String formattedDateOfBirth = '';
+            if (personalInfo['dateOfBirth'] != null && personalInfo['dateOfBirth'].isNotEmpty) {
+              try {
+                // Handle both ISO format and already formatted dates
+                DateTime dateTime;
+                if (personalInfo['dateOfBirth'].contains('T')) {
+                  // ISO format from service_provider_bio_screen.dart
+                  dateTime = DateTime.parse(personalInfo['dateOfBirth']);
+                } else {
+                  // Already formatted date
+                  dateTime = DateTime.parse(personalInfo['dateOfBirth']);
+                }
+                formattedDateOfBirth = "${dateTime.year}/${dateTime.month.toString().padLeft(2, '0')}/${dateTime.day.toString().padLeft(2, '0')}";
+              } catch (e) {
+                // If parsing fails, use the original value
+                formattedDateOfBirth = personalInfo['dateOfBirth'];
+              }
+            }
+            
+            // Extract location data from nested structure
+            final locationData = data['location'] ?? {};
+            final coordinates = data['coordinates'];
+            
+            // Set location coordinates
+            if (coordinates is GeoPoint) {
+              _selectedLocation = LatLng(coordinates.latitude, coordinates.longitude);
+            } else if (locationData is Map) {
+              final lat = locationData['lat'] ?? locationData['latitude'];
+              final lng = locationData['lng'] ?? locationData['longitude'] ?? locationData['long'];
+              if (lat is num && lng is num) {
+                _selectedLocation = LatLng(lat.toDouble(), lng.toDouble());
+              }
+            }
             
             setState(() {
               _fullNameController.text = personalInfo['fullName'] ?? '';
-              _dateOfBirthController.text = personalInfo['dateOfBirth'] ?? '';
-              _addressController.text = personalInfo['address'] ?? '';
+              _dateOfBirthController.text = formattedDateOfBirth;
+              _addressController.text = personalInfo['address'] ?? locationData['address'] ?? '';
               _emailController.text = user.email ?? '';
+              final String loadedMobile =
+                  (personalInfo['mobileNumber'] ?? personalInfo['phoneNumber'] ?? '') as String;
+              _mobileController.text = loadedMobile;
+              _originalPhoneNumber = loadedMobile;
+              _verifiedPhoneNumber = loadedMobile;
               _bioController.text = serviceInfo['bio'] ?? '';
               _serviceTypeController.text = serviceInfo['serviceType'] ?? '';
               _profileImageUrl = data['profileImage'] ?? '';
@@ -121,6 +178,348 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     }
   }
 
+  /// Check internet connectivity
+  Future<bool> _isInternetAvailable() async {
+    var connectivityResult = await Connectivity().checkConnectivity();
+    return connectivityResult.isNotEmpty && connectivityResult.any((result) => result != ConnectivityResult.none);
+  }
+
+  /// Get current location
+  Future<void> _getCurrentLocation() async {
+    try {
+      if (!await _isInternetAvailable()) {
+        _showErrorDialog("No internet connection. Please check your network.");
+        return;
+      }
+
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        _showErrorDialog("Location services are disabled. Please enable GPS.");
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always) {
+        Position position = await Geolocator.getCurrentPosition(
+            desiredAccuracy: LocationAccuracy.high);
+
+        setState(() {
+          _currentLocation = LatLng(position.latitude, position.longitude);
+          _selectedLocation = _currentLocation;
+        });
+      } else {
+        _showErrorDialog("Location permission denied. Enable it in settings.");
+      }
+    } catch (e) {
+      _showErrorDialog("Error getting location: $e");
+    }
+  }
+
+  /// Search places using Cloud Function
+  void _searchPlaces(String query) {
+    if (query.isEmpty) {
+      setState(() => _places = []);
+      return;
+    }
+
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), () async {
+      final url = Uri.parse(
+          "https://us-central1-homemaster-7e7bc.cloudfunctions.net/api/places?input=$query");
+
+      try {
+        final response = await http.get(url);
+        if (response.statusCode == 200) {
+          final data = json.decode(response.body);
+          setState(() => _places = data['predictions'] ?? []);
+        } else {
+          debugPrint("Error: ${response.statusCode} - ${response.reasonPhrase}");
+        }
+      } catch (e) {
+        debugPrint("Network Error: $e");
+      }
+    });
+  }
+
+  /// Select a place and update the address field
+  void _selectPlace(String placeId, String description) async {
+    _addressController.text = description;
+
+    final url = Uri.parse(
+        "https://maps.googleapis.com/maps/api/place/details/json?place_id=$placeId&key=AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g");
+
+    try {
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final location = data['result']?['geometry']?['location'];
+
+        if (location != null) {
+          final double lat = location['lat'];
+          final double lng = location['lng'];
+
+          setState(() {
+            _selectedLocation = LatLng(lat, lng);
+            _places = [];
+          });
+        }
+      } else {
+        debugPrint("Failed to fetch place details: ${response.statusCode}");
+      }
+    } catch (e) {
+      debugPrint("Error fetching place details: $e");
+    }
+  }
+
+  /// Show error dialog
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Location Error'),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Handle phone number change with OTP verification
+  void _handlePhoneNumberChange() {
+    final newPhoneNumber = _mobileController.text.trim();
+    
+    if (newPhoneNumber.isEmpty) {
+      Fluttertoast.showToast(
+        msg: 'Please enter a phone number',
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+      );
+      return;
+    }
+    
+    if (newPhoneNumber == _originalPhoneNumber) {
+      Fluttertoast.showToast(
+        msg: 'This is already your current phone number',
+        backgroundColor: Colors.orange,
+        textColor: Colors.white,
+      );
+      return;
+    }
+    
+    // Show OTP verification screen
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PhoneVerificationScreen(
+          newPhoneNumber: newPhoneNumber,
+          onVerificationSuccess: () {
+            // Update both original and verified phone numbers after successful verification
+            setState(() {
+              _originalPhoneNumber = newPhoneNumber;
+              _verifiedPhoneNumber = newPhoneNumber;
+            });
+            Fluttertoast.showToast(
+              msg: 'Phone number updated successfully',
+              backgroundColor: Colors.green,
+              textColor: Colors.white,
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Show location picker dialog
+  void _showLocationPicker() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SizedBox(
+        height: MediaQuery.of(context).size.height * 0.8,
+        child: Column(
+          children: [
+            // Top search bar
+            Container(
+              padding: const EdgeInsets.only(top: 20, left: 16, right: 16, bottom: 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF87CEEB),
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(30),
+                  bottomRight: Radius.circular(30),
+                ),
+              ),
+              child: Column(
+                children: [
+                  // Close and GPS buttons
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withAlpha(26),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: IconButton(
+                          icon: const Icon(Icons.close, color: Colors.black54),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withAlpha(26),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: IconButton(
+                          icon: const Icon(Icons.gps_fixed, color: Colors.red),
+                          onPressed: () {
+                            _getCurrentLocation();
+                            Navigator.pop(context);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  // Search field
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.grey[200],
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.arrow_back, color: Colors.black54),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: _addressController,
+                            onChanged: _searchPlaces,
+                            decoration: InputDecoration(
+                              hintText: 'Enter your service address',
+                              hintStyle: GoogleFonts.poppins(
+                                color: Colors.grey[600],
+                              ),
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                            ),
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                            ),
+                            autofocus: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            
+            // Results or empty state
+            Expanded(
+              child: _places.isNotEmpty
+                  ? ListView.separated(
+                      padding: EdgeInsets.zero,
+                      itemCount: _places.length,
+                      separatorBuilder: (context, index) => Divider(
+                        height: 1,
+                        color: Colors.grey[300],
+                        indent: 56,
+                      ),
+                      itemBuilder: (context, index) {
+                        final place = _places[index];
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.grey[100],
+                            ),
+                            child: const Icon(
+                              Icons.location_on_outlined,
+                              color: Colors.black54,
+                              size: 24,
+                            ),
+                          ),
+                          title: Text(
+                            place['description'] ?? '',
+                            style: GoogleFonts.poppins(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          onTap: () {
+                            _selectPlace(
+                              place['place_id'],
+                              place['description'],
+                            );
+                            Navigator.pop(context);
+                          },
+                        );
+                      },
+                    )
+                  : Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 64,
+                            color: Colors.grey[400],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Enter an address to search\nfor your service location',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              color: Colors.grey[600],
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _saveChanges() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -133,18 +532,68 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
           imageUrl = await _uploadImage();
         }
 
+        // Convert formatted date back to ISO format for storage
+        String dateOfBirthToSave = _dateOfBirthController.text;
+        if (_dateOfBirthController.text.isNotEmpty) {
+          try {
+            // Parse the formatted date (YYYY/MM/DD) and convert to ISO format
+            final parts = _dateOfBirthController.text.split('/');
+            if (parts.length == 3) {
+              final year = int.parse(parts[0]);
+              final month = int.parse(parts[1]);
+              final day = int.parse(parts[2]);
+              final dateTime = DateTime(year, month, day);
+              dateOfBirthToSave = dateTime.toIso8601String();
+            }
+          } catch (e) {
+            // If parsing fails, keep the original value
+            debugPrint('Error parsing date: $e');
+          }
+        }
+
+        // Prepare location data to match registration format
+        Map<String, dynamic> locationData = {};
+        Map<String, dynamic> coordinatesData = {};
+        
+        if (_selectedLocation != null) {
+          // Create location object with nested structure like in registration
+          locationData = {
+            'location': {
+              'lat': _selectedLocation!.latitude,
+              'lng': _selectedLocation!.longitude,
+              'address': _addressController.text,
+            }
+          };
+          coordinatesData = {
+            'coordinates': GeoPoint(
+              _selectedLocation!.latitude,
+              _selectedLocation!.longitude,
+            ),
+          };
+        } else if (_addressController.text.isNotEmpty) {
+          // If no location selected but address is provided, save address only
+          locationData = {
+            'location': {
+              'address': _addressController.text,
+            }
+          };
+        }
+
         await FirebaseFirestore.instance
             .collection('service_providers')
             .doc(user.uid)
             .update({
           'personalInfo': {
             'fullName': _fullNameController.text,
-            'dateOfBirth': _dateOfBirthController.text,
+            'dateOfBirth': dateOfBirthToSave,
             'address': _addressController.text,
+            'mobileNumber': _mobileController.text,
           },
           'serviceInfo.bio': _bioController.text.trim(),
           'serviceInfo.serviceType': _serviceTypeController.text.trim(),
           'profileImage': imageUrl,
+          ...locationData,
+          ...coordinatesData,
         });
 
         if (mounted) {
@@ -415,17 +864,15 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      _buildTextField(
-                        'Address',
-                        _addressController,
-                        validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
-                      ),
+                      _buildAddressField(),
                       const SizedBox(height: 16),
                       _buildTextField(
                         'Email',
                         _emailController,
                         enabled: false,
                       ),
+                      const SizedBox(height: 16),
+                      _buildPhoneNumberField(),
                       const SizedBox(height: 16),
                       _buildTextField(
                         'Service Type',
@@ -517,6 +964,176 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildAddressField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Service Address',
+          style: GoogleFonts.poppins(
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+            color: const Color(0xFF666666),
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _addressController,
+          validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+          decoration: InputDecoration(
+            hintText: 'Enter your service address',
+            hintStyle: GoogleFonts.poppins(
+              color: Colors.grey[400],
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFF0074B7), width: 2),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Colors.red),
+            ),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.location_on),
+              onPressed: _showLocationPicker,
+              tooltip: 'Pick Location',
+            ),
+          ),
+          style: GoogleFonts.poppins(
+            fontSize: 16,
+            color: const Color(0xFF1E1E1E),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPhoneNumberField() {
+    final currentPhone = _mobileController.text.trim();
+    final hasChanged = currentPhone != _verifiedPhoneNumber;
+    final needsVerification = hasChanged && currentPhone.isNotEmpty;
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Mobile Number',
+          style: GoogleFonts.poppins(
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+            color: const Color(0xFF666666),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: _mobileController,
+                keyboardType: TextInputType.phone,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please enter your mobile number';
+                  }
+                  if (value.length < 10) {
+                    return 'Please enter a valid mobile number';
+                  }
+                  return null;
+                },
+                decoration: InputDecoration(
+                  hintText: 'Enter your mobile number',
+                  hintStyle: GoogleFonts.poppins(
+                    color: Colors.grey[400],
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFF0074B7), width: 2),
+                  ),
+                  errorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Colors.red),
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                ),
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  color: const Color(0xFF1E1E1E),
+                ),
+                onChanged: (value) {
+                  setState(() {}); // Rebuild to show/hide verify button
+                },
+              ),
+            ),
+            if (needsVerification) ...[
+              const SizedBox(width: 12),
+              ElevatedButton(
+                onPressed: _handlePhoneNumberChange,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF003B73),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                ),
+                child: Text(
+                  'Verify',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (needsVerification) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 16,
+                color: Colors.orange[600],
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Phone number changed. Please verify to update.',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    color: Colors.orange[600],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 

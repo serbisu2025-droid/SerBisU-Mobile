@@ -15,6 +15,8 @@ class RegistrationProgress {
     'Price Rate',
     'Document Upload',
     'Face Verification',
+    'Phone Number',
+    'OTP Verification',
   ];
   
   // Define steps for freelancer registration (without Business Info)
@@ -28,6 +30,8 @@ class RegistrationProgress {
     'Price Rate',
     'Document Upload',
     'Face Verification',
+    'Phone Number',
+    'OTP Verification',
   ];
 
   /// Get the step index for the given screen type
@@ -52,9 +56,13 @@ class RegistrationProgress {
           return 7;
         case ServiceProviderRegistrationScreen.faceScan:
           return 8;
+        case ServiceProviderRegistrationScreen.phone:
+          return 9;
+        case ServiceProviderRegistrationScreen.otp:
+          return 10;
         case ServiceProviderRegistrationScreen.summary:
           // Summary is not shown in the progress steps
-          return 8;
+          return 10;
         default:
           // For businessInfo, we'll never reach this in freelancer flow
           return 0;
@@ -81,9 +89,13 @@ class RegistrationProgress {
           return 8;
         case ServiceProviderRegistrationScreen.faceScan:
           return 9;
+        case ServiceProviderRegistrationScreen.phone:
+          return 10;
+        case ServiceProviderRegistrationScreen.otp:
+          return 11;
         case ServiceProviderRegistrationScreen.summary:
           // Summary is not shown in the progress steps
-          return 9;
+          return 11;
       }
     }
   }
@@ -167,5 +179,7 @@ enum ServiceProviderRegistrationScreen {
   priceRate,
   documentUpload,
   faceScan,
+  phone,
+  otp,
   summary
 } 
