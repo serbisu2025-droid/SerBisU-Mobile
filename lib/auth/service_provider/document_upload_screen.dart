@@ -3,9 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
-import 'package:tflite_flutter/tflite_flutter.dart';
-import 'package:image/image.dart' as img;
-import 'package:flutter/services.dart' show rootBundle;
 import 'dart:io';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -35,8 +32,6 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   String? _brgyClearancePath;
   final List<String> _proofOfWorkPaths = [];
   bool _isProcessing = false;
-  Interpreter? _interpreter;
-  List<String>? _labels;
   final _textRecognizer = TextRecognizer();
   Map<String, String> extractedInfo = {};
   bool _isFreelancer = false;
@@ -48,34 +43,6 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     final providerType = widget.userData['serviceInfo']?['providerType'];
     if (providerType == 'Freelancer') {
       _isFreelancer = true;
-      // Only load the ID validation model for freelancers
-      _loadModel();
-    }
-  }
-
-  Future<void> _loadModel() async {
-    try {
-      // Load validation model
-      final modelFile = await rootBundle.load('assets/valid/model.tflite');
-      _interpreter = Interpreter.fromBuffer(modelFile.buffer.asUint8List());
-
-      // Load labels for 3 ID types: Driver's License, National ID, UMID
-      final labelsData = await rootBundle.loadString('assets/valid/labels.txt');
-      _labels = labelsData
-          .split('\n')
-          .where((line) => line.isNotEmpty)
-          .map((line) =>
-              line.trim().split(' ').last) // Get the label text after the index
-          .toList();
-
-
-
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load validator: $e')),
-        );
-      }
     }
   }
 
@@ -393,169 +360,53 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
   Future<Map<String, dynamic>> _processDocument(XFile imageFile, {bool isBackSide = false}) async {
     try {
-      if (_interpreter == null || _labels == null) {
-        await _loadModel();
-        if (_interpreter == null || _labels == null) {
-          return {'isValid': false, 'idType': null};
-        }
-      }
-
-      // Read and process image
-      final imageData = await imageFile.readAsBytes();
-      final image = img.decodeImage(imageData);
-      if (image == null) return {'isValid': false, 'idType': null};
-
-      // Process image without showing loading state
-      final resizedImage = img.copyResize(image, width: 224, height: 224);
-      var inputArray = List.generate(
-        1,
-        (_) => List.generate(
-          224,
-          (_) => List.generate(
-            224,
-            (_) => List<double>.filled(3, 0),
-          ),
-        ),
-      );
-
-      for (var y = 0; y < 224; y++) {
-        for (var x = 0; x < 224; x++) {
-          final pixel = resizedImage.getPixel(x, y);
-          // Normalize pixel values to [0, 1]
-          inputArray[0][y][x][0] = pixel.r / 255.0;
-          inputArray[0][y][x][1] = pixel.g / 255.0;
-          inputArray[0][y][x][2] = pixel.b / 255.0;
-        }
-      }
-
-      var outputArray = List<List<double>>.filled(
-        1,
-        List<double>.filled(4, 0), // 4 classes: National ID (0), Driver's License (1), UMID (2), Invalid ID (3)
-      );
-
-      _interpreter!.run(inputArray, outputArray);
-
-      final prediction = outputArray[0];
-
-      // Get confidence levels for all classes
-      final niConfidence = prediction[0]; // Confidence for National ID (class 0)
-      final dlConfidence = prediction[1]; // Confidence for Driver's License (class 1)
-      final umidConfidence = prediction[2]; // Confidence for UMID (class 2)
-      final invalidConfidence = prediction[3]; // Confidence for Invalid ID (class 3)
-
-      // Stricter validation rules to ensure only valid IDs are accepted
-      final confidenceThreshold = isBackSide ? 0.40 : 0.55; // Increased thresholds
-      final minValidConfidence = 0.25; // Minimum confidence for any valid ID type
+      // Placeholder validation: Use text recognition to verify ID characteristics
+      final extractedText = await _extractTextFromImage(imageFile.path);
       
-      // Find the highest confidence score among valid IDs (excluding invalid class)
-      final validConfidences = [niConfidence, dlConfidence, umidConfidence];
-      final maxConfidence = validConfidences.reduce((a, b) => a > b ? a : b);
+      // Check if the extracted text contains common ID document patterns
+      final hasIdCharacteristics = _verifyIdTextCharacteristics(extractedText, isBackSide: isBackSide);
       
-      // Check if this is clearly an invalid ID first
-      if (invalidConfidence > 0.45) {
-        debugPrint('Invalid ID detected with high confidence: ${invalidConfidence.toStringAsFixed(3)}');
-        return {'isValid': false, 'idType': 'Invalid ID'};
-      }
-      
-      // If invalid confidence is significantly higher than the best valid confidence, reject
-      if (invalidConfidence > maxConfidence * 1.2) {
-        debugPrint('Rejecting: invalid confidence (${invalidConfidence.toStringAsFixed(3)}) significantly higher than best valid confidence (${maxConfidence.toStringAsFixed(3)})');
-        return {'isValid': false, 'idType': 'Invalid Image'};
-      }
-      
-      // If all valid confidences are very low, this is likely not an ID
-      if (maxConfidence < minValidConfidence) {
-        debugPrint('All valid ID confidences below minimum threshold: ${maxConfidence.toStringAsFixed(3)} < $minValidConfidence');
-        return {'isValid': false, 'idType': 'Not a Government ID'};
-      }
-      
-      // Determine which ID type was detected and if it's valid
-      String? detectedIdType;
-      bool isValid = false;
-      
-      // More strict detection: require higher confidence for front side
-      if (niConfidence > confidenceThreshold) {
-        detectedIdType = 'National ID';
-        isValid = true;
-        debugPrint('Detected: National ID (confidence: ${niConfidence.toStringAsFixed(3)})');
-      } else if (dlConfidence > confidenceThreshold) {
-        detectedIdType = 'Driver\'s License';
-        isValid = true;
-        debugPrint('Detected: Driver\'s License (confidence: ${dlConfidence.toStringAsFixed(3)})');
-      } else if (umidConfidence > confidenceThreshold) {
-        detectedIdType = 'UMID';
-        isValid = true;
-        debugPrint('Detected: UMID (confidence: ${umidConfidence.toStringAsFixed(3)})');
-      } else {
-        debugPrint('No valid ID type detected. All confidences below threshold $confidenceThreshold');
-        debugPrint('NI: ${niConfidence.toStringAsFixed(3)}, DL: ${dlConfidence.toStringAsFixed(3)}, UMID: ${umidConfidence.toStringAsFixed(3)}');
+      if (hasIdCharacteristics) {
+        // Try to detect ID type from text patterns
+        String? detectedIdType = 'Government ID';
         
-        // If the highest valid confidence is low and invalid confidence is comparable, mark as invalid
-        if (maxConfidence < 0.35 && invalidConfidence > maxConfidence * 0.8) {
-          debugPrint('Image appears to be invalid - low valid confidence, comparable invalid confidence');
-          return {'isValid': false, 'idType': 'Invalid Image'};
+        // Simple pattern matching to detect ID type
+        final textLower = extractedText.toLowerCase();
+        if (textLower.contains('driver') || textLower.contains('license') || textLower.contains('lto')) {
+          detectedIdType = 'Driver\'s License';
+        } else if (textLower.contains('national') || textLower.contains('philid') || textLower.contains('psa')) {
+          detectedIdType = 'National ID';
+        } else if (textLower.contains('umid') || textLower.contains('sss') || textLower.contains('gsis') || textLower.contains('pagibig')) {
+          detectedIdType = 'UMID';
         }
         
-        // If all confidences are very low, this might be a non-ID image
-        if (maxConfidence < 0.25 && invalidConfidence < 0.4) {
-          debugPrint('Image appears to be neither a valid ID nor clearly invalid - very low confidence across all classes');
-          return {'isValid': false, 'idType': 'Unrecognized Image'};
-        }
+        debugPrint('ID validation passed: Text verification successful, Detected type: $detectedIdType');
         
-        // If we can't confidently classify, reject
-        return {'isValid': false, 'idType': 'Unclear Classification'};
-      }
-
-      if (isValid) {
-        // Extract text and validate - less strictly for back side
-        final extractedText = await _extractTextFromImage(imageFile.path);
-        
-        // Check if the extracted text contains common ID document patterns
-        final hasIdCharacteristics = _verifyIdTextCharacteristics(extractedText, isBackSide: isBackSide, idType: detectedIdType);
-        
-        // If ML model is very confident (>0.75), bypass text verification
-        final highConfidence = maxConfidence > 0.75 && invalidConfidence < 0.35;
-        
-        // Additional check: if invalid confidence is too high relative to valid confidence, reject
-        if (invalidConfidence > maxConfidence * 1.3) {
-          debugPrint('Rejecting image: invalid confidence too high relative to valid confidence');
-          return {'isValid': false, 'idType': 'Invalid Image'};
-        }
-        
-        if (hasIdCharacteristics || highConfidence) {
-          debugPrint('ID validation passed: Text verification: $hasIdCharacteristics, High confidence: $highConfidence');
+        // Only process data from front side
+        if (!isBackSide) {
+          await _processAndStoreDocumentData(
+            extractedText,
+            detectedIdType,
+          );
           
-          // Only process data from front side
-          if (!isBackSide) {
-            await _processAndStoreDocumentData(
-              extractedText,
-              detectedIdType,
-            );
-            
-            // Check if required personal info was extracted
-            final hasName = extractedInfo['fullName']?.isNotEmpty ?? false;
-            final hasDob = extractedInfo['dateOfBirth']?.isNotEmpty ?? false;
-            
-            if (!hasName || !hasDob) {
-              // Remove the snackbar, just silently handle the missing data
-              // This was previously showing a warning snackbar
-            }
+          // Check if required personal info was extracted
+          final hasName = extractedInfo['fullName']?.isNotEmpty ?? false;
+          final hasDob = extractedInfo['dateOfBirth']?.isNotEmpty ?? false;
+          
+          if (!hasName || !hasDob) {
+            // Silently handle the missing data
           }
-          
-          return {'isValid': true, 'idType': detectedIdType};
-        } else if (isBackSide) {
-          // Even if text verification fails for back side, be more permissive
-          debugPrint('Back side validation passed (permissive mode)');
-          return {'isValid': true, 'idType': detectedIdType};
-        } else {
-          debugPrint('Text verification failed and confidence not high enough');
-          return {'isValid': false, 'idType': 'Failed Text Verification'};
         }
+        
+        return {'isValid': true, 'idType': detectedIdType};
+      } else if (isBackSide) {
+        // More permissive for back side
+        debugPrint('Back side validation passed (permissive mode)');
+        return {'isValid': true, 'idType': 'Government ID'};
+      } else {
+        debugPrint('Text verification failed - document may not be a valid ID');
+        return {'isValid': false, 'idType': 'Failed Text Verification'};
       }
-
-      // Final fallback: if we can't determine the image type clearly, mark as invalid
-      debugPrint('Final fallback: marking image as invalid due to unclear classification');
-      return {'isValid': false, 'idType': 'Unclear Image'};
     } catch (e) {
       debugPrint('Error processing document: $e');
       return {'isValid': false, 'idType': 'Processing Error'};
@@ -1789,7 +1640,6 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
   @override
   void dispose() {
-    _interpreter?.close();
     _textRecognizer.close();
     super.dispose();
   }

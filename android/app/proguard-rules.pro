@@ -1,9 +1,3 @@
-# Suppress warnings for TensorFlow Lite GPU
--dontwarn org.tensorflow.lite.gpu.GpuDelegateFactory$Options$GpuBackend
--dontwarn org.tensorflow.lite.gpu.GpuDelegateFactory$Options
-
-# Keep all TensorFlow Lite classes
--keep class org.tensorflow.** { *; }
 -keep class com.google.firebase.** { *; }
 -keep class com.google.android.gms.** { *; }
 -keep class androidx.lifecycle.** { *; }
