@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:homemaster/screens/homeowners_dashboard/home_dashboard.dart';
+import 'package:homemaster/screens/onboarding/app_tutorial_screen.dart';
 import 'package:homemaster/screens/onboarding/onboarding_screen.dart';
 import 'package:homemaster/screens/service_provider_dashboard/service_provider_dashboard.dart';
 import 'firebase_options.dart';
@@ -69,6 +70,7 @@ class _MyAppState extends State<MyApp> {
             name: '/service_provider_dashboard',
             page: () => const ServiceProviderDashboard()),
         GetPage(name: '/onboarding', page: () => const OnboardingScreen()),
+        GetPage(name: 'app_tutorial', page: ()=> const AppTutorialScreen())
       ],
       title: 'Fix Up',
       debugShowCheckedModeBanner: false,
