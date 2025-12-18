@@ -771,7 +771,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     // Fixed spacing from top for form content
                     const SizedBox(height: 120),
                     Text(
-                      'Skilled Services, Verified for You!',
+                      'Skilled Services, Verified for You',
                       style: GoogleFonts.poppins(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
