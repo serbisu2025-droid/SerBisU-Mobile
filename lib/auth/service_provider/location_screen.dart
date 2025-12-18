@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:homemaster/auth/service_provider/utils/registration_progress.dart';
+import 'package:get_x/get.dart';
 
 import 'business_info_screen.dart';
 import 'service_offer_selection.dart'; // Add this import for freelancers to skip business info
@@ -179,7 +180,7 @@ class _LocationScreenState extends State<LocationScreen> {
           content: Text(message),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: const Text('OK'),
             ),
           ],
@@ -201,7 +202,7 @@ class _LocationScreenState extends State<LocationScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Service Provider Setup',
@@ -557,7 +558,7 @@ class _LocationScreenState extends State<LocationScreen> {
                         ),
                         child: IconButton(
                           icon: const Icon(Icons.close, color: Colors.black54),
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: () => Get.back(),
                         ),
                       ),
                       Container(
@@ -576,7 +577,7 @@ class _LocationScreenState extends State<LocationScreen> {
                           icon: const Icon(Icons.gps_fixed, color: Colors.red),
                           onPressed: () {
                             _getCurrentLocation();
-                            Navigator.pop(context);
+                            Get.back();
                           },
                         ),
                       ),
@@ -594,7 +595,7 @@ class _LocationScreenState extends State<LocationScreen> {
                       children: [
                         IconButton(
                           icon: const Icon(Icons.arrow_back, color: Colors.black54),
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: () => Get.back(),
                         ),
                         Expanded(
                           child: TextField(
@@ -660,7 +661,7 @@ class _LocationScreenState extends State<LocationScreen> {
                               place['place_id'],
                               place['description'],
                             );
-                            Navigator.pop(context);
+                            Get.back();
                           },
                         );
                       },

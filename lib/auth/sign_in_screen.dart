@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../screens/homeowners_dashboard/home_dashboard.dart';
-import 'role_selection.dart';
-import 'sign_up_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../screens/service_provider_dashboard/service_provider_dashboard.dart';
 import 'package:sign_in_button/sign_in_button.dart';
-import 'forgot_password_screen.dart';
 import '../services/auth_service.dart';
 import 'package:unicons/unicons.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:get_x/get.dart';
+import '../routes/app_routes.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -44,7 +41,7 @@ class _SignInScreenState extends State<SignInScreen> {
           .collection('homeowners')
           .doc(userId)
           .get();
-      
+
       if (homeownerDoc.exists) {
         // Update homeowner's online status
         await FirebaseFirestore.instance
@@ -61,7 +58,7 @@ class _SignInScreenState extends State<SignInScreen> {
             .collection('service_providers')
             .doc(userId)
             .get();
-        
+
         if (serviceProviderDoc.exists) {
           // Update service provider's online status
           await FirebaseFirestore.instance
@@ -78,24 +75,25 @@ class _SignInScreenState extends State<SignInScreen> {
       debugPrint('Error updating online status: $e');
     }
   }
-  
+
   // Get both public and local IP addresses
   Future<Map<String, String>> _getDeviceIpAddresses() async {
     final result = {
       'publicIp': 'unknown',
       'localIp': 'unknown',
     };
-    
+
     // Get local IP first (this is more reliable)
     result['localIp'] = await _getLocalIpAddress();
-    
+
     // Then try to get public IP
     result['publicIp'] = await _getPublicIpAddress();
-    
-    debugPrint('Device IP addresses - Public: ${result['publicIp']}, Local: ${result['localIp']}');
+
+    debugPrint(
+        'Device IP addresses - Public: ${result['publicIp']}, Local: ${result['localIp']}');
     return result;
   }
-  
+
   // Get public IP address using external services
   Future<String> _getPublicIpAddress() async {
     try {
@@ -105,15 +103,16 @@ class _SignInScreenState extends State<SignInScreen> {
         'https://api.myip.com',
         'https://ipinfo.io/json'
       ];
-      
+
       for (final service in services) {
         try {
-          final response = await http.get(Uri.parse(service))
+          final response = await http
+              .get(Uri.parse(service))
               .timeout(const Duration(seconds: 3));
-          
+
           if (response.statusCode == 200) {
             final data = json.decode(response.body);
-            
+
             // Different services have different response formats
             if (data.containsKey('ip')) {
               return data['ip'];
@@ -129,14 +128,14 @@ class _SignInScreenState extends State<SignInScreen> {
           continue;
         }
       }
-      
+
       return 'unknown';
     } catch (e) {
       debugPrint('Error getting public IP address: $e');
       return 'unknown';
     }
   }
-  
+
   // Get local IP address
   Future<String> _getLocalIpAddress() async {
     try {
@@ -145,11 +144,11 @@ class _SignInScreenState extends State<SignInScreen> {
         includeLoopback: false,
         type: InternetAddressType.IPv4,
       );
-      
+
       // Try to find WiFi interface first (more useful for mobile devices)
       for (var interface in interfaces) {
         // Common WiFi interface names
-        if (interface.name.toLowerCase().contains('wlan') || 
+        if (interface.name.toLowerCase().contains('wlan') ||
             interface.name.toLowerCase().contains('wifi') ||
             interface.name.toLowerCase().contains('wifi')) {
           for (var addr in interface.addresses) {
@@ -159,7 +158,7 @@ class _SignInScreenState extends State<SignInScreen> {
           }
         }
       }
-      
+
       // If no WiFi interface found, use any non-loopback address
       for (var interface in interfaces) {
         for (var addr in interface.addresses) {
@@ -168,22 +167,23 @@ class _SignInScreenState extends State<SignInScreen> {
           }
         }
       }
-      
+
       return 'unknown';
     } catch (e) {
       debugPrint('Error getting local IP address: $e');
       return 'unknown';
     }
   }
-  
+
   // Log login activity to Firestore logs collection
-  Future<void> _logLoginActivity(String userId, String email, {bool isGoogle = false}) async {
+  Future<void> _logLoginActivity(String userId, String email,
+      {bool isGoogle = false}) async {
     try {
       // Get device info
       final deviceInfoPlugin = DeviceInfoPlugin();
       String deviceId = 'unknown';
       String deviceModel = 'unknown';
-      
+
       if (Platform.isAndroid) {
         final androidInfo = await deviceInfoPlugin.androidInfo;
         deviceId = androidInfo.id;
@@ -193,14 +193,14 @@ class _SignInScreenState extends State<SignInScreen> {
         deviceId = iosInfo.identifierForVendor ?? 'unknown';
         deviceModel = iosInfo.model;
       }
-      
+
       // Get IP addresses (both public and local)
       final ipAddresses = await _getDeviceIpAddresses();
       final publicIp = ipAddresses['publicIp'] ?? 'unknown';
       final localIp = ipAddresses['localIp'] ?? 'unknown';
-      
+
       debugPrint('Device IP addresses - Public: $publicIp, Local: $localIp');
-      
+
       // Create log entry
       await FirebaseFirestore.instance.collection('logs').add({
         'userId': userId,
@@ -210,30 +210,32 @@ class _SignInScreenState extends State<SignInScreen> {
         'source': 'Mobile App',
         'timestamp': FieldValue.serverTimestamp(),
         'deviceId': deviceId,
-        'ipAddress': publicIp, // Keep the main ipAddress field as public IP for compatibility
+        'ipAddress':
+            publicIp, // Keep the main ipAddress field as public IP for compatibility
         'localIpAddress': localIp, // Add a new field for local IP
         'userAgent': 'SerBisU Mobile App', // Fix: Missing closing parenthesis
         'details': {
           'email': email,
           'loginMethod': isGoogle ? 'Google' : 'Email/Password',
           'deviceInfo': deviceModel,
-          'platform': Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iOS' : 'Unknown',
+          'platform': Platform.isAndroid
+              ? 'Android'
+              : Platform.isIOS
+                  ? 'iOS'
+                  : 'Unknown',
           'userType': 'Unknown', // Will be updated after role check
           'publicIp': publicIp,
           'localIp': localIp,
-          'networkInfo': {
-            'publicIp': publicIp,
-            'localIp': localIp
-          }
+          'networkInfo': {'publicIp': publicIp, 'localIp': localIp}
         }
       });
-      
+
       debugPrint('Login activity logged successfully');
     } catch (e) {
       debugPrint('Error logging login activity: $e');
     }
   }
-  
+
   // Update user type in logs
   Future<void> _updateUserTypeInLog(String userId, String userType) async {
     try {
@@ -245,12 +247,13 @@ class _SignInScreenState extends State<SignInScreen> {
           .orderBy('timestamp', descending: true)
           .limit(1)
           .get();
-      
+
       if (querySnapshot.docs.isNotEmpty) {
         final logId = querySnapshot.docs.first.id;
-        await FirebaseFirestore.instance.collection('logs').doc(logId).update({
-          'details.userType': userType
-        });
+        await FirebaseFirestore.instance
+            .collection('logs')
+            .doc(logId)
+            .update({'details.userType': userType});
         debugPrint('User type updated in log');
       }
     } catch (e) {
@@ -272,7 +275,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 .collection('homeowners')
                 .doc(user.uid)
                 .get();
-            
+
             if (homeownerDoc.exists) {
               await FirebaseFirestore.instance
                   .collection('homeowners')
@@ -287,7 +290,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   .collection('service_providers')
                   .doc(user.uid)
                   .get();
-              
+
               if (serviceProviderDoc.exists) {
                 await FirebaseFirestore.instance
                     .collection('service_providers')
@@ -312,7 +315,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 .collection('homeowners')
                 .doc(user.uid)
                 .get();
-            
+
             if (homeownerDoc.exists) {
               await FirebaseFirestore.instance
                   .collection('homeowners')
@@ -327,7 +330,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   .collection('service_providers')
                   .doc(user.uid)
                   .get();
-              
+
               if (serviceProviderDoc.exists) {
                 await FirebaseFirestore.instance
                     .collection('service_providers')
@@ -359,7 +362,7 @@ class _SignInScreenState extends State<SignInScreen> {
           content: const Text('Please fill in all fields'),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: const Text('OK'),
             ),
           ],
@@ -383,7 +386,7 @@ class _SignInScreenState extends State<SignInScreen> {
         if (!user.emailVerified) {
           // Sign out the user
           await FirebaseAuth.instance.signOut();
-          
+
           // Show verification required dialog
           showDialog(
             // ignore: use_build_context_synchronously
@@ -400,12 +403,9 @@ class _SignInScreenState extends State<SignInScreen> {
               actions: [
                 TextButton(
                   onPressed: () {
-                    Navigator.pop(context);
+                    Get.back();
                     // Navigate to sign up screen
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (context) => const SignUpScreen()),
-                    );
+                    Get.offNamed(AppRoutes.signUp);
                   },
                   child: Text(
                     'Go to Sign Up',
@@ -416,7 +416,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Get.back(),
                   child: Text(
                     'OK',
                     style: GoogleFonts.poppins(
@@ -430,10 +430,10 @@ class _SignInScreenState extends State<SignInScreen> {
           );
           return;
         }
-        
+
         // Log login activity
         await _logLoginActivity(user.uid, _emailController.text.trim());
-        
+
         try {
           // First check if user is a service provider
           final serviceProviderDoc = await FirebaseFirestore.instance
@@ -452,36 +452,24 @@ class _SignInScreenState extends State<SignInScreen> {
           if (serviceProviderDoc.exists) {
             // Update user type in log
             await _updateUserTypeInLog(user.uid, 'Service Provider');
-            
+
             // User is a service provider, navigate to service provider dashboard
             if (mounted) {
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(
-                    builder: (context) => const ServiceProviderDashboard()),
-                (route) => false,
-              );
+              Get.offAllNamed(AppRoutes.serviceProviderDashboard);
             }
           } else if (homeownerDoc.exists) {
             // Update user type in log
             await _updateUserTypeInLog(user.uid, 'Homeowner');
-            
+
             await _updateUserOnlineStatus(user.uid);
             // User is a homeowner, navigate to homeowner dashboard
             if (mounted) {
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (context) => const HomeDashboard()),
-                (route) => false,
-              );
+              Get.offAllNamed(AppRoutes.homeOwnerDashboard);
             }
           } else {
             // User needs to complete registration
             if (mounted) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const RoleSelectionScreen(),
-                ),
-              );
+              Get.toNamed(AppRoutes.roleSelection);
             }
           }
         } catch (e) {
@@ -496,7 +484,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 content: Text('Error loading user profile: ${e.toString()}'),
                 actions: [
                   TextButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => Get.back(),
                     child: const Text('OK'),
                   ),
                 ],
@@ -507,19 +495,21 @@ class _SignInScreenState extends State<SignInScreen> {
       }
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
-      
+
       String errorTitle = 'Sign In Error';
       String errorMessage = 'An error occurred during sign in';
-      
+
       // Handle specific Firebase Auth errors
       switch (e.code) {
         case 'user-not-found':
           errorTitle = 'Account Not Found';
-          errorMessage = 'No account found with this email address. Please check your email or create a new account.';
+          errorMessage =
+              'No account found with this email address. Please check your email or create a new account.';
           break;
         case 'wrong-password':
           errorTitle = 'Incorrect Password';
-          errorMessage = 'The password you entered is incorrect. Please try again or reset your password.';
+          errorMessage =
+              'The password you entered is incorrect. Please try again or reset your password.';
           break;
         case 'invalid-email':
           errorTitle = 'Invalid Email';
@@ -527,11 +517,13 @@ class _SignInScreenState extends State<SignInScreen> {
           break;
         case 'user-disabled':
           errorTitle = 'Account Disabled';
-          errorMessage = 'This account has been disabled. Please contact support for assistance.';
+          errorMessage =
+              'This account has been disabled. Please contact support for assistance.';
           break;
         case 'too-many-requests':
           errorTitle = 'Too Many Attempts';
-          errorMessage = 'Too many failed sign-in attempts. Please wait a few minutes before trying again.';
+          errorMessage =
+              'Too many failed sign-in attempts. Please wait a few minutes before trying again.';
           break;
         case 'network-request-failed':
           errorTitle = 'Network Error';
@@ -539,21 +531,25 @@ class _SignInScreenState extends State<SignInScreen> {
           break;
         case 'invalid-credential':
           errorTitle = 'Invalid Credentials';
-          errorMessage = 'The email or password you entered is incorrect. Please check your credentials and try again.';
+          errorMessage =
+              'The email or password you entered is incorrect. Please check your credentials and try again.';
           break;
         case 'account-exists-with-different-credential':
           errorTitle = 'Account Exists';
-          errorMessage = 'An account already exists with this email but different sign-in method. Please try signing in with Google or reset your password.';
+          errorMessage =
+              'An account already exists with this email but different sign-in method. Please try signing in with Google or reset your password.';
           break;
         case 'operation-not-allowed':
           errorTitle = 'Sign In Disabled';
-          errorMessage = 'Email/password sign-in is currently disabled. Please contact support.';
+          errorMessage =
+              'Email/password sign-in is currently disabled. Please contact support.';
           break;
         default:
           errorTitle = 'Sign In Error';
-          errorMessage = e.message ?? 'An unexpected error occurred. Please try again.';
+          errorMessage =
+              e.message ?? 'An unexpected error occurred. Please try again.';
       }
-      
+
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -567,7 +563,7 @@ class _SignInScreenState extends State<SignInScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: Text(
                 'OK',
                 style: GoogleFonts.poppins(
@@ -581,7 +577,7 @@ class _SignInScreenState extends State<SignInScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      
+
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -595,7 +591,7 @@ class _SignInScreenState extends State<SignInScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: Text(
                 'OK',
                 style: GoogleFonts.poppins(
@@ -614,7 +610,6 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
-
   Future<void> _signInWithGoogle() async {
     setState(() => _isLoading = true);
     try {
@@ -625,8 +620,9 @@ class _SignInScreenState extends State<SignInScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null && mounted) {
         // Log login activity with Google
-        await _logLoginActivity(user.uid, user.email ?? 'unknown', isGoogle: true);
-        
+        await _logLoginActivity(user.uid, user.email ?? 'unknown',
+            isGoogle: true);
+
         try {
           // First check if user is a service provider
           final serviceProviderDoc = await FirebaseFirestore.instance
@@ -645,32 +641,22 @@ class _SignInScreenState extends State<SignInScreen> {
           if (serviceProviderDoc.exists) {
             // Update user type in log
             await _updateUserTypeInLog(user.uid, 'Service Provider');
-            
+
             // User is a service provider, navigate to service provider dashboard
             if (mounted) {
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(
-                    builder: (context) => const ServiceProviderDashboard()),
-                (route) => false,
-              );
+              Get.offAllNamed(AppRoutes.serviceProviderDashboard);
             }
           } else if (homeownerDoc.exists) {
             // Update user type in log
             await _updateUserTypeInLog(user.uid, 'Homeowner');
-            
+
             await _updateUserOnlineStatus(user.uid);
             // User is a homeowner, navigate to homeowner dashboard
             // ignore: use_build_context_synchronously
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (context) => const HomeDashboard()),
-              (route) => false,
-            );
+            Get.offAllNamed(AppRoutes.homeOwnerDashboard);
           } else {
             // User needs to complete registration
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (context) => const RoleSelectionScreen()),
-            );
+            Get.offNamed(AppRoutes.roleSelection);
           }
         } catch (e) {
           if (mounted) {
@@ -684,7 +670,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 content: Text('Error loading user profile: ${e.toString()}'),
                 actions: [
                   TextButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => Get.back(),
                     child: const Text('OK'),
                   ),
                 ],
@@ -695,22 +681,24 @@ class _SignInScreenState extends State<SignInScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      
+
       String errorTitle = 'Google Sign In Error';
       String errorMessage = 'Failed to sign in with Google. Please try again.';
-      
+
       // Handle specific Google sign-in errors
       if (e.toString().contains('sign_in_canceled')) {
         errorTitle = 'Sign In Cancelled';
-        errorMessage = 'Google sign-in was cancelled. Please try again if you want to continue.';
+        errorMessage =
+            'Google sign-in was cancelled. Please try again if you want to continue.';
       } else if (e.toString().contains('network_error')) {
         errorTitle = 'Network Error';
         errorMessage = 'Please check your internet connection and try again.';
       } else if (e.toString().contains('sign_in_failed')) {
         errorTitle = 'Sign In Failed';
-        errorMessage = 'Google sign-in failed. Please try again or use email/password sign-in.';
+        errorMessage =
+            'Google sign-in failed. Please try again or use email/password sign-in.';
       }
-      
+
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -724,7 +712,7 @@ class _SignInScreenState extends State<SignInScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: Text(
                 'OK',
                 style: GoogleFonts.poppins(
@@ -779,206 +767,206 @@ class _SignInScreenState extends State<SignInScreen> {
                       ),
                     ),
                     const SizedBox(height: 40),
-                // Email field
-                TextField(
-                  controller: _emailController,
-                  decoration: InputDecoration(
-                    hintText: 'E-Mail',
-                    prefixIcon: Icon(UniconsLine.envelope, color: Colors.grey[600]),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey[300]!),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey[300]!),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: const Color(0xFF003B73)),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                // Password field
-                TextField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    hintText: 'Password',
-                    prefixIcon: Icon(UniconsLine.lock, color: Colors.grey[600]),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword ? UniconsLine.eye_slash : UniconsLine.eye,
-                        color: Colors.grey[600],
+                    // Email field
+                    TextField(
+                      controller: _emailController,
+                      decoration: InputDecoration(
+                        hintText: 'E-Mail',
+                        prefixIcon:
+                            Icon(UniconsLine.envelope, color: Colors.grey[600]),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: Colors.grey[300]!),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: Colors.grey[300]!),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide:
+                              BorderSide(color: const Color(0xFF003B73)),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey[300]!),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey[300]!),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: const Color(0xFF003B73)),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // Remember me and forgot password
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Checkbox(
-                          value: _rememberMe,
-                          onChanged: (value) {
+                    const SizedBox(height: 20),
+                    // Password field
+                    TextField(
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      decoration: InputDecoration(
+                        hintText: 'Password',
+                        prefixIcon:
+                            Icon(UniconsLine.lock, color: Colors.grey[600]),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword
+                                ? UniconsLine.eye_slash
+                                : UniconsLine.eye,
+                            color: Colors.grey[600],
+                          ),
+                          onPressed: () {
                             setState(() {
-                              _rememberMe = value ?? true;
+                              _obscurePassword = !_obscurePassword;
                             });
                           },
-                          activeColor: const Color(0xFF003B73),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4),
-                          ),
                         ),
-                        Text(
-                          'Remember Me',
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: Colors.grey[300]!),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: Colors.grey[300]!),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide:
+                              BorderSide(color: const Color(0xFF003B73)),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // Remember me and forgot password
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Checkbox(
+                              value: _rememberMe,
+                              onChanged: (value) {
+                                setState(() {
+                                  _rememberMe = value ?? true;
+                                });
+                              },
+                              activeColor: const Color(0xFF003B73),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            Text(
+                              'Remember Me',
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            Get.toNamed(AppRoutes.forgotPassword);
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF003B73),
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(0, 0),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'Forgot Password?',
+                            style: GoogleFonts.poppins(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ForgotPasswordScreen(),
+                    const SizedBox(height: 30),
+                    // Sign in button
+                    Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFF1e40af), // #1e40af
+                            Color(0xFF3b82f6), // #3b82f6
+                          ],
+                        ),
+                        borderRadius: BorderRadius.all(Radius.circular(8)),
+                      ),
+                      child: ElevatedButton(
+                        onPressed:
+                            _isLoading ? null : _signInWithEmailAndPassword,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(double.infinity, 50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                        );
+                          elevation: 0,
+                        ),
+                        child: _isLoading
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                    color: Colors.white),
+                              )
+                            : Text(
+                                'Sign In',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    // Create account button - now an outlined button
+                    OutlinedButton(
+                      onPressed: () {
+                        Get.toNamed(AppRoutes.signUp);
                       },
-                      style: TextButton.styleFrom(
+                      style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF003B73),
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(0, 0),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        side: const BorderSide(color: Color(0xFF003B73)),
+                        minimumSize: const Size(double.infinity, 50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       child: Text(
-                        'Forgot Password?',
+                        'Create Account',
                         style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 30),
-                // Sign in button
-                Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFF1e40af), // #1e40af
-                        Color(0xFF3b82f6), // #3b82f6
+                    const SizedBox(height: 16),
+                    const Row(
+                      children: [
+                        Expanded(child: Divider()),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16),
+                          child: Text('Or Sign In With'),
+                        ),
+                        Expanded(child: Divider()),
                       ],
                     ),
-                    borderRadius: BorderRadius.all(Radius.circular(8)),
-                  ),
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _signInWithEmailAndPassword,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(double.infinity, 50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(color: Colors.white),
-                        )
-                      : Text(
-                          'Sign In',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
+                    const SizedBox(height: 16),
+                    // Full width Google sign-in button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: SignInButton(
+                        Buttons.google,
+                        text: "Sign in with Google",
+                        onPressed: _signInWithGoogle,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                // Create account button - now an outlined button
-                OutlinedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const SignUpScreen(),
                       ),
-                    );
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF003B73),
-                    side: const BorderSide(color: Color(0xFF003B73)),
-                    minimumSize: const Size(double.infinity, 50),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
                     ),
-                  ),
-                  child: Text(
-                    'Create Account',
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Row(
-                  children: [
-                    Expanded(child: Divider()),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: Text('Or Sign In With'),
-                    ),
-                    Expanded(child: Divider()),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                // Full width Google sign-in button
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: SignInButton(
-                    Buttons.google,
-                    text: "Sign in with Google",
-                    onPressed: _signInWithGoogle,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                ),
                   ],
                 ),
               ),

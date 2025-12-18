@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'registration_success_screen.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:io';
+import 'package:get_x/get.dart';
 
 class RegistrationSummaryScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -315,7 +316,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Get.back(result: false),
             style: TextButton.styleFrom(
               foregroundColor: Colors.grey[600],
               shape: RoundedRectangleBorder(
@@ -330,7 +331,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
             ),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Get.back(result: true),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red[600],
               foregroundColor: Colors.white,
@@ -374,7 +375,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
           elevation: 0,
           leading: _isSubmitting ? null : IconButton(
             icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
           ),
           title: Image.asset('assets/SerBisU.png', height: 42),
           centerTitle: true,

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:unicons/unicons.dart';
+import 'package:get_x/get.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 
 class ContactSupportScreen extends StatefulWidget {
@@ -186,7 +187,7 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Contact Support',
@@ -614,8 +615,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  Navigator.pop(context); // Close dialog
-                  Navigator.pop(context); // Go back to profile
+                Get.back(); // Close dialog
+                Get.back(); // Go back to profile
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF003B73),

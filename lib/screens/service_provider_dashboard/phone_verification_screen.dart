@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:get_x/get.dart';
 
 class PhoneVerificationScreen extends StatefulWidget {
   final String newPhoneNumber;
@@ -165,7 +166,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           textColor: Colors.white,
         );
         widget.onVerificationSuccess();
-        Navigator.pop(context);
+        Get.back();
       } else {
         Fluttertoast.showToast(
           msg: 'Invalid OTP code. Please try again.',
@@ -227,7 +228,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Verify Phone Number', 

@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:get_x/get.dart';
 
 class BusinessInformationScreen extends StatefulWidget {
   const BusinessInformationScreen({super.key});
@@ -109,7 +110,7 @@ class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
           backgroundColor: Colors.green,
           textColor: Colors.white,
         );
-        Navigator.pop(context, true);
+        Get.back(result: true);
       }
     } catch (e) {
       debugPrint('Error saving business info: $e');
@@ -178,7 +179,7 @@ class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Business Information',

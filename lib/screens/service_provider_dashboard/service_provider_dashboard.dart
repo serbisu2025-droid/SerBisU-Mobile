@@ -17,6 +17,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:get_x/get.dart';
 
 import '../../services/notification_service.dart';
 import '../../utils/ui_mode_service.dart';
@@ -2232,7 +2233,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
             child: Text(
               'Cancel',
               style: GoogleFonts.poppins(
@@ -2252,7 +2253,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                 );
                 return;
               }
-              Navigator.pop(context);
+              Get.back();
               _updateJobStatus(jobId, 'Declined', reason: reason);
             },
             style: ElevatedButton.styleFrom(

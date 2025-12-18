@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
+import 'package:get_x/get.dart';
 
 class SPBookingHistoryScreen extends StatefulWidget {
   const SPBookingHistoryScreen({super.key});
@@ -104,7 +105,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
       ),
       body: _isLoading
@@ -455,7 +456,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Get.back(),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF003B73),
                     foregroundColor: Colors.white,

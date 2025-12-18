@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'price_rate_screen.dart';
 import 'utils/registration_progress.dart';
+import 'package:get_x/get.dart';
 
 class SkillsSelectionScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -140,7 +141,7 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Service Provider Setup',

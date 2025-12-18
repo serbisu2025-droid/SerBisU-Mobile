@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/custom_dialog.dart';
 import 'package:unicons/unicons.dart';
+import 'package:get_x/get.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -33,7 +34,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           content: const Text('Please enter your email'),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: const Text('OK'),
             ),
           ],
@@ -56,8 +57,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           title: 'Reset Link Sent',
           content: 'Check your email for password reset instructions.',
           onPressed: () {
-            Navigator.pop(context); // Close dialog
-            Navigator.pop(context); // Go back to sign in screen
+            Get.back(); // Close dialog
+            Get.back(); // Go back to sign in screen
           },
         ),
       );
@@ -74,7 +75,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           content: Text(e.toString()),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: const Text('OK'),
             ),
           ],
@@ -105,7 +106,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   children: [
                     IconButton(
                       icon: const Icon(UniconsLine.arrow_left, color: Colors.black),
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => Get.back(),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                     ),
@@ -198,7 +199,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 const SizedBox(height: 20),
                 // Back to Sign In button
                 OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Get.back(),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF003B73),
                     side: const BorderSide(color: Color(0xFF003B73)),

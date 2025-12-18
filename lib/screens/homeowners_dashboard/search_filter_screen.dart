@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get_x/get.dart';
 
 class SearchFilterScreen extends StatefulWidget {
   final List<Map<String, dynamic>> providers;
@@ -113,7 +114,7 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
     }
 
     widget.onApplyFilters(filteredProviders);
-    Navigator.pop(context);
+    Get.back();
   }
 
   void _resetFilters() {
@@ -148,7 +149,7 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.close, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Filter Results',

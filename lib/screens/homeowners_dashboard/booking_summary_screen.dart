@@ -13,6 +13,7 @@ import 'widgets/booking_timeline.dart';
 import 'booking_address_screen.dart';
 import 'booking_confirmation_screen.dart';
 import 'package:lottie/lottie.dart';
+import 'package:get_x/get.dart';
 
 class BookingSummaryScreen extends StatefulWidget {
   final Map<String, dynamic> provider;
@@ -114,7 +115,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

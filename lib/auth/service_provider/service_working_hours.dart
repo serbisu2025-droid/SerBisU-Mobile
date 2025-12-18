@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'service_provider_bio_screen.dart';
 import 'utils/registration_progress.dart';
+import 'package:get_x/get.dart';
 
 class ServiceWorkingHoursScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -148,7 +149,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       TextButton(
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: () => Get.back(),
                         child: Text(
                           'Cancel',
                           style: GoogleFonts.poppins(
@@ -176,7 +177,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                                   : (selectedHour == 12 ? 12 : selectedHour + 12);
                             }
                           });
-                          Navigator.pop(context);
+                          Get.back();
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF003B73),
@@ -214,7 +215,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Service Provider Setup',

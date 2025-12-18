@@ -9,6 +9,7 @@ import '../../screens/homeowners_dashboard/all_providers.dart';
 import '../../screens/homeowners_dashboard/search_screen.dart';
 import '../../screens/onboarding/service_preferences_screen.dart';
 import '../../screens/onboarding/app_tutorial_screen.dart';
+import 'package:get_x/get.dart';
 
 class HomeownerRegistrationSuccessScreen extends StatefulWidget {
   const HomeownerRegistrationSuccessScreen({super.key});
@@ -824,7 +825,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
             child: Text(
               'Got it!',
               style: GoogleFonts.poppins(

@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:get_x/get.dart';
 
 class PricingScreen extends StatefulWidget {
   const PricingScreen({super.key});
@@ -190,7 +191,7 @@ class _PricingScreenState extends State<PricingScreen> {
           backgroundColor: Colors.green,
           textColor: Colors.white,
         );
-        Navigator.pop(context, true);
+        Get.back(result: true);
       }
     } catch (e) {
       debugPrint('Error saving pricing info: $e');
@@ -245,7 +246,7 @@ class _PricingScreenState extends State<PricingScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Pricing',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get_x/get.dart';
 
 
 class DocumentScannerScreen extends StatefulWidget {
@@ -222,7 +223,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           _isScanningFront ? 'Scan Front Side' : 'Scan Back Side',
@@ -288,7 +289,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
 
         if (!widget.requiresBackScan) {
           if (mounted) {
-            Navigator.pop(context, (file, null));
+            Get.back(result: (file, null));
           }
         } else {
           setState(() {
@@ -309,7 +310,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
 
           if (mounted) {
             // Return both front and back images
-            Navigator.pop(context, (_frontImage!, file));
+            Get.back(result: (_frontImage!, file));
           }
         }
       }

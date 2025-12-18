@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:get_x/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:homemaster/routes/app_routes.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'dart:io';
@@ -65,33 +67,37 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       debugPrint('=== OCR Processing Started ===');
       debugPrint('Document Type: $documentType');
       debugPrint('Raw Text Length: ${text.length}');
-      debugPrint('Raw Text Preview: ${text.substring(0, text.length > 100 ? 100 : text.length)}...');
-      
+      debugPrint(
+          'Raw Text Preview: ${text.substring(0, text.length > 100 ? 100 : text.length)}...');
+
       // Store the full raw OCR text for admin verification purposes
       extractedInfo['rawOcrText'] = text;
-      
+
       // Basic text cleanup
       text = text.replaceAll('\n', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
 
       // Universal patterns that work for all ID types
-      
+
       // 1. ID Number patterns (works for all ID types)
       final idNumberPatterns = [
         // Driver's License format: K12-23-001864 (from your image)
         RegExp(r'([A-Z]\d{2}[-\s]?\d{2}[-\s]?\d{6})', caseSensitive: true),
         // National ID format: 5691-3084-7068-0358 (from your image)
-        RegExp(r'(\d{4}[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{4})', caseSensitive: true),
+        RegExp(r'(\d{4}[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{4})',
+            caseSensitive: true),
         // UMID format: CRN-021-1118-2235-4 (from your image)
-        RegExp(r'(CRN[-\s]?\d{3}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d)', caseSensitive: true),
+        RegExp(r'(CRN[-\s]?\d{3}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d)',
+            caseSensitive: true),
         // Alternative formats
         RegExp(r'([A-Z]{2,3}\d{6,8})', caseSensitive: true),
         RegExp(r'(\d{8,12})', caseSensitive: true),
       ];
-      
+
       // 2. Name patterns (works for all ID types)
       final namePatterns = [
         // Driver's License format: BESAS, CAMERON CAPUNDAG (from your image)
-        RegExp(r'([A-Z]+,\s*[A-Z\s]+(?:JR\.?|SR\.?|I{1,3}|IV)?)', caseSensitive: true),
+        RegExp(r'([A-Z]+,\s*[A-Z\s]+(?:JR\.?|SR\.?|I{1,3}|IV)?)',
+            caseSensitive: true),
         // National ID format: ARBEN FLOREZA BESAS (from your image)
         RegExp(r'([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)', caseSensitive: true),
         // UMID format: BESAS RUEL CALABIO (from your image)
@@ -99,7 +105,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         // Simple format: FIRSTNAME LASTNAME
         RegExp(r'([A-Z][a-z]+\s+[A-Z][a-z]+)', caseSensitive: true),
       ];
-      
+
       // 3. Date of Birth patterns (works for all ID types)
       final dobPatterns = [
         // Driver's License format: 2004/08/17 (from your image)
@@ -111,17 +117,25 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         // Alternative formats
         RegExp(r'(\d{1,2}[/\-\.]\d{1,2}[/\-\.]\d{4})'),
       ];
-      
+
       // 4. Address patterns (works for all ID types)
       final addressPatterns = [
         // Driver's License format: - MOLATUHAN BAJO, LOPEZ JAENA, MISAMIS OCCIDENTAL, 7208 (from your image)
-        RegExp(r'([-\s]*[A-Z0-9\s,.#\-\/]+(?:PUROK|BRGY|BARANGAY|STREET|ST|AVENUE|AVE|ROAD|RD|CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)', caseSensitive: true),
+        RegExp(
+            r'([-\s]*[A-Z0-9\s,.#\-\/]+(?:PUROK|BRGY|BARANGAY|STREET|ST|AVENUE|AVE|ROAD|RD|CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)',
+            caseSensitive: true),
         // National ID format: PUROK 7, MOLATUHAN BAJO, LOPEZ JAENA, MISAMIS OCCIDENTAL (from your image)
-        RegExp(r'((?:PUROK|PRUK|PRK)[\s\d\-A-Z]+,[\s\w\-,]+(?:CITY|PROVINCE|MUNICIPALITY))', caseSensitive: true),
+        RegExp(
+            r'((?:PUROK|PRUK|PRK)[\s\d\-A-Z]+,[\s\w\-,]+(?:CITY|PROVINCE|MUNICIPALITY))',
+            caseSensitive: true),
         // UMID format: POBLACION MUTIA ZAMBOANGA DEL NORTE PHL 7107 (from your image)
-        RegExp(r'([A-Z0-9\s,.#\-\/]+(?:CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)', caseSensitive: true),
+        RegExp(
+            r'([A-Z0-9\s,.#\-\/]+(?:CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)',
+            caseSensitive: true),
         // Standard address format with keywords
-        RegExp(r'(?:ADD(?:RESS)?|RES(?:IDENCE)?|TIRAHAN)[:\s.]*([A-Z0-9\s,.#\-\/]+(?:PUROK|BRGY|BARANGAY|STREET|ST|AVENUE|AVE|ROAD|RD|CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)', caseSensitive: false),
+        RegExp(
+            r'(?:ADD(?:RESS)?|RES(?:IDENCE)?|TIRAHAN)[:\s.]*([A-Z0-9\s,.#\-\/]+(?:PUROK|BRGY|BARANGAY|STREET|ST|AVENUE|AVE|ROAD|RD|CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)',
+            caseSensitive: false),
       ];
 
       // Extract ID Number using multiple patterns
@@ -167,49 +181,64 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       // Additional extraction for specific ID types (optional fields)
       if (documentType == 'Driver\'s License') {
         // Try to find expiry date - format: 2027/08/17 (from your image)
-        final expiryPattern = RegExp(r'(?:EXPIRY|EXP|VALID|UNTIL|EXPIRATION)[:\s.]*(\d{4}[/\-\.]\d{1,2}[/\-\.]\d{1,2})', caseSensitive: false);
+        final expiryPattern = RegExp(
+            r'(?:EXPIRY|EXP|VALID|UNTIL|EXPIRATION)[:\s.]*(\d{4}[/\-\.]\d{1,2}[/\-\.]\d{1,2})',
+            caseSensitive: false);
         final expiryMatch = expiryPattern.firstMatch(text);
         if (expiryMatch != null) {
           extractedInfo['expiryDate'] = expiryMatch.group(1)?.trim() ?? '';
         }
-        
+
         // Try to find blood type - format: O+ (from your image)
-        final bloodTypePattern = RegExp(r'(?:BLOOD|BLOOD TYPE)[:\s.]*([A-Z][+-])', caseSensitive: false);
+        final bloodTypePattern = RegExp(
+            r'(?:BLOOD|BLOOD TYPE)[:\s.]*([A-Z][+-])',
+            caseSensitive: false);
         final bloodTypeMatch = bloodTypePattern.firstMatch(text);
         if (bloodTypeMatch != null) {
           extractedInfo['bloodType'] = bloodTypeMatch.group(1)?.trim() ?? '';
         }
-        
+
         // Try to find DL codes - format: A,A1,B,B1,B2 (from your image)
-        final dlCodesPattern = RegExp(r'(?:DL CODES|DRIVER CODES)[:\s.]*([A-Z0-9,]+)', caseSensitive: false);
+        final dlCodesPattern = RegExp(
+            r'(?:DL CODES|DRIVER CODES)[:\s.]*([A-Z0-9,]+)',
+            caseSensitive: false);
         final dlCodesMatch = dlCodesPattern.firstMatch(text);
         if (dlCodesMatch != null) {
           extractedInfo['dlCodes'] = dlCodesMatch.group(1)?.trim() ?? '';
         }
       } else if (documentType == 'National ID') {
         // Try to find place of birth - format: APRIL 13, 1978 (from your image)
-        final placeOfBirthPattern = RegExp(r'(?:PLACE OF BIRTH|BIRTHPLACE|LUGAR NG KAPANGANAKAN)[:\s.]*([A-Z0-9\s,.#\-\/]+(?:CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)', caseSensitive: false);
+        final placeOfBirthPattern = RegExp(
+            r'(?:PLACE OF BIRTH|BIRTHPLACE|LUGAR NG KAPANGANAKAN)[:\s.]*([A-Z0-9\s,.#\-\/]+(?:CITY|PROVINCE|MUNICIPALITY)[A-Z0-9\s,.#\-\/]+)',
+            caseSensitive: false);
         final placeOfBirthMatch = placeOfBirthPattern.firstMatch(text);
         if (placeOfBirthMatch != null) {
-          extractedInfo['placeOfBirth'] = placeOfBirthMatch.group(1)?.trim() ?? '';
+          extractedInfo['placeOfBirth'] =
+              placeOfBirthMatch.group(1)?.trim() ?? '';
         }
-        
+
         // Try to find nationality - format: PHL (from your image)
-        final nationalityPattern = RegExp(r'(?:NATIONALITY|NACIONALIDAD)[:\s.]*([A-Z]{3})', caseSensitive: false);
+        final nationalityPattern = RegExp(
+            r'(?:NATIONALITY|NACIONALIDAD)[:\s.]*([A-Z]{3})',
+            caseSensitive: false);
         final nationalityMatch = nationalityPattern.firstMatch(text);
         if (nationalityMatch != null) {
-          extractedInfo['nationality'] = nationalityMatch.group(1)?.trim() ?? '';
+          extractedInfo['nationality'] =
+              nationalityMatch.group(1)?.trim() ?? '';
         }
       } else if (documentType == 'UMID') {
         // Try to find issuing agency - format: SSS, GSIS, PAGIBIG, PHILHEALTH
-        final agencyPattern = RegExp(r'(?:SSS|GSIS|PAGIBIG|PHILHEALTH)[:\s.]*([A-Z0-9\s,.#\-\/]+)', caseSensitive: true);
+        final agencyPattern = RegExp(
+            r'(?:SSS|GSIS|PAGIBIG|PHILHEALTH)[:\s.]*([A-Z0-9\s,.#\-\/]+)',
+            caseSensitive: true);
         final agencyMatch = agencyPattern.firstMatch(text);
         if (agencyMatch != null) {
           extractedInfo['issuingAgency'] = agencyMatch.group(1)?.trim() ?? '';
         }
-        
+
         // Try to find sex/gender - format: MALE (from your image)
-        final sexPattern = RegExp(r'(?:SEX|GENDER)[:\s.]*([A-Z]+)', caseSensitive: false);
+        final sexPattern =
+            RegExp(r'(?:SEX|GENDER)[:\s.]*([A-Z]+)', caseSensitive: false);
         final sexMatch = sexPattern.firstMatch(text);
         if (sexMatch != null) {
           extractedInfo['sex'] = sexMatch.group(1)?.trim() ?? '';
@@ -220,60 +249,73 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       if (widget.userData['verificationData'] == null) {
         widget.userData['verificationData'] = {};
       }
-      
+
       // Store all extracted information in verificationData
-      widget.userData['verificationData']['rawOcrText'] = extractedInfo['rawOcrText'];
+      widget.userData['verificationData']['rawOcrText'] =
+          extractedInfo['rawOcrText'];
       widget.userData['verificationData']['detectedIdType'] = documentType;
-      
+
       // Store the four main fields consistently for all ID types
       if (extractedInfo['fullName']?.isNotEmpty ?? false) {
-        widget.userData['verificationData']['extractedName'] = extractedInfo['fullName'];
+        widget.userData['verificationData']['extractedName'] =
+            extractedInfo['fullName'];
       }
       if (extractedInfo['dateOfBirth']?.isNotEmpty ?? false) {
-        widget.userData['verificationData']['extractedDOB'] = extractedInfo['dateOfBirth'];
+        widget.userData['verificationData']['extractedDOB'] =
+            extractedInfo['dateOfBirth'];
       }
       if (extractedInfo['address']?.isNotEmpty ?? false) {
-        widget.userData['verificationData']['extractedAddress'] = extractedInfo['address'];
+        widget.userData['verificationData']['extractedAddress'] =
+            extractedInfo['address'];
       }
       if (extractedInfo['licenseNumber']?.isNotEmpty ?? false) {
-        widget.userData['verificationData']['extractedLicenseNumber'] = extractedInfo['licenseNumber'];
+        widget.userData['verificationData']['extractedLicenseNumber'] =
+            extractedInfo['licenseNumber'];
       }
-      
+
       // Store additional type-specific information
       if (documentType == 'Driver\'s License') {
         if (extractedInfo['expiryDate']?.isNotEmpty ?? false) {
-          widget.userData['verificationData']['extractedExpiryDate'] = extractedInfo['expiryDate'];
+          widget.userData['verificationData']['extractedExpiryDate'] =
+              extractedInfo['expiryDate'];
         }
         if (extractedInfo['bloodType']?.isNotEmpty ?? false) {
-          widget.userData['verificationData']['extractedBloodType'] = extractedInfo['bloodType'];
+          widget.userData['verificationData']['extractedBloodType'] =
+              extractedInfo['bloodType'];
         }
         if (extractedInfo['dlCodes']?.isNotEmpty ?? false) {
-          widget.userData['verificationData']['extractedDlCodes'] = extractedInfo['dlCodes'];
+          widget.userData['verificationData']['extractedDlCodes'] =
+              extractedInfo['dlCodes'];
         }
       } else if (documentType == 'National ID') {
         if (extractedInfo['placeOfBirth']?.isNotEmpty ?? false) {
-          widget.userData['verificationData']['extractedPlaceOfBirth'] = extractedInfo['placeOfBirth'];
+          widget.userData['verificationData']['extractedPlaceOfBirth'] =
+              extractedInfo['placeOfBirth'];
         }
         if (extractedInfo['nationality']?.isNotEmpty ?? false) {
-          widget.userData['verificationData']['extractedNationality'] = extractedInfo['nationality'];
+          widget.userData['verificationData']['extractedNationality'] =
+              extractedInfo['nationality'];
         }
       } else if (documentType == 'UMID') {
         if (extractedInfo['issuingAgency']?.isNotEmpty ?? false) {
-          widget.userData['verificationData']['extractedIssuingAgency'] = extractedInfo['issuingAgency'];
+          widget.userData['verificationData']['extractedIssuingAgency'] =
+              extractedInfo['issuingAgency'];
         }
         if (extractedInfo['sex']?.isNotEmpty ?? false) {
-          widget.userData['verificationData']['extractedSex'] = extractedInfo['sex'];
+          widget.userData['verificationData']['extractedSex'] =
+              extractedInfo['sex'];
         }
       }
-      
+
       // Log final extraction results
       debugPrint('=== OCR Extraction Results ===');
       debugPrint('Name: ${extractedInfo['fullName'] ?? 'Not found'}');
       debugPrint('ID Number: ${extractedInfo['licenseNumber'] ?? 'Not found'}');
-      debugPrint('Date of Birth: ${extractedInfo['dateOfBirth'] ?? 'Not found'}');
+      debugPrint(
+          'Date of Birth: ${extractedInfo['dateOfBirth'] ?? 'Not found'}');
       debugPrint('Address: ${extractedInfo['address'] ?? 'Not found'}');
       debugPrint('=== End OCR Results ===');
-      
+
       // No Firestore operations here - will be handled by a later screen
     } catch (e) {
       debugPrint('Error processing document data: $e');
@@ -281,44 +323,110 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     }
   }
 
-  bool _verifyIdTextCharacteristics(String text, {bool isBackSide = false, String? idType}) {
+  bool _verifyIdTextCharacteristics(String text,
+      {bool isBackSide = false, String? idType}) {
     // Back side of IDs often have less text or different patterns
     // Check for common ID text patterns
-    final hasDatePattern = RegExp(r'\d{1,4}[/\-\.]\d{1,2}[/\-\.]\d{1,4}').hasMatch(text); // Date formats
-    final hasIdNumberPattern = RegExp(r'[A-Z0-9]{6,}').hasMatch(text); // ID numbers are usually 6+ alphanumeric
-    final hasNamePattern = RegExp(r'[A-Z][a-z]+ [A-Z][a-z]+').hasMatch(text); // Name patterns
+    final hasDatePattern = RegExp(r'\d{1,4}[/\-\.]\d{1,2}[/\-\.]\d{1,4}')
+        .hasMatch(text); // Date formats
+    final hasIdNumberPattern = RegExp(r'[A-Z0-9]{6,}')
+        .hasMatch(text); // ID numbers are usually 6+ alphanumeric
+    final hasNamePattern =
+        RegExp(r'[A-Z][a-z]+ [A-Z][a-z]+').hasMatch(text); // Name patterns
 
     // Check for common ID keywords based on the detected ID type
     List<String> idKeywords = [];
-    
+
     if (idType == 'Driver\'s License') {
       idKeywords = [
-        'license', 'driver', 'driving', 'motor', 'vehicle', 'restrictions', 'conditions',
-        'blood', 'type', 'donor', 'expiry', 'issued', 'valid', 'authority', 'agency',
-        'republic', 'philippine', 'lto', 'land transportation'
+        'license',
+        'driver',
+        'driving',
+        'motor',
+        'vehicle',
+        'restrictions',
+        'conditions',
+        'blood',
+        'type',
+        'donor',
+        'expiry',
+        'issued',
+        'valid',
+        'authority',
+        'agency',
+        'republic',
+        'philippine',
+        'lto',
+        'land transportation'
       ];
     } else if (idType == 'National ID') {
       idKeywords = [
-        'national', 'identification', 'philid', 'philippine', 'republic', 'government',
-        'psa', 'philippine statistics', 'civil registry', 'birth', 'citizenship',
-        'issued', 'valid', 'authority', 'agency'
+        'national',
+        'identification',
+        'philid',
+        'philippine',
+        'republic',
+        'government',
+        'psa',
+        'philippine statistics',
+        'civil registry',
+        'birth',
+        'citizenship',
+        'issued',
+        'valid',
+        'authority',
+        'agency'
       ];
     } else if (idType == 'UMID') {
       idKeywords = [
-        'umid', 'unified', 'multi', 'identification', 'sss', 'gsis', 'pagibig', 'philhealth',
-        'social security', 'government service', 'home development', 'health insurance',
-        'issued', 'valid', 'authority', 'agency', 'republic', 'philippine'
+        'umid',
+        'unified',
+        'multi',
+        'identification',
+        'sss',
+        'gsis',
+        'pagibig',
+        'philhealth',
+        'social security',
+        'government service',
+        'home development',
+        'health insurance',
+        'issued',
+        'valid',
+        'authority',
+        'agency',
+        'republic',
+        'philippine'
       ];
     } else {
       // Fallback keywords for general ID verification
       idKeywords = [
-        'license', 'identification', 'id', 'card', 'driver', 'passport', 
-        'gov', 'birth', 'name', 'address', 'signature', 'issued', 'valid',
-        'restrictions', 'conditions', 'blood', 'type', 'donor', 'expiry',
-        'authority', 'agency', 'republic', 'philippine'
+        'license',
+        'identification',
+        'id',
+        'card',
+        'driver',
+        'passport',
+        'gov',
+        'birth',
+        'name',
+        'address',
+        'signature',
+        'issued',
+        'valid',
+        'restrictions',
+        'conditions',
+        'blood',
+        'type',
+        'donor',
+        'expiry',
+        'authority',
+        'agency',
+        'republic',
+        'philippine'
       ];
     }
-    
+
     bool hasKeywords = false;
     for (final keyword in idKeywords) {
       if (text.toLowerCase().contains(keyword)) {
@@ -335,16 +443,20 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     if (hasKeywords) criteriaMatched++;
 
     debugPrint('Text verification: $criteriaMatched/4 criteria matched');
-    debugPrint('Date pattern: $hasDatePattern, ID number: $hasIdNumberPattern, Name: $hasNamePattern, Keywords: $hasKeywords');
+    debugPrint(
+        'Date pattern: $hasDatePattern, ID number: $hasIdNumberPattern, Name: $hasNamePattern, Keywords: $hasKeywords');
 
     return isBackSide ? criteriaMatched >= 0 : criteriaMatched >= 1;
   }
 
-  Future<Map<String, dynamic>> _processDocumentWithType(XFile imageFile, {bool isBackSide = false}) async {
+  Future<Map<String, dynamic>> _processDocumentWithType(XFile imageFile,
+      {bool isBackSide = false}) async {
     final result = await _processDocument(imageFile, isBackSide: isBackSide);
     final isValid = result['isValid'] ?? false;
-    final idType = result['idType'] ?? _getDetectedIdType(imageFile.path) ?? 'Government ID';
-    
+    final idType = result['idType'] ??
+        _getDetectedIdType(imageFile.path) ??
+        'Government ID';
+
     return {
       'isValid': isValid,
       'idType': idType,
@@ -356,48 +468,56 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     return widget.userData['verificationData']?['detectedIdType'];
   }
 
-
-
-  Future<Map<String, dynamic>> _processDocument(XFile imageFile, {bool isBackSide = false}) async {
+  Future<Map<String, dynamic>> _processDocument(XFile imageFile,
+      {bool isBackSide = false}) async {
     try {
       // Placeholder validation: Use text recognition to verify ID characteristics
       final extractedText = await _extractTextFromImage(imageFile.path);
-      
+
       // Check if the extracted text contains common ID document patterns
-      final hasIdCharacteristics = _verifyIdTextCharacteristics(extractedText, isBackSide: isBackSide);
-      
+      final hasIdCharacteristics =
+          _verifyIdTextCharacteristics(extractedText, isBackSide: isBackSide);
+
       if (hasIdCharacteristics) {
         // Try to detect ID type from text patterns
         String? detectedIdType = 'Government ID';
-        
+
         // Simple pattern matching to detect ID type
         final textLower = extractedText.toLowerCase();
-        if (textLower.contains('driver') || textLower.contains('license') || textLower.contains('lto')) {
+        if (textLower.contains('driver') ||
+            textLower.contains('license') ||
+            textLower.contains('lto')) {
           detectedIdType = 'Driver\'s License';
-        } else if (textLower.contains('national') || textLower.contains('philid') || textLower.contains('psa')) {
+        } else if (textLower.contains('national') ||
+            textLower.contains('philid') ||
+            textLower.contains('psa')) {
           detectedIdType = 'National ID';
-        } else if (textLower.contains('umid') || textLower.contains('sss') || textLower.contains('gsis') || textLower.contains('pagibig')) {
+        } else if (textLower.contains('umid') ||
+            textLower.contains('sss') ||
+            textLower.contains('gsis') ||
+            textLower.contains('pagibig')) {
           detectedIdType = 'UMID';
         }
-        
-        debugPrint('ID validation passed: Text verification successful, Detected type: $detectedIdType');
-        
+
+        debugPrint(
+            'ID validation passed: Text verification successful, Detected type: $detectedIdType');
+
         // Only process data from front side
         if (!isBackSide) {
           await _processAndStoreDocumentData(
             extractedText,
             detectedIdType,
           );
-          
+
           // Check if required personal info was extracted
           final hasName = extractedInfo['fullName']?.isNotEmpty ?? false;
           final hasDob = extractedInfo['dateOfBirth']?.isNotEmpty ?? false;
-          
+
           if (!hasName || !hasDob) {
             // Silently handle the missing data
           }
         }
-        
+
         return {'isValid': true, 'idType': detectedIdType};
       } else if (isBackSide) {
         // More permissive for back side
@@ -471,12 +591,12 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                 _licenseBackPath = backFile?.path;
               }
             });
-            
+
             final frontText = await _extractTextFromImage(frontFile.path);
             // Use the detected ID type from the ML model
             final detectedIdType = frontResult['idType'] ?? 'Government ID';
             await _processAndStoreDocumentData(frontText, detectedIdType);
-            
+
             // If there's a back image, validate it separately but don't block progress
             if (backFile != null) {
               // Remove this snackbar notification for invalid back sides
@@ -522,10 +642,10 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
     try {
       // Determine if this document type should only allow PDFs
-      final bool pdfOnly = documentType == 'BusinessPermit' || documentType == 'SECTRegistration';
-      final String acceptedFileTypes = pdfOnly 
-          ? 'PDF files only'
-          : 'Images (JPG, PNG) or PDF files';
+      final bool pdfOnly = documentType == 'BusinessPermit' ||
+          documentType == 'SECTRegistration';
+      final String acceptedFileTypes =
+          pdfOnly ? 'PDF files only' : 'Images (JPG, PNG) or PDF files';
 
       // Show bottom sheet to choose between camera and file upload
       final choice = await showModalBottomSheet<String>(
@@ -559,47 +679,52 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    if (!pdfOnly) InkWell(
-                      onTap: () => Navigator.pop(context, 'camera'),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
+                    if (!pdfOnly)
+                      InkWell(
+                        onTap: () => Get.back(result: 'camera'),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF003B73)
+                                    .withValues(alpha: 0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.camera_alt,
+                                color: Color(0xFF003B73),
+                                size: 32,
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.camera_alt,
-                              color: Color(0xFF003B73),
-                              size: 32,
+                            const SizedBox(height: 8),
+                            Text(
+                              'Camera',
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Camera',
-                            style: GoogleFonts.poppins(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                     InkWell(
-                      onTap: () => Navigator.pop(context, 'file'),
+                      onTap: () => Get.back(result: 'file'),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                              color: const Color(0xFF003B73)
+                                  .withValues(alpha: 0.1),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
-                              pdfOnly ? Icons.picture_as_pdf : Icons.file_present,
+                              pdfOnly
+                                  ? Icons.picture_as_pdf
+                                  : Icons.file_present,
                               color: const Color(0xFF003B73),
                               size: 32,
                             ),
@@ -619,7 +744,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                 ),
                 const SizedBox(height: 20),
                 TextButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Get.back(),
                   child: Text(
                     'Cancel',
                     style: GoogleFonts.poppins(
@@ -640,7 +765,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         // Use camera (only for non-PDF documents)
         final ImagePicker picker = ImagePicker();
         final XFile? image = await picker.pickImage(
-          source: ImageSource.camera, 
+          source: ImageSource.camera,
           maxWidth: 1000,
           maxHeight: 1000,
           imageQuality: 90,
@@ -654,7 +779,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
               _proofOfWorkPaths.add(image.path);
             }
           });
-          
+
           // If this is a proof of work, also save to gallery
           if (documentType == 'ProofOfWork') {
             _saveProofOfWorkToGallery(image.path);
@@ -670,7 +795,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         if (result != null && result.files.single.path != null && mounted) {
           final String filePath = result.files.single.path!;
           final bool isPdf = filePath.toLowerCase().endsWith('.pdf');
-          
+
           // Validate file type
           if (pdfOnly && !isPdf) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -681,7 +806,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
             );
             return;
           }
-          
+
           setState(() {
             if (documentType == 'BusinessPermit') {
               _businessPermitPath = filePath;
@@ -693,7 +818,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
               _proofOfWorkPaths.add(filePath);
             }
           });
-          
+
           // If this is a proof of work and not a PDF, also save to gallery
           if (documentType == 'ProofOfWork' && !isPdf) {
             _saveProofOfWorkToGallery(filePath);
@@ -715,7 +840,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       }
     }
   }
-  
+
   Future<void> _saveProofOfWorkToGallery(String imagePath) async {
     try {
       // Get current user
@@ -724,51 +849,53 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         debugPrint('No user found, cannot save to gallery');
         return;
       }
-      
+
       debugPrint('Starting to save proof of work to gallery: $imagePath');
-      
+
       // Upload image to Firebase Storage
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final storageRef = FirebaseStorage.instance.ref()
-          .child('service_providers/${user.uid}/gallery/proof_of_work_$timestamp.jpg');
-      
+      final storageRef = FirebaseStorage.instance.ref().child(
+          'service_providers/${user.uid}/gallery/proof_of_work_$timestamp.jpg');
+
       await storageRef.putFile(File(imagePath));
       final imageUrl = await storageRef.getDownloadURL();
-      
+
       debugPrint('Image uploaded to storage: $imageUrl');
-      
+
       // Default caption for proof of work
       String caption = "Proof of Work";
-      
+
       // Add to Firestore gallery collection
       await FirebaseFirestore.instance
           .collection('service_providers')
           .doc(user.uid)
           .collection('gallery')
           .add({
-            'imageUrl': imageUrl,
-            'caption': caption,
-            'timestamp': FieldValue.serverTimestamp(),
-            'isProofOfWork': true,
-          });
-      
+        'imageUrl': imageUrl,
+        'caption': caption,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isProofOfWork': true,
+      });
+
       debugPrint('Added to gallery subcollection');
-      
+
       // Add to main document's gallery array for easy access
       await FirebaseFirestore.instance
           .collection('service_providers')
           .doc(user.uid)
           .update({
-            'gallery': FieldValue.arrayUnion([{
-              'imageUrl': imageUrl,
-              'caption': caption,
-              'timestamp': FieldValue.serverTimestamp(),
-              'isProofOfWork': true,
-            }]),
-          });
-          
+        'gallery': FieldValue.arrayUnion([
+          {
+            'imageUrl': imageUrl,
+            'caption': caption,
+            'timestamp': FieldValue.serverTimestamp(),
+            'isProofOfWork': true,
+          }
+        ]),
+      });
+
       debugPrint('Proof of work saved to gallery successfully');
-      
+
       // Show success message to user
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -788,7 +915,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       }
     } catch (e) {
       debugPrint('Error saving proof of work to gallery: $e');
-      
+
       // Show error message to user
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -816,7 +943,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     final providerType = widget.userData['serviceInfo']?['providerType'];
     debugPrint('Provider Type: $providerType');
     debugPrint('Is Freelancer (class): $_isFreelancer');
-    
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -824,7 +951,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Service Provider Setup',
@@ -842,13 +969,14 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
               children: [
                 // Progress bar
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 24.0, vertical: 16.0),
                   child: RegistrationProgress.buildProgressIndicator(
                     ServiceProviderRegistrationScreen.documentUpload,
                     isFreelancer: _isFreelancer,
                   ),
                 ),
-                
+
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 24.0),
@@ -866,8 +994,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         const SizedBox(height: 8),
                         Text(
                           _isFreelancer
-                            ? 'Please upload your Driver\'s License, National ID, or UMID'
-                            : 'Please upload your required documents',
+                              ? 'Please upload your Driver\'s License, National ID, or UMID'
+                              : 'Please upload your required documents',
                           style: GoogleFonts.poppins(
                             fontSize: 16,
                             color: Colors.grey[600],
@@ -877,10 +1005,12 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF003B73).withValues(alpha: 0.05),
+                            color:
+                                const Color(0xFF003B73).withValues(alpha: 0.05),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                              color: const Color(0xFF003B73)
+                                  .withValues(alpha: 0.2),
                             ),
                           ),
                           child: Row(
@@ -906,8 +1036,6 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         ),
                         const SizedBox(height: 32),
 
-
-
                         if (_isFreelancer) ...[
                           // Government ID Section (Freelancer only)
                           Text(
@@ -920,8 +1048,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           ),
                           const SizedBox(height: 8),
                           _buildUploadButton(
-                            isUploaded:
-                                _licenseFrontPath != null || _licenseBackPath != null,
+                            isUploaded: _licenseFrontPath != null ||
+                                _licenseBackPath != null,
                             frontPath: _licenseFrontPath,
                             backPath: _licenseBackPath,
                             onUpload: () => _uploadDocument(true),
@@ -943,8 +1071,10 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           _buildSimpleUploadButton(
                             isUploaded: _brgyClearancePath != null,
                             imagePath: _brgyClearancePath,
-                            onUpload: () => _uploadAdditionalDocument('BrgyClearance'),
-                            onChange: () => _uploadAdditionalDocument('BrgyClearance'),
+                            onUpload: () =>
+                                _uploadAdditionalDocument('BrgyClearance'),
+                            onChange: () =>
+                                _uploadAdditionalDocument('BrgyClearance'),
                             documentType: 'Barangay Clearance',
                           ),
                           const SizedBox(height: 32),
@@ -962,7 +1092,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           _buildProofOfWorkSection(),
                           const SizedBox(height: 32),
                         ],
-                        
+
                         // Only show these sections for Business type (not Freelancer)
                         if (!_isFreelancer) ...[
                           // Business Permit Section
@@ -978,12 +1108,14 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           _buildSimpleUploadButton(
                             isUploaded: _businessPermitPath != null,
                             imagePath: _businessPermitPath,
-                            onUpload: () => _uploadAdditionalDocument('BusinessPermit'),
-                            onChange: () => _uploadAdditionalDocument('BusinessPermit'),
+                            onUpload: () =>
+                                _uploadAdditionalDocument('BusinessPermit'),
+                            onChange: () =>
+                                _uploadAdditionalDocument('BusinessPermit'),
                             documentType: 'Business Permit',
                           ),
                           const SizedBox(height: 32),
-                          
+
                           // SECT Registration Section
                           Text(
                             'SEC Registration Certificate (required)',
@@ -997,8 +1129,10 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           _buildSimpleUploadButton(
                             isUploaded: _sectRegistrationPath != null,
                             imagePath: _sectRegistrationPath,
-                            onUpload: () => _uploadAdditionalDocument('SECTRegistration'),
-                            onChange: () => _uploadAdditionalDocument('SECTRegistration'),
+                            onUpload: () =>
+                                _uploadAdditionalDocument('SECTRegistration'),
+                            onChange: () =>
+                                _uploadAdditionalDocument('SECTRegistration'),
                             documentType: 'SECT Registration',
                           ),
                           const SizedBox(height: 32),
@@ -1009,14 +1143,19 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           FutureBuilder<List<Map<String, dynamic>>>(
                             future: Future.wait([
                               if (_licenseFrontPath != null)
-                                _processDocumentWithType(XFile(_licenseFrontPath!)),
+                                _processDocumentWithType(
+                                    XFile(_licenseFrontPath!)),
                             ]),
                             builder: (context, snapshot) {
                               final frontResult = snapshot.data?.firstOrNull;
-                              final frontValid = frontResult?['isValid'] ?? false;
-                              final hasRequiredDocs = _licenseFrontPath != null && _brgyClearancePath != null;
+                              final frontValid =
+                                  frontResult?['isValid'] ?? false;
+                              final hasRequiredDocs =
+                                  _licenseFrontPath != null &&
+                                      _brgyClearancePath != null;
 
-                              final bool canContinue = hasRequiredDocs && frontValid;
+                              final bool canContinue =
+                                  hasRequiredDocs && frontValid;
 
                               return ElevatedButton(
                                 onPressed: canContinue
@@ -1025,19 +1164,18 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                           ...widget.userData,
                                           'idFrontPath': _licenseFrontPath,
                                           'idBackPath': _licenseBackPath,
-                                          'brgyClearancePath': _brgyClearancePath,
+                                          'brgyClearancePath':
+                                              _brgyClearancePath,
                                           'proofOfWorkPaths': _proofOfWorkPaths,
-                                          'businessPermitPath': null, // Not required for freelancers
-                                          'sectRegistrationPath': null, // Not required for freelancers
+                                          'businessPermitPath':
+                                              null, // Not required for freelancers
+                                          'sectRegistrationPath':
+                                              null, // Not required for freelancers
                                         };
 
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) =>
-                                                FaceScanScreen(
-                                              userData: updatedUserData,
-                                            ),
+                                        Get.to(
+                                          () => FaceScanScreen(
+                                            userData: updatedUserData,
                                           ),
                                         );
                                       }
@@ -1045,7 +1183,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF003B73),
                                   foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 16),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 16),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -1064,7 +1203,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           )
                         else
                           ElevatedButton(
-                            onPressed: (_businessPermitPath != null && _sectRegistrationPath != null)
+                            onPressed: (_businessPermitPath != null &&
+                                    _sectRegistrationPath != null)
                                 ? () {
                                     final updatedUserData = {
                                       ...widget.userData,
@@ -1074,18 +1214,14 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                       'brgyClearancePath': null,
                                       'proofOfWorkPaths': [],
                                       'businessPermitPath': _businessPermitPath,
-                                      'sectRegistrationPath': _sectRegistrationPath,
+                                      'sectRegistrationPath':
+                                          _sectRegistrationPath,
                                     };
 
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            FaceScanScreen(
-                                          userData: updatedUserData,
-                                        ),
-                                      ),
-                                    );
+                                    Get.offNamed(AppRoutes.faceScan,
+                                        arguments: {
+                                          'userData': updatedUserData,
+                                        });
                                   }
                                 : null,
                             style: ElevatedButton.styleFrom(
@@ -1214,7 +1350,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           builder: (context, snapshot) {
                             final result = snapshot.data;
                             final isValid = result?['isValid'] ?? false;
-                            
+
                             return Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -1226,9 +1362,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
-                                    isValid 
-                                      ? 'Valid Government ID' 
-                                      : 'Not a valid government ID',
+                                    isValid
+                                        ? 'Valid Government ID'
+                                        : 'Not a valid government ID',
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
                                       color:
@@ -1311,7 +1447,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                     children: [
                       Expanded(
                         child: FutureBuilder<Map<String, dynamic>>(
-                          future: _processDocumentWithType(XFile(backPath), isBackSide: true),
+                          future: _processDocumentWithType(XFile(backPath),
+                              isBackSide: true),
                           builder: (context, snapshot) {
                             final result = snapshot.data;
                             final isValid = result?['isValid'] ?? false;
@@ -1326,7 +1463,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
-                                    isValid ? 'Valid ID Back' : 'Invalid ID Back',
+                                    isValid
+                                        ? 'Valid ID Back'
+                                        : 'Invalid ID Back',
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
                                       color:
@@ -1448,70 +1587,70 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
             child: AspectRatio(
               aspectRatio: 16 / 9,
               child: isPdf
-                ? Container(
-                    color: Colors.grey[100],
-                    child: Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.picture_as_pdf,
-                            size: 64,
-                            color: Colors.red[700],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'PDF Document',
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.grey[800],
+                  ? Container(
+                      color: Colors.grey[100],
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.picture_as_pdf,
+                              size: 64,
+                              color: Colors.red[700],
                             ),
-                          ),
-                          Text(
-                            imagePath.split('/').last,
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              color: Colors.grey[600],
+                            const SizedBox(height: 8),
+                            Text(
+                              'PDF Document',
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.grey[800],
+                              ),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : Image.file(
-                    File(imagePath),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      // Fallback for any image loading errors
-                      return Container(
-                        color: Colors.grey[100],
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.insert_drive_file,
-                                size: 64,
-                                color: Colors.blue[700],
+                            Text(
+                              imagePath.split('/').last,
+                              style: GoogleFonts.poppins(
+                                fontSize: 12,
+                                color: Colors.grey[600],
                               ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Document',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.grey[800],
-                                ),
-                              ),
-                            ],
-                          ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    )
+                  : Image.file(
+                      File(imagePath),
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        // Fallback for any image loading errors
+                        return Container(
+                          color: Colors.grey[100],
+                          child: Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.insert_drive_file,
+                                  size: 64,
+                                  color: Colors.blue[700],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Document',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.grey[800],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
             ),
           ),
           Padding(
@@ -1631,7 +1770,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             side: BorderSide(color: Colors.grey[300]!),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         ),
       ],

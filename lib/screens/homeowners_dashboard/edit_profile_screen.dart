@@ -8,6 +8,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:io';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
+import 'package:get_x/get.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -231,7 +232,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
             backgroundColor: Colors.green,
             textColor: Colors.white,
           );
-          Navigator.pop(context);
+          Get.back();
         }
       }
     } catch (e) {
@@ -272,7 +273,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
         ),
         leading: IconButton(
           icon: const Icon(UniconsLine.angle_left_b, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Edit Profile',

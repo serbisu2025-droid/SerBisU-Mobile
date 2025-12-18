@@ -11,6 +11,7 @@ import 'scan_verification_screen.dart';
 import 'favorites_screen.dart';
 import 'booking_history_screen.dart'; // Added for AppLifecycleObserver
 import 'contact_support_screen.dart';
+import 'package:get_x/get.dart';
 
 
 class ProfileScreen extends StatefulWidget {
@@ -527,7 +528,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => Get.back(),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       side: const BorderSide(color: Color(0xFF003B73)),

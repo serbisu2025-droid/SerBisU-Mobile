@@ -5,6 +5,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'service_details_screen.dart';
+import 'package:get_x/get.dart';
 
 class AllServicesScreen extends StatefulWidget {
   final String? selectedCategory;
@@ -251,7 +252,7 @@ class _AllServicesScreenState extends State<AllServicesScreen>
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           widget.selectedCategory != null 
@@ -459,7 +460,7 @@ class _AllServicesScreenState extends State<AllServicesScreen>
           ),
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
+              Get.back();
               Navigator.push(
                 context,
                 MaterialPageRoute(

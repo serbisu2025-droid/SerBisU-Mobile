@@ -4,6 +4,7 @@ import 'package:unicons/unicons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:get_x/get.dart';
 import 'search_results_screen.dart';
 import 'all_services_screen.dart';
 
@@ -189,7 +190,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Search',

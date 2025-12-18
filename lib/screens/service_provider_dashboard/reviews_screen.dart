@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:shimmer/shimmer.dart';
 import 'package:percent_indicator/percent_indicator.dart';
+import 'package:get_x/get.dart';
 
 class ReviewsScreen extends StatefulWidget {
   const ReviewsScreen({super.key});
@@ -298,7 +299,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         bottom: TabBar(
           controller: _tabController,
@@ -831,7 +832,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
             const SizedBox(height: 24),
             OutlinedButton.icon(
               onPressed: () {
-                Navigator.pop(context);
+                Get.back();
               },
               icon: const Icon(Icons.arrow_back),
               label: const Text('Back to Profile'),

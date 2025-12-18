@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'booking_address_screen.dart';
 import 'widgets/booking_timeline.dart';
+import 'package:get_x/get.dart';
 
 class BookingDateTimeScreen extends StatefulWidget {
   final Map<String, dynamic> provider;
@@ -207,7 +208,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           _selectedService ?? (widget.provider['serviceType']?.toString() ?? 'Select Service'),

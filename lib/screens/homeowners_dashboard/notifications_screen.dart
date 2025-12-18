@@ -8,6 +8,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:convert';
 import 'dart:async';
+import 'package:get_x/get.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -296,7 +297,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       });
       
       if (mounted && currentContext.mounted) {
-        Navigator.pop(currentContext); // Close dialog
+        Get.back(); // Close dialog
         Fluttertoast.showToast(
           msg: 'All notifications cleared',
           toastLength: Toast.LENGTH_SHORT,
@@ -308,7 +309,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } catch (e) {
       debugPrint('Error clearing notifications: $e');
       if (mounted && currentContext.mounted) {
-        Navigator.pop(currentContext); // Close dialog
+        Get.back(); // Close dialog
         // Clear notifications error handled silently
       }
     }
@@ -961,7 +962,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ),
                           actions: [
                             TextButton(
-                              onPressed: () => Navigator.pop(context),
+                              onPressed: () => Get.back(),
                               style: TextButton.styleFrom(
                                 foregroundColor: Colors.grey[600],
                                 shape: RoundedRectangleBorder(

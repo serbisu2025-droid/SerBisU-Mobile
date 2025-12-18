@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
+import 'package:get_x/get.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -124,7 +125,7 @@ class PaymentService {
                     IconButton(
                       icon: Icon(Icons.close),
                       onPressed: () {
-                        Navigator.pop(context);
+                        Get.back();
                       },
                     ),
                   ],
@@ -142,10 +143,10 @@ class PaymentService {
                       // Check for success or failure URL
                       if (url.toString().contains('payment-success')) {
                         paymentSuccess = true;
-                        Navigator.pop(context);
+                        Get.back();
                       } else if (url.toString().contains('payment-cancel')) {
                         paymentSuccess = false;
-                        Navigator.pop(context);
+                        Get.back();
                       }
                     },
                   ),

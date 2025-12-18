@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:homemaster/routes/app_routes.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../../services/auth_service.dart';
 import 'package:get_x/get.dart';
@@ -41,28 +42,22 @@ class _SplashScreenState extends State<SplashScreen>
 
       if (userRole == 'homeowner') {
         if (mounted) {
-          Get.offNamed('/home_owner_dashboard');
+          Get.offAllNamed(AppRoutes.homeOwnerDashboard);
         }
       } else if (userRole == 'service_provider') {
         if (mounted) {
-          Get.offNamed('/service_provider_dashboard');
+          Get.offAllNamed(AppRoutes.serviceProviderDashboard);
         }
       } else {
         // User logged in but no role assigned, continue to onboarding
         if (mounted) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => const OnboardingScreen()),
-          );
+          Get.offNamed(AppRoutes.onBoarding);
         }
       }
     } else {
       // No user logged in, continue to onboarding
       if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const OnboardingScreen()),
-        );
+        Get.offNamed(AppRoutes.onBoarding);
       }
     }
   }

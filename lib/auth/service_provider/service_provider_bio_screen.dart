@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'skills_selection_screen.dart';
 import 'utils/registration_progress.dart';
+import 'package:get_x/get.dart';
 
 class ServiceProviderBioScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -37,7 +38,7 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Service Provider Setup',

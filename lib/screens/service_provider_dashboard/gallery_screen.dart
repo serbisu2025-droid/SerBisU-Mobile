@@ -8,6 +8,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'dart:io';
+import 'package:get_x/get.dart';
 
 class GalleryScreen extends StatefulWidget {
   const GalleryScreen({super.key});
@@ -218,7 +219,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 InkWell(
-                  onTap: () => Navigator.pop(context, ImageSource.camera),
+                  onTap: () => Get.back(result: ImageSource.camera),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -246,7 +247,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
                   ),
                 ),
                 InkWell(
-                  onTap: () => Navigator.pop(context, ImageSource.gallery),
+                  onTap: () => Get.back(result: ImageSource.gallery),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -277,7 +278,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
             ),
             const SizedBox(height: 20),
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: Text(
                 'Cancel',
                 style: GoogleFonts.poppins(
@@ -331,7 +332,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
             child: Text(
               'Cancel',
               style: GoogleFonts.poppins(
@@ -341,7 +342,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
             ),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context, captionController.text),
+            onPressed: () => Get.back(result: captionController.text),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF003B73),
               foregroundColor: Colors.white,
@@ -443,7 +444,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'My Work Gallery',
@@ -487,7 +488,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
                   ),
                   actions: [
                     TextButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => Get.back(),
                       style: TextButton.styleFrom(
                         foregroundColor: const Color(0xFF003B73),
                       ),
@@ -958,7 +959,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
           children: [
             // Full screen image
             GestureDetector(
-              onTap: () => Navigator.pop(context),
+              onTap: () => Get.back(),
               child: Container(
                 color: Colors.black,
                 child: Center(
@@ -1032,7 +1033,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
                 ),
                 child: IconButton(
                   icon: const Icon(UniconsLine.times, color: Colors.white, size: 24),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Get.back(),
                 ),
               ),
             ),
@@ -1084,7 +1085,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
             style: TextButton.styleFrom(
               foregroundColor: Colors.grey[600],
               shape: RoundedRectangleBorder(
@@ -1102,7 +1103,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
           ),
           ElevatedButton(
             onPressed: () {
-              Navigator.pop(context);
+              Get.back();
               _deleteGalleryItem(item['id'], item['imageUrl']);
             },
             style: ElevatedButton.styleFrom(

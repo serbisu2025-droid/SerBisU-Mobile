@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:get_x/get.dart';
 
 class WorkingHoursScreen extends StatefulWidget {
   const WorkingHoursScreen({super.key});
@@ -269,7 +270,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       TextButton(
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: () => Get.back(),
                         child: Text(
                           'Cancel',
                           style: GoogleFonts.poppins(
@@ -294,7 +295,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                               _toTime = time;
                             }
                           });
-                          Navigator.pop(context);
+                          Get.back();
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF003B73),
@@ -352,7 +353,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Working Hours',
@@ -677,7 +678,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
           backgroundColor: Colors.green,
           textColor: Colors.white,
         );
-        Navigator.pop(context, true);
+        Get.back(result: true);
       }
     } catch (e) {
       debugPrint('Error saving changes: $e');

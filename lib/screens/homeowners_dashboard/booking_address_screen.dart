@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'booking_summary_screen.dart';
 import 'widgets/booking_timeline.dart';
+import 'package:get_x/get.dart';
 
 class BookingAddressScreen extends StatefulWidget {
   final Map<String, dynamic> provider;
@@ -167,7 +168,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
           content: Text(message),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: const Text('OK'),
             ),
           ],
@@ -288,7 +289,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Booking Address',
@@ -350,7 +351,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                           ),
                           child: IconButton(
                             icon: const Icon(Icons.close, color: Colors.black54),
-                            onPressed: () => Navigator.pop(context),
+                            onPressed: () => Get.back(),
                           ),
                         ),
                       ),
@@ -515,7 +516,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                       ? () async {
                                           if (widget.isEditing) {
                                             // If we're editing, return to the summary screen with the new address
-                                            Navigator.pop(context, {
+                                            Get.back(result: {
                                               'address': _addressController.text,
                                               'coordinates': _selectedPosition,
                                             });
@@ -630,7 +631,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                         ),
                         child: IconButton(
                           icon: const Icon(Icons.close, color: Colors.black54),
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: () => Get.back(),
                         ),
                       ),
                       Container(
@@ -649,7 +650,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                           icon: const Icon(Icons.gps_fixed, color: Colors.red),
                           onPressed: () {
                             _getCurrentLocation();
-                            Navigator.pop(context);
+                            Get.back();
                           },
                         ),
                       ),
@@ -667,7 +668,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                       children: [
                         IconButton(
                           icon: const Icon(Icons.arrow_back, color: Colors.black54),
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: () => Get.back(),
                         ),
                         Expanded(
                           child: TextField(
@@ -733,7 +734,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                               place['place_id'],
                               place['description'],
                             );
-                            Navigator.pop(context);
+                            Get.back();
                           },
                         );
                       },
@@ -811,13 +812,13 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                   
                                   // Close loading dialog and edit dialog
                                   // ignore: use_build_context_synchronously
-                                  Navigator.pop(context); // Close loading
+                                  Get.back(); // Close loading
                                   // ignore: use_build_context_synchronously
-                                  Navigator.pop(context); // Close edit dialog
+                                  Get.back(); // Close edit dialog
                                 } catch (e) {
                                   // Close loading if there was an error
                                   // ignore: use_build_context_synchronously
-                                  Navigator.pop(context);
+                                  Get.back();
                                   // ignore: use_build_context_synchronously
                                   Fluttertoast.showToast(
                                     msg: 'Error getting location: $e',
@@ -843,7 +844,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                     ),
                                     actions: [
                                       TextButton(
-                                        onPressed: () => Navigator.pop(context),
+                                        onPressed: () => Get.back(),
                                         child: Text(
                                           'OK',
                                           style: GoogleFonts.poppins(),

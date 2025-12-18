@@ -4,67 +4,72 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:intl/intl.dart';
+import 'package:get_x/get.dart';
 
 class QRCodeScreen extends StatelessWidget {
-  final Map<String, dynamic> userData;
+  final Map<String, dynamic>? userData;
 
-  const QRCodeScreen({super.key, required this.userData});
+  const QRCodeScreen({super.key, this.userData});
+
+  Map<String, dynamic> get _userData {
+    return userData ?? Get.arguments as Map<String, dynamic>? ?? {};
+  }
 
   // Generate a daily reference number based on provider ID and current date
   String _generateDailyReferenceNumber() {
     // Get provider ID
-    final providerId = userData['uid'] ?? '';
-    
+    final providerId = _userData['uid'] ?? '';
+
     // Get current date in format YYYYMMDD to change daily
     final today = DateFormat('yyyyMMdd').format(DateTime.now());
-    
+
     // Combine provider ID and date to create a unique but daily changing seed
     final seed = '$providerId-$today-FixItProviderVerification';
-    
+
     // Generate a hash from the seed
     final bytes = utf8.encode(seed);
     final hash = sha256.convert(bytes);
-    
+
     // Create a shorter reference number (first 10 chars of hash in uppercase)
     final refNumber = hash.toString().substring(0, 10).toUpperCase();
-    
+
     return refNumber;
   }
 
   String _generateQRData() {
     // Get the fullName with fallback to prevent N/A
-    String fullName = userData['personalInfo']?['fullName'];
+    String fullName = _userData['personalInfo']?['fullName'];
     if (fullName.isEmpty || fullName == 'N/A') {
       // Try to get name from other fields
-      fullName = userData['name'] ?? 
-                userData['fullName'] ?? 
-                userData['businessInfo']?['businessName'] ??
-                'Service Provider';
+      fullName = _userData['name'] ??
+          _userData['fullName'] ??
+          _userData['businessInfo']?['businessName'] ??
+          'Service Provider';
     }
-    
+
     // Generate daily reference number
     final referenceNumber = _generateDailyReferenceNumber();
-    
+
     final verificationData = {
       'fullName': fullName,
-      'dateOfBirth': userData['personalInfo']?['dateOfBirth'] ?? '',
-      'address': userData['personalInfo']?['address'] ?? '',
+      'dateOfBirth': _userData['personalInfo']?['dateOfBirth'] ?? '',
+      'address': _userData['personalInfo']?['address'] ?? '',
       'referenceNumber': referenceNumber,
-      'providerId': userData['uid'] ?? '',
+      'providerId': _userData['uid'] ?? '',
       'generatedDate': DateFormat('yyyy-MM-dd').format(DateTime.now()),
-      'faceScanUrl': userData['faceScanUrl'] ?? '',
+      'faceScanUrl': _userData['faceScanUrl'] ?? '',
     };
-    
+
     // For debugging - log the QR data
     debugPrint('QR Code data: ${jsonEncode(verificationData)}');
-    
+
     return jsonEncode(verificationData);
   }
 
   @override
   Widget build(BuildContext context) {
     final referenceNumber = _generateDailyReferenceNumber();
-    
+
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
@@ -92,7 +97,7 @@ class QRCodeScreen extends StatelessWidget {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
       ),
       body: Stack(
@@ -107,7 +112,10 @@ class QRCodeScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
-                  colors: [const Color(0xFF1e40af).withValues(alpha: 0.15), const Color(0xFF3b82f6).withValues(alpha: 0.08)],
+                  colors: [
+                    const Color(0xFF1e40af).withValues(alpha: 0.15),
+                    const Color(0xFF3b82f6).withValues(alpha: 0.08)
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -123,7 +131,10 @@ class QRCodeScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
-                  colors: [const Color(0xFF3b82f6).withValues(alpha: 0.12), const Color(0xFF1e40af).withValues(alpha: 0.06)],
+                  colors: [
+                    const Color(0xFF3b82f6).withValues(alpha: 0.12),
+                    const Color(0xFF1e40af).withValues(alpha: 0.06)
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -135,8 +146,12 @@ class QRCodeScreen extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final double qrSize = (constraints.maxWidth - 96).clamp(200.0, 320.0);
-                  final String fullName = (userData['personalInfo']?['fullName'] ?? 'Service Provider').toString();
+                  final double qrSize =
+                      (constraints.maxWidth - 96).clamp(200.0, 320.0);
+                  final String fullName = (_userData['personalInfo']
+                              ?['fullName'] ??
+                          'Service Provider')
+                      .toString();
                   return Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -163,13 +178,17 @@ class QRCodeScreen extends StatelessWidget {
                                 Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF003B73).withValues(alpha: 0.08),
+                                    color: const Color(0xFF003B73)
+                                        .withValues(alpha: 0.08),
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: const Color(0xFF003B73).withValues(alpha: 0.15)),
+                                    border: Border.all(
+                                        color: const Color(0xFF003B73)
+                                            .withValues(alpha: 0.15)),
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.verified_user, color: Color(0xFF003B73), size: 18),
+                                      const Icon(Icons.verified_user,
+                                          color: Color(0xFF003B73), size: 18),
                                       const SizedBox(width: 8),
                                       Text(
                                         'Service Provider Verification',
@@ -219,7 +238,9 @@ class QRCodeScreen extends StatelessWidget {
                                   context: context,
                                   builder: (ctx) {
                                     return Dialog(
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(16)),
                                       child: Padding(
                                         padding: const EdgeInsets.all(16),
                                         child: QrImageView(
@@ -231,8 +252,10 @@ class QRCodeScreen extends StatelessWidget {
                                             eyeShape: QrEyeShape.square,
                                             color: Color(0xFF003B73),
                                           ),
-                                          dataModuleStyle: const QrDataModuleStyle(
-                                            dataModuleShape: QrDataModuleShape.square,
+                                          dataModuleStyle:
+                                              const QrDataModuleStyle(
+                                            dataModuleShape:
+                                                QrDataModuleShape.square,
                                             color: Color(0xFF003B73),
                                           ),
                                         ),
@@ -244,7 +267,8 @@ class QRCodeScreen extends StatelessWidget {
                               child: Container(
                                 padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
-                                  border: Border.all(color: const Color(0xFF0074B7), width: 2),
+                                  border: Border.all(
+                                      color: const Color(0xFF0074B7), width: 2),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: QrImageView(
@@ -266,14 +290,18 @@ class QRCodeScreen extends StatelessWidget {
                             const SizedBox(height: 16),
                             Text(
                               'Tap the QR to enlarge',
-                              style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey[600]),
+                              style: GoogleFonts.poppins(
+                                  fontSize: 12, color: Colors.grey[600]),
                             ),
                             const SizedBox(height: 20),
                             const SizedBox(height: 8),
                             Text(
                               'This code contains your profile and ID verification details for clients to confirm your identity.',
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey[600], height: 1.4),
+                              style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  color: Colors.grey[600],
+                                  height: 1.4),
                             ),
                           ],
                         ),
@@ -288,4 +316,4 @@ class QRCodeScreen extends StatelessWidget {
       ),
     );
   }
-} 
+}

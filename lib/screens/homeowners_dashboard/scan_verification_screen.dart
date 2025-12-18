@@ -9,6 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:get_x/get.dart';
 
 import 'verification_details_screen.dart';
 
@@ -190,7 +191,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         actions: [
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
+              Get.back();
               setState(() => _isProcessing = false);
               _scanLineController.repeat();
             },
@@ -308,7 +309,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Scan QR Code',

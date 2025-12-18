@@ -7,6 +7,7 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'dart:math' as math;
 import 'package:image/image.dart' as img;
 import 'phone_verification_screen.dart';
+import 'package:get_x/get.dart';
 
 class FaceScanScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -359,7 +360,7 @@ class _FaceScanScreenState extends State<FaceScanScreen>
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Face Verification',

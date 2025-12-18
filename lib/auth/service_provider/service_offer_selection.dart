@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'service_working_hours.dart';
 import 'utils/registration_progress.dart';
+import 'package:get_x/get.dart';
 
 class ServiceOfferSelectionScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -148,7 +149,7 @@ class _ServiceOfferSelectionScreenState
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Service Provider Setup',

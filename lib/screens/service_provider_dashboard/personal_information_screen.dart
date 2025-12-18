@@ -13,6 +13,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:get_x/get.dart';
 import 'phone_verification_screen.dart';
 
 class PersonalInformationScreen extends StatefulWidget {
@@ -286,7 +287,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
           content: Text(message),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: const Text('OK'),
             ),
           ],
@@ -383,7 +384,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                         ),
                         child: IconButton(
                           icon: const Icon(Icons.close, color: Colors.black54),
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: () => Get.back(),
                         ),
                       ),
                       Container(
@@ -402,7 +403,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                           icon: const Icon(Icons.gps_fixed, color: Colors.red),
                           onPressed: () {
                             _getCurrentLocation();
-                            Navigator.pop(context);
+                            Get.back();
                           },
                         ),
                       ),
@@ -420,7 +421,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                       children: [
                         IconButton(
                           icon: const Icon(Icons.arrow_back, color: Colors.black54),
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: () => Get.back(),
                         ),
                         Expanded(
                           child: TextField(
@@ -486,7 +487,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                               place['place_id'],
                               place['description'],
                             );
-                            Navigator.pop(context);
+                            Get.back();
                           },
                         );
                       },
@@ -604,7 +605,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
             backgroundColor: Colors.green,
             textColor: Colors.white,
           );
-          Navigator.pop(context, true);
+        Get.back(result: true);
         }
       }
     } catch (e) {
@@ -652,7 +653,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
       ),
       body: _isLoading

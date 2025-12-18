@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'service_provider/service_provider_selection.dart';
-import 'sign_in_screen.dart';
 import 'homeowner/homeowner_location.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:get_x/get.dart';
+import '../routes/app_routes.dart';
 
 class RoleSelectionScreen extends StatefulWidget {
   const RoleSelectionScreen({super.key});
@@ -16,11 +16,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   String? _selectedRole;
 
   void _goToSignIn() {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (context) => const SignInScreen()),
-      (route) => false,
-    );
+    Get.offAllNamed(AppRoutes.signIn);
   }
 
   @override
@@ -81,25 +77,13 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                     onPressed: _selectedRole != null
                         ? () {
                             if (_selectedRole == 'Service Provider') {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const ServiceProviderSelectionScreen(),
-                                ),
-                              );
+                              Get.offNamed(AppRoutes.serviceProviderSelection);
                             } else {
                               // Get the current user's email
                               final user = FirebaseAuth.instance.currentUser;
                               final email = user?.email ?? '';
 
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      HomeownerLocationScreen(userEmail: email),
-                                ),
-                              );
+                              Get.off(() => HomeownerLocationScreen(userEmail: email));
                             }
                           }
                         : null,

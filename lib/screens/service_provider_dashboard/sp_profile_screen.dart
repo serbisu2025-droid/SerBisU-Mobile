@@ -2,20 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:homemaster/screens/service_provider_dashboard/support.dart';
-import '../../auth/sign_in_screen.dart';
-import '../../screens/service_provider_dashboard/personal_information_screen.dart';
+import 'package:get_x/get.dart';
+import '../../routes/app_routes.dart';
 import '../../screens/service_provider_dashboard/qr_code_screen.dart';
-import '../../screens/service_provider_dashboard/business_information_screen.dart';
-import '../../screens/service_provider_dashboard/my_services_screen.dart';
-import '../../screens/service_provider_dashboard/working_hours_screen.dart';
-import '../../screens/service_provider_dashboard/service_area_screen.dart';
-import '../../screens/service_provider_dashboard/pricing_screen.dart';
-import '../../screens/service_provider_dashboard/privacy_policy_screen.dart';
-import '../../screens/service_provider_dashboard/terms_of_service_screen.dart';
-import '../../screens/service_provider_dashboard/gallery_screen.dart';
-import '../../screens/service_provider_dashboard/reviews_screen.dart';
-import '../../screens/service_provider_dashboard/booking_history_screen.dart';
 import '../../services/auth_service.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
@@ -88,10 +77,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
       await _authService.signOut();
       if (mounted) {
         // Replace pushAndRemoveUntil with pushReplacement to maintain navigation stack
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const SignInScreen()),
-        );
+        Get.offAllNamed(AppRoutes.signIn);
       }
     } catch (e) {
       // Handle error silently
@@ -293,12 +279,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.edit_alt,
                       title: 'Edit Profile',
                       onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const PersonalInformationScreen(),
-                          ),
-                        );
+                        final result = await Get.toNamed(AppRoutes.personalInformation);
                         if (result == true) {
                           _loadUserData();
                         }
@@ -311,12 +292,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                         icon: UniconsLine.building,
                         title: 'Business Information',
                         onTap: () async {
-                          final result = await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const BusinessInformationScreen(),
-                            ),
-                          );
+                          final result = await Get.toNamed(AppRoutes.businessInformation);
                           if (result == true) {
                             _loadUserData();
                           }
@@ -328,12 +304,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.history,
                       title: 'Booking History',
                       onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const SPBookingHistoryScreen(),
-                          ),
-                        );
+                        Get.toNamed(AppRoutes.spBookingHistory);
                       },
                       showDivider: true,
                     ),
@@ -342,12 +313,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.star,
                       title: 'Reviews & Ratings',
                       onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ReviewsScreen(),
-                          ),
-                        );
+                        Get.toNamed(AppRoutes.reviewsScreen);
                       },
                       showDivider: true,
                     ),
@@ -356,11 +322,8 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.qrcode_scan,
                       title: 'My QR Code',
                       onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => QRCodeScreen(userData: _userData),
-                          ),
+                        Get.to(
+                          () => QRCodeScreen(userData: _userData),
                         );
                       },
                       showDivider: true,
@@ -392,12 +355,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.wrench,
                       title: 'My Services',
                       onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const MyServicesScreen(),
-                          ),
-                        );
+                        final result = await Get.toNamed(AppRoutes.myServices);
                         if (result == true) {
                           _loadUserData();
                         }
@@ -409,12 +367,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.clock,
                       title: 'Availability',
                       onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const WorkingHoursScreen(),
-                          ),
-                        );
+                        final result = await Get.toNamed(AppRoutes.workingHours);
                         if (result == true) {
                           _loadUserData();
                         }
@@ -426,12 +379,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.map_marker,
                       title: 'Service Area',
                       onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ServiceAreaScreen(),
-                          ),
-                        );
+                        final result = await Get.toNamed(AppRoutes.serviceArea);
                         if (result == true) {
                           _loadUserData();
                         }
@@ -443,12 +391,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.dollar_alt,
                       title: 'Pricing',
                       onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const PricingScreen(),
-                          ),
-                        );
+                        final result = await Get.toNamed(AppRoutes.pricingScreen);
                         if (result == true) {
                           _loadUserData();
                         }
@@ -460,12 +403,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.image,
                       title: 'Gallery',
                       onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const GalleryScreen(),
-                          ),
-                        );
+                        final result = await Get.toNamed(AppRoutes.galleryScreen);
                         if (result == true) {
                           _loadUserData();
                         }
@@ -499,12 +437,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.comment_dots,
                       title: 'Contact Support',
                       onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ContactSupportScreen(),
-                          ),
-                        );
+                        Get.toNamed(AppRoutes.supportSP);
                       },
                       showDivider: true,
                     ),
@@ -513,12 +446,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.info_circle,
                       title: 'Privacy Policy',
                       onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const PrivacyPolicyScreen(),
-                          ),
-                        );
+                        Get.toNamed(AppRoutes.privacyPolicy);
                       },
                       showDivider: true,
                     ),
@@ -527,12 +455,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       icon: UniconsLine.file_alt,
                       title: 'Terms of Service',
                       onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const TermsOfServiceScreen(),
-                          ),
-                        );
+                        Get.toNamed(AppRoutes.termsOfService);
                       },
                       showDivider: true,
                     ),
@@ -768,7 +691,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => Get.back(),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       side: const BorderSide(color: Color(0xFF003B73)),
@@ -790,7 +713,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                   child: ElevatedButton(
                     onPressed: () {
                       // First pop the dialog, then sign out
-                      Navigator.pop(context);
+                      Get.back();
                       _signOut();
                     },
                     style: ElevatedButton.styleFrom(

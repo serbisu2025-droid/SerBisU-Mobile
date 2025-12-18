@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:get_x/get.dart';
 
 // Registration step model
 class RegistrationStep {
@@ -433,7 +434,7 @@ class _HomeownerRegistrationScreenState
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
-          onPressed: _currentStepIndex > 0 ? _previousStep : () => Navigator.pop(context),
+          onPressed: _currentStepIndex > 0 ? _previousStep : () => Get.back(),
         ),
         title: Text(
           'Your Information',

@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'registration_summary_screen.dart';
 import 'utils/registration_progress.dart';
+import 'package:get_x/get.dart';
 
 class ServiceProviderOtpScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -184,7 +185,7 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text('Service Provider Setup', style: GoogleFonts.poppins(color: const Color(0xFF003B73), fontWeight: FontWeight.w600)),
         centerTitle: true,

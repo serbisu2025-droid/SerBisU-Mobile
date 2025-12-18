@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'provider_details_screen.dart';
 import 'favorite_button.dart';
+import 'package:get_x/get.dart';
 
 class AllProvidersScreen extends StatefulWidget {
   const AllProvidersScreen({super.key});
@@ -443,7 +444,7 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Service Providers',
@@ -579,7 +580,7 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
                 ),
                 const Spacer(),
                 IconButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Get.back(),
                   icon: const Icon(Icons.close),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.grey[100],
@@ -626,7 +627,7 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
                                 setState(() {
                                   _currentFilter = filter;
                                   _filterProviders();
-                                  Navigator.pop(context);
+                                  Get.back();
                                 });
                               }
                             },
@@ -663,7 +664,7 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
             child: SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => Get.back(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF003B73),
                   padding: const EdgeInsets.symmetric(vertical: 16),

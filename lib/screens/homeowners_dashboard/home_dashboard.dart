@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:convert';
 import 'dart:async';
+import 'package:get_x/get.dart' hide FadeInAnimation, SlideAnimation;
 import '../../utils/page_transitions.dart';
 import '../../widgets/animated_bottom_nav.dart';
 import '../chat/chat_screen.dart';
@@ -19,13 +20,12 @@ import 'messages_screen.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
-import 'provider_details_screen.dart';
-import 'service_details_screen.dart';
 import 'search_screen.dart';
 import 'favorite_button.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'edit_profile_screen.dart';
 import '../../services/cache_service.dart';
+import '../../routes/app_routes.dart';
 
 class HomeDashboard extends StatefulWidget {
   final int initialIndex;
@@ -1172,14 +1172,13 @@ class _HomeContentState extends State<HomeContent> {
       if (link.startsWith('service/')) {
         // Navigate to service details
         final serviceName = link.substring('service/'.length);
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ServiceDetailsScreen(
-              serviceName: serviceName,
-              iconPath: 'assets/icons/${serviceName.toLowerCase()}.png',
-            ),
-          ),
+        Get.toNamed(
+          AppRoutes.serviceDetails,
+          arguments: {
+            'serviceName': serviceName,
+            'iconPath': 'assets/icons/${serviceName.toLowerCase()}.png',
+            'isNetworkImage': false,
+          },
         );
       } else if (link.startsWith('provider/')) {
         // Navigate to provider details
@@ -1236,13 +1235,9 @@ class _HomeContentState extends State<HomeContent> {
           'isVerified': completeProviderData['status'] == 'verified',
         };
 
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ProviderDetailsScreen(
-              provider: providerDetails,
-            ),
-          ),
+        Get.toNamed(
+          AppRoutes.providerDetails,
+          arguments: providerDetails,
         );
       }
     } catch (e) {
@@ -2239,16 +2234,14 @@ class _HomeContentState extends State<HomeContent> {
   Widget _buildServiceCard(String title, String iconPath, {bool isNetworkImage = false, String? id, String? iconBgColor}) {
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ServiceDetailsScreen(
-              serviceName: title,
-              iconPath: iconPath,
-              isNetworkImage: isNetworkImage,
-              serviceId: id,
-            ),
-          ),
+        Get.toNamed(
+          AppRoutes.serviceDetails,
+          arguments: {
+            'serviceName': title,
+            'iconPath': iconPath,
+            'isNetworkImage': isNetworkImage,
+            'serviceId': id,
+          },
         );
       },
       child: Container(
@@ -2556,13 +2549,9 @@ class _HomeContentState extends State<HomeContent> {
                                             'isVerified': completeProviderData['status'] == 'verified',
                                           };
 
-                                          Navigator.push(
-                                            currentContext,
-                                            MaterialPageRoute(
-                                              builder: (context) => ProviderDetailsScreen(
-                                                provider: providerDetails,
-                                              ),
-                                            ),
+                                          Get.toNamed(
+                                            AppRoutes.providerDetails,
+                                            arguments: providerDetails,
                                           );
                                         }
                                       } catch (e) {
@@ -2845,13 +2834,9 @@ class _HomeContentState extends State<HomeContent> {
                                             'isVerified': completeProviderData['status'] == 'verified',
                                           };
 
-                                          Navigator.push(
-                                            currentContext,
-                                            MaterialPageRoute(
-                                              builder: (context) => ProviderDetailsScreen(
-                                                provider: providerDetails,
-                                              ),
-                                            ),
+                                          Get.toNamed(
+                                            AppRoutes.providerDetails,
+                                            arguments: providerDetails,
                                           );
                                         }
                                       } catch (e) {

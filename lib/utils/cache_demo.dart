@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/cache_service.dart';
+import 'package:get_x/get.dart';
 
 /// Demo class to demonstrate cache persistence across app sessions
 class CacheDemo {
@@ -70,15 +71,13 @@ class CacheDemo {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
             child: const Text('Close'),
           ),
           TextButton(
             onPressed: () async {
               await _cacheService.clearAllCache();
-              // ignore: use_build_context_synchronously
-              Navigator.pop(context);
-              // ignore: use_build_context_synchronously
+              Get.back();
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Cache cleared!')),
               );

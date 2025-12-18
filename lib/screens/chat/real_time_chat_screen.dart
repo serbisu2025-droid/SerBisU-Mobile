@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
+import 'package:get_x/get.dart';
 // Added for jsonEncode/Decode // Added for SharedPreferences
 
 class RealTimeChatScreen extends StatefulWidget {
@@ -365,7 +366,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
         backgroundColor: Colors.white,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Row(
           children: [
@@ -766,7 +767,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                 color: Colors.grey[600],
               ),
             ),
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
           ),
           TextButton(
             child: Text(
@@ -777,7 +778,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
               ),
             ),
             onPressed: () {
-              Navigator.pop(context);
+              Get.back();
               _deleteMessage(messageId, imageUrl, audioUrl);
             },
           ),

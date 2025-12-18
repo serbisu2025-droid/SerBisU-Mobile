@@ -4,6 +4,7 @@ import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../homeowners_dashboard/home_dashboard.dart';
+import 'package:get_x/get.dart';
 
 class ServicePreferencesScreen extends StatefulWidget {
   const ServicePreferencesScreen({super.key});
@@ -160,7 +161,7 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Service Preferences',

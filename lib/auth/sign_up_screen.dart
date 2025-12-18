@@ -6,6 +6,8 @@ import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:get_x/get.dart';
+import '../routes/app_routes.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -27,7 +29,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _passwordController.dispose();
     super.dispose();
   }
-  
+
   // Log signup activity to Firestore logs collection
   Future<void> _logSignupActivity(String userId, String email) async {
     try {
@@ -35,7 +37,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       final deviceInfoPlugin = DeviceInfoPlugin();
       String deviceId = 'unknown';
       String deviceModel = 'unknown';
-      
+
       if (Platform.isAndroid) {
         final androidInfo = await deviceInfoPlugin.androidInfo;
         deviceId = androidInfo.id;
@@ -45,7 +47,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
         deviceId = iosInfo.identifierForVendor ?? 'unknown';
         deviceModel = iosInfo.model;
       }
-      
+
       // Create log entry
       await FirebaseFirestore.instance.collection('logs').add({
         'userId': userId,
@@ -60,10 +62,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
           'email': email,
           'signupMethod': 'Email/Password',
           'deviceInfo': deviceModel,
-          'platform': Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iOS' : 'Unknown'
+          'platform': Platform.isAndroid
+              ? 'Android'
+              : Platform.isIOS
+                  ? 'iOS'
+                  : 'Unknown'
         }
       });
-      
+
       debugPrint('Signup activity logged successfully');
     } catch (e) {
       debugPrint('Error logging signup activity: $e');
@@ -83,7 +89,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           content: const Text('Please fill in all fields'),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: const Text('OK'),
             ),
           ],
@@ -103,7 +109,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           content: const Text('Please accept the terms and conditions'),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: const Text('OK'),
             ),
           ],
@@ -122,7 +128,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
       // Log signup activity
       if (userCredential.user != null) {
-        await _logSignupActivity(userCredential.user!.uid, _emailController.text.trim());
+        await _logSignupActivity(
+            userCredential.user!.uid, _emailController.text.trim());
       }
 
       // Send verification email
@@ -130,7 +137,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
       // Show verification required dialog
       if (!mounted) return;
-      
+
       await showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -145,14 +152,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(context);
+                Get.back();
                 // Sign out the user since they haven't verified yet
                 FirebaseAuth.instance.signOut();
                 // Navigate back to sign in screen
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (context) => const SignInScreen()),
-                );
+                Get.offNamed(AppRoutes.signIn);
               },
               child: Text(
                 'OK',
@@ -164,7 +168,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
             ),
             TextButton(
               onPressed: () async {
-                Navigator.pop(context);
+                Get.back();
                 // Resend verification email
                 try {
                   await userCredential.user?.sendEmailVerification();
@@ -215,15 +219,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
-      
+
       String errorTitle = 'Registration Error';
       String errorMessage = 'An error occurred during registration';
-      
+
       // Handle specific Firebase Auth errors
       switch (e.code) {
         case 'email-already-in-use':
           errorTitle = 'Email Already Registered';
-          errorMessage = 'This email address is already registered. Please try signing in instead or use a different email.';
+          errorMessage =
+              'This email address is already registered. Please try signing in instead or use a different email.';
           break;
         case 'invalid-email':
           errorTitle = 'Invalid Email';
@@ -231,11 +236,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
           break;
         case 'weak-password':
           errorTitle = 'Weak Password';
-          errorMessage = 'Password is too weak. Please choose a stronger password with at least 6 characters.';
+          errorMessage =
+              'Password is too weak. Please choose a stronger password with at least 6 characters.';
           break;
         case 'operation-not-allowed':
           errorTitle = 'Registration Disabled';
-          errorMessage = 'Email/password registration is currently disabled. Please contact support.';
+          errorMessage =
+              'Email/password registration is currently disabled. Please contact support.';
           break;
         case 'network-request-failed':
           errorTitle = 'Network Error';
@@ -243,13 +250,15 @@ class _SignUpScreenState extends State<SignUpScreen> {
           break;
         case 'too-many-requests':
           errorTitle = 'Too Many Attempts';
-          errorMessage = 'Too many registration attempts. Please wait a few minutes before trying again.';
+          errorMessage =
+              'Too many registration attempts. Please wait a few minutes before trying again.';
           break;
         default:
           errorTitle = 'Registration Error';
-          errorMessage = e.message ?? 'An unexpected error occurred. Please try again.';
+          errorMessage =
+              e.message ?? 'An unexpected error occurred. Please try again.';
       }
-      
+
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -263,7 +272,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: Text(
                 'OK',
                 style: GoogleFonts.poppins(
@@ -277,7 +286,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      
+
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -291,7 +300,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: Text(
                 'OK',
                 style: GoogleFonts.poppins(
@@ -449,7 +458,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
             child: Text(
               'Close',
               style: GoogleFonts.poppins(
@@ -511,7 +520,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   controller: _emailController,
                   decoration: InputDecoration(
                     hintText: 'E-Mail',
-                    prefixIcon: Icon(UniconsLine.envelope, color: Colors.grey[600]),
+                    prefixIcon:
+                        Icon(UniconsLine.envelope, color: Colors.grey[600]),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                       borderSide: BorderSide(color: Colors.grey[300]!),
@@ -524,7 +534,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       borderRadius: BorderRadius.circular(8),
                       borderSide: BorderSide(color: const Color(0xFF003B73)),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -537,7 +548,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     prefixIcon: Icon(UniconsLine.lock, color: Colors.grey[600]),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _obscurePassword ? UniconsLine.eye_slash : UniconsLine.eye,
+                        _obscurePassword
+                            ? UniconsLine.eye_slash
+                            : UniconsLine.eye,
                         color: Colors.grey[600],
                       ),
                       onPressed: () {
@@ -558,7 +571,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       borderRadius: BorderRadius.circular(8),
                       borderSide: BorderSide(color: const Color(0xFF003B73)),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -567,7 +581,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   children: [
                     Checkbox(
                       value: _acceptedTerms,
-                      onChanged: (value) => setState(() => _acceptedTerms = value ?? false),
+                      onChanged: (value) =>
+                          setState(() => _acceptedTerms = value ?? false),
                       activeColor: const Color(0xFF003B73),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(4),
@@ -576,7 +591,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     Expanded(
                       child: RichText(
                         text: TextSpan(
-                          style: const TextStyle(color: Color(0xFF666666), fontSize: 14),
+                          style: const TextStyle(
+                              color: Color(0xFF666666), fontSize: 14),
                           children: [
                             const TextSpan(text: 'I Agree With SerBisU\'s '),
                             WidgetSpan(
@@ -621,34 +637,30 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       minimumSize: const Size(double.infinity, 50),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
+                      ),
+                      elevation: 0,
                     ),
-                    elevation: 0,
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(color: Colors.white),
-                        )
-                      : Text(
-                          'Sign Up',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child:
+                                CircularProgressIndicator(color: Colors.white),
+                          )
+                        : Text(
+                            'Sign Up',
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
                   ),
                 ),
                 const SizedBox(height: 20),
                 // Sign in link
                 OutlinedButton(
                   onPressed: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const SignInScreen(),
-                      ),
-                    );
+                    Get.offNamed(AppRoutes.signIn);
                   },
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF003B73),

@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:get_x/get.dart';
 import 'provider_details_screen.dart';
 
 class FavoritesScreen extends StatefulWidget {
@@ -125,7 +126,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
             child: Text(
               'Cancel',
               style: GoogleFonts.poppins(
@@ -135,7 +136,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           ),
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
+              Get.back();
               _removeFromFavorites(providerId);
             },
             child: Text(
@@ -235,7 +236,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         ),
         leading: IconButton(
           icon: const Icon(UniconsLine.angle_left_b, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
       ),
       body: _isLoading
