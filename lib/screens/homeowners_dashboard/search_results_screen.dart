@@ -4,6 +4,7 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:geolocator/geolocator.dart';
 import 'dart:convert';
 import 'provider_details_screen.dart';
 import 'service_details_screen.dart';
@@ -25,10 +26,18 @@ class SearchResultsScreen extends StatefulWidget {
   State<SearchResultsScreen> createState() => _SearchResultsScreenState();
 }
 
+enum SortOption {
+  available,
+  mostRated,
+  nearby,
+}
+
 class _SearchResultsScreenState extends State<SearchResultsScreen> {
   bool _isLoading = true;
   List<Map<String, dynamic>> _filteredProviders = [];
   List<String> _matchedServices = [];
+  SortOption _currentSort = SortOption.available;
+  Position? _userPosition;
 
   // Dynamic service icons map that will be populated from Firestore
   Map<String, String> _serviceIcons = {};
@@ -36,6 +45,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   @override
   void initState() {
     super.initState();
+    // Get user location for nearby sorting
+    _getUserLocation();
     // Load service icons first
     _loadServiceIcons().then((_) {
       _searchProviders();
@@ -45,6 +56,96 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         _processMatchingServices();
       }
     });
+  }
+  
+  // Get user's current location
+  Future<void> _getUserLocation() async {
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          return;
+        }
+      }
+      if (permission == LocationPermission.deniedForever) {
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      if (mounted) {
+        setState(() {
+          _userPosition = position;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error getting user location: $e');
+    }
+  }
+  
+  // Calculate distance between two coordinates in kilometers
+  double _calculateDistance(double fromLat, double fromLng, double toLat, double toLng) {
+    return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
+  }
+  
+  // Extract location coordinates from provider data
+  Map<String, double>? _extractProviderLocation(Map<String, dynamic> provider) {
+    try {
+      final locationData = provider['location'];
+      
+      if (locationData == null) return null;
+      
+      // Handle GeoPoint object (direct GeoPoint from Firestore)
+      if (locationData is GeoPoint) {
+        return {
+          'lat': locationData.latitude,
+          'lng': locationData.longitude,
+        };
+      }
+      
+      // Handle Map format
+      if (locationData is Map) {
+        final loc = locationData;
+        
+        // Check for latitude/longitude format
+        final latitude = loc['latitude'] ?? loc['lat'];
+        final longitude = loc['longitude'] ?? loc['lng'] ?? loc['long'];
+        
+        if (latitude != null && longitude != null) {
+          double? lat;
+          double? lng;
+          
+          if (latitude is num) {
+            lat = latitude.toDouble();
+          } else if (latitude is String) {
+            lat = double.tryParse(latitude);
+          }
+          
+          if (longitude is num) {
+            lng = longitude.toDouble();
+          } else if (longitude is String) {
+            lng = double.tryParse(longitude);
+          }
+          
+          if (lat != null && lng != null && lat != 0.0 && lng != 0.0) {
+            return {
+              'lat': lat,
+              'lng': lng,
+            };
+          }
+        }
+      }
+      
+      return null;
+    } catch (e) {
+      debugPrint('Error extracting provider location: $e');
+      return null;
+    }
   }
   
   // Load service icons and other service data from Firestore
@@ -217,6 +318,68 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       _matchedServices = serviceNames;
     });
   }
+  
+  // Sort providers based on selected sort option
+  List<Map<String, dynamic>> _sortProviders(List<Map<String, dynamic>> providers) {
+    final List<Map<String, dynamic>> sortedList = List.from(providers);
+    
+    switch (_currentSort) {
+      case SortOption.available:
+        // Sort by availability (available first)
+        sortedList.sort((a, b) {
+          final aAvailable = a['isAvailable'] ?? true;
+          final bAvailable = b['isAvailable'] ?? true;
+          if (aAvailable == bAvailable) {
+            // If both have same availability, sort by rating
+            final aRating = (a['rating'] ?? 0.0) as double;
+            final bRating = (b['rating'] ?? 0.0) as double;
+            return bRating.compareTo(aRating);
+          }
+          return aAvailable ? -1 : 1;
+        });
+        break;
+        
+      case SortOption.mostRated:
+        // Sort by rating (highest first)
+        sortedList.sort((a, b) {
+          final aRating = (a['rating'] ?? 0.0) as double;
+          final bRating = (b['rating'] ?? 0.0) as double;
+          return bRating.compareTo(aRating);
+        });
+        break;
+        
+      case SortOption.nearby:
+        // Sort by distance (nearest first)
+        if (_userPosition != null) {
+          sortedList.sort((a, b) {
+            final aLoc = _extractProviderLocation(a);
+            final bLoc = _extractProviderLocation(b);
+            
+            if (aLoc == null && bLoc == null) return 0;
+            if (aLoc == null) return 1; // Put providers without location at end
+            if (bLoc == null) return -1;
+            
+            final aDistance = _calculateDistance(
+              _userPosition!.latitude,
+              _userPosition!.longitude,
+              aLoc['lat']!,
+              aLoc['lng']!,
+            );
+            final bDistance = _calculateDistance(
+              _userPosition!.latitude,
+              _userPosition!.longitude,
+              bLoc['lat']!,
+              bLoc['lng']!,
+            );
+            
+            return aDistance.compareTo(bDistance);
+          });
+        }
+        break;
+    }
+    
+    return sortedList;
+  }
 
   Future<void> _searchProviders() async {
     setState(() => _isLoading = true);
@@ -229,12 +392,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           .get();
 
               final providers = querySnapshot.docs
-          .where((doc) {
-            // Filter by availability - if isAvailable is not set, consider it available (backward compatibility)
-            final data = doc.data();
-            final isAvailable = data['isAvailable'] ?? true;
-            return isAvailable;
-          })
           .map((doc) {
           final data = doc.data();
           
@@ -291,6 +448,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             'serviceType': serviceType,
             'services': data['services'] ?? [],
             'skills': data['skills'] ?? [],
+            'isAvailable': data['isAvailable'] ?? true,
+            'location': data['location'] ?? {},
           };
         }).toList();
 
@@ -421,8 +580,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         debugPrint('First provider serviceType: ${filteredProviders.first['serviceType']}');
       }
       
+      // Apply sorting
+      final sortedProviders = _sortProviders(filteredProviders);
+      
       setState(() {
-        _filteredProviders = filteredProviders;
+        _filteredProviders = sortedProviders;
         _matchedServices = matchedServices;
         _isLoading = false;
       });
@@ -463,6 +625,14 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             color: Colors.white,
           ),
         ),
+        actions: [
+          // Only show sort button if there are providers to sort
+          if (!_isLoading && _filteredProviders.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: _buildSortButtonForAppBar(),
+            ),
+        ],
       ),
       body: _isLoading
           ? _buildSkeletonUI()
@@ -479,7 +649,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                         const SizedBox(height: 16),
                       ],
                       if (_filteredProviders.isNotEmpty) ...[
-                        _buildSectionHeader(
+                        _buildSectionHeaderWithSort(
                             'Found ${_filteredProviders.length} Service Provider${_filteredProviders.length != 1 ? 's' : ''}'),
                         const SizedBox(height: 16),
                         _buildProvidersList(),
@@ -725,6 +895,159 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       ),
     );
   }
+  
+  Widget _buildSectionHeaderWithSort(String title) {
+    return Text(
+      title,
+      style: GoogleFonts.poppins(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: Colors.black87,
+      ),
+    );
+  }
+  
+  // Sort button for AppBar
+  Widget _buildSortButtonForAppBar() {
+    String sortLabel;
+    switch (_currentSort) {
+      case SortOption.available:
+        sortLabel = 'Available';
+        break;
+      case SortOption.mostRated:
+        sortLabel = 'Most Rated';
+        break;
+      case SortOption.nearby:
+        sortLabel = 'Nearby';
+        break;
+    }
+    
+    return PopupMenuButton<SortOption>(
+      icon: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.2),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.3),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.sort, color: Colors.white, size: 18),
+            const SizedBox(width: 6),
+            Text(
+              sortLabel,
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.arrow_drop_down, color: Colors.white, size: 18),
+          ],
+        ),
+      ),
+      offset: const Offset(0, 50),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      color: Colors.white,
+      itemBuilder: (context) => [
+        PopupMenuItem<SortOption>(
+          value: SortOption.available,
+          child: Row(
+            children: [
+              Icon(
+                Icons.check_circle_outline,
+                size: 20,
+                color: _currentSort == SortOption.available 
+                    ? const Color(0xFF1e40af) 
+                    : Colors.grey,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Available',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: _currentSort == SortOption.available 
+                      ? FontWeight.w600 
+                      : FontWeight.normal,
+                  color: _currentSort == SortOption.available 
+                      ? const Color(0xFF1e40af) 
+                      : Colors.black87,
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem<SortOption>(
+          value: SortOption.mostRated,
+          child: Row(
+            children: [
+              Icon(
+                Icons.star_outline,
+                size: 20,
+                color: _currentSort == SortOption.mostRated 
+                    ? const Color(0xFF1e40af) 
+                    : Colors.grey,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Most Rated',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: _currentSort == SortOption.mostRated 
+                      ? FontWeight.w600 
+                      : FontWeight.normal,
+                  color: _currentSort == SortOption.mostRated 
+                      ? const Color(0xFF1e40af) 
+                      : Colors.black87,
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem<SortOption>(
+          value: SortOption.nearby,
+          child: Row(
+            children: [
+              Icon(
+                Icons.location_on_outlined,
+                size: 20,
+                color: _currentSort == SortOption.nearby 
+                    ? const Color(0xFF1e40af) 
+                    : Colors.grey,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Nearby',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: _currentSort == SortOption.nearby 
+                      ? FontWeight.w600 
+                      : FontWeight.normal,
+                  color: _currentSort == SortOption.nearby 
+                      ? const Color(0xFF1e40af) 
+                      : Colors.black87,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      onSelected: (SortOption option) {
+        setState(() {
+          _currentSort = option;
+          _filteredProviders = _sortProviders(_filteredProviders);
+        });
+      },
+    );
+  }
+
 
   Widget _buildMatchedServicesList() {
     return Container(
