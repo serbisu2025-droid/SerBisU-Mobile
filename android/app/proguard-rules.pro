@@ -2,7 +2,7 @@
 -keep class com.google.android.gms.** { *; }
 -keep class androidx.lifecycle.** { *; }
 -keep class kotlin.** { *; }
--keep class com.example.homemaster.** { *; }
+-keep class com.admin.serbisu.** { *; }
 
 # Keep Flutter wrapper classes
 -keep class io.flutter.app.** { *; }

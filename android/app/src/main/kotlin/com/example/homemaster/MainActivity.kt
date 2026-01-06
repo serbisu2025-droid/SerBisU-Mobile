@@ -1,4 +1,4 @@
-package com.example.homemaster
+package com.admin.serbisu
 
 import io.flutter.embedding.android.FlutterActivity
 

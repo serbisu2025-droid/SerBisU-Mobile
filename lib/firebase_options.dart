@@ -43,9 +43,30 @@ class DefaultFirebaseOptions {
   /// Android Firebase configuration (SerBisU)
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBTnQMZTQ5lw0ZQmuP7KjmpIzUjMLOLWUU',
-    appId: '1:795888443068:android:0b34584be6c38ff37e7ab9',
+    appId: '1:795888443068:android:d0ea62df6f977c837e7ab9',
     messagingSenderId: '795888443068',
     projectId: 'serbisu-d3fef',
     storageBucket: 'serbisu-d3fef.firebasestorage.app',
   );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyACKiybwr1A52nKpKSoYV8_cIaLsEzaWJQ',
+    appId: '1:795888443068:ios:f70989c3879e02327e7ab9',
+    messagingSenderId: '795888443068',
+    projectId: 'serbisu-d3fef',
+    storageBucket: 'serbisu-d3fef.firebasestorage.app',
+    iosClientId: '795888443068-pbfk67n78f4rqgghd4vir14nk9324np0.apps.googleusercontent.com',
+    iosBundleId: 'com.admin.serbisu.RunnerTests',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyBY487toX_zm-ke04aAkgwhf-YGGN7ZzP0',
+    appId: '1:795888443068:web:11173d60b10206aa7e7ab9',
+    messagingSenderId: '795888443068',
+    projectId: 'serbisu-d3fef',
+    authDomain: 'serbisu-d3fef.firebaseapp.com',
+    storageBucket: 'serbisu-d3fef.firebasestorage.app',
+    measurementId: 'G-4SLP2BBBXW',
+  );
+
 }

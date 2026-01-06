@@ -131,7 +131,9 @@ class PaymentService {
                 ),
                 Expanded(
                   child: InAppWebView(
-                    initialUrlRequest: URLRequest(url: Uri.parse(checkoutUrl)),
+                    initialUrlRequest: URLRequest(
+                      url: WebUri(checkoutUrl),
+                    ),
                     initialOptions: InAppWebViewGroupOptions(
                       crossPlatform: InAppWebViewOptions(
                         useShouldOverrideUrlLoading: true,

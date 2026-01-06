@@ -1,57 +1,34 @@
 {
   "project_info": {
-    "project_number": "910083285969",
-    "project_id": "homemaster-7e7bc",
-    "storage_bucket": "homemaster-7e7bc.firebasestorage.app"
+    "project_number": "795888443068",
+    "project_id": "serbisu-d3fef",
+    "storage_bucket": "serbisu-d3fef.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:910083285969:android:9f867d0a9237401584b6f0",
+        "mobilesdk_app_id": "1:795888443068:android:d0ea62df6f977c837e7ab9",
         "android_client_info": {
-          "package_name": "com.example.homemaster"
+          "package_name": "com.admin.serbisu"
         }
       },
       "oauth_client": [
         {
-          "client_id": "910083285969-52f06i7vbvkhihl3jmvbrfa7j5j3pkaq.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.example.homemaster",
-            "certificate_hash": "9b574e41c10a5bdde8ebf9cdc2a9d79d56da50f8"
-          }
-        },
-        {
-          "client_id": "910083285969-g76n32cvf9be8vpe4jbumep90eniml7q.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.example.homemaster",
-            "certificate_hash": "d4d5a4a468ea7dc39f7eb62c4305cd388f0624ee"
-          }
-        },
-        {
-          "client_id": "910083285969-jinpe4k5ud6t572i2rng06r4ra1le049.apps.googleusercontent.com",
+          "client_id": "795888443068-adj92fqbmoela6hka5buhl9aqibk3jju.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyCd0pfuIZKLS30bcUvgsd0TjoLq2fJX3UQ"
+          "current_key": "AIzaSyBTnQMZTQ5lw0ZQmuP7KjmpIzUjMLOLWUU"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "910083285969-jinpe4k5ud6t572i2rng06r4ra1le049.apps.googleusercontent.com",
+              "client_id": "795888443068-adj92fqbmoela6hka5buhl9aqibk3jju.apps.googleusercontent.com",
               "client_type": 3
-            },
-            {
-              "client_id": "910083285969-jhq40pf91kltups1djd2kp9oe38dcog0.apps.googleusercontent.com",
-              "client_type": 2,
-              "ios_info": {
-                "bundle_id": "com.example.homemaster"
-              }
             }
           ]
         }

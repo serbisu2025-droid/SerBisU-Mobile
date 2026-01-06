@@ -4,6 +4,8 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
 import 'provider_details_screen.dart';
 import 'service_details_screen.dart';
@@ -25,10 +27,19 @@ class SearchResultsScreen extends StatefulWidget {
   State<SearchResultsScreen> createState() => _SearchResultsScreenState();
 }
 
+enum SortOption {
+  available,
+  mostRated,
+  nearby,
+}
+
 class _SearchResultsScreenState extends State<SearchResultsScreen> {
   bool _isLoading = true;
   List<Map<String, dynamic>> _filteredProviders = [];
+  List<Map<String, dynamic>> _unsortedProviders = []; // Store original unsorted list
   List<String> _matchedServices = [];
+  SortOption _currentSort = SortOption.available;
+  Position? _userPosition;
 
   // Dynamic service icons map that will be populated from Firestore
   Map<String, String> _serviceIcons = {};
@@ -36,6 +47,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   @override
   void initState() {
     super.initState();
+    // Get user location for nearby sorting
+    _getUserLocation();
     // Load service icons first
     _loadServiceIcons().then((_) {
       _searchProviders();
@@ -45,6 +58,236 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         _processMatchingServices();
       }
     });
+  }
+  
+  // Get user's current location (same logic as home_dashboard.dart)
+  Future<void> _getUserLocation() async {
+    try {
+      // First try to get current GPS location
+      final currentPos = await _getCurrentPosition();
+      if (currentPos != null) {
+        if (mounted) {
+          setState(() {
+            _userPosition = currentPos;
+          });
+        }
+        return;
+      }
+
+      // Fallback to stored homeowner location
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final doc = await FirebaseFirestore.instance
+            .collection('homeowners')
+            .doc(user.uid)
+            .get();
+        
+        if (doc.exists) {
+          final data = doc.data()!;
+          final coords = _extractHomeownerCoordinates(data);
+          if (coords != null && mounted) {
+            // Create a Position-like object from coordinates
+            // We'll store as Position for consistency
+            final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+            setState(() {
+              _userPosition = position;
+            });
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error getting user location: $e');
+    }
+  }
+  
+  // Helper to get current GPS position
+  Future<Position?> _getCurrentPosition() async {
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        return null;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          return null;
+        }
+      }
+      if (permission == LocationPermission.deniedForever) {
+        return null;
+      }
+
+      final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      return position;
+    } catch (e) {
+      debugPrint('Error getting current position: $e');
+      return null;
+    }
+  }
+  
+  // Extract coordinates from homeowner data (same as home_dashboard.dart)
+  Map<String, double>? _extractHomeownerCoordinates(Map<String, dynamic> data) {
+    try {
+      // Try coordinates field first (GeoPoint)
+      final coords = data['coordinates'];
+      if (coords is GeoPoint) {
+        return {
+          'lat': coords.latitude,
+          'lng': coords.longitude,
+        };
+      }
+      
+      // Try location field
+      final loc = data['location'];
+      if (loc is Map) {
+        final lat = loc['latitude'] ?? loc['lat'];
+        final lng = loc['longitude'] ?? loc['lng'] ?? loc['long'];
+        
+        if (lat is num && lng is num) {
+          return {
+            'lat': lat.toDouble(),
+            'lng': lng.toDouble(),
+          };
+        } else if (lat is String && lng is String) {
+          final latDouble = double.tryParse(lat);
+          final lngDouble = double.tryParse(lng);
+          if (latDouble != null && lngDouble != null) {
+            return {
+              'lat': latDouble,
+              'lng': lngDouble,
+            };
+          }
+        }
+      }
+      
+      return null;
+    } catch (e) {
+      debugPrint('Error extracting homeowner coordinates: $e');
+      return null;
+    }
+  }
+  
+  // Calculate distance between two coordinates in kilometers
+  double _calculateDistance(double fromLat, double fromLng, double toLat, double toLng) {
+    return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
+  }
+  
+  // Extract coordinates from service provider data (same comprehensive logic as home_dashboard.dart)
+  Map<String, double>? _extractProviderLocation(Map<String, dynamic> provider) {
+    try {
+      // 1) Try coordinates field (GeoPoint)
+      final coords = provider['coordinates'];
+      if (coords is GeoPoint) {
+        return {
+          'lat': coords.latitude,
+          'lng': coords.longitude,
+        };
+      }
+      
+      // 2) Try location field (most common for service providers)
+      final loc = provider['location'];
+      if (loc is Map) {
+        // Check for lat/lng format (service provider format)
+        final lat = loc['lat'];
+        final lng = loc['lng'];
+        
+        if (lat is num && lng is num) {
+          return {
+            'lat': lat.toDouble(),
+            'lng': lng.toDouble(),
+          };
+        }
+        
+        // Check for latitude/longitude format
+        final latitude = loc['latitude'];
+        final longitude = loc['longitude'] ?? loc['long'];
+        
+        if (latitude is num && longitude is num) {
+          return {
+            'lat': latitude.toDouble(),
+            'lng': longitude.toDouble(),
+          };
+        }
+        
+        // Check for nested coordinates
+        final nestedCoords = loc['coordinates'];
+        if (nestedCoords is GeoPoint) {
+          return {
+            'lat': nestedCoords.latitude,
+            'lng': nestedCoords.longitude,
+          };
+        }
+      }
+      
+      // 3) Try serviceInfo.coordinates
+      final serviceInfo = provider['serviceInfo'];
+      if (serviceInfo is Map) {
+        final siCoords = serviceInfo['coordinates'];
+        if (siCoords is GeoPoint) {
+          return {
+            'lat': siCoords.latitude,
+            'lng': siCoords.longitude,
+          };
+        }
+        
+        final siLoc = serviceInfo['location'];
+        if (siLoc is Map) {
+          final lat = siLoc['lat'] ?? siLoc['latitude'];
+          final lng = siLoc['lng'] ?? siLoc['longitude'] ?? siLoc['long'];
+          
+          if (lat is num && lng is num) {
+            return {
+              'lat': lat.toDouble(),
+              'lng': lng.toDouble(),
+            };
+          }
+        }
+      }
+      
+      // 4) Try businessInfo.coordinates
+      final businessInfo = provider['businessInfo'];
+      if (businessInfo is Map) {
+        final biCoords = businessInfo['coordinates'];
+        if (biCoords is GeoPoint) {
+          return {
+            'lat': biCoords.latitude,
+            'lng': biCoords.longitude,
+          };
+        }
+        
+        final biLoc = businessInfo['location'];
+        if (biLoc is Map) {
+          final lat = biLoc['lat'] ?? biLoc['latitude'];
+          final lng = biLoc['lng'] ?? biLoc['longitude'] ?? biLoc['long'];
+          
+          if (lat is num && lng is num) {
+            return {
+              'lat': lat.toDouble(),
+              'lng': lng.toDouble(),
+            };
+          }
+        }
+      }
+      
+      // 5) Try serviceArea.center
+      final serviceArea = provider['serviceArea'];
+      if (serviceArea is Map) {
+        final center = serviceArea['center'];
+        if (center is GeoPoint) {
+          return {
+            'lat': center.latitude,
+            'lng': center.longitude,
+          };
+        }
+      }
+      
+      return null;
+    } catch (e) {
+      debugPrint('Error extracting provider location: $e');
+      return null;
+    }
   }
   
   // Load service icons and other service data from Firestore
@@ -217,6 +460,178 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       _matchedServices = serviceNames;
     });
   }
+  
+  // Filter providers based on selected sort option (using same logic as home_dashboard.dart)
+  List<Map<String, dynamic>> _filterProviders(List<Map<String, dynamic>> providers) {
+    final List<Map<String, dynamic>> filteredList = [];
+    
+    switch (_currentSort) {
+      case SortOption.available:
+        // Filter to show only available providers (same logic as home_dashboard.dart)
+        for (var provider in providers) {
+          // Check availability - if isAvailable is not set, consider it available
+          final isAvailable = provider['isAvailable'] ?? true;
+          
+          // Handle different data types
+          bool available = true;
+          if (isAvailable is bool) {
+            available = isAvailable;
+          } else if (isAvailable is String) {
+            available = isAvailable.toLowerCase() == 'true';
+          }
+          
+          if (available) {
+            filteredList.add(provider);
+          }
+        }
+        break;
+        
+      case SortOption.mostRated:
+        // Filter to show only 4+ star providers (4.0 and above)
+        for (var provider in providers) {
+          final rating = _getRatingAsDouble(provider);
+          if (rating >= 4.0) {
+            filteredList.add(provider);
+          }
+        }
+        break;
+        
+      case SortOption.nearby:
+        // Filter to show only providers within 5km (same logic as home_dashboard.dart)
+        if (_userPosition != null) {
+          for (var provider in providers) {
+            // Check availability first (same as home_dashboard.dart)
+            final isAvailable = provider['isAvailable'] ?? true;
+            
+            // Handle different data types
+            bool available = true;
+            if (isAvailable is bool) {
+              available = isAvailable;
+            } else if (isAvailable is String) {
+              available = isAvailable.toLowerCase() == 'true';
+            }
+            
+            if (!available) {
+              continue; // Skip unavailable providers
+            }
+            
+            final location = _extractProviderLocation(provider);
+            if (location != null) {
+              final distance = _calculateDistance(
+                _userPosition!.latitude,
+                _userPosition!.longitude,
+                location['lat']!,
+                location['lng']!,
+              );
+              
+              // Only include providers within 5km
+              if (distance <= 5.0) {
+                // Update distance in provider data for display
+                final updatedProvider = Map<String, dynamic>.from(provider);
+                updatedProvider['distanceKm'] = distance;
+                filteredList.add(updatedProvider);
+              }
+            }
+          }
+        } else {
+          // If no location, show all available providers
+          for (var provider in providers) {
+            final isAvailable = provider['isAvailable'] ?? true;
+            
+            // Handle different data types
+            bool available = true;
+            if (isAvailable is bool) {
+              available = isAvailable;
+            } else if (isAvailable is String) {
+              available = isAvailable.toLowerCase() == 'true';
+            }
+            
+            if (available) {
+              filteredList.add(provider);
+            }
+          }
+        }
+        break;
+    }
+    
+    return filteredList;
+  }
+  
+  // Sort providers based on selected sort option
+  List<Map<String, dynamic>> _sortProviders(List<Map<String, dynamic>> providers) {
+    final List<Map<String, dynamic>> sortedList = List.from(providers);
+    
+    switch (_currentSort) {
+      case SortOption.available:
+        // Sort by rating (highest first) since we already filtered for available
+        sortedList.sort((a, b) {
+          final aRating = _getRatingAsDouble(a);
+          final bRating = _getRatingAsDouble(b);
+          return bRating.compareTo(aRating);
+        });
+        break;
+        
+      case SortOption.mostRated:
+        // Sort by rating (highest first)
+        sortedList.sort((a, b) {
+          final aRating = _getRatingAsDouble(a);
+          final bRating = _getRatingAsDouble(b);
+          return bRating.compareTo(aRating);
+        });
+        break;
+        
+      case SortOption.nearby:
+        // Sort by distance (nearest first)
+        if (_userPosition != null) {
+          sortedList.sort((a, b) {
+            final aLoc = _extractProviderLocation(a);
+            final bLoc = _extractProviderLocation(b);
+            
+            if (aLoc == null && bLoc == null) return 0;
+            if (aLoc == null) return 1; // Put providers without location at end
+            if (bLoc == null) return -1;
+            
+            final aDistance = _calculateDistance(
+              _userPosition!.latitude,
+              _userPosition!.longitude,
+              aLoc['lat']!,
+              aLoc['lng']!,
+            );
+            final bDistance = _calculateDistance(
+              _userPosition!.latitude,
+              _userPosition!.longitude,
+              bLoc['lat']!,
+              bLoc['lng']!,
+            );
+            
+            return aDistance.compareTo(bDistance);
+          });
+        } else {
+          // If no location, sort by rating
+          sortedList.sort((a, b) {
+            final aRating = _getRatingAsDouble(a);
+            final bRating = _getRatingAsDouble(b);
+            return bRating.compareTo(aRating);
+          });
+        }
+        break;
+    }
+    
+    return sortedList;
+  }
+  
+  // Helper method to safely convert rating to double
+  double _getRatingAsDouble(Map<String, dynamic> provider) {
+    final rating = provider['rating'];
+    if (rating == null) return 0.0;
+    
+    if (rating is double) return rating;
+    if (rating is int) return rating.toDouble();
+    if (rating is String) {
+      return double.tryParse(rating) ?? 0.0;
+    }
+    return 0.0;
+  }
 
   Future<void> _searchProviders() async {
     setState(() => _isLoading = true);
@@ -229,12 +644,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           .get();
 
               final providers = querySnapshot.docs
-          .where((doc) {
-            // Filter by availability - if isAvailable is not set, consider it available (backward compatibility)
-            final data = doc.data();
-            final isAvailable = data['isAvailable'] ?? true;
-            return isAvailable;
-          })
           .map((doc) {
           final data = doc.data();
           
@@ -279,6 +688,26 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           }
           // Don't use personal name as business name to avoid duplication
           
+          // Calculate distance if user location is available
+          double? distanceKm;
+          if (_userPosition != null) {
+            final providerCoords = _extractProviderLocation({
+              'location': data['location'],
+              'coordinates': data['coordinates'],
+              'serviceInfo': data['serviceInfo'],
+              'businessInfo': data['businessInfo'],
+              'serviceArea': data['serviceArea'],
+            });
+            if (providerCoords != null) {
+              distanceKm = _calculateDistance(
+                _userPosition!.latitude,
+                _userPosition!.longitude,
+                providerCoords['lat']!,
+                providerCoords['lng']!,
+              );
+            }
+          }
+          
           return {
             'id': doc.id,
             'name': data['personalInfo']?['fullName'] ?? 'Unknown',
@@ -291,6 +720,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             'serviceType': serviceType,
             'services': data['services'] ?? [],
             'skills': data['skills'] ?? [],
+            'isAvailable': data['isAvailable'] ?? true,
+            'location': data['location'] ?? {},
+            'distanceKm': distanceKm, // Add distance to provider data
           };
         }).toList();
 
@@ -421,8 +853,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         debugPrint('First provider serviceType: ${filteredProviders.first['serviceType']}');
       }
       
+      // Store unsorted list for re-filtering and re-sorting
+      _unsortedProviders = List.from(filteredProviders);
+      
+      // Apply filtering based on sort option
+      final filteredBySort = _filterProviders(filteredProviders);
+      
+      // Apply sorting
+      final sortedProviders = _sortProviders(filteredBySort);
+      
       setState(() {
-        _filteredProviders = filteredProviders;
+        _filteredProviders = sortedProviders;
         _matchedServices = matchedServices;
         _isLoading = false;
       });
@@ -463,6 +904,14 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             color: Colors.white,
           ),
         ),
+        actions: [
+          // Only show sort button if there are providers to sort
+          if (!_isLoading && _filteredProviders.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: _buildSortButtonForAppBar(),
+            ),
+        ],
       ),
       body: _isLoading
           ? _buildSkeletonUI()
@@ -479,7 +928,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                         const SizedBox(height: 16),
                       ],
                       if (_filteredProviders.isNotEmpty) ...[
-                        _buildSectionHeader(
+                        _buildSectionHeaderWithSort(
                             'Found ${_filteredProviders.length} Service Provider${_filteredProviders.length != 1 ? 's' : ''}'),
                         const SizedBox(height: 16),
                         _buildProvidersList(),
@@ -725,6 +1174,169 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       ),
     );
   }
+  
+  Widget _buildSectionHeaderWithSort(String title) {
+    return Text(
+            title,
+            style: GoogleFonts.poppins(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
+    );
+  }
+  
+  // Sort button for AppBar
+  Widget _buildSortButtonForAppBar() {
+    String sortLabel;
+    switch (_currentSort) {
+      case SortOption.available:
+        sortLabel = 'Available';
+        break;
+      case SortOption.mostRated:
+        sortLabel = 'Most Rated';
+        break;
+      case SortOption.nearby:
+        sortLabel = 'Nearby';
+        break;
+    }
+    
+    return PopupMenuButton<SortOption>(
+      icon: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.2),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.3),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.sort, color: Colors.white, size: 18),
+            const SizedBox(width: 6),
+            Text(
+              sortLabel,
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.arrow_drop_down, color: Colors.white, size: 18),
+          ],
+        ),
+      ),
+      offset: const Offset(0, 50),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      color: Colors.white,
+      itemBuilder: (context) => [
+        PopupMenuItem<SortOption>(
+          value: SortOption.available,
+          child: Row(
+            children: [
+              Icon(
+                Icons.check_circle_outline,
+                size: 20,
+                color: _currentSort == SortOption.available 
+                    ? const Color(0xFF1e40af) 
+                    : Colors.grey,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Available',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: _currentSort == SortOption.available 
+                      ? FontWeight.w600 
+                      : FontWeight.normal,
+                  color: _currentSort == SortOption.available 
+                      ? const Color(0xFF1e40af) 
+                      : Colors.black87,
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem<SortOption>(
+          value: SortOption.mostRated,
+          child: Row(
+            children: [
+              Icon(
+                Icons.star_outline,
+                size: 20,
+                color: _currentSort == SortOption.mostRated 
+                    ? const Color(0xFF1e40af) 
+                    : Colors.grey,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Most Rated',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: _currentSort == SortOption.mostRated 
+                      ? FontWeight.w600 
+                      : FontWeight.normal,
+                  color: _currentSort == SortOption.mostRated 
+                      ? const Color(0xFF1e40af) 
+                      : Colors.black87,
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem<SortOption>(
+          value: SortOption.nearby,
+          child: Row(
+            children: [
+              Icon(
+                Icons.location_on_outlined,
+                size: 20,
+                color: _currentSort == SortOption.nearby 
+                    ? const Color(0xFF1e40af) 
+                    : Colors.grey,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Nearby',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: _currentSort == SortOption.nearby 
+                      ? FontWeight.w600 
+                      : FontWeight.normal,
+                  color: _currentSort == SortOption.nearby 
+                      ? const Color(0xFF1e40af) 
+                      : Colors.black87,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      onSelected: (SortOption option) {
+        setState(() {
+          _currentSort = option;
+          // Re-filter and re-sort from the original unsorted list
+          if (_unsortedProviders.isNotEmpty) {
+            // First filter based on the new sort option
+            final filtered = _filterProviders(_unsortedProviders);
+            // Then sort the filtered results
+            _filteredProviders = _sortProviders(filtered);
+          } else {
+            // Fallback: filter and sort the current list if unsorted list is empty
+            final filtered = _filterProviders(_filteredProviders);
+            _filteredProviders = _sortProviders(filtered);
+          }
+        });
+      },
+    );
+  }
+
 
   Widget _buildMatchedServicesList() {
     return Container(
@@ -974,6 +1586,28 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
+                                  // Distance display (if available) - same as home dashboard
+                                  if (provider['distanceKm'] != null) ...[
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.near_me,
+                                          color: Color(0xFF003B73),
+                                          size: 14,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '${(provider['distanceKm'] as double).toStringAsFixed(1)} km away',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11,
+                                            color: Colors.grey[700],
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                   const SizedBox(height: 8),
                                   Row(
                                     mainAxisSize: MainAxisSize.min,

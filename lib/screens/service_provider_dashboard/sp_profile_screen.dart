@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:homemaster/screens/service_provider_dashboard/support.dart';
+import 'package:SerBisU/screens/service_provider_dashboard/support.dart';
 import '../../auth/sign_in_screen.dart';
 import '../../screens/service_provider_dashboard/personal_information_screen.dart';
 import '../../screens/service_provider_dashboard/qr_code_screen.dart';
