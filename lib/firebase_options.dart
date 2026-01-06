@@ -44,43 +44,41 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDZUFpQQ1T-fzT32lJ_YsArB2UToprbuqE',
-    appId: '1:910083285969:web:a5113acf40f291a684b6f0',
-    messagingSenderId: '910083285969',
-    projectId: 'homemaster-7e7bc',
-    authDomain: 'homemaster-7e7bc.firebaseapp.com',
-    storageBucket: 'homemaster-7e7bc.firebasestorage.app',
-    measurementId: 'G-2QYQMFJW72',
+    apiKey: 'AIzaSyBY487toX_zm-ke04aAkgwhf-YGGN7ZzP0',
+    appId: '1:795888443068:web:a71c62e314ff04857e7ab9',
+    messagingSenderId: '795888443068',
+    projectId: 'serbisu-d3fef',
+    authDomain: 'serbisu-d3fef.firebaseapp.com',
+    storageBucket: 'serbisu-d3fef.firebasestorage.app',
+    measurementId: 'G-BXPVH6FJ78',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCd0pfuIZKLS30bcUvgsd0TjoLq2fJX3UQ',
-    appId: '1:910083285969:android:9f867d0a9237401584b6f0',
-    messagingSenderId: '910083285969',
-    projectId: 'homemaster-7e7bc',
-    storageBucket: 'homemaster-7e7bc.firebasestorage.app',
+    apiKey: 'AIzaSyBTnQMZTQ5lw0ZQmuP7KjmpIzUjMLOLWUU',
+    appId: '1:795888443068:android:d0ea62df6f977c837e7ab9',
+    messagingSenderId: '795888443068',
+    projectId: 'serbisu-d3fef',
+    storageBucket: 'serbisu-d3fef.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyD3wXaKosjwCkiUFDPhxn8eTnFvCAxxTck',
-    appId: '1:910083285969:ios:f4da59511f590fe384b6f0',
-    messagingSenderId: '910083285969',
-    projectId: 'homemaster-7e7bc',
-    storageBucket: 'homemaster-7e7bc.firebasestorage.app',
-    androidClientId:
-        '910083285969-g76n32cvf9be8vpe4jbumep90eniml7q.apps.googleusercontent.com',
-    iosClientId:
-        '910083285969-jhq40pf91kltups1djd2kp9oe38dcog0.apps.googleusercontent.com',
-    iosBundleId: 'com.example.homemaster',
+    apiKey: 'AIzaSyACKiybwr1A52nKpKSoYV8_cIaLsEzaWJQ',
+    appId: '1:795888443068:ios:f70989c3879e02327e7ab9',
+    messagingSenderId: '795888443068',
+    projectId: 'serbisu-d3fef',
+    storageBucket: 'serbisu-d3fef.firebasestorage.app',
+    iosClientId: '795888443068-pbfk67n78f4rqgghd4vir14nk9324np0.apps.googleusercontent.com',
+    iosBundleId: 'com.admin.serbisu.RunnerTests',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyDZUFpQQ1T-fzT32lJ_YsArB2UToprbuqE',
-    appId: '1:910083285969:web:b2e3112b7fd21eaf84b6f0',
-    messagingSenderId: '910083285969',
-    projectId: 'homemaster-7e7bc',
-    authDomain: 'homemaster-7e7bc.firebaseapp.com',
-    storageBucket: 'homemaster-7e7bc.firebasestorage.app',
-    measurementId: 'G-Q959Y9HLNT',
+    apiKey: 'AIzaSyBY487toX_zm-ke04aAkgwhf-YGGN7ZzP0',
+    appId: '1:795888443068:web:11173d60b10206aa7e7ab9',
+    messagingSenderId: '795888443068',
+    projectId: 'serbisu-d3fef',
+    authDomain: 'serbisu-d3fef.firebaseapp.com',
+    storageBucket: 'serbisu-d3fef.firebasestorage.app',
+    measurementId: 'G-4SLP2BBBXW',
   );
+
 }

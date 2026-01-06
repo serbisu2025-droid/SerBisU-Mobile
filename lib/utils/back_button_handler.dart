@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:homemaster/utils/ui_mode_service.dart';
+import 'package:SerBisU/utils/ui_mode_service.dart';
 
 /// A widget that ensures consistent behavior between hardware back button
 /// and app bar back button presses

@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'firebase_options.dart';
-import 'package:homemaster/screens/splash/splash_screen.dart';
-import 'package:homemaster/services/notification_service.dart';
-import 'package:homemaster/services/connectivity_service.dart';
-import 'package:homemaster/utils/ui_mode_service.dart';
+import 'package:SerBisU/screens/splash/splash_screen.dart';
+import 'package:SerBisU/services/notification_service.dart';
+import 'package:SerBisU/services/connectivity_service.dart';
+import 'package:SerBisU/utils/ui_mode_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

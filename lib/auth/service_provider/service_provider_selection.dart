@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:homemaster/auth/service_provider/location_screen.dart';
-import 'package:homemaster/auth/service_provider/utils/registration_progress.dart';
+import 'package:SerBisU/auth/service_provider/location_screen.dart';
+import 'package:SerBisU/auth/service_provider/utils/registration_progress.dart';
 import '../role_selection.dart';
 
 class ServiceProviderSelectionScreen extends StatefulWidget {
