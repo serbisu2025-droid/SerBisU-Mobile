@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'registration_success_screen.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:io';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class RegistrationSummaryScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -258,12 +258,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
       // SMS already triggered earlier
 
       if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => const RegistrationSuccessScreen(),
-          ),
-        );
+        Get.offAll(() => const RegistrationSuccessScreen());
       }
     } catch (e) {
       if (mounted) {

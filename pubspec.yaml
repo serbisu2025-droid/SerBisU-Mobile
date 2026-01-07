@@ -64,7 +64,7 @@ dependencies:
   qr_flutter: ^4.1.0
   mobile_scanner: ^6.0.7
   table_calendar: ^3.0.9
-  get_x: ^5.0.0
+  get: ^4.6.6
   uuid: ^4.3.3  # Required for message IDs
   percent_indicator: ^4.2.5
   record: ^6.0.0

@@ -7,7 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'registration_summary_screen.dart';
 import 'utils/registration_progress.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class ServiceProviderOtpScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -121,16 +121,10 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
       final resp = await http.post(uri, headers: { 'Content-Type': 'application/json' }, body: jsonEncode({ 'phone': phone, 'code': code }));
       if (resp.statusCode == 200) {
         Fluttertoast.showToast(msg: 'Phone verified');
-        Navigator.pushReplacement(
-          // ignore: use_build_context_synchronously
-          context,
-          MaterialPageRoute(
-            builder: (context) => RegistrationSummaryScreen(
-              userData: { ...widget.userData, 'otpVerified': true },
-              documentId: widget.userData['personalInfo']?['licenseNumber'] ?? 'DOC_${DateTime.now().millisecondsSinceEpoch}',
-            ),
-          ),
-        );
+        Get.off(() => RegistrationSummaryScreen(
+          userData: { ...widget.userData, 'otpVerified': true },
+          documentId: widget.userData['personalInfo']?['licenseNumber'] ?? 'DOC_${DateTime.now().millisecondsSinceEpoch}',
+        ));
       } else {
         Fluttertoast.showToast(msg: 'Wrong code', backgroundColor: Colors.red, textColor: Colors.white);
       }

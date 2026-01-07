@@ -1,4 +1,4 @@
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 import 'package:homemaster/screens/homeowners_dashboard/home_dashboard.dart';
 import 'package:homemaster/screens/onboarding/app_tutorial_screen.dart';
 import 'package:homemaster/screens/onboarding/onboarding_screen.dart';

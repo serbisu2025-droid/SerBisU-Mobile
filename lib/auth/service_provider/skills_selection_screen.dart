@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'price_rate_screen.dart';
 import 'utils/registration_progress.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class SkillsSelectionScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -297,14 +297,9 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
                           'verificationData': widget.userData['verificationData'] ?? {},
                         };
                         
-                                                Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => PriceRateScreen(
-                              userData: updatedUserData,
-                            ),
-                          ),
-                        );
+                                                Get.to(() => PriceRateScreen(
+                          userData: updatedUserData,
+                        ));
                       },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF003B73),

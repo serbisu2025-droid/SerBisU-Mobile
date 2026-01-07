@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'skills_selection_screen.dart';
 import 'utils/registration_progress.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class ServiceProviderBioScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -257,14 +257,9 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                               'verificationData': widget.userData['verificationData'] ?? {},
                             };
                             
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => SkillsSelectionScreen(
-                                  userData: userData,
-                                ),
-                              ),
-                            );
+                            Get.to(() => SkillsSelectionScreen(
+                              userData: userData,
+                            ));
                           } else if (_selectedDate == null) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(

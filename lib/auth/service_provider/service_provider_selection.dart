@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:homemaster/auth/service_provider/location_screen.dart';
 import 'package:homemaster/auth/service_provider/utils/registration_progress.dart';
 import '../role_selection.dart';
@@ -27,12 +28,7 @@ class ServiceProviderSelectionScreenState
           icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
           onPressed: () {
             // Navigate back to role selection since this screen was opened with pushReplacement
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const RoleSelectionScreen(),
-              ),
-            );
+            Get.off(() => const RoleSelectionScreen());
           },
         ),
         title: Text(
@@ -84,29 +80,18 @@ class ServiceProviderSelectionScreenState
                     ? () {
                         // Navigate to the ServiceProviderSelectionScreen or PhoneVerificationScreen
                         if (_selectedRole == 'Service Provider') {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  const ServiceProviderSelectionScreen(),
-                            ),
-                          );
+                          Get.to(() => const ServiceProviderSelectionScreen());
                         } else {
                           // Navigate to the PhoneVerificationScreen for other roles
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => LocationScreen(
-                                userData: {
-                                  'personalInfo': {},
-                                  'serviceInfo': {
-                                    'serviceType': 'Service Provider', // This will be replaced later with actual service
-                                    'providerType': _selectedRole, // Store whether this is a Freelancer or Business
-                                  },
-                                },
-                              ),
-                            ),
-                          );
+                          Get.to(() => LocationScreen(
+                            userData: {
+                              'personalInfo': {},
+                              'serviceInfo': {
+                                'serviceType': 'Service Provider', // This will be replaced later with actual service
+                                'providerType': _selectedRole, // Store whether this is a Freelancer or Business
+                              },
+                            },
+                          ));
                         }
                       }
                     : null,

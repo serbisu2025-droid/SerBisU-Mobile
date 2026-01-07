@@ -5,7 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'service_provider_bio_screen.dart';
 import 'utils/registration_progress.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class ServiceWorkingHoursScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -439,14 +439,9 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                                   'verificationData': widget.userData['verificationData'] ?? {},
                                 };
                                 
-                                                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => ServiceProviderBioScreen(
-                                      userData: userData,
-                                    ),
-                                  ),
-                                );
+                                                                Get.to(() => ServiceProviderBioScreen(
+                                  userData: userData,
+                                ));
                               }
                             : null,
                         style: ElevatedButton.styleFrom(

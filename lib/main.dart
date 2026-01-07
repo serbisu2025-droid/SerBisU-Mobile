@@ -7,7 +7,7 @@ import 'firebase_options.dart';
 import 'package:homemaster/services/notification_service.dart';
 import 'package:homemaster/services/connectivity_service.dart';
 import 'package:homemaster/utils/ui_mode_service.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

@@ -6,7 +6,7 @@ import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 import '../routes/app_routes.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -200,11 +200,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 }
                 // Sign out and go to sign in
                 FirebaseAuth.instance.signOut();
-                Navigator.pushReplacement(
-                  // ignore: use_build_context_synchronously
-                  context,
-                  MaterialPageRoute(builder: (context) => const SignInScreen()),
-                );
+                Get.offNamed(AppRoutes.signIn);
               },
               child: Text(
                 'Resend Email',
