@@ -33,27 +33,23 @@ class AuthService {
 
     try {
       final userId = _auth.currentUser!.uid;
-      
+
       // Check if user is a service provider
-      final spDoc = await _firestore
-          .collection('service_providers')
-          .doc(userId)
-          .get();
-      
+      final spDoc =
+          await _firestore.collection('service_providers').doc(userId).get();
+
       if (spDoc.exists) {
         return 'service_provider';
       }
-      
+
       // Check if user is a homeowner
-      final homeownerDoc = await _firestore
-          .collection('homeowners')
-          .doc(userId)
-          .get();
-      
+      final homeownerDoc =
+          await _firestore.collection('homeowners').doc(userId).get();
+
       if (homeownerDoc.exists) {
         return 'homeowner';
       }
-      
+
       return null;
     } catch (e) {
       return null;
@@ -63,7 +59,7 @@ class AuthService {
   // Get device identification (combination of various identifiers)
   Future<Map<String, String>> _getDeviceIdentifiers() async {
     Map<String, String> identifiers = {};
-    
+
     try {
       if (kIsWeb) {
         final webInfo = await _deviceInfo.webBrowserInfo;
@@ -72,7 +68,7 @@ class AuthService {
         identifiers['userAgent'] = webInfo.userAgent ?? 'unknown';
         return identifiers;
       }
-      
+
       // Comment out TrustDevice plugin usage to prevent crashes
       /*
       try {
@@ -94,7 +90,7 @@ class AuthService {
         print('Error initializing or getting information from trustdevice plugin: $e');
       }
       */
-      
+
       // Get detailed device info based on platform
       if (Platform.isAndroid) {
         final androidInfo = await _deviceInfo.androidInfo;
@@ -113,17 +109,19 @@ class AuthService {
         identifiers['systemName'] = iosInfo.systemName;
         identifiers['systemVersion'] = iosInfo.systemVersion;
         identifiers['localizedModel'] = iosInfo.localizedModel;
-        identifiers['utsname'] = '${iosInfo.utsname.sysname}_${iosInfo.utsname.nodename}';
+        identifiers['utsname'] =
+            '${iosInfo.utsname.sysname}_${iosInfo.utsname.nodename}';
       } else if (Platform.isWindows) {
         final windowsInfo = await _deviceInfo.windowsInfo;
         identifiers['deviceId'] = windowsInfo.deviceId;
         identifiers['computerName'] = windowsInfo.computerName;
-        identifiers['systemMemoryInMegabytes'] = windowsInfo.systemMemoryInMegabytes.toString();
+        identifiers['systemMemoryInMegabytes'] =
+            windowsInfo.systemMemoryInMegabytes.toString();
         identifiers['userName'] = windowsInfo.userName;
         identifiers['numberOfCores'] = windowsInfo.numberOfCores.toString();
         identifiers['systemVersion'] = windowsInfo.productName;
       }
-      
+
       return identifiers;
     } catch (e) {
       identifiers['error'] = e.toString();
@@ -132,12 +130,13 @@ class AuthService {
   }
 
   // Log activity to Firestore
-  Future<void> _logActivity(String event, String level, Map<String, dynamic> details) async {
+  Future<void> _logActivity(
+      String event, String level, Map<String, dynamic> details) async {
     try {
       final userId = _auth.currentUser?.uid ?? 'anonymous';
       final userEmail = _auth.currentUser?.email;
       final userName = _auth.currentUser?.displayName;
-      
+
       // Get user type
       String userType = 'Unknown';
       try {
@@ -150,7 +149,7 @@ class AuthService {
       } catch (e) {
         // Silently handle role check error without affecting the activity logging process
       }
-      
+
       // Get device identifiers
       Map<String, String> deviceIdentifiers = {};
       try {
@@ -158,10 +157,10 @@ class AuthService {
       } catch (e) {
         deviceIdentifiers = {'error': e.toString()};
       }
-      
+
       // Comment out TrustDevice blackbox retrieval to prevent crashes
       String deviceId = 'Unknown';
-      
+
       // Enhanced details with user information
       final enhancedDetails = {
         'email': userEmail,
@@ -169,12 +168,12 @@ class AuthService {
         'displayName': userName ?? 'Unknown User',
         'deviceIdentifiers': deviceIdentifiers,
         // Include additional info useful for debugging
-        'authProvider': _auth.currentUser?.providerData.isNotEmpty == true 
-            ? _auth.currentUser?.providerData.first.providerId 
+        'authProvider': _auth.currentUser?.providerData.isNotEmpty == true
+            ? _auth.currentUser?.providerData.first.providerId
             : 'None',
         ...details,
       };
-      
+
       // Create log entry
       final logEntry = {
         'userId': userId,
@@ -182,26 +181,29 @@ class AuthService {
         'level': level,
         'category': 'Authentication',
         'source': 'Mobile App',
-        'deviceId': deviceIdentifiers['deviceId'] ?? deviceIdentifiers['androidId'] ?? deviceId,
+        'deviceId': deviceIdentifiers['deviceId'] ??
+            deviceIdentifiers['androidId'] ??
+            deviceId,
         'timestamp': FieldValue.serverTimestamp(),
         'details': enhancedDetails,
       };
-      
+
       // Store in Firestore
       await _firestore.collection('logs').add(logEntry);
     } catch (e) {
       // Just print error but don't fail the main operation
     }
   }
-  
+
   // Sign in with email and password
-  Future<UserCredential> signInWithEmailAndPassword(String email, String password) async {
+  Future<UserCredential> signInWithEmailAndPassword(
+      String email, String password) async {
     try {
       final result = await _auth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
-      
+
       // Get user profile details for logging
       final userDetails = {
         'loginMethod': 'email/password',
@@ -210,16 +212,13 @@ class AuthService {
         'emailVerified': result.user?.emailVerified,
         'displayName': result.user?.displayName,
         'creationTime': result.user?.metadata.creationTime?.toIso8601String(),
-        'lastSignInTime': result.user?.metadata.lastSignInTime?.toIso8601String(),
+        'lastSignInTime':
+            result.user?.metadata.lastSignInTime?.toIso8601String(),
       };
-      
+
       // Log successful login
-      _logActivity(
-        'User login successful',
-        'INFO',
-        userDetails
-      );
-      
+      _logActivity('User login successful', 'INFO', userDetails);
+
       return result;
     } catch (e) {
       // Extract error details for better logging
@@ -227,23 +226,19 @@ class AuthService {
       if (e is FirebaseAuthException) {
         errorCode = e.code;
       }
-      
+
       // Log failed login attempt with detailed info
-      _logActivity(
-        'Login failed',
-        'ERROR',
-        {
-          'error': e.toString(),
-          'errorCode': errorCode,
-          'email': email,
-          'loginMethod': 'email/password'
-        }
-      );
-      
+      _logActivity('Login failed', 'ERROR', {
+        'error': e.toString(),
+        'errorCode': errorCode,
+        'email': email,
+        'loginMethod': 'email/password'
+      });
+
       rethrow;
     }
   }
-  
+
   // Sign out
   Future<void> signOut() async {
     try {
@@ -251,7 +246,7 @@ class AuthService {
       final userId = _auth.currentUser?.uid;
       final userEmail = _auth.currentUser?.email;
       final displayName = _auth.currentUser?.displayName;
-      
+
       // Get user type
       String userType = 'Unknown';
       try {
@@ -264,7 +259,7 @@ class AuthService {
       } catch (e) {
         // Silently handle role check error without affecting the logout process
       }
-      
+
       // Prepare logout details
       final logoutDetails = {
         'userId': userId,
@@ -272,18 +267,16 @@ class AuthService {
         'displayName': displayName ?? 'Unknown User',
         'userType': userType,
         'sessionDuration': _auth.currentUser?.metadata.lastSignInTime != null
-            ? DateTime.now().difference(_auth.currentUser!.metadata.lastSignInTime!).inMinutes
+            ? DateTime.now()
+                .difference(_auth.currentUser!.metadata.lastSignInTime!)
+                .inMinutes
             : null,
         'logoutReason': 'User initiated',
       };
-      
+
       // Log the logout before signing out
-      await _logActivity(
-        'User logout',
-        'INFO',
-        logoutDetails
-      );
-      
+      await _logActivity('User logout', 'INFO', logoutDetails);
+
       // Then sign out
       await _auth.signOut();
     } catch (e) {
@@ -295,42 +288,46 @@ class AuthService {
   // Sign in with Google
   Future<UserCredential> signInWithGoogle() async {
     try {
-      // Begin Google sign-in process
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-      if (googleUser == null) throw Exception('Google sign in aborted');
-      
-      // Get Google authentication details
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-      
-      // Create credential
-      final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
-      
-      // Sign in with Firebase
-      final result = await _auth.signInWithCredential(credential);
-      
-      // Get additional user information from Google
-      final userDetails = {
-        'loginMethod': 'Google',
-        'email': result.user?.email,
-        'displayName': result.user?.displayName,
-        'photoURL': result.user?.photoURL,
-        'googleId': googleUser.id,
-        'googleEmail': googleUser.email,
-        'googleDisplayName': googleUser.displayName,
-        'googlePhotoUrl': googleUser.photoUrl,
-      };
-      
-      // Log successful login with enhanced details
-      _logActivity(
-        'User login with Google',
-        'INFO',
-        userDetails
-      );
-      
-      return result;
+      if (kIsWeb) {
+        GoogleAuthProvider googleAuthProvider = GoogleAuthProvider();
+        final result =
+            await FirebaseAuth.instance.signInWithPopup(googleAuthProvider);
+        return result;
+      } else {
+        // Begin Google sign-in process
+        final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+        if (googleUser == null) throw Exception('Google sign in aborted');
+
+        // Get Google authentication details
+        final GoogleSignInAuthentication googleAuth =
+            await googleUser.authentication;
+
+        // Create credential
+        final credential = GoogleAuthProvider.credential(
+          accessToken: googleAuth.accessToken,
+          idToken: googleAuth.idToken,
+        );
+
+        // Sign in with Firebase
+        final result = await _auth.signInWithCredential(credential);
+
+        // Get additional user information from Google
+        final userDetails = {
+          'loginMethod': 'Google',
+          'email': result.user?.email,
+          'displayName': result.user?.displayName,
+          'photoURL': result.user?.photoURL,
+          'googleId': googleUser.id,
+          'googleEmail': googleUser.email,
+          'googleDisplayName': googleUser.displayName,
+          'googlePhotoUrl': googleUser.photoUrl,
+        };
+
+        // Log successful login with enhanced details
+        _logActivity('User login with Google', 'INFO', userDetails);
+
+        return result;
+      }
     } catch (e) {
       // Log failed login attempt with error details
       final errorDetails = {
@@ -338,14 +335,10 @@ class AuthService {
         'error': e.toString(),
         'errorType': e.runtimeType.toString(),
       };
-      
-      _logActivity(
-        'Login with Google failed',
-        'ERROR',
-        errorDetails
-      );
-      
+
+      _logActivity('Login with Google failed', 'ERROR', errorDetails);
+
       rethrow;
     }
   }
-} 
+}

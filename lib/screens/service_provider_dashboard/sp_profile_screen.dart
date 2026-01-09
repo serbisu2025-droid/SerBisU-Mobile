@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:SerBisU/screens/service_provider_dashboard/support.dart';
+import 'package:serbisu/screens/service_provider_dashboard/support.dart';
 import '../../auth/sign_in_screen.dart';
 import '../../screens/service_provider_dashboard/personal_information_screen.dart';
 import '../../screens/service_provider_dashboard/qr_code_screen.dart';
@@ -28,7 +28,8 @@ class SPProfileScreen extends StatefulWidget {
   State<SPProfileScreen> createState() => _SPProfileScreenState();
 }
 
-class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingObserver {
+class _SPProfileScreenState extends State<SPProfileScreen>
+    with WidgetsBindingObserver {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final AuthService _authService = AuthService();
@@ -43,13 +44,12 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
     _loadUserData();
     WidgetsBinding.instance.addObserver(this);
   }
-  
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
   }
 
-  
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -64,7 +64,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
       if (user != null) {
         // Set email from auth
         setState(() => _email = user.email ?? '');
-        
+
         final doc = await _firestore
             .collection('service_providers')
             .doc(user.uid)
@@ -159,20 +159,28 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                                 child: CircleAvatar(
                                   radius: 35,
                                   backgroundColor: Colors.grey[200],
-                                  backgroundImage: _userData['profileImage'] != null && 
-                                                _userData['profileImage'].toString().isNotEmpty
-                                    ? NetworkImage(_userData['profileImage']) as ImageProvider
-                                    : null,
-                                  child: _userData['profileImage'] == null || 
-                                        _userData['profileImage'].toString().isEmpty
-                                    ? Icon(
-                                        _userData['serviceInfo']?['providerType'] == 'Freelancer'
-                                            ? Icons.person
-                                            : Icons.business,
-                                        size: 40,
-                                        color: const Color(0xFF003B73),
-                                      )
-                                    : null,
+                                  backgroundImage: _userData['profileImage'] !=
+                                              null &&
+                                          _userData['profileImage']
+                                              .toString()
+                                              .isNotEmpty
+                                      ? NetworkImage(_userData['profileImage'])
+                                          as ImageProvider
+                                      : null,
+                                  child: _userData['profileImage'] == null ||
+                                          _userData['profileImage']
+                                              .toString()
+                                              .isEmpty
+                                      ? Icon(
+                                          _userData['serviceInfo']
+                                                      ?['providerType'] ==
+                                                  'Freelancer'
+                                              ? Icons.person
+                                              : Icons.business,
+                                          size: 40,
+                                          color: const Color(0xFF003B73),
+                                        )
+                                      : null,
                                 ),
                               ),
                               const SizedBox(width: 20),
@@ -200,16 +208,17 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                                     const SizedBox(height: 8),
                                     // Verification status badge
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: _isVerified(_userData) 
-                                          ? const Color(0xFFE6F4EA) 
-                                          : const Color(0xFFFFF8E1),
+                                        color: _isVerified(_userData)
+                                            ? const Color(0xFFE6F4EA)
+                                            : const Color(0xFFFFF8E1),
                                         borderRadius: BorderRadius.circular(16),
                                         border: Border.all(
-                                          color: _isVerified(_userData) 
-                                            ? const Color(0xFF34A853) 
-                                            : const Color(0xFFFFA000),
+                                          color: _isVerified(_userData)
+                                              ? const Color(0xFF34A853)
+                                              : const Color(0xFFFFA000),
                                           width: 1,
                                         ),
                                       ),
@@ -217,25 +226,25 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
-                                            _isVerified(_userData) 
-                                              ? Icons.verified_user 
-                                              : Icons.pending,
+                                            _isVerified(_userData)
+                                                ? Icons.verified_user
+                                                : Icons.pending,
                                             size: 14,
-                                            color: _isVerified(_userData) 
-                                              ? const Color(0xFF34A853) 
-                                              : const Color(0xFFFFA000),
+                                            color: _isVerified(_userData)
+                                                ? const Color(0xFF34A853)
+                                                : const Color(0xFFFFA000),
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
-                                            _isVerified(_userData) 
-                                              ? 'Verified Account' 
-                                              : 'Verification Pending',
+                                            _isVerified(_userData)
+                                                ? 'Verified Account'
+                                                : 'Verification Pending',
                                             style: GoogleFonts.poppins(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w500,
-                                              color: _isVerified(_userData) 
-                                                ? const Color(0xFF34A853) 
-                                                : const Color(0xFFFFA000),
+                                              color: _isVerified(_userData)
+                                                  ? const Color(0xFF34A853)
+                                                  : const Color(0xFFFFA000),
                                             ),
                                           ),
                                         ],
@@ -253,26 +262,29 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
 
                     // Stats row
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 16),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _buildStatItem('Orders', _userData['orders']?.toString() ?? '0'),
+                          _buildStatItem(
+                              'Orders', _userData['orders']?.toString() ?? '0'),
                           _buildRatingItem(
-                            'Rating', 
+                            'Rating',
                             _getFormattedRating(_userData),
                             _getFormattedTotalRatings(_userData),
                           ),
                         ],
                       ),
                     ),
-                    
+
                     const SizedBox(height: 8),
-                    
+
                     // Account Settings Section
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -296,7 +308,8 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                         final result = await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const PersonalInformationScreen(),
+                            builder: (context) =>
+                                const PersonalInformationScreen(),
                           ),
                         );
                         if (result == true) {
@@ -305,8 +318,9 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       },
                       showDivider: true,
                     ),
-                    
-                    if (_userData['serviceInfo']?['providerType'] != 'Freelancer')
+
+                    if (_userData['serviceInfo']?['providerType'] !=
+                        'Freelancer')
                       _buildMenuItem(
                         icon: UniconsLine.building,
                         title: 'Business Information',
@@ -314,7 +328,8 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                           final result = await Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => const BusinessInformationScreen(),
+                              builder: (context) =>
+                                  const BusinessInformationScreen(),
                             ),
                           );
                           if (result == true) {
@@ -323,7 +338,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                         },
                         showDivider: true,
                       ),
-                    
+
                     _buildMenuItem(
                       icon: UniconsLine.history,
                       title: 'Booking History',
@@ -331,13 +346,14 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const SPBookingHistoryScreen(),
+                            builder: (context) =>
+                                const SPBookingHistoryScreen(),
                           ),
                         );
                       },
                       showDivider: true,
                     ),
-                    
+
                     _buildMenuItem(
                       icon: UniconsLine.star,
                       title: 'Reviews & Ratings',
@@ -351,7 +367,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       },
                       showDivider: true,
                     ),
-                    
+
                     _buildMenuItem(
                       icon: UniconsLine.qrcode_scan,
                       title: 'My QR Code',
@@ -359,7 +375,8 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => QRCodeScreen(userData: _userData),
+                            builder: (context) =>
+                                QRCodeScreen(userData: _userData),
                           ),
                         );
                       },
@@ -371,7 +388,8 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                     // Service Provider Section
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -404,7 +422,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       },
                       showDivider: true,
                     ),
-                    
+
                     _buildMenuItem(
                       icon: UniconsLine.clock,
                       title: 'Availability',
@@ -421,7 +439,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       },
                       showDivider: true,
                     ),
-                    
+
                     _buildMenuItem(
                       icon: UniconsLine.map_marker,
                       title: 'Service Area',
@@ -438,7 +456,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       },
                       showDivider: true,
                     ),
-                    
+
                     _buildMenuItem(
                       icon: UniconsLine.dollar_alt,
                       title: 'Pricing',
@@ -455,7 +473,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       },
                       showDivider: true,
                     ),
-                    
+
                     _buildMenuItem(
                       icon: UniconsLine.image,
                       title: 'Gallery',
@@ -478,7 +496,8 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                     // Support Section
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -508,7 +527,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       },
                       showDivider: true,
                     ),
-                    
+
                     _buildMenuItem(
                       icon: UniconsLine.info_circle,
                       title: 'Privacy Policy',
@@ -522,7 +541,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       },
                       showDivider: true,
                     ),
-                    
+
                     _buildMenuItem(
                       icon: UniconsLine.file_alt,
                       title: 'Terms of Service',
@@ -536,10 +555,11 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                       },
                       showDivider: true,
                     ),
-                    
+
                     // Logout Button
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 16),
                       child: Container(
                         width: double.infinity,
                         decoration: BoxDecoration(
@@ -581,7 +601,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
                         ),
                       ),
                     ),
-                    
+
                     // Extra space at bottom to ensure scrollability
                     const SizedBox(height: 100),
                   ],
@@ -592,7 +612,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
   }
 
   // ... rest of the existing methods ...
-  
+
   Widget _buildSkeletonUI() {
     return SingleChildScrollView(
       child: Column(
@@ -722,7 +742,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
       ),
     );
   }
-  
+
   Widget _buildLogoutDialog(BuildContext context) {
     return Dialog(
       shape: RoundedRectangleBorder(
@@ -877,29 +897,29 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
   // Helper to safely get rating as double
   double _getRatingValue(Map<String, dynamic> userData) {
     if (!userData.containsKey('rating')) return 0.0;
-    
+
     final rating = userData['rating'];
     if (rating is double) return rating;
     if (rating is int) return rating.toDouble();
     if (rating is String) return double.tryParse(rating) ?? 0.0;
     return 0.0;
   }
-  
+
   // Helper to safely get total ratings as int
   int _getTotalRatingsValue(Map<String, dynamic> userData) {
     if (!userData.containsKey('totalRatings')) return 0;
-    
+
     final totalRatings = userData['totalRatings'];
     if (totalRatings is int) return totalRatings;
     if (totalRatings is String) return int.tryParse(totalRatings) ?? 0;
     return 0;
   }
-  
+
   // Format rating for display
   String _getFormattedRating(Map<String, dynamic> userData) {
     return _getRatingValue(userData).toStringAsFixed(1);
   }
-  
+
   // Get total ratings value for display
   int _getFormattedTotalRatings(Map<String, dynamic> userData) {
     return _getTotalRatingsValue(userData);
@@ -909,7 +929,7 @@ class _SPProfileScreenState extends State<SPProfileScreen> with WidgetsBindingOb
   bool _isVerified(Map<String, dynamic> userData) {
     // Check the status field, which is set by the admin when verifying
     final status = userData['status'];
-    
+
     // Return true if status is 'verified', false for any other status (pending, rejected, etc.)
     return status == 'verified';
   }

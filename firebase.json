@@ -1,1 +1,74 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"serbisu-d3fef","appId":"1:795888443068:android:d0ea62df6f977c837e7ab9","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"serbisu-d3fef","configurations":{"android":"1:795888443068:android:d0ea62df6f977c837e7ab9","ios":"1:795888443068:ios:f70989c3879e02327e7ab9","web":"1:795888443068:web:a71c62e314ff04857e7ab9","windows":"1:795888443068:web:11173d60b10206aa7e7ab9"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "serbisu-d3fef",
+          "appId": "1:795888443068:android:d0ea62df6f977c837e7ab9",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "serbisu-d3fef",
+          "configurations": {
+            "android": "1:795888443068:android:d0ea62df6f977c837e7ab9",
+            "ios": "1:795888443068:ios:f70989c3879e02327e7ab9",
+            "web": "1:795888443068:web:a71c62e314ff04857e7ab9",
+            "windows": "1:795888443068:web:11173d60b10206aa7e7ab9"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "database": "(default)",
+    "location": "nam5",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ],
+      "predeploy": [
+        "npm --prefix \"$RESOURCE_DIR\" run lint"
+      ]
+    }
+  ],
+  "apphosting": {
+    "backendId": "serbisu-web-app",
+    "rootDir": "/",
+    "ignore": [
+      "node_modules",
+      ".git",
+      "firebase-debug.log",
+      "firebase-debug.*.log",
+      "functions"
+    ]
+  },
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "storage": {
+    "rules": "storage.rules"
+  }
+}
