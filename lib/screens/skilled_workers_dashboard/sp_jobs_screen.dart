@@ -6,14 +6,14 @@ import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:intl/intl.dart';
 
-class SPJobsScreen extends StatefulWidget {
-  const SPJobsScreen({super.key});
+class SWJobsScreen extends StatefulWidget {
+  const SWJobsScreen({super.key});
 
   @override
-  State<SPJobsScreen> createState() => _SPJobsScreenState();
+  State<SWJobsScreen> createState() => _SWJobsScreenState();
 }
 
-class _SPJobsScreenState extends State<SPJobsScreen>
+class _SWJobsScreenState extends State<SWJobsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _isLoading = true;

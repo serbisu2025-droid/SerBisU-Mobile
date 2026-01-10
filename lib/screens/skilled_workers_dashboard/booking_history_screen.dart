@@ -6,14 +6,14 @@ import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 
-class SPBookingHistoryScreen extends StatefulWidget {
-  const SPBookingHistoryScreen({super.key});
+class SWBookingHistoryScreen extends StatefulWidget {
+  const SWBookingHistoryScreen({super.key});
 
   @override
-  State<SPBookingHistoryScreen> createState() => _SPBookingHistoryScreenState();
+  State<SWBookingHistoryScreen> createState() => _SWBookingHistoryScreenState();
 }
 
-class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
+class _SWBookingHistoryScreenState extends State<SWBookingHistoryScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   bool _isLoading = true;

@@ -21,14 +21,14 @@ import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import '../../utils/back_button_handler.dart';
 
-class SPProfileScreen extends StatefulWidget {
-  const SPProfileScreen({super.key});
+class SWProfileScreen extends StatefulWidget {
+  const SWProfileScreen({super.key});
 
   @override
-  State<SPProfileScreen> createState() => _SPProfileScreenState();
+  State<SWProfileScreen> createState() => _SWProfileScreenState();
 }
 
-class _SPProfileScreenState extends State<SPProfileScreen>
+class _SWProfileScreenState extends State<SWProfileScreen>
     with WidgetsBindingObserver {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -344,7 +344,7 @@ class _SPProfileScreenState extends State<SPProfileScreen>
                           context,
                           MaterialPageRoute(
                             builder: (context) =>
-                                const SPBookingHistoryScreen(),
+                                const SWBookingHistoryScreen(),
                           ),
                         );
                       },

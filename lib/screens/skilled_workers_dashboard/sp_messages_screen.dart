@@ -5,14 +5,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../chat/real_time_chat_screen.dart';
 import '../../services/cache_service.dart';
 
-class SPMessagesScreen extends StatefulWidget {
-  const SPMessagesScreen({super.key});
+class SWMessagesScreen extends StatefulWidget {
+  const SWMessagesScreen({super.key});
 
   @override
-  State<SPMessagesScreen> createState() => _SPMessagesScreenState();
+  State<SWMessagesScreen> createState() => _SWMessagesScreenState();
 }
 
-class _SPMessagesScreenState extends State<SPMessagesScreen> {
+class _SWMessagesScreenState extends State<SWMessagesScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
