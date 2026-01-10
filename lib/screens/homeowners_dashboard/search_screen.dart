@@ -10,13 +10,13 @@ import 'all_services_screen.dart';
 class SearchScreen extends StatefulWidget {
   final List<String> allServices;
   final Map<String, List<ServiceItem>> allServicesMap;
-  final List<Map<String, dynamic>> providers;
+  final List<Map<String, dynamic>> workers;
 
   const SearchScreen({
     super.key,
     required this.allServices,
     required this.allServicesMap,
-    required this.providers,
+    required this.workers,
   });
 
   @override
@@ -75,21 +75,22 @@ class _SearchScreenState extends State<SearchScreen> {
   Future<void> _saveRecentSearch(String query) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      List<String> recentSearches = prefs.getStringList('recent_searches') ?? [];
-      
+      List<String> recentSearches =
+          prefs.getStringList('recent_searches') ?? [];
+
       // Remove the query if it already exists
       recentSearches.remove(query);
-      
+
       // Add to the beginning
       recentSearches.insert(0, query);
-      
+
       // Keep only the last 10 searches
       if (recentSearches.length > 10) {
         recentSearches = recentSearches.take(10).toList();
       }
-      
+
       await prefs.setStringList('recent_searches', recentSearches);
-      
+
       if (mounted) {
         setState(() {
           _recentSearches = recentSearches;
@@ -122,31 +123,35 @@ class _SearchScreenState extends State<SearchScreen> {
     if (query.trim().isNotEmpty) {
       // Save to recent searches
       await _saveRecentSearch(query.trim());
-      
+
       // Log search to Firestore for analytics
       await _logSearchToFirestore(query.trim());
-      
+
       // Find services that match the query
       List<ServiceItem> matchingServices = [];
-      
+
       widget.allServicesMap.forEach((category, services) {
         for (var service in services) {
           if (service.name.toLowerCase().contains(query.toLowerCase()) ||
-              (service.description ?? '').toLowerCase().contains(query.toLowerCase()) ||
+              (service.description ?? '')
+                  .toLowerCase()
+                  .contains(query.toLowerCase()) ||
               category.toLowerCase().contains(query.toLowerCase()) ||
-              (service.skills?.any((skill) => skill.toLowerCase().contains(query.toLowerCase())) ?? false)) {
+              (service.skills?.any((skill) =>
+                      skill.toLowerCase().contains(query.toLowerCase())) ??
+                  false)) {
             matchingServices.add(service);
           }
         }
       });
-      
+
       if (mounted) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
             builder: (context) => SearchResultsScreen(
               searchQuery: query,
-              providers: widget.providers,
+              workers: widget.workers,
               matchingServices: matchingServices,
             ),
           ),
@@ -209,7 +214,7 @@ class _SearchScreenState extends State<SearchScreen> {
               controller: _searchController,
               autofocus: true,
               decoration: InputDecoration(
-                hintText: 'Search for services, providers...',
+                hintText: 'Search for services, workers...',
                 hintStyle: GoogleFonts.poppins(color: Colors.grey[400]),
                 prefixIcon: Icon(UniconsLine.search, color: Colors.grey[600]),
                 suffixIcon: _searchController.text.isNotEmpty
@@ -229,7 +234,8 @@ class _SearchScreenState extends State<SearchScreen> {
                   borderRadius: BorderRadius.circular(25),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               ),
               onSubmitted: _handleSearch,
               textInputAction: TextInputAction.search,
@@ -359,9 +365,11 @@ class _SearchScreenState extends State<SearchScreen> {
                   icon: Icon(Icons.close, color: Colors.grey[400], size: 18),
                   onPressed: () async {
                     final prefs = await SharedPreferences.getInstance();
-                    List<String> recentSearches = prefs.getStringList('recent_searches') ?? [];
+                    List<String> recentSearches =
+                        prefs.getStringList('recent_searches') ?? [];
                     recentSearches.remove(search);
-                    await prefs.setStringList('recent_searches', recentSearches);
+                    await prefs.setStringList(
+                        'recent_searches', recentSearches);
                     setState(() {
                       _recentSearches = recentSearches;
                     });

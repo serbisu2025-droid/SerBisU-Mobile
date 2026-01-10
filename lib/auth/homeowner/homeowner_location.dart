@@ -54,7 +54,8 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
   /// ✅ Checks Internet Connectivity
   Future<bool> _isInternetAvailable() async {
     var connectivityResult = await Connectivity().checkConnectivity();
-    return connectivityResult.isNotEmpty && connectivityResult.any((result) => result != ConnectivityResult.none);
+    return connectivityResult.isNotEmpty &&
+        connectivityResult.any((result) => result != ConnectivityResult.none);
   }
 
   /// ✅ Checks Location Permissions and Gets User's Location
@@ -221,8 +222,7 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
               });
               if (_currentPosition != null) {
                 controller.animateCamera(
-                  CameraUpdate.newLatLngZoom(_currentPosition!, 15)
-                );
+                    CameraUpdate.newLatLngZoom(_currentPosition!, 15));
               }
             },
             onTap: (LatLng position) {
@@ -236,7 +236,7 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
             zoomControlsEnabled: false,
             mapToolbarEnabled: false,
           ),
-          
+
           // My location button
           Positioned(
             bottom: 200,
@@ -259,7 +259,7 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
               ),
             ),
           ),
-          
+
           // Bottom card with location details
           Positioned(
             bottom: 20,
@@ -305,8 +305,8 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              _addressController.text.isEmpty 
-                                  ? 'Select your home location' 
+                              _addressController.text.isEmpty
+                                  ? 'Select your home location'
                                   : _addressController.text,
                               style: GoogleFonts.poppins(
                                 fontSize: 14,
@@ -324,9 +324,7 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
                       ),
                     ],
                   ),
-                  
                   const SizedBox(height: 8),
-                  
                   if (_places.isNotEmpty)
                     Container(
                       height: 150,
@@ -355,9 +353,7 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
                         },
                       ),
                     ),
-                  
                   const SizedBox(height: 8),
-                  
                   Container(
                     padding: const EdgeInsets.symmetric(
                       vertical: 16,
@@ -377,7 +373,7 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'This will help service providers find your home location for bookings.',
+                            'This will help Skilled Workers find your home location for bookings.',
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               color: const Color(0xFF2196F3),
@@ -388,9 +384,7 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
                       ],
                     ),
                   ),
-                  
                   const SizedBox(height: 12),
-                  
                   SizedBox(
                     height: 52,
                     width: double.infinity,
@@ -400,7 +394,8 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => HomeownerRegistrationScreen(
+                                  builder: (context) =>
+                                      HomeownerRegistrationScreen(
                                     email: widget.userEmail,
                                     location: _addressController.text,
                                     coordinates: _selectedPosition != null
@@ -449,7 +444,8 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
         Marker(
           markerId: const MarkerId('selected'),
           position: _selectedPosition!,
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+          icon:
+              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
         ),
       );
     }
@@ -460,15 +456,15 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
     if (_addressController.text.isEmpty) {
       return 'Select Location';
     }
-    
+
     final parts = _addressController.text.split(',');
     if (parts.isNotEmpty) {
       return parts.first.trim();
     }
-    
+
     return 'Selected Location';
   }
-  
+
   void _showAddressEditDialog() {
     showModalBottomSheet(
       context: context,
@@ -483,7 +479,8 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
           children: [
             // Top search bar
             Container(
-              padding: const EdgeInsets.only(top: 20, left: 16, right: 16, bottom: 16),
+              padding: const EdgeInsets.only(
+                  top: 20, left: 16, right: 16, bottom: 16),
               decoration: BoxDecoration(
                 color: const Color(0xFF87CEEB),
                 borderRadius: const BorderRadius.only(
@@ -547,7 +544,8 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
                     child: Row(
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.arrow_back, color: Colors.black54),
+                          icon: const Icon(Icons.arrow_back,
+                              color: Colors.black54),
                           onPressed: () => Navigator.pop(context),
                         ),
                         Expanded(
@@ -560,7 +558,8 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
                                 color: Colors.grey[600],
                               ),
                               border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 16),
                             ),
                             style: GoogleFonts.poppins(
                               fontSize: 16,
@@ -574,7 +573,7 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
                 ],
               ),
             ),
-            
+
             // Results or empty state
             Expanded(
               child: _places.isNotEmpty
@@ -589,7 +588,8 @@ class _HomeownerLocationScreenState extends State<HomeownerLocationScreen> {
                       itemBuilder: (context, index) {
                         final place = _places[index];
                         return ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 12),
                           leading: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(

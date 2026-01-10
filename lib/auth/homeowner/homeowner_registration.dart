@@ -70,8 +70,7 @@ class _HomeownerRegistrationScreenState
           ? '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'
               .trim()
           : 'Homeowner';
-      final String message =
-          'Hi $name, thank you for registering with SerBisU! We\'re excited to help you find trusted service providers.'; // Fix: Missing closing parenthesis
+      final String message = 'Hi $name, thank you for registering with SerBisU! We\'re excited to help you find trusted Skilled Workers.'; // Fix: Missing closing parenthesis
       final uri = Uri.parse('$_apiBase/send-sms');
       await http.post(
         uri,
@@ -821,14 +820,14 @@ class _HomeownerRegistrationScreenState
 
   Future<bool> _isPhoneNumberAvailable(String phone) async {
     try {
-      // Check in skilled_worker collection
-      final serviceProviderQuery = await FirebaseFirestore.instance
-          .collection('skilled_worker')
+      // Check in skilled_workers collection
+      final serviceWorkerQuery = await FirebaseFirestore.instance
+          .collection('skilled_workers')
           .where('personalInfo.phoneNumber', isEqualTo: phone)
           .limit(1)
           .get();
 
-      if (serviceProviderQuery.docs.isNotEmpty) {
+      if (serviceWorkerQuery.docs.isNotEmpty) {
         return false;
       }
 

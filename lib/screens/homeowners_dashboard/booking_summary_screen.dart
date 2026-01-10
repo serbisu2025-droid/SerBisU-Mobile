@@ -5,7 +5,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' hide Marker;
-import 'package:google_static_maps_controller/google_static_maps_controller.dart' as smap;
+import 'package:google_static_maps_controller/google_static_maps_controller.dart'
+    as smap;
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:math';
 import 'dart:typed_data';
@@ -15,7 +16,7 @@ import 'booking_confirmation_screen.dart';
 import 'package:lottie/lottie.dart';
 
 class BookingSummaryScreen extends StatefulWidget {
-  final Map<String, dynamic> provider;
+  final Map<String, dynamic> worker;
   final DateTime selectedDate;
   final String selectedTime;
   final String serviceAddress;
@@ -25,7 +26,7 @@ class BookingSummaryScreen extends StatefulWidget {
 
   const BookingSummaryScreen({
     super.key,
-    required this.provider,
+    required this.worker,
     required this.selectedDate,
     required this.selectedTime,
     required this.serviceAddress,
@@ -58,7 +59,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
     final dateStr = DateFormat('yyyyMMdd').format(now);
     final randomComponent = Random().nextInt(10000).toString().padLeft(4, '0');
     final timeComponent = DateFormat('HHmmss').format(now);
-    
+
     // Format: HM-YYYYMMDD-RANDOM-HHMMSS
     return 'HM-$dateStr-$randomComponent-$timeComponent';
   }
@@ -69,7 +70,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       MaterialPageRoute(
         settings: const RouteSettings(name: '/booking_summary'),
         builder: (context) => BookingAddressScreen(
-          provider: widget.provider,
+          worker: widget.worker,
           selectedDate: widget.selectedDate,
           selectedTime: widget.selectedTime,
           notes: widget.notes,
@@ -92,9 +93,10 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final baseRate = widget.provider['priceRate']?['baseRate']?.toString() ?? '0.00';
+    final baseRate =
+        widget.worker['priceRate']?['baseRate']?.toString() ?? '0.00';
     final totalAmount = 'P$baseRate';
-    
+
     return Scaffold(
       backgroundColor: Colors.grey[100],
       appBar: AppBar(
@@ -128,7 +130,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
               ),
             ),
             Text(
-              widget.provider['name'],
+              widget.worker['name'],
               style: GoogleFonts.poppins(
                 color: Colors.white.withValues(alpha: 0.9),
                 fontWeight: FontWeight.normal,
@@ -163,11 +165,13 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Row(
                                     children: [
-                                      Icon(Icons.location_on_outlined, color: Colors.black87, size: 24),
+                                      Icon(Icons.location_on_outlined,
+                                          color: Colors.black87, size: 24),
                                       const SizedBox(width: 8),
                                       Text(
                                         'Service address',
@@ -180,7 +184,8 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                     ],
                                   ),
                                   IconButton(
-                                    icon: Icon(Icons.edit, color: Colors.grey[600]),
+                                    icon: Icon(Icons.edit,
+                                        color: Colors.grey[600]),
                                     onPressed: _editAddress,
                                   ),
                                 ],
@@ -205,17 +210,23 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                         )
                                       : _addressCoordinates != null
                                           ? smap.StaticMap(
-                                              width: MediaQuery.of(context).size.width - 64,
+                                              width: MediaQuery.of(context)
+                                                      .size
+                                                      .width -
+                                                  64,
                                               height: 180,
                                               scaleToDevicePixelRatio: true,
-                                              googleApiKey: "AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g",
+                                              googleApiKey:
+                                                  "AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g",
                                               markers: [
                                                 smap.Marker(
                                                   color: Colors.blue,
                                                   locations: [
                                                     smap.Location(
-                                                      _addressCoordinates!.latitude,
-                                                      _addressCoordinates!.longitude,
+                                                      _addressCoordinates!
+                                                          .latitude,
+                                                      _addressCoordinates!
+                                                          .longitude,
                                                     ),
                                                   ],
                                                 ),
@@ -235,7 +246,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                                 ),
                                                 Center(
                                                   child: Column(
-                                                    mainAxisAlignment: MainAxisAlignment.center,
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
                                                     children: [
                                                       Icon(
                                                         Icons.location_on,
@@ -245,8 +258,10 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                                       const SizedBox(height: 8),
                                                       Text(
                                                         'Map preview not available',
-                                                        style: GoogleFonts.poppins(
-                                                          color: Colors.grey[600],
+                                                        style:
+                                                            GoogleFonts.poppins(
+                                                          color:
+                                                              Colors.grey[600],
                                                         ),
                                                       ),
                                                     ],
@@ -272,7 +287,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                   color: Colors.grey[600],
                                 ),
                               ),
-                              
+
                               if (widget.notes.isNotEmpty) ...[
                                 const SizedBox(height: 16),
                                 Text(
@@ -296,7 +311,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                           ),
                         ),
                       ),
-                      
+
                       // Payment Method Card
                       Card(
                         margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -308,7 +323,8 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                           padding: const EdgeInsets.all(16),
                           child: Row(
                             children: [
-                              Icon(Icons.payments_outlined, size: 24, color: Colors.grey[700]),
+                              Icon(Icons.payments_outlined,
+                                  size: 24, color: Colors.grey[700]),
                               const SizedBox(width: 12),
                               Text(
                                 'Cash',
@@ -329,7 +345,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                           ),
                         ),
                       ),
-                      
+
                       // Order Summary Card
                       Card(
                         margin: const EdgeInsets.all(16),
@@ -344,7 +360,8 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                             children: [
                               Row(
                                 children: [
-                                  Icon(Icons.receipt_long, size: 24, color: Colors.grey[700]),
+                                  Icon(Icons.receipt_long,
+                                      size: 24, color: Colors.grey[700]),
                                   const SizedBox(width: 12),
                                   Text(
                                     'Order summary',
@@ -357,10 +374,11 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                               ),
                               const SizedBox(height: 16),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    '${(widget.selectedService ?? widget.provider['serviceType'])} Service',
+                                    '${(widget.selectedService ?? widget.worker['serviceType'])} Service',
                                     style: GoogleFonts.poppins(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w500,
@@ -379,7 +397,8 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                               const Divider(height: 1),
                               const SizedBox(height: 16),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     'Subtotal',
@@ -399,7 +418,8 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                               ),
                               const SizedBox(height: 8),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     'Service fee',
@@ -421,7 +441,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                           ),
                         ),
                       ),
-                      
+
                       // Terms and Conditions
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -454,7 +474,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                           ],
                         ),
                       ),
-                      
+
                       // Total Section
                       Padding(
                         padding: const EdgeInsets.all(16),
@@ -483,7 +503,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                           ],
                         ),
                       ),
-                      
+
                       // Add padding at the bottom for the button
                       const SizedBox(height: 80),
                     ],
@@ -492,7 +512,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
               ),
             ],
           ),
-          
+
           // Button positioned at bottom
           Positioned(
             bottom: 20,
@@ -502,7 +522,8 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
               height: 52,
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _agreeToTerms && !_isSubmitting ? _submitBooking : null,
+                onPressed:
+                    _agreeToTerms && !_isSubmitting ? _submitBooking : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF003B73),
                   foregroundColor: Colors.white,
@@ -523,9 +544,8 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
               ),
             ),
           ),
-          
-          if (_isSubmitting)
-            _buildLoadingOverlay(),
+
+          if (_isSubmitting) _buildLoadingOverlay(),
         ],
       ),
     );
@@ -593,7 +613,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
     setState(() {
       _isSubmitting = true;
     });
-    
+
     try {
       // Get current user's name
       final currentUser = FirebaseAuth.instance.currentUser;
@@ -601,15 +621,18 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
           .collection('homeowners')
           .doc(currentUser?.uid)
           .get();
-      
+
       final userData = userDoc.data();
       // Combine firstName and lastName
-      final homeownerName = '${userData?['firstName'] ?? ''} ${userData?['lastName'] ?? ''}'.trim();
-      final finalHomeownerName = homeownerName.isEmpty ? 'Homeowner' : homeownerName;
-      
+      final homeownerName =
+          '${userData?['firstName'] ?? ''} ${userData?['lastName'] ?? ''}'
+              .trim();
+      final finalHomeownerName =
+          homeownerName.isEmpty ? 'Homeowner' : homeownerName;
+
       // Generate reference number
       final referenceNumber = _generateReferenceNumber();
-      
+
       // Upload map snapshot to Firebase Storage if available
       String? mapSnapshotUrl;
       if (_mapSnapshot != null) {
@@ -617,8 +640,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
           final storageRef = FirebaseStorage.instance
               .ref()
               .child('map_snapshots')
-              .child('${referenceNumber}_${DateTime.now().millisecondsSinceEpoch}.png');
-          
+              .child(
+                  '${referenceNumber}_${DateTime.now().millisecondsSinceEpoch}.png');
+
           final uploadTask = storageRef.putData(_mapSnapshot!);
           final snapshot = await uploadTask;
           mapSnapshotUrl = await snapshot.ref.getDownloadURL();
@@ -627,58 +651,62 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
           // Continue without map snapshot if upload fails
         }
       }
-      
+
       // Create a new booking in Firestore
-      final selectedService = widget.selectedService ?? widget.provider['serviceType'];
+      final selectedService =
+          widget.selectedService ?? widget.worker['serviceType'];
       final booking = {
         'customerName': finalHomeownerName,
         'jobType': selectedService,
         'address': _serviceAddress,
-        'date': '${DateFormat('MMMM d, y').format(widget.selectedDate)}, ${widget.selectedTime}',
-        'price': 'P${widget.provider['priceRate']?['baseRate']?.toString() ?? '0.00'}',
+        'date':
+            '${DateFormat('MMMM d, y').format(widget.selectedDate)}, ${widget.selectedTime}',
+        'price':
+            'P${widget.worker['priceRate']?['baseRate']?.toString() ?? '0.00'}',
         'status': 'Pending',
-        'providerId': widget.provider['uid'],
+        'workerId': widget.worker['uid'],
         'homeownerId': currentUser?.uid,
         'notes': widget.notes,
         'createdAt': FieldValue.serverTimestamp(),
         'notificationSent': false,
         'referenceNumber': referenceNumber,
-        'mapSnapshotUrl': mapSnapshotUrl, // Store the download URL instead of the image data
+        'mapSnapshotUrl':
+            mapSnapshotUrl, // Store the download URL instead of the image data
         'bookingDetails': {
           'date': widget.selectedDate,
           'time': widget.selectedTime,
-          'baseRate': widget.provider['priceRate']?['baseRate'],
-          'rateType': widget.provider['priceRate']?['rateType'] ?? 'Per Hour',
+          'baseRate': widget.worker['priceRate']?['baseRate'],
+          'rateType': widget.worker['priceRate']?['rateType'] ?? 'Per Hour',
         },
-        'provider': {
-          'name': widget.provider['name'],
+        'worker': {
+          'name': widget.worker['name'],
           'serviceType': selectedService,
-          'profileImage': widget.provider['profileImage'],
+          'profileImage': widget.worker['profileImage'],
         }
       };
 
       // Add the booking to Firestore
-      await FirebaseFirestore.instance
-          .collection('bookings')
-          .add(booking);
+      await FirebaseFirestore.instance.collection('bookings').add(booking);
 
       // Navigate to confirmation screen instead of showing dialog
       if (mounted) {
         setState(() {
           _isSubmitting = false;
         });
-        
+
         // Navigate to the confirmation screen
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
             builder: (context) => BookingConfirmationScreen(
               serviceNumber: referenceNumber,
-              providerName: widget.provider['name'],
+              workerName: widget.worker['name'],
               serviceType: selectedService,
               serviceAddress: _serviceAddress,
-              serviceDate: '${DateFormat('MMMM d, y').format(widget.selectedDate)}, ${widget.selectedTime}',
-              price: 'P${widget.provider['priceRate']?['baseRate']?.toString() ?? '0.00'}',
+              serviceDate:
+                  '${DateFormat('MMMM d, y').format(widget.selectedDate)}, ${widget.selectedTime}',
+              price:
+                  'P${widget.worker['priceRate']?['baseRate']?.toString() ?? '0.00'}',
             ),
           ),
           (route) => false,
@@ -689,7 +717,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         setState(() {
           _isSubmitting = false;
         });
-        
+
         Fluttertoast.showToast(
           msg: 'Failed to send booking. Please try again.',
           toastLength: Toast.LENGTH_SHORT,
@@ -700,4 +728,4 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       }
     }
   }
-} 
+}

@@ -364,7 +364,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                             final chatRoom =
                                 chatRooms[index].data() as Map<String, dynamic>;
                             final jobId = chatRoom['jobId'];
-                            final providerId = chatRoom['providerId'];
+                            final workerId = chatRoom['workerId'];
                             final lastMessage =
                                 chatRoom['lastMessage'] ?? 'No messages yet';
                             final lastMessageTime =
@@ -380,41 +380,41 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
                             return FutureBuilder<DocumentSnapshot>(
                               future: _firestore
-                                  .collection('skilled_worker')
-                                  .doc(providerId)
+                                  .collection('skilled_workers')
+                                  .doc(workerId)
                                   .get(),
-                              builder: (context, providerSnapshot) {
-                                String providerName = 'Loading...';
+                              builder: (context, workerSnapshot) {
+                                String workerName = 'Loading...';
                                 String? profilePic;
                                 bool isOnline = false;
                                 DateTime? lastSeen;
 
-                                if (providerSnapshot.hasData &&
-                                    providerSnapshot.data!.exists) {
-                                  final providerData = providerSnapshot.data!
-                                      .data() as Map<String, dynamic>;
+                                if (workerSnapshot.hasData &&
+                                    workerSnapshot.data!.exists) {
+                                  final workerData = workerSnapshot.data!.data()
+                                      as Map<String, dynamic>;
                                   final personalInfo =
-                                      providerData['personalInfo']
+                                      workerData['personalInfo']
                                           as Map<String, dynamic>?;
-                                  providerName = personalInfo?['fullName'] ??
-                                      chatRoom['providerName'] ??
-                                      'Unknown Provider';
+                                  workerName = personalInfo?['fullName'] ??
+                                      chatRoom['workerName'] ??
+                                      'Unknown Worker';
 
-                                  // Get profile image from the provider data
-                                  profilePic = providerData['profileImage'] ??
-                                      chatRoom['providerProfilePic'];
+                                  // Get profile image from the worker data
+                                  profilePic = workerData['profileImage'] ??
+                                      chatRoom['workerProfilePic'];
 
                                   // Get online status and last seen
-                                  isOnline = providerData['isOnline'] ?? false;
-                                  if (providerData['lastSeen'] != null) {
+                                  isOnline = workerData['isOnline'] ?? false;
+                                  if (workerData['lastSeen'] != null) {
                                     lastSeen =
-                                        (providerData['lastSeen'] as Timestamp)
+                                        (workerData['lastSeen'] as Timestamp)
                                             .toDate();
                                   }
-                                } else if (providerSnapshot.hasError) {
-                                  providerName = chatRoom['providerName'] ??
-                                      'Unknown Provider';
-                                  profilePic = chatRoom['providerProfilePic'];
+                                } else if (workerSnapshot.hasError) {
+                                  workerName = chatRoom['workerName'] ??
+                                      'Unknown Worker';
+                                  profilePic = chatRoom['workerProfilePic'];
                                 }
 
                                 return Dismissible(
@@ -466,7 +466,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                             ),
                                           ),
                                           content: Text(
-                                            'Are you sure you want to delete your conversation with $providerName?',
+                                            'Are you sure you want to delete your conversation with $workerName?',
                                             style: GoogleFonts.poppins(
                                               fontSize: 14,
                                               color: Colors.grey[800],
@@ -515,9 +515,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                   child: _buildMessageCard(
                                     context: context,
                                     chatRoomId: chatRooms[index].id,
-                                    providerName: providerName,
+                                    workerName: workerName,
                                     jobId: jobId,
-                                    providerId: providerId,
+                                    workerId: workerId,
                                     lastMessage: lastMessage,
                                     lastMessageTime: lastMessageTime,
                                     profilePic: profilePic,
@@ -583,43 +583,42 @@ class _MessagesScreenState extends State<MessagesScreen> {
             itemCount: chatRooms.length,
             itemBuilder: (context, index) {
               final chatRoom = chatRooms[index].data() as Map<String, dynamic>;
-              final providerId = chatRoom['providerId'];
-              final providerName = chatRoom['providerName'] ?? 'Unknown';
+              final workerId = chatRoom['workerId'];
+              final workerName = chatRoom['workerName'] ?? 'Unknown';
               final hasUnread = chatRoom['unreadCustomerMessages'] != null &&
                   (chatRoom['unreadCustomerMessages'] as num) > 0;
-              final profilePic = chatRoom['providerProfilePic'];
+              final profilePic = chatRoom['workerProfilePic'];
               final chatRoomId = chatRooms[index].id;
               final jobId = chatRoom['jobId'];
 
               return FutureBuilder<DocumentSnapshot>(
                 future: _firestore
-                    .collection('skilled_worker')
-                    .doc(providerId)
+                    .collection('skilled_workers')
+                    .doc(workerId)
                     .get(),
-                builder: (context, providerSnapshot) {
-                  String finalProviderName = providerName;
+                builder: (context, workerSnapshot) {
+                  String finalWorkerName = workerName;
                   String? finalProfilePic = profilePic;
                   bool isOnline = false;
                   DateTime? lastSeen;
 
-                  if (providerSnapshot.hasData &&
-                      providerSnapshot.data!.exists) {
-                    final providerData =
-                        providerSnapshot.data!.data() as Map<String, dynamic>;
+                  if (workerSnapshot.hasData &&
+                      workerSnapshot.data!.exists) {
+                    final workerData =
+                        workerSnapshot.data!.data() as Map<String, dynamic>;
                     final personalInfo =
-                        providerData['personalInfo'] as Map<String, dynamic>?;
-                    finalProviderName =
-                        personalInfo?['fullName'] ?? providerName;
+                        workerData['personalInfo'] as Map<String, dynamic>?;
+                    finalWorkerName = personalInfo?['fullName'] ?? workerName;
 
                     // Get the most up-to-date profile image
                     finalProfilePic =
-                        providerData['profileImage'] ?? profilePic;
+                        workerData['profileImage'] ?? profilePic;
 
                     // Get online status and last seen
-                    isOnline = providerData['isOnline'] ?? false;
-                    if (providerData['lastSeen'] != null) {
+                    isOnline = workerData['isOnline'] ?? false;
+                    if (workerData['lastSeen'] != null) {
                       lastSeen =
-                          (providerData['lastSeen'] as Timestamp).toDate();
+                          (workerData['lastSeen'] as Timestamp).toDate();
                     }
                   }
 
@@ -638,15 +637,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           builder: (context) => RealTimeChatScreen(
                             chatRoomId: chatRoomId,
                             jobId: jobId,
-                            otherUserId: providerId,
-                            otherUserName: finalProviderName,
+                            otherUserId: workerId,
+                            otherUserName: finalWorkerName,
                             otherUserProfilePic: finalProfilePic,
                           ),
                         ),
                       );
                     },
                     child: _buildContactAvatar(
-                      name: finalProviderName,
+                      name: finalWorkerName,
                       imageUrl: finalProfilePic,
                       hasUnread: hasUnread,
                       isOnline: isOnline,
@@ -807,9 +806,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
   Widget _buildMessageCard({
     required BuildContext context,
     required String chatRoomId,
-    required String providerName,
+    required String workerName,
     required String jobId,
-    required String providerId,
+    required String workerId,
     required String lastMessage,
     required DateTime lastMessageTime,
     String? profilePic,
@@ -847,15 +846,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
             builder: (context) => RealTimeChatScreen(
               chatRoomId: chatRoomId,
               jobId: jobId,
-              otherUserId: providerId,
-              otherUserName: providerName,
+              otherUserId: workerId,
+              otherUserName: workerName,
               otherUserProfilePic: profilePic,
             ),
           ),
         );
       },
       onLongPress: () {
-        _showDeleteDialog(context, chatRoomId, providerName);
+        _showDeleteDialog(context, chatRoomId, workerName);
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
@@ -878,7 +877,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
         child: Row(
           children: [
             _buildProfileImage(profilePic, avatarColor,
-                name: providerName, isOnline: isOnline),
+                name: workerName, isOnline: isOnline),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -889,7 +888,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          providerName,
+                          workerName,
                           style: GoogleFonts.poppins(
                             fontWeight:
                                 hasUnread ? FontWeight.w700 : FontWeight.w500,
@@ -1068,7 +1067,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
               ),
               const SizedBox(height: 8), // Reduced spacing
               Text(
-                'Your conversations with service providers will appear here',
+                'Your conversations with Skilled Workers will appear here',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.poppins(
                   fontSize: 14, // Smaller font size
@@ -1110,7 +1109,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     }
   }
 
-  // Calculate offline duration for service providers
+  // Calculate offline duration for Skilled Workers
   String _formatOfflineDuration(DateTime? lastSeen) {
     if (lastSeen == null) return 'Unknown';
 
@@ -1141,7 +1140,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   // Show delete confirmation dialog
   void _showDeleteDialog(
-      BuildContext context, String chatRoomId, String providerName) {
+      BuildContext context, String chatRoomId, String workerName) {
     showDialog(
       context: context,
       builder: (BuildContext dialogContext) {
@@ -1161,7 +1160,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Are you sure you want to delete your conversation with $providerName?',
+                'Are you sure you want to delete your conversation with $workerName?',
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   color: Colors.grey[800],

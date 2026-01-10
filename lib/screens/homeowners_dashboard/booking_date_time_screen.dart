@@ -6,11 +6,11 @@ import 'booking_address_screen.dart';
 import 'widgets/booking_timeline.dart';
 
 class BookingDateTimeScreen extends StatefulWidget {
-  final Map<String, dynamic> provider;
+  final Map<String, dynamic> worker;
 
   const BookingDateTimeScreen({
     super.key,
-    required this.provider,
+    required this.worker,
   });
 
   @override
@@ -37,7 +37,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
     '8:00 PM',
   ];
 
-  List<String> _providerServices = [];
+  List<String> _workerServices = [];
   bool _loadingServices = true;
 
   Map<String, dynamic>? _selectedPriceRate; // { baseRate, rateType }
@@ -45,7 +45,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
   @override
   void initState() {
     super.initState();
-    _ensureServicePricing().then((_) => _loadProviderServices());
+    _ensureServicePricing().then((_) => _loadWorkerServices());
   }
 
   @override
@@ -56,27 +56,27 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
 
   Future<void> _ensureServicePricing() async {
     try {
-      final hasPricing = widget.provider.containsKey('servicePricing') &&
-          widget.provider['servicePricing'] is Map<String, dynamic>;
-      final String? providerId = widget.provider['uid']?.toString();
-      if (!hasPricing && providerId != null && providerId.isNotEmpty) {
+      final hasPricing = widget.worker.containsKey('servicePricing') &&
+          widget.worker['servicePricing'] is Map<String, dynamic>;
+      final String? workerId = widget.worker['uid']?.toString();
+      if (!hasPricing && workerId != null && workerId.isNotEmpty) {
         final doc = await FirebaseFirestore.instance
-            .collection('skilled_worker')
-            .doc(providerId)
+            .collection('skilled_workers')
+            .doc(workerId)
             .get();
         if (doc.exists) {
           final data = doc.data() ?? {};
-          // Merge back into provider map so subsequent logic can use it
-          widget.provider['servicePricing'] = data['servicePricing'] ?? {};
-          widget.provider['priceRate'] =
-              widget.provider['priceRate'] ?? data['priceRate'];
+          // Merge back into worker map so subsequent logic can use it
+          widget.worker['servicePricing'] = data['servicePricing'] ?? {};
+          widget.worker['priceRate'] =
+              widget.worker['priceRate'] ?? data['priceRate'];
           // Also merge services for better selection
-          widget.provider['services'] =
-              widget.provider['services'] ?? data['services'];
-          widget.provider['serviceInfo'] =
-              widget.provider['serviceInfo'] ?? data['serviceInfo'];
-          widget.provider['serviceType'] =
-              widget.provider['serviceType'] ?? data['serviceType'];
+          widget.worker['services'] =
+              widget.worker['services'] ?? data['services'];
+          widget.worker['serviceInfo'] =
+              widget.worker['serviceInfo'] ?? data['serviceInfo'];
+          widget.worker['serviceType'] =
+              widget.worker['serviceType'] ?? data['serviceType'];
         }
       }
     } catch (_) {}
@@ -85,7 +85,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
   Map<String, dynamic>? _resolvePriceRateForService(String? serviceName) {
     if (serviceName == null || serviceName.trim().isEmpty) return null;
     try {
-      final dynamic sp = widget.provider['servicePricing'];
+      final dynamic sp = widget.worker['servicePricing'];
       if (sp is Map<String, dynamic>) {
         final dynamic entry = sp[serviceName];
         if (entry is Map<String, dynamic>) {
@@ -94,7 +94,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
           if (baseAny is num) base = baseAny.toDouble();
           if (baseAny is String) base = double.tryParse(baseAny);
           final String rateType = (entry['rateType'] as String?) ??
-              (widget.provider['priceRate']?['rateType'] as String? ??
+              (widget.worker['priceRate']?['rateType'] as String? ??
                   'Per Hour');
           if (base != null) {
             return {
@@ -107,7 +107,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
     } catch (_) {}
 
     // Fallback to global priceRate
-    final dynamic fallback = widget.provider['priceRate'];
+    final dynamic fallback = widget.worker['priceRate'];
     if (fallback is Map<String, dynamic>) {
       final dynamic baseAny = fallback['baseRate'];
       double? base;
@@ -125,13 +125,13 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
     return null;
   }
 
-  Future<void> _loadProviderServices() async {
+  Future<void> _loadWorkerServices() async {
     final Set<String> names = {};
     final List<String> potentialIds = [];
 
-    // Gather from provider['services'] which may be IDs, names, or maps
+    // Gather from worker['services'] which may be IDs, names, or maps
     try {
-      final dynamic raw = widget.provider['services'];
+      final dynamic raw = widget.worker['services'];
       if (raw is List) {
         for (final item in raw) {
           if (item is Map) {
@@ -149,8 +149,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
 
     // Add primary/fallback service type fields
     final String? primaryA =
-        widget.provider['serviceInfo']?['serviceType']?.toString();
-    final String? primaryB = widget.provider['serviceType']?.toString();
+        widget.worker['serviceInfo']?['serviceType']?.toString();
+    final String? primaryB = widget.worker['serviceType']?.toString();
     for (final p in [primaryA, primaryB]) {
       if (p != null && p.isNotEmpty) names.add(p);
     }
@@ -197,9 +197,9 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
     final List<String> result = names.toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     setState(() {
-      _providerServices = result;
-      if (_providerServices.isNotEmpty) {
-        _selectedService = _providerServices.first;
+      _workerServices = result;
+      if (_workerServices.isNotEmpty) {
+        _selectedService = _workerServices.first;
         _selectedPriceRate = _resolvePriceRateForService(_selectedService);
       }
       _loadingServices = false;
@@ -231,7 +231,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
         ),
         title: Text(
           _selectedService ??
-              (widget.provider['serviceType']?.toString() ?? 'Select Service'),
+              (widget.worker['serviceType']?.toString() ?? 'Select Service'),
           style: GoogleFonts.poppins(
             color: Colors.white,
             fontWeight: FontWeight.w600,
@@ -248,7 +248,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (_loadingServices || _providerServices.isNotEmpty) ...[
+                      if (_loadingServices || _workerServices.isNotEmpty) ...[
                         Padding(
                           padding: const EdgeInsets.all(16.0),
                           child: Text(
@@ -277,7 +277,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                             child: Wrap(
                               spacing: 8,
                               runSpacing: 8,
-                              children: _providerServices.map((svc) {
+                              children: _workerServices.map((svc) {
                                 final isSelected = _selectedService == svc;
                                 return InkWell(
                                   onTap: () {
@@ -432,7 +432,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                       Padding(
                         padding: const EdgeInsets.all(16.0),
                         child: Text(
-                          'Notes for Service Provider',
+                          'Notes for Skilled Worker',
                           style: GoogleFonts.poppins(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
@@ -542,15 +542,15 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                               _selectedPriceRate == null
                           ? null
                           : () {
-                              final Map<String, dynamic> providerWithPrice = {
-                                ...widget.provider,
+                              final Map<String, dynamic> workerWithPrice = {
+                                ...widget.worker,
                                 'priceRate': _selectedPriceRate,
                               };
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
                                   builder: (context) => BookingAddressScreen(
-                                    provider: providerWithPrice,
+                                    worker: workerWithPrice,
                                     selectedDate: _selectedDate,
                                     selectedTime: _selectedTime!,
                                     selectedService: _selectedService!,

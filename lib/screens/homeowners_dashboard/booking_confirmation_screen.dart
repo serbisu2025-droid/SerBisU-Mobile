@@ -5,7 +5,7 @@ import 'home_dashboard.dart';
 
 class BookingConfirmationScreen extends StatefulWidget {
   final String serviceNumber;
-  final String providerName;
+  final String workerName;
   final String serviceType;
   final String serviceAddress;
   final String serviceDate;
@@ -14,7 +14,7 @@ class BookingConfirmationScreen extends StatefulWidget {
   const BookingConfirmationScreen({
     super.key,
     required this.serviceNumber,
-    required this.providerName,
+    required this.workerName,
     required this.serviceType,
     required this.serviceAddress,
     required this.serviceDate,
@@ -22,7 +22,8 @@ class BookingConfirmationScreen extends StatefulWidget {
   });
 
   @override
-  State<BookingConfirmationScreen> createState() => _BookingConfirmationScreenState();
+  State<BookingConfirmationScreen> createState() =>
+      _BookingConfirmationScreenState();
 }
 
 class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
@@ -97,7 +98,8 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                                 color: Color(0xFF34A853),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.check, color: Colors.white, size: 38),
+                              child: const Icon(Icons.check,
+                                  color: Colors.white, size: 38),
                             );
                           },
                         ),
@@ -125,11 +127,14 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                   ),
                   const SizedBox(height: 16),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: const Color(0xFF003B73).withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFF003B73).withValues(alpha: 0.2)),
+                      border: Border.all(
+                          color:
+                              const Color(0xFF003B73).withValues(alpha: 0.2)),
                     ),
                     child: Text(
                       'Booking #${widget.serviceNumber}',
@@ -142,7 +147,8 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                   ),
                   const SizedBox(height: 16),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                       color: Colors.grey[50],
                       borderRadius: BorderRadius.circular(12),
@@ -151,11 +157,13 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.payments_outlined, color: Color(0xFF003B73)),
+                        const Icon(Icons.payments_outlined,
+                            color: Color(0xFF003B73)),
                         const SizedBox(width: 8),
                         Text(
                           'Total: ',
-                          style: GoogleFonts.poppins(fontSize: 14, color: Colors.grey[700]),
+                          style: GoogleFonts.poppins(
+                              fontSize: 14, color: Colors.grey[700]),
                         ),
                         Text(
                           widget.price,
@@ -206,14 +214,18 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                       onPressed: () {
                         Navigator.of(context).pushAndRemoveUntil(
                           MaterialPageRoute(
-                            builder: (context) => const HomeDashboard(initialIndex: 1),
+                            builder: (context) =>
+                                const HomeDashboard(initialIndex: 1),
                           ),
                           (route) => false,
                         );
                       },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF003B73),
-                        side: BorderSide(color: const Color(0xFF003B73).withValues(alpha: 0.3), width: 2),
+                        side: BorderSide(
+                            color:
+                                const Color(0xFF003B73).withValues(alpha: 0.3),
+                            width: 2),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -235,4 +247,4 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
       ),
     );
   }
-} 
+}

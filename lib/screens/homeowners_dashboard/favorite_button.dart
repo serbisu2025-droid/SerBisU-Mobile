@@ -4,13 +4,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 
 class FavoriteButton extends StatefulWidget {
-  final String providerId;
-  final Map<String, dynamic> providerData;
+  final String workerId;
+  final Map<String, dynamic> workerData;
 
   const FavoriteButton({
     super.key,
-    required this.providerId, 
-    required this.providerData,
+    required this.workerId,
+    required this.workerData,
   });
 
   @override
@@ -37,7 +37,7 @@ class _FavoriteButtonState extends State<FavoriteButton> {
             .collection('homeowners')
             .doc(currentUser.uid)
             .collection('favorites')
-            .doc(widget.providerId)
+            .doc(widget.workerId)
             .get();
 
         if (mounted) {
@@ -64,12 +64,12 @@ class _FavoriteButtonState extends State<FavoriteButton> {
           .collection('homeowners')
           .doc(currentUser.uid)
           .collection('favorites')
-          .doc(widget.providerId);
+          .doc(widget.workerId);
 
       if (_isFavorite) {
         // Remove from favorites
         await favoritesRef.delete();
-        
+
         Fluttertoast.showToast(
           msg: 'Removed from favorites',
           toastLength: Toast.LENGTH_SHORT,
@@ -80,14 +80,14 @@ class _FavoriteButtonState extends State<FavoriteButton> {
       } else {
         // Add to favorites
         await favoritesRef.set({
-          'providerId': widget.providerId,
-          'name': widget.providerData['name'],
-          'serviceType': widget.providerData['serviceType'],
-          'profileImage': widget.providerData['profileImage'],
-          'rating': widget.providerData['rating'],
+          'workerId': widget.workerId,
+          'name': widget.workerData['name'],
+          'serviceType': widget.workerData['serviceType'],
+          'profileImage': widget.workerData['profileImage'],
+          'rating': widget.workerData['rating'],
           'addedAt': FieldValue.serverTimestamp(),
         });
-        
+
         Fluttertoast.showToast(
           msg: 'Added to favorites',
           toastLength: Toast.LENGTH_SHORT,
@@ -147,4 +147,4 @@ class _FavoriteButtonState extends State<FavoriteButton> {
       ),
     );
   }
-} 
+}

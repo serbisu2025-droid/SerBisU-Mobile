@@ -7,19 +7,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
-import 'provider_details_screen.dart';
+import 'worker_details_screen.dart';
 import 'service_details_screen.dart';
 import 'all_services_screen.dart';
 
 class SearchResultsScreen extends StatefulWidget {
   final String searchQuery;
-  final List<Map<String, dynamic>> providers;
+  final List<Map<String, dynamic>> workers;
   final List<ServiceItem>? matchingServices;
 
   const SearchResultsScreen({
     super.key,
     required this.searchQuery,
-    required this.providers,
+    required this.workers,
     this.matchingServices,
   });
 
@@ -35,8 +35,8 @@ enum SortOption {
 
 class _SearchResultsScreenState extends State<SearchResultsScreen> {
   bool _isLoading = true;
-  List<Map<String, dynamic>> _filteredProviders = [];
-  List<Map<String, dynamic>> _unsortedProviders =
+  List<Map<String, dynamic>> _filteredWorkers = [];
+  List<Map<String, dynamic>> _unsortedWorkers =
       []; // Store original unsorted list
   List<String> _matchedServices = [];
   SortOption _currentSort = SortOption.available;
@@ -52,7 +52,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     _getUserLocation();
     // Load service icons first
     _loadServiceIcons().then((_) {
-      _searchProviders();
+      _searchWorkers();
 
       // If we have matching services from all_services_screen, use them
       if (widget.matchingServices != null &&
@@ -179,11 +179,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
   }
 
-  // Extract coordinates from service provider data (same comprehensive logic as home_dashboard.dart)
-  Map<String, double>? _extractProviderLocation(Map<String, dynamic> provider) {
+  // Extract coordinates from Skilled Worker data (same comprehensive logic as home_dashboard.dart)
+  Map<String, double>? _extractWorkerLocation(Map<String, dynamic> worker) {
     try {
       // 1) Try coordinates field (GeoPoint)
-      final coords = provider['coordinates'];
+      final coords = worker['coordinates'];
       if (coords is GeoPoint) {
         return {
           'lat': coords.latitude,
@@ -191,10 +191,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         };
       }
 
-      // 2) Try location field (most common for service providers)
-      final loc = provider['location'];
+      // 2) Try location field (most common for Skilled Workers)
+      final loc = worker['location'];
       if (loc is Map) {
-        // Check for lat/lng format (service provider format)
+        // Check for lat/lng format (Skilled Worker format)
         final lat = loc['lat'];
         final lng = loc['lng'];
 
@@ -227,7 +227,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       }
 
       // 3) Try serviceInfo.coordinates
-      final serviceInfo = provider['serviceInfo'];
+      final serviceInfo = worker['serviceInfo'];
       if (serviceInfo is Map) {
         final siCoords = serviceInfo['coordinates'];
         if (siCoords is GeoPoint) {
@@ -252,7 +252,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       }
 
       // 4) Try businessInfo.coordinates
-      final businessInfo = provider['businessInfo'];
+      final businessInfo = worker['businessInfo'];
       if (businessInfo is Map) {
         final biCoords = businessInfo['coordinates'];
         if (biCoords is GeoPoint) {
@@ -277,7 +277,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       }
 
       // 5) Try serviceArea.center
-      final serviceArea = provider['serviceArea'];
+      final serviceArea = worker['serviceArea'];
       if (serviceArea is Map) {
         final center = serviceArea['center'];
         if (center is GeoPoint) {
@@ -290,7 +290,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
       return null;
     } catch (e) {
-      debugPrint('Error extracting provider location: $e');
+      debugPrint('Error extracting worker location: $e');
       return null;
     }
   }
@@ -475,17 +475,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     });
   }
 
-  // Filter providers based on selected sort option (using same logic as home_dashboard.dart)
-  List<Map<String, dynamic>> _filterProviders(
-      List<Map<String, dynamic>> providers) {
+  // Filter workers based on selected sort option (using same logic as home_dashboard.dart)
+  List<Map<String, dynamic>> _filterWorkers(
+      List<Map<String, dynamic>> workers) {
     final List<Map<String, dynamic>> filteredList = [];
 
     switch (_currentSort) {
       case SortOption.available:
-        // Filter to show only available providers (same logic as home_dashboard.dart)
-        for (var provider in providers) {
+        // Filter to show only available workers (same logic as home_dashboard.dart)
+        for (var worker in workers) {
           // Check availability - if isAvailable is not set, consider it available
-          final isAvailable = provider['isAvailable'] ?? true;
+          final isAvailable = worker['isAvailable'] ?? true;
 
           // Handle different data types
           bool available = true;
@@ -496,27 +496,27 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           }
 
           if (available) {
-            filteredList.add(provider);
+            filteredList.add(worker);
           }
         }
         break;
 
       case SortOption.mostRated:
-        // Filter to show only 4+ star providers (4.0 and above)
-        for (var provider in providers) {
-          final rating = _getRatingAsDouble(provider);
+        // Filter to show only 4+ star workers (4.0 and above)
+        for (var worker in workers) {
+          final rating = _getRatingAsDouble(worker);
           if (rating >= 4.0) {
-            filteredList.add(provider);
+            filteredList.add(worker);
           }
         }
         break;
 
       case SortOption.nearby:
-        // Filter to show only providers within 5km (same logic as home_dashboard.dart)
+        // Filter to show only workers within 5km (same logic as home_dashboard.dart)
         if (_userPosition != null) {
-          for (var provider in providers) {
+          for (var worker in workers) {
             // Check availability first (same as home_dashboard.dart)
-            final isAvailable = provider['isAvailable'] ?? true;
+            final isAvailable = worker['isAvailable'] ?? true;
 
             // Handle different data types
             bool available = true;
@@ -527,10 +527,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             }
 
             if (!available) {
-              continue; // Skip unavailable providers
+              continue; // Skip unavailable workers
             }
 
-            final location = _extractProviderLocation(provider);
+            final location = _extractWorkerLocation(worker);
             if (location != null) {
               final distance = _calculateDistance(
                 _userPosition!.latitude,
@@ -539,19 +539,19 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 location['lng']!,
               );
 
-              // Only include providers within 5km
+              // Only include workers within 5km
               if (distance <= 5.0) {
-                // Update distance in provider data for display
-                final updatedProvider = Map<String, dynamic>.from(provider);
-                updatedProvider['distanceKm'] = distance;
-                filteredList.add(updatedProvider);
+                // Update distance in worker data for display
+                final updateWorker = Map<String, dynamic>.from(worker);
+                updateWorker['distanceKm'] = distance;
+                filteredList.add(updateWorker);
               }
             }
           }
         } else {
-          // If no location, show all available providers
-          for (var provider in providers) {
-            final isAvailable = provider['isAvailable'] ?? true;
+          // If no location, show all available workers
+          for (var worker in workers) {
+            final isAvailable = worker['isAvailable'] ?? true;
 
             // Handle different data types
             bool available = true;
@@ -562,7 +562,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             }
 
             if (available) {
-              filteredList.add(provider);
+              filteredList.add(worker);
             }
           }
         }
@@ -572,10 +572,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     return filteredList;
   }
 
-  // Sort providers based on selected sort option
-  List<Map<String, dynamic>> _sortProviders(
-      List<Map<String, dynamic>> providers) {
-    final List<Map<String, dynamic>> sortedList = List.from(providers);
+  // Sort workers based on selected sort option
+  List<Map<String, dynamic>> _sortWorkers(List<Map<String, dynamic>> workers) {
+    final List<Map<String, dynamic>> sortedList = List.from(workers);
 
     switch (_currentSort) {
       case SortOption.available:
@@ -600,11 +599,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         // Sort by distance (nearest first)
         if (_userPosition != null) {
           sortedList.sort((a, b) {
-            final aLoc = _extractProviderLocation(a);
-            final bLoc = _extractProviderLocation(b);
+            final aLoc = _extractWorkerLocation(a);
+            final bLoc = _extractWorkerLocation(b);
 
             if (aLoc == null && bLoc == null) return 0;
-            if (aLoc == null) return 1; // Put providers without location at end
+            if (aLoc == null) return 1; // Put workers without location at end
             if (bLoc == null) return -1;
 
             final aDistance = _calculateDistance(
@@ -637,8 +636,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   }
 
   // Helper method to safely convert rating to double
-  double _getRatingAsDouble(Map<String, dynamic> provider) {
-    final rating = provider['rating'];
+  double _getRatingAsDouble(Map<String, dynamic> worker) {
+    final rating = worker['rating'];
     if (rating == null) return 0.0;
 
     if (rating is double) return rating;
@@ -649,22 +648,22 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     return 0.0;
   }
 
-  Future<void> _searchProviders() async {
+  Future<void> _searchWorkers() async {
     setState(() => _isLoading = true);
 
     try {
-      // Always fetch complete provider data from Firestore for search results
+      // Always fetch complete worker data from Firestore for search results
       final querySnapshot = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .get();
 
-      final providers = querySnapshot.docs.map((doc) {
+      final workers = querySnapshot.docs.map((doc) {
         final data = doc.data();
 
         // Debug: Print the raw data structure to see what fields exist
         if (doc.id == querySnapshot.docs.first.id) {
-          debugPrint('Raw provider data structure: $data');
+          debugPrint('Raw worker data structure: $data');
           debugPrint('serviceInfo: ${data['serviceInfo']}');
           debugPrint('personalInfo: ${data['personalInfo']}');
           debugPrint('businessInfo: ${data['businessInfo']}');
@@ -688,7 +687,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           serviceType = (data['services'] as List).first.toString();
         }
 
-        // Debug: Print the extracted service type for the first provider
+        // Debug: Print the extracted service type for the first worker
         if (doc.id == querySnapshot.docs.first.id) {
           debugPrint('Extracted serviceType: $serviceType');
           debugPrint(
@@ -712,19 +711,19 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         // Calculate distance if user location is available
         double? distanceKm;
         if (_userPosition != null) {
-          final providerCoords = _extractProviderLocation({
+          final workerCoords = _extractWorkerLocation({
             'location': data['location'],
             'coordinates': data['coordinates'],
             'serviceInfo': data['serviceInfo'],
             'businessInfo': data['businessInfo'],
             'serviceArea': data['serviceArea'],
           });
-          if (providerCoords != null) {
+          if (workerCoords != null) {
             distanceKm = _calculateDistance(
               _userPosition!.latitude,
               _userPosition!.longitude,
-              providerCoords['lat']!,
-              providerCoords['lng']!,
+              workerCoords['lat']!,
+              workerCoords['lng']!,
             );
           }
         }
@@ -743,12 +742,12 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           'skills': data['skills'] ?? [],
           'isAvailable': data['isAvailable'] ?? true,
           'location': data['location'] ?? {},
-          'distanceKm': distanceKm, // Add distance to provider data
+          'distanceKm': distanceKm, // Add distance to worker data
         };
       }).toList();
 
-      // Filter providers based on search query
-      final List<Map<String, dynamic>> filteredProviders = [];
+      // Filter workers based on search query
+      final List<Map<String, dynamic>> filteredWorkers = [];
       List<String> matchedServices = [];
       final query = widget.searchQuery.toLowerCase();
 
@@ -830,18 +829,18 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         }
       }
 
-      // Then check each provider
-      for (final provider in providers) {
-        // Check if provider name contains search query
-        final name = (provider['name']?.toString() ?? '').toLowerCase();
+      // Then check each worker
+      for (final worker in workers) {
+        // Check if worker name contains search query
+        final name = (worker['name']?.toString() ?? '').toLowerCase();
         final businessName =
-            (provider['businessName']?.toString() ?? '').toLowerCase();
+            (worker['businessName']?.toString() ?? '').toLowerCase();
         final serviceType =
-            (provider['serviceType']?.toString() ?? '').toLowerCase();
+            (worker['serviceType']?.toString() ?? '').toLowerCase();
 
         // Check if services contain the search query
-        final services = List<String>.from(provider['services'] ?? []);
-        final skills = List<String>.from(provider['skills'] ?? []);
+        final services = List<String>.from(worker['services'] ?? []);
+        final skills = List<String>.from(worker['skills'] ?? []);
 
         bool matchesService = false;
         for (final service in services) {
@@ -865,39 +864,39 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           }
         }
 
-        // Add provider to filtered list if matches any criteria
+        // Add worker to filtered list if matches any criteria
         if (name.contains(query) ||
             businessName.contains(query) ||
             serviceType.contains(query) ||
             matchesService ||
             matchesSkill) {
-          filteredProviders.add(provider);
+          filteredWorkers.add(worker);
         }
       }
 
-      // Debug: Print provider data to see what we're getting
-      if (filteredProviders.isNotEmpty) {
-        debugPrint('First provider data: ${filteredProviders.first}');
+      // Debug: Print worker data to see what we're getting
+      if (filteredWorkers.isNotEmpty) {
+        debugPrint('First worker data: ${filteredWorkers.first}');
         debugPrint(
-            'First provider serviceType: ${filteredProviders.first['serviceType']}');
+            'First worker serviceType: ${filteredWorkers.first['serviceType']}');
       }
 
       // Store unsorted list for re-filtering and re-sorting
-      _unsortedProviders = List.from(filteredProviders);
+      _unsortedWorkers = List.from(filteredWorkers);
 
       // Apply filtering based on sort option
-      final filteredBySort = _filterProviders(filteredProviders);
+      final filteredBySort = _filterWorkers(filteredWorkers);
 
       // Apply sorting
-      final sortedProviders = _sortProviders(filteredBySort);
+      final sortedWorkers = _sortWorkers(filteredBySort);
 
       setState(() {
-        _filteredProviders = sortedProviders;
+        _filteredWorkers = sortedWorkers;
         _matchedServices = matchedServices;
         _isLoading = false;
       });
     } catch (e) {
-      debugPrint('Error searching providers: $e');
+      debugPrint('Error searching workers: $e');
       setState(() => _isLoading = false);
     }
   }
@@ -934,8 +933,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           ),
         ),
         actions: [
-          // Only show sort button if there are providers to sort
-          if (!_isLoading && _filteredProviders.isNotEmpty)
+          // Only show sort button if there are workers to sort
+          if (!_isLoading && _filteredWorkers.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 8.0),
               child: _buildSortButtonForAppBar(),
@@ -944,7 +943,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       ),
       body: _isLoading
           ? _buildSkeletonUI()
-          : _filteredProviders.isEmpty && _matchedServices.isEmpty
+          : _filteredWorkers.isEmpty && _matchedServices.isEmpty
               ? _buildNoResultsMessage()
               : SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
@@ -956,11 +955,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                         _buildMatchedServicesList(),
                         const SizedBox(height: 16),
                       ],
-                      if (_filteredProviders.isNotEmpty) ...[
+                      if (_filteredWorkers.isNotEmpty) ...[
                         _buildSectionHeaderWithSort(
-                            'Found ${_filteredProviders.length} Service Provider${_filteredProviders.length != 1 ? 's' : ''}'),
+                            'Found ${_filteredWorkers.length} Skilled Worker${_filteredWorkers.length != 1 ? 's' : ''}'),
                         const SizedBox(height: 16),
-                        _buildProvidersList(),
+                        _buildWorkersList(),
                       ],
                     ],
                   ),
@@ -1037,7 +1036,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
           const SizedBox(height: 32),
 
-          // Providers section skeleton
+          // Workers section skeleton
           Shimmer.fromColors(
             baseColor: Colors.grey[300]!,
             highlightColor: Colors.grey[100]!,
@@ -1158,7 +1157,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Text(
-              'We couldn\'t find any service providers matching "${widget.searchQuery}"',
+              'We couldn\'t find any Skilled Workers matching "${widget.searchQuery}"',
               textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
                 fontSize: 14,
@@ -1351,15 +1350,15 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         setState(() {
           _currentSort = option;
           // Re-filter and re-sort from the original unsorted list
-          if (_unsortedProviders.isNotEmpty) {
+          if (_unsortedWorkers.isNotEmpty) {
             // First filter based on the new sort option
-            final filtered = _filterProviders(_unsortedProviders);
+            final filtered = _filterWorkers(_unsortedWorkers);
             // Then sort the filtered results
-            _filteredProviders = _sortProviders(filtered);
+            _filteredWorkers = _sortWorkers(filtered);
           } else {
             // Fallback: filter and sort the current list if unsorted list is empty
-            final filtered = _filterProviders(_filteredProviders);
-            _filteredProviders = _sortProviders(filtered);
+            final filtered = _filterWorkers(_filteredWorkers);
+            _filteredWorkers = _sortWorkers(filtered);
           }
         });
       },
@@ -1498,15 +1497,15 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     );
   }
 
-  Widget _buildProvidersList() {
+  Widget _buildWorkersList() {
     return AnimationLimiter(
       child: ListView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        itemCount: _filteredProviders.length,
+        itemCount: _filteredWorkers.length,
         padding: EdgeInsets.zero,
         itemBuilder: (context, index) {
-          final provider = _filteredProviders[index];
+          final worker = _filteredWorkers[index];
           return AnimationConfiguration.staggeredList(
             position: index,
             duration: const Duration(milliseconds: 375),
@@ -1534,10 +1533,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                       onTap: () async {
                         final currentContext = context;
                         try {
-                          // Get complete provider data
+                          // Get complete worker data
                           final doc = await FirebaseFirestore.instance
-                              .collection('service_providers')
-                              .doc(provider['id'])
+                              .collection('skilled_workers')
+                              .doc(worker['id'])
                               .get();
 
                           if (doc.exists && mounted && currentContext.mounted) {
@@ -1546,17 +1545,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                             Navigator.push(
                               currentContext,
                               MaterialPageRoute(
-                                builder: (context) => ProviderDetailsScreen(
-                                  provider: {
-                                    'uid': provider['id'],
-                                    'name': provider['name'],
-                                    'serviceType': provider['serviceType'],
-                                    'profileImage': provider['profileImage'],
-                                    'rating': provider['rating'],
+                                builder: (context) => WorkerDetailsScreen(
+                                  worker: {
+                                    'uid': worker['id'],
+                                    'name': worker['name'],
+                                    'serviceType': worker['serviceType'],
+                                    'profileImage': worker['profileImage'],
+                                    'rating': worker['rating'],
                                     'serviceInfo': data['serviceInfo'] ?? {},
                                     'skills':
                                         List<String>.from(data['skills'] ?? []),
-                                    'experience': provider['experience'],
+                                    'experience': worker['experience'],
                                     'priceRate': data['priceRate'] ?? {},
                                     'location': data['location'] ?? {},
                                     'businessInfo': data['businessInfo'] ?? {},
@@ -1584,10 +1583,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                               radius: 30,
                               backgroundColor: Colors.grey[200],
                               backgroundImage:
-                                  (provider['profileImage']?.toString() ?? '')
+                                  (worker['profileImage']?.toString() ?? '')
                                           .isNotEmpty
                                       ? NetworkImage(
-                                          provider['profileImage'].toString())
+                                          worker['profileImage'].toString())
                                       : const AssetImage(
                                               'assets/default_profile.png')
                                           as ImageProvider,
@@ -1598,7 +1597,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    provider['name']?.toString() ?? 'Unknown',
+                                    worker['name']?.toString() ?? 'Unknown',
                                     style: GoogleFonts.poppins(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600,
@@ -1606,12 +1605,12 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  if (provider['businessName']
+                                  if (worker['businessName']
                                           ?.toString()
                                           .isNotEmpty ==
                                       true) ...[
                                     Text(
-                                      provider['businessName'].toString(),
+                                      worker['businessName'].toString(),
                                       style: GoogleFonts.poppins(
                                         fontSize: 14,
                                         color: Colors.grey[600],
@@ -1620,7 +1619,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                     const SizedBox(height: 2),
                                   ],
                                   Text(
-                                    provider['serviceType']?.toString() ??
+                                    worker['serviceType']?.toString() ??
                                         'Unknown Service',
                                     style: GoogleFonts.poppins(
                                       fontSize: 12,
@@ -1629,7 +1628,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                     ),
                                   ),
                                   // Distance display (if available) - same as home dashboard
-                                  if (provider['distanceKm'] != null) ...[
+                                  if (worker['distanceKm'] != null) ...[
                                     const SizedBox(height: 4),
                                     Row(
                                       children: [
@@ -1640,7 +1639,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          '${(provider['distanceKm'] as double).toStringAsFixed(1)} km away',
+                                          '${(worker['distanceKm'] as double).toStringAsFixed(1)} km away',
                                           style: GoogleFonts.poppins(
                                             fontSize: 11,
                                             color: Colors.grey[700],
@@ -1675,7 +1674,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
-                                              (provider['rating'] ?? 0.0)
+                                              (worker['rating'] ?? 0.0)
                                                   .toStringAsFixed(1),
                                               style: GoogleFonts.poppins(
                                                 fontSize: 14,
@@ -1700,7 +1699,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                                 BorderRadius.circular(4),
                                           ),
                                           child: Text(
-                                            'P${provider['price'] ?? '0'} ${provider['priceType'] ?? 'Per Hour'}',
+                                            'P${worker['price'] ?? '0'} ${worker['priceType'] ?? 'Per Hour'}',
                                             style: GoogleFonts.poppins(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w500,

@@ -152,7 +152,7 @@ class NotificationService {
 
     // Handle different notification types
     if (notificationType == 'booking_request') {
-      // Check if this is a service provider notification
+      // Check if this is a Skilled Worker notification
       _handleBookingRequestTap(data);
     } else if (notificationType == 'rating_request') {
       // Handle rating requests (existing logic)
@@ -163,7 +163,7 @@ class NotificationService {
     // through a global notification stream that pages can listen to
   }
 
-  // Handle booking request notification - navigate to service provider jobs screen
+  // Handle booking request notification - navigate to Skilled Worker jobs screen
   void _handleBookingRequestTap(Map<String, dynamic> data) {
     debugPrint('Handling booking request notification tap: $data');
 
@@ -376,22 +376,22 @@ class NotificationService {
         });
         debugPrint('✅ Token updated for homeowner in Firestore');
       } else {
-        // Check if user is a service provider
+        // Check if user is a Skilled Worker
         final spDoc = await FirebaseFirestore.instance
-            .collection('skilled_worker')
+            .collection('skilled_workers')
             .doc(user.uid)
             .get();
 
         if (spDoc.exists) {
           await FirebaseFirestore.instance
-              .collection('skilled_worker')
+              .collection('skilled_workers')
               .doc(user.uid)
               .update({
             'fcmToken': token,
             'platform': Platform.isIOS ? 'ios' : 'android',
             'tokenUpdatedAt': FieldValue.serverTimestamp(),
           });
-          debugPrint('✅ Token updated for service provider in Firestore');
+          debugPrint('✅ Token updated for Skilled Worker in Firestore');
         } else {
           debugPrint('❌ User document not found in either collection');
         }

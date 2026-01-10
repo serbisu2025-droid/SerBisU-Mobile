@@ -393,7 +393,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                     stream: _firestore
                         .collection(currentUser.uid == widget.otherUserId
                             ? 'homeowners'
-                            : 'skilled_worker')
+                            : 'skilled_workers')
                         .doc(widget.otherUserId)
                         .snapshots(),
                     builder: (context, snapshot) {

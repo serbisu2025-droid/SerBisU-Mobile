@@ -13,13 +13,13 @@ import '../chat/chat_screen.dart';
 import 'notifications_screen.dart';
 import 'schedule_screen.dart';
 import 'profile_screen.dart';
-import 'all_providers.dart';
+import 'all_workers.dart';
 import 'all_services_screen.dart';
 import 'messages_screen.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
-import 'provider_details_screen.dart';
+import 'worker_details_screen.dart';
 import 'service_details_screen.dart';
 import 'search_screen.dart';
 import 'favorite_button.dart';
@@ -137,10 +137,10 @@ class HomeContent extends StatefulWidget {
   const HomeContent({super.key});
 
   @override
-  State<HomeContent> createState() => _HomeContentState();
+  State<HomeContent> createState() => Worker();
 }
 
-class _HomeContentState extends State<HomeContent> {
+class Worker extends State<HomeContent> {
   final PageController _bannerController = PageController();
   List<Map<String, dynamic>> _bannerImages = [
     {
@@ -160,7 +160,7 @@ class _HomeContentState extends State<HomeContent> {
     },
   ];
   bool _isLoading = true;
-  List<Map<String, dynamic>> _providers = [];
+  List<Map<String, dynamic>> _workers = [];
 
   // Add variables for search functionality
   List<String> _allServices = [];
@@ -173,8 +173,8 @@ class _HomeContentState extends State<HomeContent> {
 
   // Initialize cache service
   final CacheService _cacheService = CacheService();
-  // Nearest providers state
-  List<Map<String, dynamic>> _nearestProviders = [];
+  // Nearest workers state
+  List<Map<String, dynamic>> _nearestWorkers = [];
   bool _nearestLoading = true;
 
   @override
@@ -192,8 +192,9 @@ class _HomeContentState extends State<HomeContent> {
 
     // Load services data
     _loadPopularServices();
-    // Load nearest providers
-    _loadNearestProviders();
+
+    // Load nearest workers
+    _loadNearestWorkers();
 
     // Debug: Print initial state
     debugPrint('HomeDashboard initialized');
@@ -210,14 +211,14 @@ class _HomeContentState extends State<HomeContent> {
       await Future.wait([
         _loadCachedUserData(),
         _loadCachedBanners(),
-        _loadCachedProviders(),
+        _loadCachedWorkers(),
         _loadCachedCategories(),
         _loadCachedServices(),
-        _loadCachedNearestProviders(),
+        _loadCachedNearestWorkers(),
       ]);
 
       // If we have cached data, stop showing shimmer immediately
-      if (_providers.isNotEmpty ||
+      if (_workers.isNotEmpty ||
           _bannerImages.isNotEmpty ||
           _userName.isNotEmpty) {
         setState(() {
@@ -243,10 +244,10 @@ class _HomeContentState extends State<HomeContent> {
       await Future.wait([
         _loadUserData(),
         _loadBannerImages(),
-        _loadProviders(),
+        _loadWorkers(),
         _loadCategories(),
         _loadPopularServices(),
-        _loadNearestProviders(),
+        _loadNearestWorkers(),
       ]);
 
       // Update UI with fresh data
@@ -265,7 +266,7 @@ class _HomeContentState extends State<HomeContent> {
     try {
       await Future.wait([
         _loadBannerImages(),
-        _loadProviders(),
+        _loadWorkers(),
         _loadUserData(),
       ]);
     } finally {
@@ -310,7 +311,7 @@ class _HomeContentState extends State<HomeContent> {
     return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
   }
 
-  Future<void> _loadNearestProviders() async {
+  Future<void> _loadNearestWorkers() async {
     try {
       setState(() {
         _nearestLoading = true;
@@ -320,9 +321,9 @@ class _HomeContentState extends State<HomeContent> {
       final homeownerLocation = await _getHomeownerLocation();
 
       if (homeownerLocation == null) {
-        debugPrint('No homeowner location available for nearest providers');
+        debugPrint('No homeowner location available for nearest workers');
         setState(() {
-          _nearestProviders = [];
+          _nearestWorkers = [];
           _nearestLoading = false;
         });
         return;
@@ -331,14 +332,14 @@ class _HomeContentState extends State<HomeContent> {
       debugPrint(
           'Homeowner location: ${homeownerLocation['lat']}, ${homeownerLocation['lng']}');
 
-      // Fetch verified and available service providers
+      // Fetch verified and available Skilled Workers
       final snapshot = await FirebaseFirestore.instance
-          .collection('skilled_worker')
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .limit(200) // Increased limit for better coverage
           .get();
 
-      final List<Map<String, dynamic>> providersWithDistance = [];
+      final List<Map<String, dynamic>> workersWithDistance = [];
       int processed = 0;
       int withValidCoords = 0;
 
@@ -352,11 +353,11 @@ class _HomeContentState extends State<HomeContent> {
           continue;
         }
 
-        // Extract provider coordinates using improved logic
-        final providerCoords = _extractProviderCoordinates(data);
+        // Extract worker coordinates using improved logic
+        final workerCoords = _extractWorkerCoordinates(data);
 
-        if (providerCoords == null) {
-          debugPrint('No valid coordinates for provider ${doc.id}');
+        if (workerCoords == null) {
+          debugPrint('No valid coordinates for worker ${doc.id}');
           continue;
         }
 
@@ -366,12 +367,12 @@ class _HomeContentState extends State<HomeContent> {
         final distanceKm = _distanceKm(
             homeownerLocation['lat']!,
             homeownerLocation['lng']!,
-            providerCoords['lat']!,
-            providerCoords['lng']!);
+            workerCoords['lat']!,
+            workerCoords['lng']!);
 
-        // Only include providers within reasonable distance (e.g., 50km)
+        // Only include workers within reasonable distance (e.g., 50km)
         if (distanceKm <= 50.0) {
-          providersWithDistance.add({
+          workersWithDistance.add({
             'id': doc.id,
             'name':
                 data['personalInfo']?['fullName'] ?? data['name'] ?? 'Unknown',
@@ -383,33 +384,33 @@ class _HomeContentState extends State<HomeContent> {
             'isVerified': data['status'] == 'verified',
             'location': data['location'] ?? {},
             'distanceKm': distanceKm,
-            'coordinates': providerCoords,
+            'coordinates': workerCoords,
           });
         }
       }
 
       debugPrint(
-          'Processed $processed providers, with valid coords: $withValidCoords, within 50km: ${providersWithDistance.length}');
+          'Processed $processed workers, with valid coords: $withValidCoords, within 50km: ${workersWithDistance.length}');
 
       // Sort by distance (nearest first)
-      providersWithDistance.sort((a, b) =>
+      workersWithDistance.sort((a, b) =>
           (a['distanceKm'] as double).compareTo(b['distanceKm'] as double));
 
-      // Take top 10 nearest providers
-      final nearestProviders = providersWithDistance.take(10).toList();
+      // Take top 10 nearest workers
+      final nearestWorkers = workersWithDistance.take(10).toList();
 
       setState(() {
-        _nearestProviders = nearestProviders;
+        _nearestWorkers = nearestWorkers;
         _nearestLoading = false;
       });
 
-      // Cache the nearest providers
-      await _cacheService.cacheNearestProviders(nearestProviders);
-      debugPrint('Cached ${nearestProviders.length} nearest providers');
+      // Cache the nearest workers
+      await _cacheService.cacheNearestWorkers(nearestWorkers);
+      debugPrint('Cached ${nearestWorkers.length} nearest workers');
     } catch (e) {
-      debugPrint('Error loading nearest providers: $e');
+      debugPrint('Error loading nearest workers: $e');
       setState(() {
-        _nearestProviders = [];
+        _nearestWorkers = [];
         _nearestLoading = false;
       });
     }
@@ -490,8 +491,8 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  /// Extract coordinates from service provider data
-  Map<String, double>? _extractProviderCoordinates(Map<String, dynamic> data) {
+  /// Extract coordinates from Skilled Worker data
+  Map<String, double>? _extractWorkerCoordinates(Map<String, dynamic> data) {
     try {
       // 1) Try coordinates field (GeoPoint)
       final coords = data['coordinates'];
@@ -502,10 +503,10 @@ class _HomeContentState extends State<HomeContent> {
         };
       }
 
-      // 2) Try location field (most common for service providers)
+      // 2) Try location field (most common for Skilled Workers)
       final loc = data['location'];
       if (loc is Map) {
-        // Check for lat/lng format (service provider format)
+        // Check for lat/lng format (Skilled Worker format)
         final lat = loc['lat'];
         final lng = loc['lng'];
 
@@ -601,7 +602,7 @@ class _HomeContentState extends State<HomeContent> {
 
       return null;
     } catch (e) {
-      debugPrint('Error extracting provider coordinates: $e');
+      debugPrint('Error extracting worker coordinates: $e');
       return null;
     }
   }
@@ -638,18 +639,18 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  // Load cached providers
-  Future<void> _loadCachedProviders() async {
+  // Load cached workers
+  Future<void> _loadCachedWorkers() async {
     try {
-      final providers = await _cacheService.getCachedProviders();
-      if (providers != null && providers.isNotEmpty && mounted) {
+      final workers = await _cacheService.getCachedWorkers();
+      if (workers != null && workers.isNotEmpty && mounted) {
         setState(() {
-          _providers = providers;
+          _workers = workers;
         });
-        debugPrint('Loaded ${providers.length} providers from cache');
+        debugPrint('Loaded ${workers.length} workers from cache');
       }
     } catch (e) {
-      debugPrint('Error loading cached providers: $e');
+      debugPrint('Error loading cached workers: $e');
     }
   }
 
@@ -685,19 +686,19 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  // Load cached nearest providers
-  Future<void> _loadCachedNearestProviders() async {
+  // Load cached nearest workers
+  Future<void> _loadCachedNearestWorkers() async {
     try {
-      final providers = await _cacheService.getCachedNearestProviders();
-      if (providers != null && providers.isNotEmpty && mounted) {
+      final workers = await _cacheService.getCachedNearestWorkers();
+      if (workers != null && workers.isNotEmpty && mounted) {
         setState(() {
-          _nearestProviders = providers;
+          _nearestWorkers = workers;
           _nearestLoading = false;
         });
-        debugPrint('Loaded ${providers.length} nearest providers from cache');
+        debugPrint('Loaded ${workers.length} nearest workers from cache');
       }
     } catch (e) {
-      debugPrint('Error loading cached nearest providers: $e');
+      debugPrint('Error loading cached nearest workers: $e');
     }
   }
 
@@ -745,21 +746,21 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  Future<void> _loadProviders() async {
+  Future<void> _loadWorkers() async {
     try {
       // Get homeowner's current location for distance calculation
       final homeownerLocation = await _getHomeownerLocation();
 
-      // Fetch only top rated verified providers for the dashboard
+      // Fetch only top rated verified workers for the dashboard
       final snapshot = await FirebaseFirestore.instance
-          .collection('skilled_worker')
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .orderBy('rating', descending: true)
           .limit(20)
           .get();
 
       if (mounted) {
-        final List<Map<String, dynamic>> loadedProviders = [];
+        final List<Map<String, dynamic>> loadedWorkers = [];
 
         for (final doc in snapshot.docs) {
           final data = doc.data();
@@ -771,17 +772,17 @@ class _HomeContentState extends State<HomeContent> {
           // Calculate distance if homeowner location is available
           double? distanceKm;
           if (homeownerLocation != null) {
-            final providerCoords = _extractProviderCoordinates(data);
-            if (providerCoords != null) {
+            final workerCoords = _extractWorkerCoordinates(data);
+            if (workerCoords != null) {
               distanceKm = _distanceKm(
                   homeownerLocation['lat']!,
                   homeownerLocation['lng']!,
-                  providerCoords['lat']!,
-                  providerCoords['lng']!);
+                  workerCoords['lat']!,
+                  workerCoords['lng']!);
             }
           }
 
-          loadedProviders.add({
+          loadedWorkers.add({
             'id': doc.id,
             'name': data['personalInfo']?['fullName'] ?? 'Unknown',
             'serviceType': data['serviceInfo']?['serviceType'] ?? 'Unknown',
@@ -795,15 +796,15 @@ class _HomeContentState extends State<HomeContent> {
         }
 
         setState(() {
-          _providers = loadedProviders;
+          _workers = loadedWorkers;
         });
 
-        // Cache the providers
-        await _cacheService.cacheProviders(loadedProviders);
-        debugPrint('Cached ${loadedProviders.length} providers');
+        // Cache the workers
+        await _cacheService.cacheWorkers(loadedWorkers);
+        debugPrint('Cached ${loadedWorkers.length} workers');
       }
     } catch (e) {
-      debugPrint('Error loading providers: $e');
+      debugPrint('Error loading workers: $e');
     }
   }
 
@@ -886,11 +887,11 @@ class _HomeContentState extends State<HomeContent> {
       await Future.wait([
         _loadUserData(),
         _loadBannerImages(),
-        _loadProviders(),
+        _loadWorkers(),
         _loadCategories(),
         _loadPopularServices(),
         _loadAllServicesForSearch(),
-        _loadNearestProviders(),
+        _loadNearestWorkers(),
       ]);
 
       // Update UI
@@ -994,7 +995,7 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  // Update the search services list from the services map and include service provider skills
+  // Update the search services list from the services map and include Skilled Worker skills
   void _updateSearchServicesList(Map<String, List<ServiceItem>> servicesMap) {
     // Create a flat list of all service names and skills for search
     final Set<String> searchTerms = <String>{};
@@ -1027,9 +1028,9 @@ class _HomeContentState extends State<HomeContent> {
       }
     });
 
-    // Also fetch skills from service providers to ensure comprehensive search
-    _fetchServiceProviderSkills().then((providerSkills) {
-      searchTerms.addAll(providerSkills);
+    // Also fetch skills from Skilled Workers to ensure comprehensive search
+    _fetchServiceWorkerSkills().then((workerSkills) {
+      searchTerms.addAll(workerSkills);
 
       // Update state with the new search terms
       if (mounted) {
@@ -1039,7 +1040,7 @@ class _HomeContentState extends State<HomeContent> {
         });
       }
     }).catchError((e) {
-      // If fetching provider skills fails, still update with what we have
+      // If fetching worker skills fails, still update with what we have
       if (mounted) {
         setState(() {
           _allServicesMap = servicesMap;
@@ -1049,14 +1050,14 @@ class _HomeContentState extends State<HomeContent> {
     });
   }
 
-  // Fetch skills from service providers to include in search
-  Future<Set<String>> _fetchServiceProviderSkills() async {
+  // Fetch skills from Skilled Workers to include in search
+  Future<Set<String>> _fetchServiceWorkerSkills() async {
     final Set<String> skills = <String>{};
 
     try {
       // Try to load from cache first
       final prefs = await SharedPreferences.getInstance();
-      final cachedSkills = prefs.getStringList('provider_skills');
+      final cachedSkills = prefs.getStringList('worker_skills');
 
       if (cachedSkills != null && cachedSkills.isNotEmpty) {
         skills.addAll(cachedSkills);
@@ -1064,7 +1065,7 @@ class _HomeContentState extends State<HomeContent> {
 
       // Then fetch from Firestore
       final snapshot = await FirebaseFirestore.instance
-          .collection('skilled_worker')
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .get();
 
@@ -1074,14 +1075,14 @@ class _HomeContentState extends State<HomeContent> {
         // Check availability - if isAvailable is not set, consider it available
         final isAvailable = data['isAvailable'] ?? true;
         if (!isAvailable) {
-          continue; // Skip unavailable providers
+          continue; // Skip unavailable workers
         }
 
-        final providerSkills = data['skills'] as List<dynamic>?;
+        final workerSkills = data['skills'] as List<dynamic>?;
         final serviceType = data['serviceInfo']?['serviceType'] as String?;
 
-        if (providerSkills != null && providerSkills.isNotEmpty) {
-          for (var skill in providerSkills) {
+        if (workerSkills != null && workerSkills.isNotEmpty) {
+          for (var skill in workerSkills) {
             if (skill is String && skill.isNotEmpty) {
               skills.add(skill);
             }
@@ -1094,11 +1095,11 @@ class _HomeContentState extends State<HomeContent> {
       }
 
       // Cache the skills for future use
-      await prefs.setStringList('provider_skills', skills.toList());
+      await prefs.setStringList('worker_skills', skills.toList());
 
       return skills;
     } catch (e) {
-      debugPrint('Error fetching service provider skills: $e');
+      debugPrint('Error fetching Skilled Worker skills: $e');
       return skills; // Return whatever we have
     }
   }
@@ -1192,10 +1193,10 @@ class _HomeContentState extends State<HomeContent> {
             ),
           ),
         );
-      } else if (link.startsWith('provider/')) {
-        // Navigate to provider details
-        final providerId = link.substring('provider/'.length);
-        _navigateToProviderDetails(providerId);
+      } else if (link.startsWith('worker/')) {
+        // Navigate to worker details
+        final workerId = link.substring('worker/'.length);
+        _navigateToWorkerDetails(workerId);
       } else {
         Fluttertoast.showToast(
           msg: 'Banner link: $link',
@@ -1217,52 +1218,52 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  // Helper method to navigate to provider details
-  Future<void> _navigateToProviderDetails(String providerId) async {
+  // Helper method to navigate to worker details
+  Future<void> _navigateToWorkerDetails(String workerId) async {
     try {
-      final providerDoc = await FirebaseFirestore.instance
-          .collection('skilled_worker')
-          .doc(providerId)
+      final workerDoc = await FirebaseFirestore.instance
+          .collection('skilled_workers')
+          .doc(workerId)
           .get();
 
-      if (providerDoc.exists && mounted) {
-        final completeProviderData = providerDoc.data()!;
+      if (workerDoc.exists && mounted) {
+        final completeWorkerData = workerDoc.data()!;
 
-        // Create a properly structured provider object
-        final providerDetails = {
-          'uid': providerId,
+        // Create a properly structured worker object
+        final workerDetails = {
+          'uid': workerId,
           'name':
-              completeProviderData['personalInfo']?['fullName'] ?? 'Unknown',
+              completeWorkerData['personalInfo']?['fullName'] ?? 'Unknown',
           'serviceType':
-              completeProviderData['serviceInfo']?['serviceType'] ?? 'Unknown',
-          'profileImage': completeProviderData['profileImage'] ?? '',
-          'rating': completeProviderData['rating'] ?? 4.8,
-          'serviceInfo': completeProviderData['serviceInfo'] ?? {},
-          'skills': List<String>.from(completeProviderData['skills'] ?? []),
+              completeWorkerData['serviceInfo']?['serviceType'] ?? 'Unknown',
+          'profileImage': completeWorkerData['profileImage'] ?? '',
+          'rating': completeWorkerData['rating'] ?? 4.8,
+          'serviceInfo': completeWorkerData['serviceInfo'] ?? {},
+          'skills': List<String>.from(completeWorkerData['skills'] ?? []),
           'experience':
-              completeProviderData['serviceInfo']?['experience'] ?? '0-1 years',
-          'priceRate': completeProviderData['priceRate'],
-          'location': completeProviderData['location'] ?? {},
-          'personalInfo': completeProviderData['personalInfo'] ?? {},
-          'businessInfo': completeProviderData['businessInfo'] ?? {},
-          'orders': completeProviderData['orders'] ?? 0,
-          'gallery': completeProviderData['gallery'] ?? [],
-          'isVerified': completeProviderData['status'] == 'verified',
+              completeWorkerData['serviceInfo']?['experience'] ?? '0-1 years',
+          'priceRate': completeWorkerData['priceRate'],
+          'location': completeWorkerData['location'] ?? {},
+          'personalInfo': completeWorkerData['personalInfo'] ?? {},
+          'businessInfo': completeWorkerData['businessInfo'] ?? {},
+          'orders': completeWorkerData['orders'] ?? 0,
+          'gallery': completeWorkerData['gallery'] ?? [],
+          'isVerified': completeWorkerData['status'] == 'verified',
         };
 
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => ProviderDetailsScreen(
-              provider: providerDetails,
+            builder: (context) => WorkerDetailsScreen(
+              worker: workerDetails,
             ),
           ),
         );
       }
     } catch (e) {
-      debugPrint('Error navigating to provider details: $e');
+      debugPrint('Error navigating to worker details: $e');
       Fluttertoast.showToast(
-        msg: 'Error loading provider details',
+        msg: 'Error loading worker details',
         toastLength: Toast.LENGTH_SHORT,
         gravity: ToastGravity.BOTTOM,
         backgroundColor: Colors.red,
@@ -1373,22 +1374,22 @@ class _HomeContentState extends State<HomeContent> {
                                 ? _buildServicesShimmer()
                                 : _buildServicesList(),
 
-                            // Top Rated Service Providers
-                            _buildSectionHeader('Top Rated Service Providers',
+                            // Top Rated Skilled Workers
+                            _buildSectionHeader('Top Rated Skilled Workers',
                                 icon: UniconsLine.users_alt, onViewAll: () {
-                              _navigateToAllProviders(context);
+                              _navigateToAllWorkers(context);
                             }),
 
-                            // Providers list with shimmer
+                            //  list with shimmer
                             _isLoading
-                                ? _buildProvidersShimmer()
-                                : _buildProvidersList(),
+                                ? _buildWorkersShimmer()
+                                : _buildWorkersList(),
 
-                            // Nearest Service Providers
-                            _buildNearestProvidersSectionHeader(),
+                            // Nearest Skilled Workers
+                            _buildNearestWorkersSectionHeader(),
                             _nearestLoading
-                                ? _buildProvidersShimmer()
-                                : _buildNearestProvidersList(),
+                                ? _buildWorkersShimmer()
+                                : _buildNearestWorkersList(),
 
                             // Bottom spacing
                             SizedBox(
@@ -1421,7 +1422,7 @@ class _HomeContentState extends State<HomeContent> {
               builder: (context) => SearchScreen(
                 allServices: _allServices,
                 allServicesMap: _allServicesMap,
-                providers: _providers,
+                workers: _workers,
               ),
             ),
           );
@@ -1824,10 +1825,10 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  void _navigateToAllProviders(BuildContext context) {
+  void _navigateToAllWorkers(BuildContext context) {
     Navigator.of(context).push(
       SlideUpPageRoute(
-        page: const AllProvidersScreen(),
+        page: const AllWorkersScreen(),
       ),
     );
   }
@@ -1895,8 +1896,8 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  /// Build section header for nearest providers with refresh button
-  Widget _buildNearestProvidersSectionHeader() {
+  /// Build section header for nearest workers with refresh button
+  Widget _buildNearestWorkersSectionHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
       child: Row(
@@ -1910,7 +1911,7 @@ class _HomeContentState extends State<HomeContent> {
                 SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'Nearest Service Providers',
+                    'Nearest Skilled Workers',
                     style: GoogleFonts.poppins(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
@@ -1923,11 +1924,11 @@ class _HomeContentState extends State<HomeContent> {
           ),
           // View All button
           Hero(
-            tag: 'view-all-button-nearest-providers',
+            tag: 'view-all-button-nearest-workers',
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () => _navigateToAllProviders(context),
+                onTap: () => _navigateToAllWorkers(context),
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
                   padding:
@@ -2495,16 +2496,16 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  Widget _buildProvidersList() {
+  Widget _buildWorkersList() {
     return AnimationLimiter(
       child: SizedBox(
         height: 300,
         child: ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           scrollDirection: Axis.horizontal,
-          itemCount: _providers.length,
+          itemCount: _workers.length,
           itemBuilder: (context, index) {
-            final provider = _providers[index];
+            final worker = _workers[index];
             return AnimationConfiguration.staggeredList(
               position: index,
               duration: const Duration(milliseconds: 375),
@@ -2564,10 +2565,10 @@ class _HomeContentState extends State<HomeContent> {
                                       ),
                                     ],
                                   ),
-                                  child: provider['profileImage'].isNotEmpty
+                                  child: worker['profileImage'].isNotEmpty
                                       ? ClipOval(
                                           child: Image.network(
-                                            provider['profileImage'],
+                                            worker['profileImage'],
                                             fit: BoxFit.cover,
                                             errorBuilder:
                                                 (context, error, stackTrace) {
@@ -2597,8 +2598,8 @@ class _HomeContentState extends State<HomeContent> {
                               top: 8,
                               right: 8,
                               child: FavoriteButton(
-                                providerId: provider['id'],
-                                providerData: provider,
+                                workerId: worker['id'],
+                                workerData: worker,
                               ),
                             ),
                           ],
@@ -2614,7 +2615,7 @@ class _HomeContentState extends State<HomeContent> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      provider['name'],
+                                      worker['name'],
                                       style: GoogleFonts.poppins(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w600,
@@ -2625,7 +2626,7 @@ class _HomeContentState extends State<HomeContent> {
                                     ),
                                     const SizedBox(height: 6),
                                     // Distance display (if available)
-                                    if (provider['distanceKm'] != null)
+                                    if (worker['distanceKm'] != null)
                                       Row(
                                         children: [
                                           const Icon(
@@ -2635,7 +2636,7 @@ class _HomeContentState extends State<HomeContent> {
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
-                                            '${(provider['distanceKm'] as double).toStringAsFixed(1)} km away',
+                                            '${(worker['distanceKm'] as double).toStringAsFixed(1)} km away',
                                             style: GoogleFonts.poppins(
                                               fontSize: 11,
                                               color: Colors.grey[700],
@@ -2644,7 +2645,7 @@ class _HomeContentState extends State<HomeContent> {
                                           ),
                                         ],
                                       ),
-                                    if (provider['distanceKm'] != null)
+                                    if (worker['distanceKm'] != null)
                                       const SizedBox(height: 4),
                                     // Address display
                                     Row(
@@ -2657,8 +2658,8 @@ class _HomeContentState extends State<HomeContent> {
                                         const SizedBox(width: 4),
                                         Expanded(
                                           child: Text(
-                                            provider['location']?['address'] ??
-                                                provider['personalInfo']
+                                            worker['location']?['address'] ??
+                                                worker['personalInfo']
                                                     ?['address'] ??
                                                 'Location not available',
                                             style: GoogleFonts.poppins(
@@ -2681,7 +2682,7 @@ class _HomeContentState extends State<HomeContent> {
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          provider['rating'].toStringAsFixed(1),
+                                          worker['rating'].toStringAsFixed(1),
                                           style: GoogleFonts.poppins(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
@@ -2699,58 +2700,58 @@ class _HomeContentState extends State<HomeContent> {
                                       // Store context in a local variable
                                       final currentContext = context;
                                       try {
-                                        // Fetch the complete provider data from Firestore
-                                        final providerDoc =
+                                        // Fetch the complete worker data from Firestore
+                                        final workerDoc =
                                             await FirebaseFirestore.instance
-                                                .collection('skilled_worker')
-                                                .doc(provider['id'])
+                                                .collection('skilled_workers')
+                                                .doc(worker['id'])
                                                 .get();
 
-                                        if (providerDoc.exists &&
+                                        if (workerDoc.exists &&
                                             currentContext.mounted) {
-                                          final completeProviderData =
-                                              providerDoc.data()!;
+                                          final completeWorkerData =
+                                              workerDoc.data()!;
 
-                                          // Create a properly structured provider object
-                                          final providerDetails = {
-                                            'uid': provider['id'],
-                                            'name': provider['name'],
+                                          // Create a properly structured worker object
+                                          final workerDetails = {
+                                            'uid': worker['id'],
+                                            'name': worker['name'],
                                             'serviceType':
-                                                provider['serviceType'],
+                                                worker['serviceType'],
                                             'profileImage':
-                                                provider['profileImage'],
-                                            'rating': provider['rating'],
-                                            'serviceInfo': completeProviderData[
+                                                worker['profileImage'],
+                                            'rating': worker['rating'],
+                                            'serviceInfo': completeWorkerData[
                                                     'serviceInfo'] ??
                                                 {},
                                             'skills': List<String>.from(
-                                                completeProviderData[
+                                                completeWorkerData[
                                                         'skills'] ??
                                                     []),
-                                            'experience': completeProviderData[
+                                            'experience': completeWorkerData[
                                                         'serviceInfo']
                                                     ?['experience'] ??
                                                 '0-1 years',
-                                            'priceRate': completeProviderData[
+                                            'priceRate': completeWorkerData[
                                                 'priceRate'],
-                                            'location': completeProviderData[
+                                            'location': completeWorkerData[
                                                     'location'] ??
                                                 {},
                                             'personalInfo':
-                                                completeProviderData[
+                                                completeWorkerData[
                                                         'personalInfo'] ??
                                                     {},
                                             'businessInfo':
-                                                completeProviderData[
+                                                completeWorkerData[
                                                         'businessInfo'] ??
                                                     {},
-                                            'orders': completeProviderData[
+                                            'orders': completeWorkerData[
                                                     'orders'] ??
                                                 0,
-                                            'gallery': completeProviderData[
+                                            'gallery': completeWorkerData[
                                                     'gallery'] ??
                                                 [],
-                                            'isVerified': completeProviderData[
+                                            'isVerified': completeWorkerData[
                                                     'status'] ==
                                                 'verified',
                                           };
@@ -2759,15 +2760,15 @@ class _HomeContentState extends State<HomeContent> {
                                             currentContext,
                                             MaterialPageRoute(
                                               builder: (context) =>
-                                                  ProviderDetailsScreen(
-                                                provider: providerDetails,
+                                                  WorkerDetailsScreen(
+                                                worker: workerDetails,
                                               ),
                                             ),
                                           );
                                         }
                                       } catch (e) {
                                         Fluttertoast.showToast(
-                                          msg: 'Error loading provider details',
+                                          msg: 'Error loading worker details',
                                           toastLength: Toast.LENGTH_SHORT,
                                           gravity: ToastGravity.BOTTOM,
                                           backgroundColor: Colors.red,
@@ -2811,16 +2812,16 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  Widget _buildNearestProvidersList() {
+  Widget _buildNearestWorkersList() {
     if (_nearestLoading) {
-      return _buildProvidersShimmer();
+      return _buildWorkersShimmer();
     }
 
-    if (_nearestProviders.isEmpty) {
+    if (_nearestWorkers.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Text(
-          'No nearby providers found',
+          'No nearby workers found',
           style: GoogleFonts.poppins(
             color: Colors.grey[600],
             fontSize: 13,
@@ -2835,10 +2836,10 @@ class _HomeContentState extends State<HomeContent> {
         child: ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           scrollDirection: Axis.horizontal,
-          itemCount: _nearestProviders.length,
+          itemCount: _nearestWorkers.length,
           itemBuilder: (context, index) {
-            final provider = _nearestProviders[index];
-            final distanceKm = (provider['distanceKm'] as double);
+            final worker = _nearestWorkers[index];
+            final distanceKm = (worker['distanceKm'] as double);
             return AnimationConfiguration.staggeredList(
               position: index,
               duration: const Duration(milliseconds: 375),
@@ -2898,12 +2899,12 @@ class _HomeContentState extends State<HomeContent> {
                                       ),
                                     ],
                                   ),
-                                  child: provider['profileImage']
+                                  child: worker['profileImage']
                                           .toString()
                                           .isNotEmpty
                                       ? ClipOval(
                                           child: Image.network(
-                                            provider['profileImage'],
+                                            worker['profileImage'],
                                             fit: BoxFit.cover,
                                             errorBuilder:
                                                 (context, error, stackTrace) {
@@ -2933,8 +2934,8 @@ class _HomeContentState extends State<HomeContent> {
                               top: 8,
                               right: 8,
                               child: FavoriteButton(
-                                providerId: provider['id'],
-                                providerData: provider,
+                                workerId: worker['id'],
+                                workerData: worker,
                               ),
                             ),
                           ],
@@ -2950,7 +2951,7 @@ class _HomeContentState extends State<HomeContent> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      provider['name'],
+                                      worker['name'],
                                       style: GoogleFonts.poppins(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w600,
@@ -2990,8 +2991,8 @@ class _HomeContentState extends State<HomeContent> {
                                         const SizedBox(width: 4),
                                         Expanded(
                                           child: Text(
-                                            provider['location']?['address'] ??
-                                                provider['personalInfo']
+                                            worker['location']?['address'] ??
+                                                worker['personalInfo']
                                                     ?['address'] ??
                                                 'Location not available',
                                             style: GoogleFonts.poppins(
@@ -3014,7 +3015,7 @@ class _HomeContentState extends State<HomeContent> {
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          (provider['rating'] as double)
+                                          (worker['rating'] as double)
                                               .toStringAsFixed(1),
                                           style: GoogleFonts.poppins(
                                             fontSize: 13,
@@ -3032,55 +3033,55 @@ class _HomeContentState extends State<HomeContent> {
                                     onPressed: () async {
                                       final currentContext = context;
                                       try {
-                                        final providerDoc =
+                                        final workerDoc =
                                             await FirebaseFirestore.instance
-                                                .collection('skilled_worker')
-                                                .doc(provider['id'])
+                                                .collection('skilled_workers')
+                                                .doc(worker['id'])
                                                 .get();
 
-                                        if (providerDoc.exists &&
+                                        if (workerDoc.exists &&
                                             currentContext.mounted) {
-                                          final completeProviderData =
-                                              providerDoc.data()!;
-                                          final providerDetails = {
-                                            'uid': provider['id'],
-                                            'name': provider['name'],
+                                          final completeWorkerData =
+                                              workerDoc.data()!;
+                                          final workerDetails = {
+                                            'uid': worker['id'],
+                                            'name': worker['name'],
                                             'serviceType':
-                                                provider['serviceType'],
+                                                worker['serviceType'],
                                             'profileImage':
-                                                provider['profileImage'],
-                                            'rating': provider['rating'],
-                                            'serviceInfo': completeProviderData[
+                                                worker['profileImage'],
+                                            'rating': worker['rating'],
+                                            'serviceInfo': completeWorkerData[
                                                     'serviceInfo'] ??
                                                 {},
                                             'skills': List<String>.from(
-                                                completeProviderData[
+                                                completeWorkerData[
                                                         'skills'] ??
                                                     []),
-                                            'experience': completeProviderData[
+                                            'experience': completeWorkerData[
                                                         'serviceInfo']
                                                     ?['experience'] ??
                                                 '0-1 years',
-                                            'priceRate': completeProviderData[
+                                            'priceRate': completeWorkerData[
                                                 'priceRate'],
-                                            'location': completeProviderData[
+                                            'location': completeWorkerData[
                                                     'location'] ??
                                                 {},
                                             'personalInfo':
-                                                completeProviderData[
+                                                completeWorkerData[
                                                         'personalInfo'] ??
                                                     {},
                                             'businessInfo':
-                                                completeProviderData[
+                                                completeWorkerData[
                                                         'businessInfo'] ??
                                                     {},
-                                            'orders': completeProviderData[
+                                            'orders': completeWorkerData[
                                                     'orders'] ??
                                                 0,
-                                            'gallery': completeProviderData[
+                                            'gallery': completeWorkerData[
                                                     'gallery'] ??
                                                 [],
-                                            'isVerified': completeProviderData[
+                                            'isVerified': completeWorkerData[
                                                     'status'] ==
                                                 'verified',
                                           };
@@ -3089,15 +3090,15 @@ class _HomeContentState extends State<HomeContent> {
                                             currentContext,
                                             MaterialPageRoute(
                                               builder: (context) =>
-                                                  ProviderDetailsScreen(
-                                                provider: providerDetails,
+                                                  WorkerDetailsScreen(
+                                                worker: workerDetails,
                                               ),
                                             ),
                                           );
                                         }
                                       } catch (e) {
                                         Fluttertoast.showToast(
-                                          msg: 'Error loading provider details',
+                                          msg: 'Error loading worker details',
                                           toastLength: Toast.LENGTH_SHORT,
                                           gravity: ToastGravity.BOTTOM,
                                           backgroundColor: Colors.red,
@@ -3428,8 +3429,8 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  // Shimmer for providers section
-  Widget _buildProvidersShimmer() {
+  // Shimmer for workers section
+  Widget _buildWorkersShimmer() {
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(16),

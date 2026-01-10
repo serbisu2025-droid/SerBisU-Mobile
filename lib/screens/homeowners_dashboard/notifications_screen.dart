@@ -443,32 +443,32 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (!mounted || !currentContext.mounted) return;
 
       final bookingData = bookingDoc.data() as Map<String, dynamic>;
-      final providerId = bookingData['providerId'] ?? 'unknown-provider';
+      final workerId = bookingData['workerId'] ?? 'unknown-worker';
       final jobType = bookingData['jobType'] ?? 'Service';
 
-      // Try to get provider name, but use default if not available
-      String providerName = 'Service Provider';
+      // Try to get worker name, but use default if not available
+      String workerName = 'Skilled Worker';
       try {
-        if (providerId != 'test-provider-id') {
-          final providerDoc = await FirebaseFirestore.instance
-              .collection('skilled_worker')
-              .doc(providerId)
+        if (workerId != 'test-worker-id') {
+          final workerDoc = await FirebaseFirestore.instance
+              .collection('skilled_workers')
+              .doc(workerId)
               .get();
 
-          if (providerDoc.exists) {
-            final providerData = providerDoc.data();
+          if (workerDoc.exists) {
+            final workerData = workerDoc.data();
             final personalInfo =
-                providerData?['personalInfo'] as Map<String, dynamic>?;
+                workerData?['personalInfo'] as Map<String, dynamic>?;
             if (personalInfo != null && personalInfo.containsKey('fullName')) {
-              providerName = personalInfo['fullName'];
+              workerName = personalInfo['fullName'];
             }
           }
         }
       } catch (e) {
-        debugPrint('Error getting provider details: $e');
+        debugPrint('Error getting worker details: $e');
       }
 
-      debugPrint('Showing rating dialog for $jobType by $providerName');
+      debugPrint('Showing rating dialog for $jobType by $workerName');
 
       double rating = 5.0; // Default rating
       String comment = ''; // Optional comment
@@ -542,7 +542,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               ),
                             ),
                             Text(
-                              'Provider: $providerName',
+                              'Worker: $workerName',
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
                                 color: Colors.black87,
@@ -633,7 +633,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
                                     // Submit the rating
                                     await _submitRating(
-                                        bookingId, providerId, rating, comment);
+                                        bookingId, workerId, rating, comment);
 
                                     // Close dialog only after successful submission
                                     if (mounted && dialogContext.mounted) {
@@ -725,11 +725,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   // Returns icon based on rating
 
-  Future<void> _submitRating(String bookingId, String providerId, double rating,
-      String comment) async {
+  Future<void> _submitRating(
+      String bookingId, String workerId, double rating, String comment) async {
     try {
       debugPrint(
-          'Submitting rating: $rating for booking $bookingId, provider $providerId');
+          'Submitting rating: $rating for booking $bookingId, worker $workerId');
 
       // Update the booking with the rating
       await FirebaseFirestore.instance
@@ -744,24 +744,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       // Add debug info
       debugPrint('Rating submission - Booking ID: $bookingId, Rating: $rating');
 
-      // Skip provider rating update for test providers
-      if (providerId == 'test-provider-id' ||
-          providerId == 'unknown-provider') {
-        debugPrint('Skipping provider rating update for test provider');
+      // Skip worker rating update for test workers
+      if (workerId == 'test-worker-id' || workerId == 'unknown-worker') {
+        debugPrint('Skipping worker rating update for test worker');
       } else {
-        // Also update the service provider's ratings
-        final providerDoc = await FirebaseFirestore.instance
-            .collection('skilled_worker')
-            .doc(providerId)
+        // Also update the Skilled Worker's ratings
+        final workerDoc = await FirebaseFirestore.instance
+            .collection('skilled_workers')
+            .doc(workerId)
             .get();
 
-        if (providerDoc.exists) {
-          final providerData = providerDoc.data() as Map<String, dynamic>;
+        if (workerDoc.exists) {
+          final workerData = workerDoc.data() as Map<String, dynamic>;
 
           // Get current rating value (safely handle different types)
           double currentRating = 0.0;
-          if (providerData.containsKey('rating')) {
-            final ratingValue = providerData['rating'];
+          if (workerData.containsKey('rating')) {
+            final ratingValue = workerData['rating'];
             if (ratingValue is double) {
               currentRating = ratingValue;
             } else if (ratingValue is int) {
@@ -771,15 +770,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             }
             // Debug type of rating
             debugPrint(
-                'Current provider rating: $currentRating (original type: ${ratingValue.runtimeType})');
+                'Current worker rating: $currentRating (original type: ${ratingValue.runtimeType})');
           } else {
-            debugPrint('Provider has no existing rating');
+            debugPrint('Worker has no existing rating');
           }
 
           // Get total ratings value (safely handle different types)
           int totalRatings = 0;
-          if (providerData.containsKey('totalRatings')) {
-            final totalRatingsValue = providerData['totalRatings'];
+          if (workerData.containsKey('totalRatings')) {
+            final totalRatingsValue = workerData['totalRatings'];
             if (totalRatingsValue is int) {
               totalRatings = totalRatingsValue;
             } else if (totalRatingsValue is String) {
@@ -791,7 +790,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             debugPrint(
                 'Current total ratings: $totalRatings (original type: ${totalRatingsValue.runtimeType})');
           } else {
-            debugPrint('Provider has no existing totalRatings');
+            debugPrint('Worker has no existing totalRatings');
           }
 
           // Calculate new average rating
@@ -802,18 +801,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           debugPrint(
               'New calculated rating: $newRating, New total: $newTotalRatings');
 
-          // Update provider's rating - store as double to avoid type issues
+          // Update worker's rating - store as double to avoid type issues
           await FirebaseFirestore.instance
-              .collection('skilled_worker')
-              .doc(providerId)
+              .collection('skilled_workers')
+              .doc(workerId)
               .update({
             'rating': newRating,
             'totalRatings': newTotalRatings,
           });
 
-          debugPrint('Provider rating updated successfully');
+          debugPrint('Worker rating updated successfully');
         } else {
-          debugPrint('Provider not found, skipping rating update');
+          debugPrint('Worker not found, skipping rating update');
         }
       }
 

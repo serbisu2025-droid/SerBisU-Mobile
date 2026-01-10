@@ -59,20 +59,20 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
   }
 
   // Validate the reference number by regenerating it with today's date
-  bool _validateReferenceNumber(String providerId, String referenceNumber) {
+  bool _validateReferenceNumber(String workerId, String referenceNumber) {
     // Get current date in format YYYYMMDD
     final today = DateFormat('yyyyMMdd').format(DateTime.now());
-    
-    // Create the same seed used by provider's app
-    final seed = '$providerId-$today-FixItProviderVerification';
-    
+
+    // Create the same seed used by worker's app
+    final seed = '$workerId-$today-SerBisUWorkerVerification';
+
     // Generate a hash from the seed
     final bytes = utf8.encode(seed);
     final hash = sha256.convert(bytes);
-    
+
     // Get first 10 characters in uppercase to match expected reference number
     final expectedRefNumber = hash.toString().substring(0, 10).toUpperCase();
-    
+
     // Compare with provided reference number
     return referenceNumber == expectedRefNumber;
   }
@@ -81,57 +81,59 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
     try {
       // Decode the data from QR code
       final verificationData = jsonDecode(data);
-      
+
       if (verificationData == null) {
         _showErrorDialog('Invalid QR code format');
         return;
       }
-      
+
       debugPrint('Decoded QR data: $verificationData');
-      
+
       // Check for required fields with multiple fallbacks
-      if (!verificationData.containsKey('fullName') || 
-          verificationData['fullName'] == null || 
+      if (!verificationData.containsKey('fullName') ||
+          verificationData['fullName'] == null ||
           verificationData['fullName'].toString().trim().isEmpty ||
           verificationData['fullName'] == 'N/A') {
-        _showErrorDialog('Invalid QR code: missing provider name');
+        _showErrorDialog('Invalid QR code: missing worker name');
         return;
       }
-      
+
       // Check if reference number exists
-      if (!verificationData.containsKey('referenceNumber') || 
-          verificationData['referenceNumber'] == null || 
+      if (!verificationData.containsKey('referenceNumber') ||
+          verificationData['referenceNumber'] == null ||
           verificationData['referenceNumber'].toString().trim().isEmpty) {
         _showErrorDialog('Invalid QR code: missing reference number');
         return;
       }
-      
-      // Check if provider ID exists
-      if (!verificationData.containsKey('providerId') || 
-          verificationData['providerId'] == null || 
-          verificationData['providerId'].toString().trim().isEmpty) {
-        _showErrorDialog('Invalid QR code: missing provider ID');
+
+      // Check if worker ID exists
+      if (!verificationData.containsKey('workerId') ||
+          verificationData['workerId'] == null ||
+          verificationData['workerId'].toString().trim().isEmpty) {
+        _showErrorDialog('Invalid QR code: missing worker ID');
         return;
       }
-      
+
       // Validate the reference number
-      final providerId = verificationData['providerId'].toString();
+      final workerId = verificationData['workerId'].toString();
       final referenceNumber = verificationData['referenceNumber'].toString();
-      
-      final isValid = _validateReferenceNumber(providerId, referenceNumber);
-      
+
+      final isValid = _validateReferenceNumber(workerId, referenceNumber);
+
       // Log the scan attempt regardless of validity
       await _logQRScanActivity(verificationData, isValid);
-      
+
       if (!isValid) {
-        _showErrorDialog('Invalid or expired verification code. Please ask for a new QR code.');
+        _showErrorDialog(
+            'Invalid or expired verification code. Please ask for a new QR code.');
         return;
       }
-      
+
       // Transform the data to match what verification_details_screen expects
       final transformedData = {
-        'providerId': verificationData['providerId'] ?? 'SP-${DateTime.now().millisecondsSinceEpoch}',
-        'providerName': verificationData['fullName'],
+        'workerId': verificationData['workerId'] ??
+            'SP-${DateTime.now().millisecondsSinceEpoch}',
+        'workerName': verificationData['fullName'],
         'dateOfBirth': verificationData['dateOfBirth'] ?? '',
         'address': verificationData['address'] ?? '',
         'referenceNumber': verificationData['referenceNumber'],
@@ -139,9 +141,9 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         'verificationDate': DateTime.now().toString(),
         'faceScanUrl': verificationData['faceScanUrl'] ?? '',
       };
-      
+
       debugPrint('Transformed data: $transformedData');
-      
+
       // Navigate to verification details screen
       if (mounted) {
         Navigator.push(
@@ -203,18 +205,19 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
       ),
     );
   }
-  
+
   // Log QR code scan activity
-  Future<void> _logQRScanActivity(Map<String, dynamic> verificationData, bool isValid) async {
+  Future<void> _logQRScanActivity(
+      Map<String, dynamic> verificationData, bool isValid) async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser == null) return;
-      
+
       // Get device info
       final deviceInfoPlugin = DeviceInfoPlugin();
       String deviceId = 'unknown';
       String deviceModel = 'unknown';
-      
+
       if (Platform.isAndroid) {
         final androidInfo = await deviceInfoPlugin.androidInfo;
         deviceId = androidInfo.id;
@@ -224,11 +227,12 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         deviceId = iosInfo.identifierForVendor ?? 'unknown';
         deviceModel = iosInfo.model;
       }
-      
+
       // Get IP address
       String ipAddress = 'unknown';
       try {
-        final response = await http.get(Uri.parse('https://api.ipify.org?format=json'))
+        final response = await http
+            .get(Uri.parse('https://api.ipify.org?format=json'))
             .timeout(const Duration(seconds: 3));
         if (response.statusCode == 200) {
           final data = json.decode(response.body);
@@ -237,28 +241,32 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
       } catch (e) {
         debugPrint('Error getting IP address: $e');
       }
-      
+
       // Get homeowner details
       final homeownerDoc = await FirebaseFirestore.instance
           .collection('homeowners')
           .doc(currentUser.uid)
           .get();
-      
+
       String homeownerName = 'Unknown Homeowner';
       if (homeownerDoc.exists) {
         final homeownerData = homeownerDoc.data() as Map<String, dynamic>;
-        homeownerName = '${homeownerData['firstName'] ?? ''} ${homeownerData['lastName'] ?? ''}'.trim();
+        homeownerName =
+            '${homeownerData['firstName'] ?? ''} ${homeownerData['lastName'] ?? ''}'
+                .trim();
         if (homeownerName.isEmpty) {
           homeownerName = 'Unknown Homeowner';
         }
       }
-      
+
       // Prepare log entry
       final logEntry = {
         'userId': currentUser.uid,
-        'event': isValid ? 'QR Code Verification Success' : 'QR Code Verification Failed',
+        'event': isValid
+            ? 'QR Code Verification Success'
+            : 'QR Code Verification Failed',
         'level': isValid ? 'INFO' : 'WARNING',
-        'category': 'Service Provider Verification',
+        'category': 'Skilled Worker Verification',
         'source': 'Mobile App',
         'timestamp': FieldValue.serverTimestamp(),
         'deviceId': deviceId,
@@ -267,20 +275,24 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         'details': {
           'homeownerName': homeownerName,
           'homeownerId': currentUser.uid,
-          'providerName': verificationData['fullName'] ?? 'Unknown Provider',
-          'providerId': verificationData['providerId'] ?? '',
+          'workerName': verificationData['fullName'] ?? 'Unknown Worker',
+          'workerId': verificationData['workerId'] ?? '',
           'referenceNumber': verificationData['referenceNumber'] ?? '',
           'scanTime': DateTime.now().toString(),
           'isValid': isValid,
           'deviceInfo': deviceModel,
-          'platform': Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iOS' : 'Unknown',
+          'platform': Platform.isAndroid
+              ? 'Android'
+              : Platform.isIOS
+                  ? 'iOS'
+                  : 'Unknown',
           'location': verificationData['address'] ?? 'Unknown Location',
         }
       };
-      
+
       // Add log entry to Firestore
       await FirebaseFirestore.instance.collection('logs').add(logEntry);
-      
+
       debugPrint('QR scan activity logged: ${isValid ? 'Success' : 'Failed'}');
     } catch (e) {
       debugPrint('Error logging QR scan activity: $e');
@@ -320,11 +332,13 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         ),
         centerTitle: true,
       ),
-      
+
       body: Column(
         children: [
           // Header section
-          SizedBox(height: 20,),
+          SizedBox(
+            height: 20,
+          ),
           Container(
             margin: const EdgeInsets.fromLTRB(20, 4, 20, 4),
             padding: const EdgeInsets.all(12),
@@ -352,7 +366,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Point your camera at the QR code to scan and verify the service provider',
+                  'Point your camera at the QR code to scan and verify the Skilled Worker',
                   style: GoogleFonts.poppins(
                     color: Colors.grey[600],
                     fontSize: 15,
@@ -362,10 +376,10 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
               ],
             ),
           ),
-          
+
           // Spacer to center the camera
           const Spacer(),
-          
+
           // Scanner section
           Container(
             height: 300,
@@ -390,7 +404,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
                     onDetect: _onDetect,
                     fit: BoxFit.cover,
                   ),
-                    
+
                   // Scanning frame with corner markers
                   Center(
                     child: SizedBox(
@@ -400,7 +414,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
                         children: [
                           // Corner L-shaped markers
                           ..._buildCornerMarkers(),
-                          
+
                           // Scanning line
                           AnimatedBuilder(
                             animation: _scanLineAnimation,
@@ -421,7 +435,8 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFF0074B7).withValues(alpha: 0.8),
+                                        color: const Color(0xFF0074B7)
+                                            .withValues(alpha: 0.8),
                                         blurRadius: 4,
                                         spreadRadius: 1,
                                       ),
@@ -435,7 +450,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
                       ),
                     ),
                   ),
-                  
+
                   // Processing overlay
                   if (_isProcessing)
                     Container(
@@ -445,7 +460,8 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const CircularProgressIndicator(
-                              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0074B7)),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                  Color(0xFF0074B7)),
                               strokeWidth: 3,
                             ),
                             const SizedBox(height: 16),
@@ -465,10 +481,12 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
               ),
             ),
           ),
-          
+
           // Small spacing between camera and button
-          const SizedBox(height: 45,),
-          
+          const SizedBox(
+            height: 45,
+          ),
+
           // Scan button positioned a little lower
           Container(
             width: double.infinity,
@@ -476,11 +494,13 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
             child: SizedBox(
               height: 50,
               child: ElevatedButton(
-                onPressed: _isProcessing ? null : () async {
-                  await cameraController?.stop();
-                  await Future.delayed(const Duration(milliseconds: 500));
-                  await cameraController?.start();
-                },
+                onPressed: _isProcessing
+                    ? null
+                    : () async {
+                        await cameraController?.stop();
+                        await Future.delayed(const Duration(milliseconds: 500));
+                        await cameraController?.start();
+                      },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF0074B7),
                   shadowColor: Colors.transparent,
@@ -501,7 +521,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
               ),
             ),
           ),
-          
+
           // Spacer to center the camera
           const Spacer(),
         ],
@@ -512,7 +532,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
   List<Widget> _buildCornerMarkers() {
     const cornerSize = 25.0;
     const cornerThickness = 3.0;
-    
+
     return [
       // Top-left corner L-shape
       Positioned(
@@ -533,7 +553,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
           color: const Color(0xFF0074B7),
         ),
       ),
-      
+
       // Top-right corner L-shape
       Positioned(
         top: 0,
@@ -553,7 +573,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
           color: const Color(0xFF0074B7),
         ),
       ),
-      
+
       // Bottom-left corner L-shape
       Positioned(
         bottom: 0,
@@ -573,7 +593,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
           color: const Color(0xFF0074B7),
         ),
       ),
-      
+
       // Bottom-right corner L-shape
       Positioned(
         bottom: 0,
@@ -602,4 +622,4 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
     cameraController?.dispose();
     super.dispose();
   }
-} 
+}

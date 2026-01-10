@@ -478,15 +478,15 @@ app.post("/create-sms-campaign", async (req, res) => {
             }
             break;
 
-          case 'skilled_worker':
+          case 'skilled_workers':
             try {
-              const providersSnapshot = await admin.firestore()
-                .collection('skilled_worker')
+              const workersSnapshot = await admin.firestore()
+                .collection('skilled_workers')
                 .where('active', '==', true)
                 .get();
-              users = providersSnapshot.docs.map(doc => doc.data().phone).filter(phone => phone && phone.trim());
+              users = workersSnapshot.docs.map(doc => doc.data().phone).filter(phone => phone && phone.trim());
             } catch (error) {
-              console.error('Error fetching service providers:', error);
+              console.error('Error fetching Skilled Workers:', error);
             }
             break;
 
@@ -501,14 +501,14 @@ app.post("/create-sms-campaign", async (req, res) => {
                 .where('lastActive', '>=', admin.firestore.Timestamp.fromDate(thirtyDaysAgo))
                 .get();
 
-              const activeProviders = await admin.firestore()
-                .collection('skilled_worker')
+              const activeWorkers = await admin.firestore()
+                .collection('skilled_workers')
                 .where('lastActive', '>=', admin.firestore.Timestamp.fromDate(thirtyDaysAgo))
                 .get();
 
               users = [
                 ...activeHomeowners.docs.map(doc => doc.data().phone),
-                ...activeProviders.docs.map(doc => doc.data().phone)
+                ...activeWorkers.docs.map(doc => doc.data().phone)
               ].filter(phone => phone && phone.trim());
             } catch (error) {
               console.error('Error fetching active users:', error);
@@ -1015,14 +1015,14 @@ exports.sendPushNotification = onDocumentCreated('notifications/{notificationId}
     if (homeownerSnapshot.exists) {
       fcmToken = homeownerSnapshot.data().fcmToken;
     } else {
-      // If not a homeowner, check if user is a service provider
-      const serviceProviderSnapshot = await admin.firestore()
-        .collection('skilled_worker')
+      // If not a homeowner, check if user is a Skilled Worker
+      const skilledWorkersSnapshot = await admin.firestore()
+        .collection('skilled_workers')
         .doc(notificationData.userId)
         .get();
 
-      if (serviceProviderSnapshot.exists) {
-        fcmToken = serviceProviderSnapshot.data().fcmToken;
+      if (skilledWorkersSnapshot.exists) {
+        fcmToken = skilledWorkersSnapshot.data().fcmToken;
       }
     }
 
@@ -1107,9 +1107,9 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
 
     console.log(`Booking status changed from ${beforeData.status} to ${afterData.status}`);
 
-    // Get user ID (could be homeowner or service provider)
+    // Get user ID (could be homeowner or Skilled Worker)
     const userId = afterData.userId || afterData.homeownerId;
-    const providerId = afterData.providerId;
+    const workerId = afterData.workerId;
 
     // Determine who should receive the notification
     let recipientId;
@@ -1117,19 +1117,19 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
     let title;
     let message;
 
-    // Get provider name if needed
-    let providerName = 'the service provider';
-    if (providerId && (afterData.status === 'declined' || afterData.status === 'Declined')) {
+    // Get worker name if needed
+    let workerName = 'the Skilled Worker';
+    if (workerId && (afterData.status === 'declined' || afterData.status === 'Declined')) {
       try {
-        const providerDoc = await admin.firestore().collection('skilled_worker').doc(providerId).get();
-        if (providerDoc.exists) {
-          const pData = providerDoc.data();
+        const workerDoc = await admin.firestore().collection('skilled_workers').doc(workerId).get();
+        if (workerDoc.exists) {
+          const pData = workerDoc.data();
           if (pData.personalInfo && pData.personalInfo.fullName) {
-            providerName = pData.personalInfo.fullName;
+            workerName = pData.personalInfo.fullName;
           }
         }
       } catch (e) {
-        console.error('Error fetching provider name:', e);
+        console.error('Error fetching worker name:', e);
       }
     }
 
@@ -1139,12 +1139,12 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
         recipientId = userId; // Notify homeowner
         recipientType = 'homeowner';
         title = 'Booking Accepted';
-        message = `Your booking for ${afterData.jobType} has been accepted by the service provider.`;
+        message = `Your booking for ${afterData.jobType} has been accepted by the Skilled Worker.`;
         break;
       case 'Completion Requested':
-        // Notify service provider that homeowner requested completion verification
-        recipientId = providerId;
-        recipientType = 'service_provider';
+        // Notify Skilled Worker that homeowner requested completion verification
+        recipientId = workerId;
+        recipientType = 'skilled_worker';
         title = 'Completion Verification Requested';
         message = `${afterData.customerName || 'The homeowner'} has marked the ${afterData.jobType} booking as complete. Please verify to finalize the job.`;
         break;
@@ -1158,14 +1158,14 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
       case 'cancelled':
       case 'Cancelled':
         // Determine which party cancelled
-        if (afterData.cancelledBy === 'provider') {
+        if (afterData.cancelledBy === 'worker') {
           recipientId = userId; // Notify homeowner
           recipientType = 'homeowner';
           title = 'Booking Cancelled';
-          message = `Your ${afterData.jobType} booking has been cancelled by the service provider.`;
+          message = `Your ${afterData.jobType} booking has been cancelled by the Skilled Worker.`;
         } else {
-          recipientId = providerId; // Notify service provider
-          recipientType = 'service_provider';
+          recipientId = workerId; // Notify Skilled Worker
+          recipientType = 'skilled_worker';
           title = 'Booking Cancelled';
           message = `The booking for ${afterData.jobType} has been cancelled by the homeowner.`;
         }
@@ -1175,7 +1175,7 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
         recipientId = userId; // Notify homeowner
         recipientType = 'homeowner';
         title = 'Booking Declined';
-        message = `Your ${afterData.jobType} booking request has been declined by ${providerName}.`;
+        message = `Your ${afterData.jobType} booking request has been declined by ${workerName}.`;
         if (afterData.reason) {
           message += ` Reason: ${afterData.reason}`;
         }
@@ -1203,7 +1203,7 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
     });
 
     // Get user's FCM token
-    const userCollection = recipientType === 'homeowner' ? 'homeowners' : 'skilled_worker';
+    const userCollection = recipientType === 'homeowner' ? 'homeowners' : 'skilled_workers';
     const userDoc = await admin.firestore().collection(userCollection).doc(recipientId).get();
 
     if (userDoc.exists) {
@@ -1343,26 +1343,26 @@ exports.sendNewBookingNotification = onDocumentCreated('bookings/{bookingId}', a
 
     console.log(`New booking created with ID: ${bookingId}`);
 
-    // Get the service provider's FCM token
-    const providerId = bookingData.providerId;
-    if (!providerId) {
-      console.log('No provider ID found in booking');
+    // Get the Skilled Worker's FCM token
+    const workerId = bookingData.workerId;
+    if (!workerId) {
+      console.log('No worker ID found in booking');
       return null;
     }
 
-    const providerSnapshot = await admin.firestore()
-      .collection('skilled_worker')
-      .doc(providerId)
+    const workerSnapshot = await admin.firestore()
+      .collection('skilled_workers')
+      .doc(workerId)
       .get();
 
-    if (!providerSnapshot.exists) {
-      console.log(`Provider document not found for ID: ${providerId}`);
+    if (!workerSnapshot.exists) {
+      console.log(`Worker document not found for ID: ${workerId}`);
       return null;
     }
 
-    const fcmToken = providerSnapshot.data().fcmToken;
+    const fcmToken = workerSnapshot.data().fcmToken;
     if (!fcmToken) {
-      console.log(`No FCM token found for provider: ${providerId}`);
+      console.log(`No FCM token found for worker: ${workerId}`);
       return null;
     }
 
@@ -1414,7 +1414,7 @@ exports.sendNewBookingNotification = onDocumentCreated('bookings/{bookingId}', a
 
     // Also create a notification document
     await admin.firestore().collection('notifications').add({
-      userId: providerId,
+      userId: workerId,
       title: title,
       message: body,
       type: 'booking_request',
@@ -1441,7 +1441,7 @@ exports.sendNewBookingNotification = onDocumentCreated('bookings/{bookingId}', a
   }
 });
 
-// Notify on new chat message (homeowner <-> service provider)
+// Notify on new chat message (homeowner <-> Skilled Worker)
 exports.sendNewMessageNotification = onDocumentCreated('chat_rooms/{chatRoomId}/messages/{messageId}', async (event) => {
   try {
     const messageSnap = event.data;
@@ -1459,29 +1459,29 @@ exports.sendNewMessageNotification = onDocumentCreated('chat_rooms/{chatRoomId}/
     const chat = chatRoomDoc.data();
 
     const customerId = chat.customerId;
-    const providerId = chat.providerId;
+    const workerId = chat.workerId;
     const customerName = chat.customerName || 'Customer';
-    const providerName = chat.providerName || 'Service Provider';
+    const workerName = chat.workerName || 'Skilled Worker';
 
     // Determine sender and recipient
     const senderId = messageData.senderId || messageData.sender || messageData.from || '';
     let recipientId;
     let recipientType;
     let senderDisplay = 'Someone';
-    if (senderId && senderId === providerId) {
-      // Provider sent → notify homeowner
+    if (senderId && senderId === workerId) {
+      // Worker sent → notify homeowner
       recipientId = customerId;
       recipientType = 'homeowner';
-      senderDisplay = providerName;
+      senderDisplay = workerName;
       // increment unread for homeowner
       await chatRoomRef.update({ unreadCustomerMessages: admin.firestore.FieldValue.increment(1) });
     } else if (senderId && senderId === customerId) {
-      // Homeowner sent → notify provider
-      recipientId = providerId;
-      recipientType = 'service_provider';
+      // Homeowner sent → notify worker
+      recipientId = workerId;
+      recipientType = 'skilled_worker';
       senderDisplay = customerName;
-      // increment unread for provider
-      await chatRoomRef.update({ unreadProviderMessages: admin.firestore.FieldValue.increment(1) });
+      // increment unread for worker
+      await chatRoomRef.update({ unreadWorkerMessages: admin.firestore.FieldValue.increment(1) });
     } else {
       // Fallback: if we cannot determine sender, notify both sides once
       const snippet = (messageData.text || messageData.message || '[New message]').toString();
@@ -1500,8 +1500,8 @@ exports.sendNewMessageNotification = onDocumentCreated('chat_rooms/{chatRoomId}/
           ...payloadBase,
         }),
         admin.firestore().collection('notifications').add({
-          userId: providerId,
-          userType: 'service_provider',
+          userId: workerId,
+          userType: 'skilled_worker',
           ...payloadBase,
         }),
       ]);

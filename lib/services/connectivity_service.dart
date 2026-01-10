@@ -68,17 +68,22 @@ class ConnectivityService {
           debugPrint(
               'Homeowner status updated to ${isOnline ? "online" : "offline"}');
         } else {
-          // Check if user is a service provider
-          final serviceProviderDoc =
-              await _firestore.collection('skilled_worker').doc(user.uid).get();
+          // Check if user is a Skilled Worker
+          final serviceWorkerDoc = await _firestore
+              .collection('skilled_workers')
+              .doc(user.uid)
+              .get();
 
-          if (serviceProviderDoc.exists) {
-            await _firestore.collection('skilled_worker').doc(user.uid).update({
+          if (serviceWorkerDoc.exists) {
+            await _firestore
+                .collection('skilled_workers')
+                .doc(user.uid)
+                .update({
               'isOnline': isOnline,
               'lastSeen': FieldValue.serverTimestamp(),
             });
             debugPrint(
-                'Service provider status updated to ${isOnline ? "online" : "offline"}');
+                'Skilled Worker status updated to ${isOnline ? "online" : "offline"}');
           }
         }
       } catch (e) {
@@ -103,17 +108,21 @@ class ConnectivityService {
           });
           debugPrint('Homeowner status updated to offline (app closed)');
         } else {
-          // Check if user is a service provider
-          final serviceProviderDoc =
-              await _firestore.collection('skilled_worker').doc(user.uid).get();
+          // Check if user is a Skilled Worker
+          final serviceWorkerDoc = await _firestore
+              .collection('skilled_workers')
+              .doc(user.uid)
+              .get();
 
-          if (serviceProviderDoc.exists) {
-            await _firestore.collection('skilled_worker').doc(user.uid).update({
+          if (serviceWorkerDoc.exists) {
+            await _firestore
+                .collection('skilled_workers')
+                .doc(user.uid)
+                .update({
               'isOnline': false,
               'lastSeen': FieldValue.serverTimestamp(),
             });
-            debugPrint(
-                'Service provider status updated to offline (app closed)');
+            debugPrint('Skilled Worker status updated to offline (app closed)');
           }
         }
       } catch (e) {

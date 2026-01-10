@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'provider_details_screen.dart';
+import 'worker_details_screen.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -75,7 +75,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     }
   }
 
-  Future<void> _removeFromFavorites(String providerId) async {
+  Future<void> _removeFromFavorites(String workerId) async {
     final currentUser = _auth.currentUser;
     if (currentUser == null) return;
 
@@ -84,11 +84,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           .collection('homeowners')
           .doc(currentUser.uid)
           .collection('favorites')
-          .doc(providerId)
+          .doc(workerId)
           .delete();
 
       setState(() {
-        _favorites.removeWhere((provider) => provider['id'] == providerId);
+        _favorites.removeWhere((worker) => worker['id'] == workerId);
       });
 
       Fluttertoast.showToast(
@@ -110,7 +110,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     }
   }
 
-  void _showDeleteConfirmation(String providerId, String providerName) {
+  void _showDeleteConfirmation(String workerId, String workerName) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -121,7 +121,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           ),
         ),
         content: Text(
-          'Are you sure you want to remove $providerName from your favorites?',
+          'Are you sure you want to remove $workerName from your favorites?',
           style: GoogleFonts.poppins(),
         ),
         actions: [
@@ -137,7 +137,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              _removeFromFavorites(providerId);
+              _removeFromFavorites(workerId);
             },
             child: Text(
               'Remove',
@@ -152,56 +152,56 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     );
   }
 
-  Future<void> _viewProviderDetails(String providerId) async {
+  Future<void> _viewWorkerDetails(String workerId) async {
     try {
-      // Fetch the complete provider data from Firestore
-      final providerDoc = await FirebaseFirestore.instance
-          .collection('skilled_worker')
-          .doc(providerId)
+      // Fetch the complete worker data from Firestore
+      final workerDoc = await FirebaseFirestore.instance
+          .collection('skilled_workers')
+          .doc(workerId)
           .get();
       final status =
-          (providerDoc.data()?['status'] ?? '').toString().toLowerCase();
+          (workerDoc.data()?['status'] ?? '').toString().toLowerCase();
       if (status != 'verified') {
         return; // skip unverified favorites from display
       }
 
-      if (providerDoc.exists) {
-        final completeProviderData = providerDoc.data()!;
-        final provider = _favorites.firstWhere((p) => p['id'] == providerId);
+      if (workerDoc.exists) {
+        final completeWorkerData = workerDoc.data()!;
+        final worker = _favorites.firstWhere((p) => p['id'] == workerId);
 
-        // Create a properly structured provider object
-        final providerDetails = {
-          'uid': providerId,
-          'name': provider['name'],
-          'serviceType': provider['serviceType'],
-          'profileImage': provider['profileImage'],
-          'rating': provider['rating'],
-          'serviceInfo': completeProviderData['serviceInfo'] ?? {},
-          'skills': List<String>.from(completeProviderData['skills'] ?? []),
+        // Create a properly structured worker object
+        final workerDetails = {
+          'uid': workerId,
+          'name': worker['name'],
+          'serviceType': worker['serviceType'],
+          'profileImage': worker['profileImage'],
+          'rating': worker['rating'],
+          'serviceInfo': completeWorkerData['serviceInfo'] ?? {},
+          'skills': List<String>.from(completeWorkerData['skills'] ?? []),
           'experience':
-              completeProviderData['serviceInfo']?['experience'] ?? '0-1 years',
-          'priceRate': completeProviderData['priceRate'],
-          'location': completeProviderData['location'] ?? {},
-          'businessInfo': completeProviderData['businessInfo'] ?? {},
-          'orders': completeProviderData['orders'] ?? 0,
-          'gallery': completeProviderData['gallery'] ?? [],
+              completeWorkerData['serviceInfo']?['experience'] ?? '0-1 years',
+          'priceRate': completeWorkerData['priceRate'],
+          'location': completeWorkerData['location'] ?? {},
+          'businessInfo': completeWorkerData['businessInfo'] ?? {},
+          'orders': completeWorkerData['orders'] ?? 0,
+          'gallery': completeWorkerData['gallery'] ?? [],
         };
 
         if (mounted) {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => ProviderDetailsScreen(
-                provider: providerDetails,
+              builder: (context) => WorkerDetailsScreen(
+                worker: workerDetails,
               ),
             ),
           );
         }
       }
     } catch (e) {
-      debugPrint('Error loading provider details: $e');
+      debugPrint('Error loading worker details: $e');
       Fluttertoast.showToast(
-        msg: 'Error loading provider details',
+        msg: 'Error loading worker details',
         toastLength: Toast.LENGTH_SHORT,
         gravity: ToastGravity.BOTTOM,
         backgroundColor: Colors.red,
@@ -279,7 +279,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 40),
             child: Text(
-              'Service providers you mark as favorite will appear here for quick access.',
+              'Skilled Workers you mark as favorite will appear here for quick access.',
               textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
                 fontSize: 14,
@@ -302,14 +302,14 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         itemCount: _favorites.length,
         separatorBuilder: (context, index) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
-          final provider = _favorites[index];
-          return _buildFavoriteItem(provider);
+          final worker = _favorites[index];
+          return _buildFavoriteItem(worker);
         },
       ),
     );
   }
 
-  Widget _buildFavoriteItem(Map<String, dynamic> provider) {
+  Widget _buildFavoriteItem(Map<String, dynamic> worker) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -324,16 +324,16 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         ],
       ),
       child: InkWell(
-        onTap: () => _viewProviderDetails(provider['id']),
+        onTap: () => _viewWorkerDetails(worker['id']),
         onLongPress: () =>
-            _showDeleteConfirmation(provider['id'], provider['name']),
+            _showDeleteConfirmation(worker['id'], worker['name']),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Provider image
+              // Worker image
               Container(
                 width: 64,
                 height: 64,
@@ -341,10 +341,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   color: const Color(0xFF003B73).withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: provider['profileImage'].isNotEmpty
+                child: worker['profileImage'].isNotEmpty
                     ? ClipOval(
                         child: Image.network(
-                          provider['profileImage'],
+                          worker['profileImage'],
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) {
                             return Center(
@@ -367,7 +367,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               ),
               const SizedBox(width: 16),
 
-              // Provider details
+              // Worker details
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -377,7 +377,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            provider['name'],
+                            worker['name'],
                             style: GoogleFonts.poppins(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -395,7 +395,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                           ),
                           splashRadius: 24,
                           onPressed: () => _showDeleteConfirmation(
-                              provider['id'], provider['name']),
+                              worker['id'], worker['name']),
                         ),
                       ],
                     ),
@@ -412,7 +412,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            provider['serviceType'],
+                            worker['serviceType'],
                             style: GoogleFonts.poppins(
                               fontSize: 12,
                               color: const Color(0xFF003B73),
@@ -429,7 +429,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              provider['rating'].toStringAsFixed(1),
+                              worker['rating'].toStringAsFixed(1),
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
@@ -467,7 +467,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             ),
             child: Row(
               children: [
-                // Provider image placeholder
+                // Worker image placeholder
                 Container(
                   width: 64,
                   height: 64,
@@ -478,7 +478,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 ),
                 const SizedBox(width: 16),
 
-                // Provider details placeholder
+                // Worker details placeholder
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

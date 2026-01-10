@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../screens/homeowners_dashboard/home_dashboard.dart';
 import '../../screens/homeowners_dashboard/all_services_screen.dart';
-import '../../screens/homeowners_dashboard/all_providers.dart';
+import '../../screens/homeowners_dashboard/all_workers.dart';
 import '../../screens/homeowners_dashboard/search_screen.dart';
 import '../../screens/onboarding/service_preferences_screen.dart';
 import '../../screens/onboarding/app_tutorial_screen.dart';
@@ -28,7 +28,7 @@ class _HomeownerRegistrationSuccessScreenState
   // User data
   String _userName = '';
   List<Map<String, dynamic>> _recommendedServices = [];
-  List<Map<String, dynamic>> _nearbyProviders = [];
+  List<Map<String, dynamic>> _nearbyWorkers = [];
   bool _isLoading = true;
 
   @override
@@ -109,15 +109,15 @@ class _HomeownerRegistrationSuccessScreenState
         };
       }).toList();
 
-      // Load nearby providers
-      final providersSnapshot = await FirebaseFirestore.instance
-          .collection('skilled_worker')
+      // Load nearby workers
+      final workersSnapshot = await FirebaseFirestore.instance
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .orderBy('rating', descending: true)
           .limit(4)
           .get();
 
-      final providers = providersSnapshot.docs.map((doc) {
+      final workers = workersSnapshot.docs.map((doc) {
         final data = doc.data();
         return {
           'id': doc.id,
@@ -131,7 +131,7 @@ class _HomeownerRegistrationSuccessScreenState
       if (mounted) {
         setState(() {
           _recommendedServices = services;
-          _nearbyProviders = providers;
+          _nearbyWorkers = workers;
           _isLoading = false;
         });
       }
@@ -318,9 +318,9 @@ class _HomeownerRegistrationSuccessScreenState
                           const SizedBox(height: 12),
                           _buildQuickActionCard(
                             icon: UniconsLine.users_alt,
-                            title: 'Find Providers',
+                            title: 'Find Workers',
                             subtitle: 'Connect with verified professionals',
-                            onTap: () => _navigateToAllProviders(),
+                            onTap: () => _navigateToAllWorkers(),
                           ),
                           const SizedBox(height: 12),
                           _buildQuickActionCard(
@@ -375,8 +375,8 @@ class _HomeownerRegistrationSuccessScreenState
 
                 const SizedBox(height: 24),
 
-                // Top providers
-                if (!_isLoading && _nearbyProviders.isNotEmpty)
+                // Top workers
+                if (!_isLoading && _nearbyWorkers.isNotEmpty)
                   AnimatedBuilder(
                     animation: _fadeAnimation,
                     builder: (context, child) {
@@ -386,7 +386,7 @@ class _HomeownerRegistrationSuccessScreenState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Top Rated Providers',
+                              'Top Rated Workers',
                               style: GoogleFonts.poppins(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
@@ -398,10 +398,10 @@ class _HomeownerRegistrationSuccessScreenState
                               height: 80,
                               child: ListView.builder(
                                 scrollDirection: Axis.horizontal,
-                                itemCount: _nearbyProviders.length,
+                                itemCount: _nearbyWorkers.length,
                                 itemBuilder: (context, index) {
-                                  final provider = _nearbyProviders[index];
-                                  return _buildProviderCard(provider);
+                                  final worker = _nearbyWorkers[index];
+                                  return _buildWorkerCard(worker);
                                 },
                               ),
                             ),
@@ -624,7 +624,7 @@ class _HomeownerRegistrationSuccessScreenState
     );
   }
 
-  Widget _buildProviderCard(Map<String, dynamic> provider) {
+  Widget _buildWorkerCard(Map<String, dynamic> worker) {
     return Container(
       width: 200,
       margin: const EdgeInsets.only(right: 12),
@@ -650,10 +650,10 @@ class _HomeownerRegistrationSuccessScreenState
               color: const Color(0xFFE6F0F7),
               shape: BoxShape.circle,
             ),
-            child: provider['profileImage'].isNotEmpty
+            child: worker['profileImage'].isNotEmpty
                 ? ClipOval(
                     child: Image.network(
-                      provider['profileImage'],
+                      worker['profileImage'],
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) {
                         return const Icon(
@@ -677,7 +677,7 @@ class _HomeownerRegistrationSuccessScreenState
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  provider['name'],
+                  worker['name'],
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -687,7 +687,7 @@ class _HomeownerRegistrationSuccessScreenState
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  provider['serviceType'],
+                  worker['serviceType'],
                   style: GoogleFonts.poppins(
                     fontSize: 12,
                     color: Colors.grey[600],
@@ -704,7 +704,7 @@ class _HomeownerRegistrationSuccessScreenState
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      provider['rating'].toStringAsFixed(1),
+                      worker['rating'].toStringAsFixed(1),
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -737,7 +737,7 @@ class _HomeownerRegistrationSuccessScreenState
         builder: (context) => const SearchScreen(
           allServices: [],
           allServicesMap: {},
-          providers: [],
+          workers: [],
         ),
       ),
     );
@@ -752,11 +752,11 @@ class _HomeownerRegistrationSuccessScreenState
     );
   }
 
-  void _navigateToAllProviders() {
+  void _navigateToAllWorkers() {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const AllProvidersScreen(),
+        builder: (context) => const AllWorkersScreen(),
       ),
     );
   }
@@ -816,8 +816,8 @@ class _HomeownerRegistrationSuccessScreenState
             const SizedBox(height: 12),
             _buildHelpItem(
               Icons.message,
-              'Chat with providers',
-              'Communicate directly with service providers through the app.',
+              'Chat with workers',
+              'Communicate directly with Skilled Workers through the app.',
             ),
             const SizedBox(height: 12),
             _buildHelpItem(

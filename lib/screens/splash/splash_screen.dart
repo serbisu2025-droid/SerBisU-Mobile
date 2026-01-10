@@ -3,7 +3,7 @@ import 'package:audioplayers/audioplayers.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../../services/auth_service.dart';
 import '../homeowners_dashboard/home_dashboard.dart';
-import '../service_provider_dashboard/service_provider_dashboard.dart';
+import '../skilled_workers_dashboard/skilled_worker_dashboard.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -12,7 +12,8 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with TickerProviderStateMixin {
   late AnimationController _logoController;
   late Animation<double> _logoScaleAnimation;
   late Animation<double> _logoOpacityAnimation;
@@ -29,16 +30,16 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
   Future<void> _checkAuthAndNavigate() async {
     final Duration splashDuration = const Duration(seconds: 2);
-    
+
     // Start the animation
     _logoController.forward();
-    
+
     // Delay to show splash screen
     await Future.delayed(splashDuration);
-    
+
     if (_authService.isUserLoggedIn()) {
       final userRole = await _authService.getUserRole();
-      
+
       if (userRole == 'homeowner') {
         if (mounted) {
           Navigator.pushReplacement(
@@ -46,11 +47,12 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
             MaterialPageRoute(builder: (context) => const HomeDashboard()),
           );
         }
-      } else if (userRole == 'service_provider') {
+      } else if (userRole == 'skilled_worker') {
         if (mounted) {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (context) => const ServiceProviderDashboard()),
+            MaterialPageRoute(
+                builder: (context) => const SkilledWorkerDashboard()),
           );
         }
       } else {
@@ -76,7 +78,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
-    
+
     _logoController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
@@ -84,11 +86,13 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
     _logoScaleAnimation = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween<double>(begin: 0.0, end: 1.2).chain(CurveTween(curve: Curves.easeOut)),
+        tween: Tween<double>(begin: 0.0, end: 1.2)
+            .chain(CurveTween(curve: Curves.easeOut)),
         weight: 60,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.2, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)),
+        tween: Tween<double>(begin: 1.2, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
         weight: 40,
       ),
     ]).animate(_logoController);

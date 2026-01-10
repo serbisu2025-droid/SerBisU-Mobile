@@ -15,11 +15,13 @@ class VerificationDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // Format verification date if available
     String verificationDateText = 'Just now';
-    if (verificationData.containsKey('verificationDate') && 
+    if (verificationData.containsKey('verificationDate') &&
         verificationData['verificationDate'] != null) {
       try {
-        final DateTime verificationDate = DateTime.parse(verificationData['verificationDate']);
-        verificationDateText = DateFormat('MMMM d, y - h:mm a').format(verificationDate);
+        final DateTime verificationDate =
+            DateTime.parse(verificationData['verificationDate']);
+        verificationDateText =
+            DateFormat('MMMM d, y - h:mm a').format(verificationDate);
       } catch (e) {
         // If parsing fails, keep the default text
       }
@@ -28,7 +30,6 @@ class VerificationDetailsScreen extends StatelessWidget {
     // Get face scan URL if available
     final String? faceScanUrl = verificationData['faceScanUrl'];
     final bool hasFaceScan = faceScanUrl != null && faceScanUrl.isNotEmpty;
-
 
     return Scaffold(
       backgroundColor: Colors.grey[50],
@@ -89,7 +90,8 @@ class VerificationDetailsScreen extends StatelessWidget {
                       fit: BoxFit.cover,
                       placeholder: (context, url) => const Center(
                         child: CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF003B73)),
+                          valueColor:
+                              AlwaysStoppedAnimation<Color>(Color(0xFF003B73)),
                         ),
                       ),
                       errorWidget: (context, url, error) => Container(
@@ -116,7 +118,7 @@ class VerificationDetailsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
             ],
-            
+
             // Verification status card
             Container(
               width: double.infinity,
@@ -158,7 +160,7 @@ class VerificationDetailsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'This service provider has been verified',
+                    'This Skilled Worker has been verified',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.poppins(
                       fontSize: 14,
@@ -167,7 +169,8 @@ class VerificationDetailsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
                       color: const Color(0xFF003B73).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
@@ -203,12 +206,12 @@ class VerificationDetailsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 24),
-            
-            // Provider details section
+
+            // Worker details section
             Text(
-              'Service Provider Details',
+              'Skilled Worker Details',
               style: GoogleFonts.poppins(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
@@ -233,19 +236,27 @@ class VerificationDetailsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildDetailRow('Name', verificationData['fullName'] ?? verificationData['providerName'] ?? 'N/A'),
+                  _buildDetailRow(
+                      'Name',
+                      verificationData['fullName'] ??
+                          verificationData['workerName'] ??
+                          'N/A'),
                   const SizedBox(height: 16),
-                  _buildDetailRow('Date of Birth', verificationData['dateOfBirth'] ?? 'N/A'),
+                  _buildDetailRow('Date of Birth',
+                      verificationData['dateOfBirth'] ?? 'N/A'),
                   const SizedBox(height: 16),
-                  _buildDetailRow('Address', verificationData['address'] ?? 'N/A', isMultiLine: true),
+                  _buildDetailRow(
+                      'Address', verificationData['address'] ?? 'N/A',
+                      isMultiLine: true),
                   const SizedBox(height: 16),
-                  _buildDetailRow('Provider ID', verificationData['providerId'] ?? 'N/A'),
+                  _buildDetailRow(
+                      'Worker ID', verificationData['workerId'] ?? 'N/A'),
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 32),
-            
+
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -289,9 +300,9 @@ class VerificationDetailsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 32),
-            
+
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -319,7 +330,8 @@ class VerificationDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDetailRow(String label, String value, {bool isMultiLine = false}) {
+  Widget _buildDetailRow(String label, String value,
+      {bool isMultiLine = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -343,4 +355,4 @@ class VerificationDetailsScreen extends StatelessWidget {
       ],
     );
   }
-} 
+}

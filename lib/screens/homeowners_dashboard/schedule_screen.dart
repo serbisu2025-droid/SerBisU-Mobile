@@ -15,7 +15,8 @@ class ScheduleScreen extends StatefulWidget {
 }
 
 class _ScheduleScreenState extends State<ScheduleScreen> {
-  String _selectedFilter = 'Upcoming'; // Changed default from 'All' to 'Upcoming'
+  String _selectedFilter =
+      'Upcoming'; // Changed default from 'All' to 'Upcoming'
   List<Map<String, dynamic>> _schedules = [];
   bool _isLoading = true;
   bool _showCalendarView = false;
@@ -43,49 +44,53 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       final baseQuery = FirebaseFirestore.instance
           .collection('bookings')
           .where('homeownerId', isEqualTo: userId);
-      
+
       // Apply filters based on selected filter
       Query filteredQuery;
       switch (_selectedFilter) {
         case 'Upcoming':
-          filteredQuery = baseQuery.where('status', whereIn: ['Pending', 'Confirmed', 'Completion Requested']);
+          filteredQuery = baseQuery.where('status',
+              whereIn: ['Pending', 'Confirmed', 'Completion Requested']);
           break;
         case 'Completed':
           filteredQuery = baseQuery.where('status', isEqualTo: 'Completed');
           break;
         case 'Cancelled':
-          filteredQuery = baseQuery.where('status', whereIn: ['Cancelled', 'Declined']);
+          filteredQuery =
+              baseQuery.where('status', whereIn: ['Cancelled', 'Declined']);
           break;
         default:
           // Default to Upcoming if filter is not recognized
-          filteredQuery = baseQuery.where('status', whereIn: ['Pending', 'Confirmed', 'Completion Requested']);
+          filteredQuery = baseQuery.where('status',
+              whereIn: ['Pending', 'Confirmed', 'Completion Requested']);
       }
 
       final snapshot = await filteredQuery.get();
-      
+
       final schedules = snapshot.docs
           .map((doc) {
             final data = doc.data() as Map<String, dynamic>;
-            
+
             // Get the hiddenSections array (if it exists)
             final hiddenSections = data['hiddenSections'] as List<dynamic>?;
-            
+
             // Skip documents that are hidden in the current section
-            if (hiddenSections != null && hiddenSections.contains(_selectedFilter)) {
+            if (hiddenSections != null &&
+                hiddenSections.contains(_selectedFilter)) {
               return null;
             }
-            
+
             // Also handle legacy documents that used the old isHiddenByHomeowner flag
             if (data['isHiddenByHomeowner'] == true) {
               return null;
             }
-            
+
             return {
               'id': doc.id,
               'jobType': data['jobType'] ?? 'Service',
-              'providerName': data['provider']?['name'] ?? 'Provider',
-              'providerImage': data['provider']?['profileImage'] ?? '',
-              'providerId': data['providerId'],
+              'workerName': data['worker']?['name'] ?? 'Worker',
+              'workerImage': data['worker']?['profileImage'] ?? '',
+              'workerId': data['workerId'],
               'address': data['address'] ?? 'No address provided',
               'date': data['date'] ?? 'No date specified',
               'price': data['price'] ?? 'P0',
@@ -96,7 +101,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               'referenceNumber': data['referenceNumber'] ?? 'HM-00000000',
             };
           })
-          .where((item) => item != null) // Filter out null items (hidden bookings)
+          .where(
+              (item) => item != null) // Filter out null items (hidden bookings)
           .cast<Map<String, dynamic>>() // Cast to the correct type
           .toList();
 
@@ -111,9 +117,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       // Process events for calendar
       final eventsMap = <DateTime, List<Map<String, dynamic>>>{};
       for (final schedule in schedules) {
-        if ((schedule['status'] == 'Confirmed' || schedule['status'] == 'Completion Requested') 
-            && schedule['bookingDetails'] != null) {
-          final bookingDetails = schedule['bookingDetails'] as Map<String, dynamic>?;
+        if ((schedule['status'] == 'Confirmed' ||
+                schedule['status'] == 'Completion Requested') &&
+            schedule['bookingDetails'] != null) {
+          final bookingDetails =
+              schedule['bookingDetails'] as Map<String, dynamic>?;
           if (bookingDetails != null && bookingDetails['date'] != null) {
             // Try to extract date from bookingDetails
             DateTime? eventDate;
@@ -136,8 +144,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
             if (eventDate != null) {
               // Normalize date to remove time component
-              final normalizedDate = DateTime(eventDate.year, eventDate.month, eventDate.day);
-              
+              final normalizedDate =
+                  DateTime(eventDate.year, eventDate.month, eventDate.day);
+
               if (eventsMap[normalizedDate] == null) {
                 eventsMap[normalizedDate] = [];
               }
@@ -167,19 +176,19 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           .collection('bookings')
           .doc(scheduleId)
           .get();
-      
+
       if (!bookingDoc.exists) {
         throw Exception('Booking not found');
       }
-      
+
       // Update the document to hide from current section
       await FirebaseFirestore.instance
           .collection('bookings')
           .doc(scheduleId)
           .update({
-            'hiddenSections': FieldValue.arrayUnion([_selectedFilter]),
-            'hiddenAt': FieldValue.serverTimestamp(),
-          });
+        'hiddenSections': FieldValue.arrayUnion([_selectedFilter]),
+        'hiddenAt': FieldValue.serverTimestamp(),
+      });
 
       Fluttertoast.showToast(
         msg: 'Removed from ${_selectedFilter.toLowerCase()} section',
@@ -188,7 +197,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         backgroundColor: Colors.green,
         textColor: Colors.white,
       );
-      
+
       // Refresh the schedules list
       _loadSchedules();
     } catch (e) {
@@ -206,7 +215,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   void _showDeleteConfirmation(String scheduleId) {
     // Get current section name for the dialog message
     String sectionName = _selectedFilter.toLowerCase();
-    
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -320,7 +329,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 color: const Color.fromARGB(255, 255, 255, 255),
                 size: 26,
               ),
-              tooltip: _showCalendarView ? "Switch to List View" : "Switch to Calendar View",
+              tooltip: _showCalendarView
+                  ? "Switch to List View"
+                  : "Switch to Calendar View",
               onPressed: () {
                 setState(() {
                   _showCalendarView = !_showCalendarView;
@@ -346,24 +357,27 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _buildTabButton('Upcoming', _selectedFilter == 'Upcoming'),
+                      _buildTabButton(
+                          'Upcoming', _selectedFilter == 'Upcoming'),
                       const SizedBox(width: 16),
-                      _buildTabButton('Completed', _selectedFilter == 'Completed'),
+                      _buildTabButton(
+                          'Completed', _selectedFilter == 'Completed'),
                       const SizedBox(width: 16),
-                      _buildTabButton('Cancelled', _selectedFilter == 'Cancelled'),
+                      _buildTabButton(
+                          'Cancelled', _selectedFilter == 'Cancelled'),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-          
+
           // Divider
           Container(
             height: 4,
             color: Colors.grey[100],
           ),
-          
+
           // Calendar or list view
           Expanded(
             child: _isLoading
@@ -393,7 +407,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isSelected ? const Color(0xFF003B73) : Colors.transparent,
+                color:
+                    isSelected ? const Color(0xFF003B73) : Colors.transparent,
                 width: 3,
               ),
             ),
@@ -545,7 +560,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ],
           ),
         ),
-        
+
         // Selected day header
         Container(
           width: double.infinity,
@@ -574,7 +589,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ],
           ),
         ),
-        
+
         // Events for selected day
         Expanded(
           child: _buildSelectedDayEvents(),
@@ -585,7 +600,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   Widget _buildSelectedDayEvents() {
     final events = _getEventsForDay(_selectedDay);
-    
+
     if (events.isEmpty) {
       return SingleChildScrollView(
         child: Center(
@@ -635,7 +650,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         ),
       );
     }
-    
+
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: events.length,
@@ -646,11 +661,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   Widget _buildLoadingIndicator() {
-    return _showCalendarView 
-        ? _buildCalendarSkeleton()
-        : _buildListSkeleton();
+    return _showCalendarView ? _buildCalendarSkeleton() : _buildListSkeleton();
   }
-  
+
   Widget _buildCalendarSkeleton() {
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -671,7 +684,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          
+
           // Calendar grid skeleton
           Shimmer.fromColors(
             baseColor: Colors.grey[300]!,
@@ -684,9 +697,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               ),
             ),
           ),
-          
+
           const SizedBox(height: 16),
-          
+
           // Events for selected day skeleton
           Shimmer.fromColors(
             baseColor: Colors.grey[300]!,
@@ -720,7 +733,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       ),
     );
   }
-  
+
   Widget _buildListSkeleton() {
     return Padding(
       padding: const EdgeInsets.all(16.0),
@@ -749,12 +762,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Widget _buildEmptyState() {
     // Custom messages based on the current filter
     String title = 'No Bookings Yet';
-    String description = 'Your service bookings will appear here once service providers accept your booking requests';
-    String tipMessage = 'Book a service to get started with your home maintenance needs';
+    String description =
+        'Your service bookings will appear here once Skilled Workers accept your booking requests';
+    String tipMessage =
+        'Book a service to get started with your home maintenance needs';
     IconData emptyIcon = Icons.bookmark_border_rounded;
     bool useCustomImage = false;
     String imagePath = '';
-    
+
     // Customize the message based on the selected filter
     if (_selectedFilter == 'Cancelled') {
       title = 'No Cancelled Bookings';
@@ -773,7 +788,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       tipMessage = 'Book a service to schedule your next home maintenance';
       emptyIcon = Icons.event_available;
     }
-    
+
     return Center(
       child: Container(
         padding: const EdgeInsets.all(24),
@@ -792,28 +807,28 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            useCustomImage 
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.asset(
-                    imagePath,
-                    width: 150,
-                    height: 150,
-                    fit: BoxFit.cover,
+            useCustomImage
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      imagePath,
+                      width: 150,
+                      height: 150,
+                      fit: BoxFit.cover,
+                    ),
+                  )
+                : Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      emptyIcon,
+                      size: 48,
+                      color: Color(0xFF003B73),
+                    ),
                   ),
-                )
-              : Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    emptyIcon,
-                    size: 48,
-                    color: Color(0xFF003B73),
-                  ),
-                ),
             const SizedBox(height: 24),
             Text(
               title,
@@ -941,18 +956,18 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             // Show appointment details modal when tapped
             _showAppointmentDetails(schedule);
           },
-          onLongPress: () => _showDeleteConfirmation(schedule['id']), 
+          onLongPress: () => _showDeleteConfirmation(schedule['id']),
           borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top row with provider image, name, job type, and price
+                // Top row with worker image, name, job type, and price
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Provider avatar in colored circle
+                    // Worker avatar in colored circle
                     Container(
                       width: 60,
                       height: 60,
@@ -960,52 +975,54 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         color: _getAvatarColor(schedule['jobType']),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: schedule['providerImage'] != null && schedule['providerImage'].toString().isNotEmpty
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.network(
-                              schedule['providerImage'],
-                              fit: BoxFit.cover,
-                              width: 60,
-                              height: 60,
-                              errorBuilder: (context, error, stackTrace) {
-                                return Center(
-                                  child: Text(
-                                    schedule['providerName'].isNotEmpty 
-                                      ? schedule['providerName'][0].toUpperCase() 
-                                      : '?',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 24,
+                      child: schedule['workerImage'] != null &&
+                              schedule['workerImage'].toString().isNotEmpty
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                schedule['workerImage'],
+                                fit: BoxFit.cover,
+                                width: 60,
+                                height: 60,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return Center(
+                                    child: Text(
+                                      schedule['workerName'].isNotEmpty
+                                          ? schedule['workerName'][0]
+                                              .toUpperCase()
+                                          : '?',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 24,
+                                      ),
                                     ),
-                                  ),
-                                );
-                              },
-                            ),
-                          )
-                        : Center(
-                            child: Text(
-                              schedule['providerName'].isNotEmpty 
-                                ? schedule['providerName'][0].toUpperCase() 
-                                : '?',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 24,
+                                  );
+                                },
+                              ),
+                            )
+                          : Center(
+                              child: Text(
+                                schedule['workerName'].isNotEmpty
+                                    ? schedule['workerName'][0].toUpperCase()
+                                    : '?',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 24,
+                                ),
                               ),
                             ),
-                          ),
                     ),
                     const SizedBox(width: 12),
-                    
-                    // Provider name and job type
+
+                    // Worker name and job type
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            schedule['providerName'],
+                            schedule['workerName'],
                             style: GoogleFonts.poppins(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -1027,10 +1044,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         ],
                       ),
                     ),
-                    
+
                     // Status pill
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                         color: const Color(0xFF003B73).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(20),
@@ -1046,12 +1064,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     ),
                   ],
                 ),
-                
+
                 // Status indicator
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: statusColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(4),
@@ -1066,7 +1085,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     ),
                   ),
                 ),
-                
+
                 // Expand/collapse icon at bottom
                 Align(
                   alignment: Alignment.center,
@@ -1086,12 +1105,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       ),
     );
   }
-  
+
   // Helper function to get avatar background color based on job type
   Color _getAvatarColor(String jobType) {
     // Generate a consistent color based on the job type string
     final int hash = jobType.hashCode;
-    
+
     // List of pastel colors for avatars
     final List<Color> colors = [
       const Color(0xFFFFA69E), // Pastel red
@@ -1102,54 +1121,55 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       const Color(0xFFFFC5BF), // Pastel pink
       const Color(0xFFBBDEFB), // Pastel blue
     ];
-    
+
     return colors[hash.abs() % colors.length];
   }
 
   // Get a user-friendly display text for the status
-  
+
   // Function to handle marking a job as complete by homeowner
-  Future<void> _markJobAsComplete(String jobId, String providerId) async {
+  Future<void> _markJobAsComplete(String jobId, String workerId) async {
     try {
       // Set job status to "Completion Requested"
       await FirebaseFirestore.instance
           .collection('bookings')
           .doc(jobId)
           .update({
-            'status': 'Completion Requested',
-            'updatedAt': FieldValue.serverTimestamp(),
-            'completionRequestedAt': FieldValue.serverTimestamp(),
-          });
-      
-      // Create notification for the service provider
+        'status': 'Completion Requested',
+        'updatedAt': FieldValue.serverTimestamp(),
+        'completionRequestedAt': FieldValue.serverTimestamp(),
+      });
+
+      // Create notification for the Skilled Worker
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser != null) {
         final userDoc = await FirebaseFirestore.instance
             .collection('homeowners')
             .doc(currentUser.uid)
             .get();
-            
+
         if (userDoc.exists) {
           final userData = userDoc.data() as Map<String, dynamic>;
           final firstName = userData['firstName'] ?? '';
           final lastName = userData['lastName'] ?? '';
           final homeownerName = '$firstName $lastName'.trim();
-          
+
           // Get booking details
           final bookingDoc = await FirebaseFirestore.instance
               .collection('bookings')
               .doc(jobId)
               .get();
-              
+
           if (bookingDoc.exists) {
             final bookingData = bookingDoc.data() as Map<String, dynamic>;
             final jobType = bookingData['jobType'] ?? 'service';
-            
+
             // Only send completion verification notification (no redundant notifications)
             await FirebaseFirestore.instance.collection('notifications').add({
-              'userId': providerId,
+              'userId': workerId,
               'title': 'Completion Verification',
-              'message': '$homeownerName has marked their $jobType booking as complete. Please verify to complete the job.',
+              'message':
+                  '$homeownerName has marked their $jobType booking as complete. Please verify to complete the job.',
               'type': 'completion_verification',
               'timestamp': FieldValue.serverTimestamp(),
               'isRead': false,
@@ -1159,15 +1179,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 'requiresVerification': true,
               },
             });
-            
+
             Fluttertoast.showToast(
-              msg: 'The service provider has been notified to verify completion',
+              msg: 'The Skilled Worker has been notified to verify completion',
               toastLength: Toast.LENGTH_SHORT,
               gravity: ToastGravity.BOTTOM,
               backgroundColor: Colors.green,
               textColor: Colors.white,
             );
-            
+
             // Refresh the schedules list
             _loadSchedules();
           }
@@ -1184,9 +1204,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       );
     }
   }
-  
+
   // Show complete confirmation dialog
-  void _showCompleteConfirmation(String jobId, String providerId) {
+  void _showCompleteConfirmation(String jobId, String workerId) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -1211,7 +1231,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           ],
         ),
         content: Text(
-          'Are you sure this service has been completed? This will notify the service provider to verify completion before the job is finalized.',
+          'Are you sure this service has been completed? This will notify the Skilled Worker to verify completion before the job is finalized.',
           style: GoogleFonts.poppins(
             fontSize: 14,
             height: 1.5,
@@ -1236,7 +1256,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.of(context).pop();
-              _markJobAsComplete(jobId, providerId);
+              _markJobAsComplete(jobId, workerId);
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.green,
@@ -1256,7 +1276,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       ),
     );
   }
-  
+
   // Show appointment details modal
   void _showAppointmentDetails(Map<String, dynamic> schedule) {
     // Determine status color
@@ -1281,10 +1301,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       default:
         statusColor = Colors.grey;
     }
-    
-    // Get avatar color for provider
+
+    // Get avatar color for worker
     final avatarColor = _getAvatarColor(schedule['jobType']);
-    
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1310,13 +1330,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            
-            // Header with provider info
+
+            // Header with worker info
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
               child: Row(
                 children: [
-                  // Provider avatar
+                  // Worker avatar
                   Container(
                     width: 70,
                     height: 70,
@@ -1324,40 +1344,42 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       color: avatarColor,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: schedule['providerImage'] != null && schedule['providerImage'].toString().isNotEmpty
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.network(
-                            schedule['providerImage'],
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Center(
-                                child: Text(
-                                  schedule['providerName'].isNotEmpty 
-                                    ? schedule['providerName'][0].toUpperCase() 
-                                    : '?',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 28,
+                    child: schedule['workerImage'] != null &&
+                            schedule['workerImage'].toString().isNotEmpty
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.network(
+                              schedule['workerImage'],
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Center(
+                                  child: Text(
+                                    schedule['workerName'].isNotEmpty
+                                        ? schedule['workerName'][0]
+                                            .toUpperCase()
+                                        : '?',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 28,
+                                    ),
                                   ),
-                                ),
-                              );
-                            },
-                          ),
-                        )
-                      : Center(
-                          child: Text(
-                            schedule['providerName'].isNotEmpty 
-                              ? schedule['providerName'][0].toUpperCase() 
-                              : '?',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 28,
+                                );
+                              },
+                            ),
+                          )
+                        : Center(
+                            child: Text(
+                              schedule['workerName'].isNotEmpty
+                                  ? schedule['workerName'][0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 28,
+                              ),
                             ),
                           ),
-                        ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -1365,7 +1387,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          schedule['providerName'],
+                          schedule['workerName'],
                           style: GoogleFonts.poppins(
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
@@ -1386,7 +1408,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         ),
                         const SizedBox(height: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: statusColor.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(4),
@@ -1406,13 +1429,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 ],
               ),
             ),
-            
+
             Divider(height: 1, thickness: 1, color: Colors.grey[200]),
-            
+
             // Booking details
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1426,7 +1450,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    
+
                     // Details cards
                     _buildDetailCard(
                       title: 'Address',
@@ -1434,38 +1458,39 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       icon: Icons.location_on_outlined,
                       iconColor: const Color(0xFF003B73),
                     ),
-                    
+
                     _buildDetailCard(
                       title: 'Date & Time',
                       content: schedule['date'],
                       icon: Icons.event_outlined,
                       iconColor: const Color(0xFF003B73),
                     ),
-                    
+
                     _buildDetailCard(
                       title: 'Price',
                       content: schedule['price'],
                       icon: Icons.attach_money,
                       iconColor: const Color(0xFF003B73),
                     ),
-                    
+
                     _buildDetailCard(
                       title: 'Reference Number',
                       content: schedule['referenceNumber'],
                       icon: Icons.confirmation_number_outlined,
                       iconColor: const Color(0xFF003B73),
                     ),
-                    
-                    if (schedule['notes'] != null && schedule['notes'].toString().isNotEmpty)
+
+                    if (schedule['notes'] != null &&
+                        schedule['notes'].toString().isNotEmpty)
                       _buildDetailCard(
                         title: 'Notes',
                         content: schedule['notes'].toString(),
                         icon: Icons.note_alt_outlined,
                         iconColor: const Color(0xFF003B73),
                       ),
-                      
+
                     const SizedBox(height: 24),
-                    
+
                     // Action buttons based on status
                     if (schedule['status'] == 'Confirmed') ...[
                       SizedBox(
@@ -1473,7 +1498,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         child: ElevatedButton.icon(
                           onPressed: () => {
                             Navigator.of(context).pop(),
-                            _showCompleteConfirmation(schedule['id'], schedule['providerId'])
+                            _showCompleteConfirmation(
+                                schedule['id'], schedule['workerId'])
                           },
                           icon: const Icon(Icons.check_circle_outline),
                           label: Text(
@@ -1496,7 +1522,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       ),
                       const SizedBox(height: 16),
                     ],
-                    
+
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
@@ -1528,7 +1554,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       ),
     );
   }
-  
+
   // Helper method to build detail cards
   Widget _buildDetailCard({
     required String title,
@@ -1590,21 +1616,21 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   // Helper methods for status colors and icons
-  
+
   // Helper method to get time ago text
   String _getTimeAgo(Map<String, dynamic> schedule) {
     try {
       // Try to get the createdAt timestamp
       final createdAt = schedule['createdAt'] as Timestamp?;
-      
+
       if (createdAt == null) {
         return 'New';
       }
-      
+
       final now = DateTime.now();
       final createdDate = createdAt.toDate();
       final difference = now.difference(createdDate);
-      
+
       if (difference.inDays > 0) {
         return '${difference.inDays}d';
       } else if (difference.inHours > 0) {

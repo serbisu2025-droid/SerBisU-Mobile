@@ -5,7 +5,7 @@ import 'role_selection.dart';
 import 'sign_up_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../screens/service_provider_dashboard/service_provider_dashboard.dart';
+import '../screens/skilled_workers_dashboard/skilled_worker_dashboard.dart';
 import 'package:sign_in_button/sign_in_button.dart';
 import 'forgot_password_screen.dart';
 import '../services/auth_service.dart';
@@ -56,22 +56,22 @@ class _SignInScreenState extends State<SignInScreen> {
         });
         debugPrint('Homeowner online status updated');
       } else {
-        // Check if user is a service provider
-        final serviceProviderDoc = await FirebaseFirestore.instance
-            .collection('skilled_worker')
+        // Check if user is a Skilled Worker
+        final skilledWorkerDoc = await FirebaseFirestore.instance
+            .collection('skilled_workers')
             .doc(userId)
             .get();
 
-        if (serviceProviderDoc.exists) {
-          // Update service provider's online status
+        if (skilledWorkerDoc.exists) {
+          // Update Skilled Worker's online status
           await FirebaseFirestore.instance
-              .collection('skilled_worker')
+              .collection('skilled_workers')
               .doc(userId)
               .update({
             'isOnline': true,
             'lastSeen': FieldValue.serverTimestamp(),
           });
-          debugPrint('Service provider online status updated');
+          debugPrint('Skilled Worker online status updated');
         }
       }
     } catch (e) {
@@ -288,15 +288,15 @@ class _SignInScreenState extends State<SignInScreen> {
                 'lastSeen': FieldValue.serverTimestamp(),
               });
             } else {
-              // Check if user is a service provider
-              final serviceProviderDoc = await FirebaseFirestore.instance
-                  .collection('skilled_worker')
+              // Check if user is a Skilled Worker
+              final skilledWorkerDoc = await FirebaseFirestore.instance
+                  .collection('skilled_workers')
                   .doc(user.uid)
                   .get();
 
-              if (serviceProviderDoc.exists) {
+              if (skilledWorkerDoc.exists) {
                 await FirebaseFirestore.instance
-                    .collection('skilled_worker')
+                    .collection('skilled_workers')
                     .doc(user.uid)
                     .update({
                   'isOnline': false,
@@ -328,15 +328,15 @@ class _SignInScreenState extends State<SignInScreen> {
                 'lastSeen': FieldValue.serverTimestamp(),
               });
             } else {
-              // Check if user is a service provider
-              final serviceProviderDoc = await FirebaseFirestore.instance
-                  .collection('skilled_worker')
+              // Check if user is a Skilled Worker
+              final skilledWorkerDoc = await FirebaseFirestore.instance
+                  .collection('skilled_workers')
                   .doc(user.uid)
                   .get();
 
-              if (serviceProviderDoc.exists) {
+              if (skilledWorkerDoc.exists) {
                 await FirebaseFirestore.instance
-                    .collection('skilled_worker')
+                    .collection('skilled_workers')
                     .doc(user.uid)
                     .update({
                   'isOnline': true,
@@ -442,9 +442,9 @@ class _SignInScreenState extends State<SignInScreen> {
         await _logLoginActivity(user.uid, _emailController.text.trim());
 
         try {
-          // First check if user is a service provider
-          final serviceProviderDoc = await FirebaseFirestore.instance
-              .collection('skilled_worker')
+          // First check if user is a Skilled Worker
+          final skilledWorkerDoc = await FirebaseFirestore.instance
+              .collection('skilled_workers')
               .doc(user.uid)
               .get();
 
@@ -456,15 +456,15 @@ class _SignInScreenState extends State<SignInScreen> {
 
           if (!mounted) return;
 
-          if (serviceProviderDoc.exists) {
+          if (skilledWorkerDoc.exists) {
             // Update user type in log
-            await _updateUserTypeInLog(user.uid, 'Service Provider');
+            await _updateUserTypeInLog(user.uid, 'Skilled Worker');
 
-            // User is a service provider, navigate to service provider dashboard
+            // User is a Skilled Worker, navigate to Skilled Worker dashboard
             if (mounted) {
               Navigator.of(context).pushAndRemoveUntil(
                 MaterialPageRoute(
-                    builder: (context) => const ServiceProviderDashboard()),
+                    builder: (context) => const SkilledWorkerDashboard()),
                 (route) => false,
               );
             }
@@ -643,9 +643,9 @@ class _SignInScreenState extends State<SignInScreen> {
             isGoogle: true);
 
         try {
-          // First check if user is a service provider
-          final serviceProviderDoc = await FirebaseFirestore.instance
-              .collection('skilled_worker')
+          // First check if user is a Skilled Worker
+          final skilledWorkerDoc = await FirebaseFirestore.instance
+              .collection('skilled_workers')
               .doc(user.uid)
               .get();
 
@@ -657,15 +657,15 @@ class _SignInScreenState extends State<SignInScreen> {
 
           if (!mounted) return;
 
-          if (serviceProviderDoc.exists) {
+          if (skilledWorkerDoc.exists) {
             // Update user type in log
-            await _updateUserTypeInLog(user.uid, 'Service Provider');
+            await _updateUserTypeInLog(user.uid, 'Skilled Worker');
 
-            // User is a service provider, navigate to service provider dashboard
+            // User is a Skilled Worker, navigate to Skilled Worker dashboard
             if (mounted) {
               Navigator.of(context).pushAndRemoveUntil(
                 MaterialPageRoute(
-                    builder: (context) => const ServiceProviderDashboard()),
+                    builder: (context) => const SkilledWorkerDashboard()),
                 (route) => false,
               );
             }
