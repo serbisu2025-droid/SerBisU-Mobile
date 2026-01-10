@@ -84,7 +84,7 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard>
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
     FirebaseFirestore.instance
-        .collection('service_providers')
+        .collection('skilled_worker')
         .doc(currentUser.uid)
         .snapshots()
         .listen((providerSnap) {
@@ -107,7 +107,7 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard>
     if (currentUser == null) return;
 
     FirebaseFirestore.instance
-        .collection('service_providers')
+        .collection('skilled_worker')
         .doc(currentUser.uid)
         .get()
         .then((providerDoc) {
@@ -128,7 +128,7 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard>
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser != null) {
         await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(currentUser.uid)
             .update({
           'reapplyStarted': false,
@@ -213,7 +213,7 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard>
 
       // Get provider details
       final providerDoc = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_worker')
           .doc(currentUser.uid)
           .get();
 
@@ -320,7 +320,7 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard>
 
     // Only listen for bookings if provider is verified
     FirebaseFirestore.instance
-        .collection('service_providers')
+        .collection('skilled_worker')
         .doc(currentUser.uid)
         .snapshots()
         .listen((providerSnap) {
@@ -683,7 +683,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
     FirebaseFirestore.instance
-        .collection('service_providers')
+        .collection('skilled_worker')
         .doc(currentUser.uid)
         .snapshots()
         .listen((providerSnap) {
@@ -751,7 +751,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser != null) {
         await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(currentUser.uid)
             .update({
           // Keep status as 'rejected' until resubmission is completed
@@ -792,7 +792,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
         final userData = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(user.uid)
             .get();
 
@@ -824,7 +824,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
         final newAvailability = !_isAvailable;
 
         await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(user.uid)
             .update({
           'isAvailable': newAvailability,
@@ -873,7 +873,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
         final userData = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(user.uid)
             .get();
 
@@ -975,7 +975,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       if (status == 'Confirmed') {
         // Get provider reference
         final providerRef = FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(currentUser.uid);
 
         // Get current orders count
@@ -1039,7 +1039,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
             debugPrint('Creating new chat room for job $jobId');
             // Get provider details
             final providerDoc = await FirebaseFirestore.instance
-                .collection('service_providers')
+                .collection('skilled_worker')
                 .doc(currentUser.uid)
                 .get();
 
@@ -1167,7 +1167,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
 
       // Get provider details
       final providerDoc = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_worker')
           .doc(currentUser.uid)
           .get();
 

@@ -58,16 +58,20 @@ class _HomeownerRegistrationScreenState
   bool _isValidatingPhone = false;
   int _resendSeconds = 0;
   Timer? _resendTimer;
-  static const String _apiBase = 'https://us-central1-homemaster-7e7bc.cloudfunctions.net/api';
+  static const String _apiBase =
+      'https://us-central1-homemaster-7e7bc.cloudfunctions.net/api';
 
   Future<void> _notifyHomeownerSms() async {
     try {
       final String phone = _mobileNumberController.text.trim();
       if (phone.isEmpty) return;
-      final String name = (_firstNameController.text.trim().isNotEmpty || _lastNameController.text.trim().isNotEmpty)
-          ? '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'.trim()
+      final String name = (_firstNameController.text.trim().isNotEmpty ||
+              _lastNameController.text.trim().isNotEmpty)
+          ? '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'
+              .trim()
           : 'Homeowner';
-      final String message = 'Hi $name, thank you for registering with SerBisU! We\'re excited to help you find trusted service providers.'; // Fix: Missing closing parenthesis
+      final String message =
+          'Hi $name, thank you for registering with SerBisU! We\'re excited to help you find trusted service providers.'; // Fix: Missing closing parenthesis
       final uri = Uri.parse('$_apiBase/send-sms');
       await http.post(
         uri,
@@ -83,12 +87,13 @@ class _HomeownerRegistrationScreenState
       // ignore errors
     }
   }
-  
+
   // Current step index
   int _currentStepIndex = 0;
 
   // Step progress percentage
-  double get _progressPercentage => (_currentStepIndex + 1) / _registrationSteps.length;
+  double get _progressPercentage =>
+      (_currentStepIndex + 1) / _registrationSteps.length;
 
   @override
   void initState() {
@@ -126,141 +131,144 @@ class _HomeownerRegistrationScreenState
 
   // Generate registration steps
   List<RegistrationStep> get _registrationSteps => [
-    // Step 1: First Name
-    RegistrationStep(
-      title: 'What\'s your name?',
-      description: 'Please enter your first name',
-      content: _buildTextField(
-        controller: _firstNameController,
-        label: 'First Name',
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            return 'Please enter your first name';
-          }
-          return null;
-        },
-      ),
-    ),
-    
-    // Step 2: Last Name
-    RegistrationStep(
-      title: 'What\'s your last name?',
-      description: 'Please enter your family name',
-      content: _buildTextField(
-        controller: _lastNameController,
-        label: 'Last Name',
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            return 'Please enter your last name';
-          }
-          return null;
-        },
-      ),
-    ),
-    
-    // Step 3: Email Address
-    RegistrationStep(
-      title: 'Your Email',
-      description: 'Your verified email address',
-      content: _buildTextField(
-        controller: _emailController,
-        label: 'Email Address',
-        keyboardType: TextInputType.emailAddress,
-        readOnly: true,
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            return 'Please enter your email';
-          }
-          if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
-              .hasMatch(value)) {
-            return 'Please enter a valid email address';
-          }
-          return null;
-        },
-      ),
-    ),
-    
-    // Step 4: Age
-    RegistrationStep(
-      title: 'How old are you?',
-      description: 'Please enter your age',
-      content: _buildTextField(
-        controller: _ageController,
-        label: 'Age',
-        keyboardType: TextInputType.number,
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            return 'Please enter your age';
-          }
-          final age = int.tryParse(value);
-          if (age == null || age < 18) {
-            return 'You must be at least 18 years old';
-          }
-          return null;
-        },
-      ),
-    ),
-    
-    // Step 5: Mobile Number
-    RegistrationStep(
-      title: 'Your Phone Number',
-      description: 'Please enter your mobile number',
-      content: Column(
-        children: [
-          _buildTextField(
-            controller: _mobileNumberController,
-            label: 'Mobile Number',
-            keyboardType: TextInputType.phone,
+        // Step 1: First Name
+        RegistrationStep(
+          title: 'What\'s your name?',
+          description: 'Please enter your first name',
+          content: _buildTextField(
+            controller: _firstNameController,
+            label: 'First Name',
             validator: (value) {
               if (value == null || value.isEmpty) {
-                return 'Please enter your mobile number';
-              }
-              // Check if it starts with 09 and has 11 total characters (09 + 9 digits)
-              if (!value.startsWith('09') || value.length != 11) {
-                return 'Please enter a valid Philippine mobile number (09XXXXXXXXX)';
-              }
-              // Check if all characters after 09 are digits
-              if (!RegExp(r'^09[0-9]{9}$').hasMatch(value)) {
-                return 'Please enter a valid Philippine mobile number';
+                return 'Please enter your first name';
               }
               return null;
             },
           ),
-          if (_isValidatingPhone) ...[
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.grey[600]!),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Checking phone number availability...',
-                  style: GoogleFonts.poppins(
-                    color: Colors.grey[600],
-                    fontSize: 12,
-                  ),
+        ),
+
+        // Step 2: Last Name
+        RegistrationStep(
+          title: 'What\'s your last name?',
+          description: 'Please enter your family name',
+          content: _buildTextField(
+            controller: _lastNameController,
+            label: 'Last Name',
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Please enter your last name';
+              }
+              return null;
+            },
+          ),
+        ),
+
+        // Step 3: Email Address
+        RegistrationStep(
+          title: 'Your Email',
+          description: 'Your verified email address',
+          content: _buildTextField(
+            controller: _emailController,
+            label: 'Email Address',
+            keyboardType: TextInputType.emailAddress,
+            readOnly: true,
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Please enter your email';
+              }
+              if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
+                  .hasMatch(value)) {
+                return 'Please enter a valid email address';
+              }
+              return null;
+            },
+          ),
+        ),
+
+        // Step 4: Age
+        RegistrationStep(
+          title: 'How old are you?',
+          description: 'Please enter your age',
+          content: _buildTextField(
+            controller: _ageController,
+            label: 'Age',
+            keyboardType: TextInputType.number,
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Please enter your age';
+              }
+              final age = int.tryParse(value);
+              if (age == null || age < 18) {
+                return 'You must be at least 18 years old';
+              }
+              return null;
+            },
+          ),
+        ),
+
+        // Step 5: Mobile Number
+        RegistrationStep(
+          title: 'Your Phone Number',
+          description: 'Please enter your mobile number',
+          content: Column(
+            children: [
+              _buildTextField(
+                controller: _mobileNumberController,
+                label: 'Mobile Number',
+                keyboardType: TextInputType.phone,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please enter your mobile number';
+                  }
+                  // Check if it starts with 09 and has 11 total characters (09 + 9 digits)
+                  if (!value.startsWith('09') || value.length != 11) {
+                    return 'Please enter a valid Philippine mobile number (09XXXXXXXXX)';
+                  }
+                  // Check if all characters after 09 are digits
+                  if (!RegExp(r'^09[0-9]{9}$').hasMatch(value)) {
+                    return 'Please enter a valid Philippine mobile number';
+                  }
+                  return null;
+                },
+              ),
+              if (_isValidatingPhone) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(Colors.grey[600]!),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Checking phone number availability...',
+                      style: GoogleFonts.poppins(
+                        color: Colors.grey[600],
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
-          ],
-        ],
-      ),
-    ),
+            ],
+          ),
+        ),
 
-    // Step 6: OTP Verification
-    RegistrationStep(
-      title: 'Verify Phone Number',
-      description: _otpSent ? 'Enter the 6-digit code sent to your phone' : 'Enter verification code',
-      content: _buildOtpSection(),
-    ),
-  ];
+        // Step 6: OTP Verification
+        RegistrationStep(
+          title: 'Verify Phone Number',
+          description: _otpSent
+              ? 'Enter the 6-digit code sent to your phone'
+              : 'Enter verification code',
+          content: _buildOtpSection(),
+        ),
+      ];
 
   // Check if current field is filled
   bool _isCurrentFieldFilled() {
@@ -301,18 +309,19 @@ class _HomeownerRegistrationScreenState
       },
       (value) {
         return _mobileNumberController.text.trim().length == 11 &&
-            RegExp(r'^09[0-9]{9}$').hasMatch(_mobileNumberController.text.trim());
+            RegExp(r'^09[0-9]{9}$')
+                .hasMatch(_mobileNumberController.text.trim());
       },
       (value) {
         return _otpController.text.trim().length == 6;
       },
     ];
-    
+
     // Validate current step
     if (_currentStepIndex < validators.length) {
       return validators[_currentStepIndex](null);
     }
-    
+
     return false;
   }
 
@@ -411,7 +420,9 @@ class _HomeownerRegistrationScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _otpVerified ? 'Please fill in all fields' : 'Please verify your phone number first',
+            _otpVerified
+                ? 'Please fill in all fields'
+                : 'Please verify your phone number first',
             style: GoogleFonts.poppins(),
           ),
           backgroundColor: Colors.red,
@@ -424,7 +435,7 @@ class _HomeownerRegistrationScreenState
   Widget build(BuildContext context) {
     final currentStep = _registrationSteps[_currentStepIndex];
     final isLastStep = _currentStepIndex == _registrationSteps.length - 1;
-    
+
     return Scaffold(
       resizeToAvoidBottomInset: true,
       backgroundColor: Colors.white,
@@ -433,7 +444,9 @@ class _HomeownerRegistrationScreenState
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF003B73)),
-          onPressed: _currentStepIndex > 0 ? _previousStep : () => Navigator.pop(context),
+          onPressed: _currentStepIndex > 0
+              ? _previousStep
+              : () => Navigator.pop(context),
         ),
         title: Text(
           'Your Information',
@@ -450,129 +463,136 @@ class _HomeownerRegistrationScreenState
           child: Form(
             key: _formKey,
             child: SingleChildScrollView(
-              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 24),
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(context).viewInsets.bottom + 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                // Progress bar
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            value: _progressPercentage,
-                            backgroundColor: Colors.grey[200],
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              Color(0xFF003B73),
+                  // Progress bar
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8.0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: LinearProgressIndicator(
+                              value: _progressPercentage,
+                              backgroundColor: Colors.grey[200],
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                Color(0xFF003B73),
+                              ),
+                              minHeight: 8,
                             ),
-                            minHeight: 8,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 16),
-                      Text(
-                        'Step ${_currentStepIndex + 1}/${_registrationSteps.length}',
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          color: const Color(0xFF003B73),
-                          fontWeight: FontWeight.w500,
+                        const SizedBox(width: 16),
+                        Text(
+                          'Step ${_currentStepIndex + 1}/${_registrationSteps.length}',
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            color: const Color(0xFF003B73),
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                
-                const SizedBox(height: 20),
-                
-                // Step title
-                Text(
-                  currentStep.title,
-                  style: GoogleFonts.poppins(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF1E1E1E),
-                  ),
-                ),
-                
-                const SizedBox(height: 8),
-                
-                // Step description
-                Text(
-                  currentStep.description,
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    color: const Color(0xFF666666),
-                  ),
-                ),
-                
-                const SizedBox(height: 32),
-                
-                // Step content
-                currentStep.content,
-                const SizedBox(height: 24),
-                // Next/Complete button (hidden on OTP step; OTP section has its own Verify)
-                if (_currentStepIndex != 5)
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: _isCurrentFieldFilled() && _validateCurrentStep()
-                          ? const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Color(0xFF1e40af), // #1e40af
-                                Color(0xFF3b82f6), // #3b82f6
-                              ],
-                            )
-                          : null,
-                      color: _isCurrentFieldFilled() && _validateCurrentStep()
-                          ? null
-                          : Colors.grey[300],
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: ElevatedButton(
-                      onPressed: _isCurrentFieldFilled() && !_isLoading && _validateCurrentStep()
-                          ? _handleContinue
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        foregroundColor: _isCurrentFieldFilled() && _validateCurrentStep()
-                            ? Colors.white
-                            : Colors.grey[600],
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : Text(
-                              isLastStep ? 'Complete Registration' : 'Continue',
-                              style: GoogleFonts.poppins(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                      ],
                     ),
                   ),
-                const SizedBox(height: 16),
-              ],
+
+                  const SizedBox(height: 20),
+
+                  // Step title
+                  Text(
+                    currentStep.title,
+                    style: GoogleFonts.poppins(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF1E1E1E),
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  // Step description
+                  Text(
+                    currentStep.description,
+                    style: GoogleFonts.poppins(
+                      fontSize: 16,
+                      color: const Color(0xFF666666),
+                    ),
+                  ),
+
+                  const SizedBox(height: 32),
+
+                  // Step content
+                  currentStep.content,
+                  const SizedBox(height: 24),
+                  // Next/Complete button (hidden on OTP step; OTP section has its own Verify)
+                  if (_currentStepIndex != 5)
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient:
+                            _isCurrentFieldFilled() && _validateCurrentStep()
+                                ? const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xFF1e40af), // #1e40af
+                                      Color(0xFF3b82f6), // #3b82f6
+                                    ],
+                                  )
+                                : null,
+                        color: _isCurrentFieldFilled() && _validateCurrentStep()
+                            ? null
+                            : Colors.grey[300],
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: ElevatedButton(
+                        onPressed: _isCurrentFieldFilled() &&
+                                !_isLoading &&
+                                _validateCurrentStep()
+                            ? _handleContinue
+                            : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          foregroundColor:
+                              _isCurrentFieldFilled() && _validateCurrentStep()
+                                  ? Colors.white
+                                  : Colors.grey[600],
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: _isLoading
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(
+                                isLastStep
+                                    ? 'Complete Registration'
+                                    : 'Continue',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
   }
 
   Widget _buildTextField({
@@ -630,9 +650,7 @@ class _HomeownerRegistrationScreenState
   Widget _buildOtpSection() {
     // Hidden input captures digits; visible row shows 6 boxes
     final boxes = List<Widget>.generate(6, (i) {
-      final text = i < _otpController.text.length
-          ? _otpController.text[i]
-          : '';
+      final text = i < _otpController.text.length ? _otpController.text[i] : '';
       final hasText = text.isNotEmpty;
       return Expanded(
         child: Container(
@@ -646,20 +664,23 @@ class _HomeownerRegistrationScreenState
               width: hasText ? 2 : 1,
             ),
             color: Colors.white,
-            boxShadow: hasText ? [
-              BoxShadow(
-                color: const Color(0xFF003B73).withValues(alpha: 0.2),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ] : null,
+            boxShadow: hasText
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
           child: Text(
             text,
             style: GoogleFonts.poppins(
-              fontSize: 20, 
+              fontSize: 20,
               fontWeight: FontWeight.w600,
-              color: hasText ? const Color(0xFF003B73) : const Color(0xFF1E1E1E),
+              color:
+                  hasText ? const Color(0xFF003B73) : const Color(0xFF1E1E1E),
             ),
           ),
         ),
@@ -672,7 +693,8 @@ class _HomeownerRegistrationScreenState
         // Phone display
         Text(
           _mobileNumberController.text.trim(),
-          style: GoogleFonts.poppins(fontSize: 14, color: const Color(0xFF666666)),
+          style:
+              GoogleFonts.poppins(fontSize: 14, color: const Color(0xFF666666)),
         ),
         const SizedBox(height: 16),
         // Show sending status
@@ -716,7 +738,10 @@ class _HomeownerRegistrationScreenState
               focusNode: _otpFocusNode,
               controller: _otpController,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6)
+              ],
               onChanged: (val) {
                 setState(() {});
               },
@@ -729,14 +754,17 @@ class _HomeownerRegistrationScreenState
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(
-            onPressed: _otpController.text.trim().length == 6 ? _verifyOtp : null,
+            onPressed:
+                _otpController.text.trim().length == 6 ? _verifyOtp : null,
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
               backgroundColor: const Color(0xFF003B73),
               foregroundColor: Colors.white,
             ),
-            child: Text('Verify', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+            child: Text('Verify',
+                style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
           ),
         ),
         const SizedBox(height: 12),
@@ -744,22 +772,21 @@ class _HomeownerRegistrationScreenState
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              "Didn't receive code? ", 
-              style: GoogleFonts.poppins(color: const Color(0xFF666666))
-            ),
+            Text("Didn't receive code? ",
+                style: GoogleFonts.poppins(color: const Color(0xFF666666))),
             TextButton(
-              onPressed: (_otpSending || _resendSeconds > 0) ? null : _requestOtp,
+              onPressed:
+                  (_otpSending || _resendSeconds > 0) ? null : _requestOtp,
               style: TextButton.styleFrom(
-                foregroundColor: (_otpSending || _resendSeconds > 0) 
-                    ? Colors.grey 
+                foregroundColor: (_otpSending || _resendSeconds > 0)
+                    ? Colors.grey
                     : const Color(0xFF003B73),
               ),
               child: Text(
-                _otpSending 
-                    ? 'Sending...' 
-                    : _resendSeconds > 0 
-                        ? 'Resend in ${_formatSeconds(_resendSeconds)}' 
+                _otpSending
+                    ? 'Sending...'
+                    : _resendSeconds > 0
+                        ? 'Resend in ${_formatSeconds(_resendSeconds)}'
                         : 'Resend',
                 style: GoogleFonts.poppins(
                   fontWeight: FontWeight.w500,
@@ -794,28 +821,28 @@ class _HomeownerRegistrationScreenState
 
   Future<bool> _isPhoneNumberAvailable(String phone) async {
     try {
-      // Check in service_providers collection
+      // Check in skilled_worker collection
       final serviceProviderQuery = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_worker')
           .where('personalInfo.phoneNumber', isEqualTo: phone)
           .limit(1)
           .get();
-      
+
       if (serviceProviderQuery.docs.isNotEmpty) {
         return false;
       }
-      
+
       // Check in homeowners collection
       final homeownerQuery = await FirebaseFirestore.instance
           .collection('homeowners')
           .where('mobileNumber', isEqualTo: phone)
           .limit(1)
           .get();
-      
+
       if (homeownerQuery.docs.isNotEmpty) {
         return false;
       }
-      
+
       return true;
     } catch (e) {
       debugPrint('Error checking phone availability: $e');
@@ -826,46 +853,57 @@ class _HomeownerRegistrationScreenState
   Future<void> _requestOtp() async {
     // Prevent multiple simultaneous requests
     if (_otpSending) return;
-    
+
     try {
-      setState(() { 
-        _otpSending = true; 
+      setState(() {
+        _otpSending = true;
         _otpSent = false;
       });
-      
+
       final mobile = _mobileNumberController.text.trim();
-      
+
       // Check if phone number is already in use
       final isAvailable = await _isPhoneNumberAvailable(mobile);
       if (!isAvailable) {
-        setState(() { _otpSending = false; });
-        _showSnack('This phone number is already registered. Please use a different number.', isError: true);
+        setState(() {
+          _otpSending = false;
+        });
+        _showSnack(
+            'This phone number is already registered. Please use a different number.',
+            isError: true);
         return;
       }
-      
+
       final uri = Uri.parse('$_apiBase/otp/request');
       final resp = await http.post(
         uri,
-        headers: { 'Content-Type': 'application/json' },
-        body: jsonEncode({ 'phone': mobile, 'validityMinutes': 5 }),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'phone': mobile, 'validityMinutes': 5}),
       );
-      
+
       if (resp.statusCode == 200) {
-        setState(() { 
+        setState(() {
           _otpSent = true;
           _startResendCountdown(60);
         });
         _showSnack('OTP sent to $mobile');
       } else {
-        setState(() { _otpSent = false; });
+        setState(() {
+          _otpSent = false;
+        });
         final msg = _safeError(resp.body);
         _showSnack(msg, isError: true);
       }
     } catch (e) {
-      setState(() { _otpSent = false; });
+      setState(() {
+        _otpSent = false;
+      });
       _showSnack('Network error. Please check your connection.', isError: true);
     } finally {
-      if (mounted) setState(() { _otpSending = false; });
+      if (mounted)
+        setState(() {
+          _otpSending = false;
+        });
     }
   }
 
@@ -876,32 +914,46 @@ class _HomeownerRegistrationScreenState
       final uri = Uri.parse('$_apiBase/otp/verify');
       final resp = await http.post(
         uri,
-        headers: { 'Content-Type': 'application/json' },
-        body: jsonEncode({ 'phone': mobile, 'code': code }),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'phone': mobile, 'code': code}),
       );
       if (resp.statusCode == 200) {
-        setState(() { _otpVerified = true; });
+        setState(() {
+          _otpVerified = true;
+        });
         Fluttertoast.showToast(msg: 'Phone verified');
         // Auto-complete registration now
         _completeRegistration();
       } else {
         final msg = _safeError(resp.body);
-        Fluttertoast.showToast(msg: msg.isNotEmpty ? msg : 'Wrong code', backgroundColor: Colors.red, textColor: Colors.white);
+        Fluttertoast.showToast(
+            msg: msg.isNotEmpty ? msg : 'Wrong code',
+            backgroundColor: Colors.red,
+            textColor: Colors.white);
       }
     } catch (e) {
-      Fluttertoast.showToast(msg: 'Verification failed', backgroundColor: Colors.red, textColor: Colors.white);
+      Fluttertoast.showToast(
+          msg: 'Verification failed',
+          backgroundColor: Colors.red,
+          textColor: Colors.white);
     }
   }
 
   void _startResendCountdown(int seconds) {
     _resendTimer?.cancel();
-    setState(() { _resendSeconds = seconds; });
+    setState(() {
+      _resendSeconds = seconds;
+    });
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (_resendSeconds <= 1) {
         t.cancel();
-        setState(() { _resendSeconds = 0; });
+        setState(() {
+          _resendSeconds = 0;
+        });
       } else {
-        setState(() { _resendSeconds -= 1; });
+        setState(() {
+          _resendSeconds -= 1;
+        });
       }
     });
   }
@@ -917,7 +969,12 @@ class _HomeownerRegistrationScreenState
   }
 
   String _safeError(String body) {
-    try { final m = jsonDecode(body); return m['error']?.toString() ?? 'Request failed'; } catch (_) { return 'Request failed'; }
+    try {
+      final m = jsonDecode(body);
+      return m['error']?.toString() ?? 'Request failed';
+    } catch (_) {
+      return 'Request failed';
+    }
   }
 
   String _formatSeconds(int s) {
@@ -931,17 +988,25 @@ class _HomeownerRegistrationScreenState
     if (_currentStepIndex == 4) {
       final phone = _mobileNumberController.text.trim();
       if (phone.length == 11 && RegExp(r'^09[0-9]{9}$').hasMatch(phone)) {
-        setState(() { _isValidatingPhone = true; });
-        
+        setState(() {
+          _isValidatingPhone = true;
+        });
+
         final isAvailable = await _isPhoneNumberAvailable(phone);
-        setState(() { _isValidatingPhone = false; });
-        
+        setState(() {
+          _isValidatingPhone = false;
+        });
+
         if (!isAvailable) {
-          _showSnack('This phone number is already registered. Please use a different number.', isError: true);
+          _showSnack(
+              'This phone number is already registered. Please use a different number.',
+              isError: true);
           return;
         }
-        
-        setState(() { _currentStepIndex = 5; });
+
+        setState(() {
+          _currentStepIndex = 5;
+        });
         // Only send OTP on initial load of OTP step
         if (_isInitialOtpLoad) {
           await _requestOtp();

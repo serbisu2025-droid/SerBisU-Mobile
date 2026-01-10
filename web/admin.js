@@ -10,7 +10,7 @@ let searchResults = {
 };
 
 // Initialize admin functionality
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     setupSearch();
     setupNotifications();
     setupProfileDropdown();
@@ -21,28 +21,28 @@ document.addEventListener('DOMContentLoaded', function() {
 function ensureConsistentAdminIcon() {
     const profileElement = document.querySelector('.profile');
     if (!profileElement) return;
-    
+
     // Check if the profile has the correct structure
     const avatarElement = profileElement.querySelector('.default-avatar');
-    
+
     // If there's an image instead of the default avatar, replace it
     const imgElement = profileElement.querySelector('img');
     if (imgElement) {
         // Create the default avatar element
         const defaultAvatar = document.createElement('div');
         defaultAvatar.className = 'default-avatar';
-        
+
         // Create the icon
         const icon = document.createElement('i');
         icon.className = 'fas fa-user-shield';
-        
+
         // Append icon to avatar
         defaultAvatar.appendChild(icon);
-        
+
         // Replace the image with the default avatar
         profileElement.replaceChild(defaultAvatar, imgElement);
     }
-    
+
     // If there's a default avatar but with the wrong icon, fix it
     if (avatarElement) {
         const iconElement = avatarElement.querySelector('i');
@@ -56,15 +56,15 @@ function ensureConsistentAdminIcon() {
 function setupSearch() {
     const searchInput = document.querySelector('.top-bar .search-box input');
     if (!searchInput) return;
-    
+
     // Create search results dropdown
     const searchResultsContainer = document.createElement('div');
     searchResultsContainer.className = 'search-results';
     searchResultsContainer.style.display = 'none';
     document.querySelector('.search-box').appendChild(searchResultsContainer);
-    
+
     // Add event listeners
-    searchInput.addEventListener('input', debounce(function() {
+    searchInput.addEventListener('input', debounce(function () {
         const query = this.value.trim();
         if (query.length >= 2) {
             performSearch(query, searchResultsContainer);
@@ -72,9 +72,9 @@ function setupSearch() {
             searchResultsContainer.style.display = 'none';
         }
     }, 300));
-    
+
     // Close search results when clicking outside
-    document.addEventListener('click', function(event) {
+    document.addEventListener('click', function (event) {
         if (!event.target.closest('.search-box')) {
             searchResultsContainer.style.display = 'none';
         }
@@ -86,10 +86,10 @@ async function performSearch(query, resultsContainer) {
     try {
         resultsContainer.innerHTML = '<div class="search-loading">Searching...</div>';
         resultsContainer.style.display = 'block';
-        
+
         // Get current page to highlight relevant results
         const currentPage = getCurrentPage();
-        
+
         // Perform searches in parallel
         const [homeowners, serviceProviders, bookings, logs] = await Promise.all([
             searchHomeowners(query),
@@ -97,7 +97,7 @@ async function performSearch(query, resultsContainer) {
             searchBookings(query),
             searchLogs(query)
         ]);
-        
+
         // Store results for potential use elsewhere
         searchResults = {
             homeowners,
@@ -105,30 +105,30 @@ async function performSearch(query, resultsContainer) {
             bookings,
             logs
         };
-        
+
         // Build results HTML
         let resultsHTML = '';
-        
+
         // Add section for homeowners if results exist
         if (homeowners.length > 0) {
             resultsHTML += buildResultsSection('Homeowners', homeowners, 'users.html', currentPage === 'users');
         }
-        
+
         // Add section for service providers if results exist
         if (serviceProviders.length > 0) {
-            resultsHTML += buildResultsSection('Service Providers', serviceProviders, 'service_providers.html', currentPage === 'service_providers');
+            resultsHTML += buildResultsSection('Service Providers', serviceProviders, 'skilled_worker.html', currentPage === 'skilled_worker');
         }
-        
+
         // Add section for bookings if results exist
         if (bookings.length > 0) {
             resultsHTML += buildResultsSection('Bookings', bookings, 'dashboard.html', currentPage === 'dashboard');
         }
-        
+
         // Add section for logs if results exist
         if (logs.length > 0) {
             resultsHTML += buildResultsSection('System Logs', logs, 'logs.html', currentPage === 'logs');
         }
-        
+
         // Display results or no results message
         if (resultsHTML) {
             resultsContainer.innerHTML = resultsHTML;
@@ -148,7 +148,7 @@ function buildResultsSection(title, items, linkUrl, isCurrentPage) {
             <h3>${title} <span class="result-count">(${items.length})</span></h3>
             <ul>
     `;
-    
+
     // Add up to 5 items from each section
     items.slice(0, 5).forEach(item => {
         html += `
@@ -165,7 +165,7 @@ function buildResultsSection(title, items, linkUrl, isCurrentPage) {
             </li>
         `;
     });
-    
+
     // Add "View all" link if there are more results
     if (items.length > 5) {
         html += `
@@ -176,12 +176,12 @@ function buildResultsSection(title, items, linkUrl, isCurrentPage) {
             </li>
         `;
     }
-    
+
     html += `
             </ul>
         </div>
     `;
-    
+
     return html;
 }
 
@@ -201,7 +201,7 @@ function getCurrentPage() {
     const path = window.location.pathname;
     if (path.includes('dashboard')) return 'dashboard';
     if (path.includes('users')) return 'users';
-    if (path.includes('service_providers')) return 'service_providers';
+    if (path.includes('skilled_worker')) return 'skilled_worker';
     if (path.includes('logs')) return 'logs';
     if (path.includes('analytics')) return 'analytics';
     if (path.includes('settings')) return 'settings';
@@ -224,11 +224,11 @@ async function searchHomeowners(query) {
                 const lastName = (homeowner.lastName || homeowner.lastname || '').toLowerCase();
                 const email = (homeowner.email || '').toLowerCase();
                 const phone = (homeowner.mobileNumber || homeowner.phoneNumber || homeowner.phone || '').toLowerCase();
-                
-                return firstName.includes(query) || 
-                       lastName.includes(query) || 
-                       email.includes(query) || 
-                       phone.includes(query);
+
+                return firstName.includes(query) ||
+                    lastName.includes(query) ||
+                    email.includes(query) ||
+                    phone.includes(query);
             });
     } catch (error) {
         console.error('Error searching homeowners:', error);
@@ -246,7 +246,7 @@ function getHomeownerDisplayName(data) {
 async function searchServiceProviders(query) {
     try {
         query = query.toLowerCase();
-        const snapshot = await db.collection('service_providers').get();
+        const snapshot = await db.collection('skilled_worker').get();
         return snapshot.docs
             .map(doc => {
                 const data = doc.data();
@@ -257,7 +257,7 @@ async function searchServiceProviders(query) {
                 } else if (data.fullName) {
                     fullName = data.fullName;
                 }
-                
+
                 // Get service type
                 let serviceType = 'Not specified';
                 if (data.serviceType) {
@@ -265,7 +265,7 @@ async function searchServiceProviders(query) {
                 } else if (data.serviceInfo && data.serviceInfo.serviceType) {
                     serviceType = data.serviceInfo.serviceType;
                 }
-                
+
                 return {
                     id: doc.id,
                     ...data,
@@ -278,11 +278,11 @@ async function searchServiceProviders(query) {
                 const serviceType = (provider.serviceType || '').toLowerCase();
                 const email = (provider.email || '').toLowerCase();
                 const phone = (provider.phone || provider.phoneNumber || '').toLowerCase();
-                
-                return fullName.includes(query) || 
-                       serviceType.includes(query) || 
-                       email.includes(query) || 
-                       phone.includes(query);
+
+                return fullName.includes(query) ||
+                    serviceType.includes(query) ||
+                    email.includes(query) ||
+                    phone.includes(query);
             });
     } catch (error) {
         console.error('Error searching service providers:', error);
@@ -303,11 +303,11 @@ async function searchBookings(query) {
                 const customerName = (booking.customerName || '').toLowerCase();
                 const serviceType = (booking.jobType || booking.provider?.serviceType || '').toLowerCase();
                 const status = (booking.status || '').toLowerCase();
-                
-                return customerName.includes(query) || 
-                       serviceType.includes(query) || 
-                       status.includes(query) || 
-                       doc.id.toLowerCase().includes(query);
+
+                return customerName.includes(query) ||
+                    serviceType.includes(query) ||
+                    status.includes(query) ||
+                    doc.id.toLowerCase().includes(query);
             });
     } catch (error) {
         console.error('Error searching bookings:', error);
@@ -322,18 +322,18 @@ async function searchLogs(query) {
             .orderBy('timestamp', 'desc')
             .limit(100)
             .get();
-            
+
         return snapshot.docs
             .map(doc => {
                 const data = doc.data();
-                
+
                 // Format the timestamp
                 let formattedTimestamp = 'Unknown time';
                 if (data.timestamp) {
                     const timestamp = data.timestamp.toDate();
                     formattedTimestamp = timestamp.toLocaleString();
                 }
-                
+
                 return {
                     id: doc.id,
                     ...data,
@@ -347,11 +347,11 @@ async function searchLogs(query) {
                 const category = (log.category || '').toLowerCase();
                 const source = (log.source || '').toLowerCase();
                 const userId = (log.userId || '').toLowerCase();
-                
-                return event.includes(query) || 
-                       category.includes(query) || 
-                       source.includes(query) || 
-                       userId.includes(query);
+
+                return event.includes(query) ||
+                    category.includes(query) ||
+                    source.includes(query) ||
+                    userId.includes(query);
             });
     } catch (error) {
         console.error('Error searching logs:', error);
@@ -363,18 +363,18 @@ async function searchLogs(query) {
 function setupNotifications() {
     const notificationsIcon = document.querySelector('.notifications');
     if (!notificationsIcon) return;
-    
+
     // Create notifications dropdown
     const notificationsDropdown = document.createElement('div');
     notificationsDropdown.className = 'notifications-dropdown';
     notificationsDropdown.style.display = 'none';
     notificationsIcon.appendChild(notificationsDropdown);
-    
+
     // Add event listener to toggle dropdown
-    notificationsIcon.addEventListener('click', function(event) {
+    notificationsIcon.addEventListener('click', function (event) {
         event.stopPropagation();
         const isVisible = notificationsDropdown.style.display === 'block';
-        
+
         if (isVisible) {
             notificationsDropdown.style.display = 'none';
         } else {
@@ -383,15 +383,15 @@ function setupNotifications() {
             notificationsDropdown.style.display = 'block';
         }
     });
-    
+
     // Close dropdown when clicking outside
-    document.addEventListener('click', function() {
+    document.addEventListener('click', function () {
         notificationsDropdown.style.display = 'none';
     });
-    
+
     // Initial fetch of notifications
     fetchNotifications();
-    
+
     // Set up periodic refresh of notifications (every 5 minutes)
     setInterval(fetchNotifications, 5 * 60 * 1000);
 }
@@ -405,18 +405,18 @@ async function fetchNotifications() {
             .orderBy('timestamp', 'desc')
             .limit(10)
             .get();
-            
+
         const newNotifications = [];
-        
+
         snapshot.forEach(doc => {
             const data = doc.data();
-            
+
             // Format the timestamp
             let timestamp = new Date();
             if (data.timestamp) {
                 timestamp = data.timestamp.toDate();
             }
-            
+
             // Create notification object
             newNotifications.push({
                 id: doc.id,
@@ -428,10 +428,10 @@ async function fetchNotifications() {
                 link: getNotificationLink(data)
             });
         });
-        
+
         // Add some system notifications
         const now = new Date();
-        
+
         // New user notification
         newNotifications.push({
             id: 'system-new-users',
@@ -442,7 +442,7 @@ async function fetchNotifications() {
             read: false,
             link: 'users.html'
         });
-        
+
         // System update notification
         newNotifications.push({
             id: 'system-update',
@@ -453,10 +453,10 @@ async function fetchNotifications() {
             read: false,
             link: 'settings.html'
         });
-        
+
         // Update global notifications array
         notifications = newNotifications.sort((a, b) => b.timestamp - a.timestamp);
-        
+
         // Update badge count
         updateNotificationBadge();
     } catch (error) {
@@ -482,7 +482,7 @@ function getNotificationLink(logData) {
     } else if (logData.category === 'User') {
         return 'users.html';
     } else if (logData.source === 'Service Provider') {
-        return 'service_providers.html';
+        return 'skilled_worker.html';
     } else {
         return 'logs.html';
     }
@@ -491,15 +491,15 @@ function getNotificationLink(logData) {
 // Update notifications dropdown content
 function updateNotifications(dropdown) {
     let html = '<h3>Notifications</h3>';
-    
+
     if (notifications.length === 0) {
         html += '<div class="no-notifications">No notifications</div>';
     } else {
         html += '<ul>';
-        
+
         notifications.forEach(notification => {
             const timeAgo = formatTimeAgo(notification.timestamp);
-            
+
             html += `
                 <li class="${notification.read ? 'read' : 'unread'} ${notification.type}">
                     <a href="${notification.link}" data-id="${notification.id}">
@@ -515,16 +515,16 @@ function updateNotifications(dropdown) {
                 </li>
             `;
         });
-        
+
         html += '</ul>';
         html += '<div class="notifications-footer"><a href="logs.html">View All</a></div>';
     }
-    
+
     dropdown.innerHTML = html;
-    
+
     // Add event listeners for marking as read
     dropdown.querySelectorAll('li a').forEach(link => {
-        link.addEventListener('click', function(event) {
+        link.addEventListener('click', function (event) {
             const id = this.getAttribute('data-id');
             markNotificationAsRead(id);
         });
@@ -535,10 +535,10 @@ function updateNotifications(dropdown) {
 function updateNotificationBadge() {
     const badge = document.querySelector('.notifications .badge');
     if (!badge) return;
-    
+
     const unreadCount = notifications.filter(n => !n.read).length;
     badge.textContent = unreadCount;
-    
+
     // Hide badge if no unread notifications
     if (unreadCount === 0) {
         badge.style.display = 'none';
@@ -562,7 +562,7 @@ function getNotificationIcon(type) {
         case 'error': return 'fa-exclamation-circle';
         case 'warning': return 'fa-exclamation-triangle';
         case 'success': return 'fa-check-circle';
-        case 'info': 
+        case 'info':
         default: return 'fa-info-circle';
     }
 }
@@ -575,7 +575,7 @@ function formatTimeAgo(date) {
     const diffMins = Math.floor(diffSecs / 60);
     const diffHours = Math.floor(diffMins / 60);
     const diffDays = Math.floor(diffHours / 24);
-    
+
     if (diffSecs < 60) {
         return 'Just now';
     } else if (diffMins < 60) {
@@ -593,13 +593,13 @@ function formatTimeAgo(date) {
 function setupProfileDropdown() {
     const profileElement = document.querySelector('.profile');
     if (!profileElement) return;
-    
+
     // Create profile dropdown
     const profileDropdown = document.createElement('div');
     profileDropdown.className = 'profile-dropdown';
     profileDropdown.style.display = 'none';
     profileElement.appendChild(profileDropdown);
-    
+
     // Add dropdown content
     profileDropdown.innerHTML = `
         <ul>
@@ -610,32 +610,32 @@ function setupProfileDropdown() {
             <li><a href="#" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
         </ul>
     `;
-    
+
     // Add event listener to toggle dropdown
-    profileElement.addEventListener('click', function(event) {
+    profileElement.addEventListener('click', function (event) {
         event.stopPropagation();
         const isVisible = profileDropdown.style.display === 'block';
-        
+
         if (isVisible) {
             profileDropdown.style.display = 'none';
         } else {
             profileDropdown.style.display = 'block';
         }
     });
-    
+
     // Close dropdown when clicking outside
-    document.addEventListener('click', function() {
+    document.addEventListener('click', function () {
         profileDropdown.style.display = 'none';
     });
-    
+
     // Add logout functionality
-    document.getElementById('logoutBtn')?.addEventListener('click', function(event) {
+    document.getElementById('logoutBtn')?.addEventListener('click', function (event) {
         event.preventDefault();
         logout();
     });
-    
+
     // Add event listener for sidebar logout button
-    document.querySelector('.sidebar-logout-btn')?.addEventListener('click', function(event) {
+    document.querySelector('.sidebar-logout-btn')?.addEventListener('click', function (event) {
         event.preventDefault();
         logout();
     });
@@ -654,23 +654,23 @@ async function logout() {
             </div>
         `;
         document.body.appendChild(loadingModal);
-        
+
         // Log the logout action
         try {
             await logActivity('admin', 'Admin logged out', 'INFO', 'Authentication', 'Admin Portal');
         } catch (e) {
             console.warn('Could not log logout activity:', e);
         }
-        
+
         // Sign out from Firebase
         await firebase.auth().signOut();
-        
+
         // Redirect to index page
         window.location.href = 'index.html?logout=success';
     } catch (error) {
         console.error('Error during logout:', error);
         alert('Error during logout. Please try again.');
-        
+
         // Remove loading modal on error
         document.querySelector('.loading-modal')?.remove();
     }
@@ -693,7 +693,7 @@ async function logActivity(userId, event, level = 'INFO', category = 'System', s
         } catch (e) {
             console.warn('Could not get current user:', e);
         }
-        
+
         // Create log entry
         const logEntry = {
             userId: userId || (adminInfo.uid || 'admin'),
@@ -710,14 +710,14 @@ async function logActivity(userId, event, level = 'INFO', category = 'System', s
                 page: window.location.pathname
             }
         };
-        
+
         // Add user display info if available
         if (adminInfo.displayName) {
             logEntry.userDisplayInfo = adminInfo.displayName;
         } else if (adminInfo.email) {
             logEntry.userDisplayInfo = adminInfo.email;
         }
-        
+
         // Store in Firestore
         await db.collection('logs').add(logEntry);
         return true;
@@ -730,7 +730,7 @@ async function logActivity(userId, event, level = 'INFO', category = 'System', s
 // Utility function to debounce function calls
 function debounce(func, wait) {
     let timeout;
-    return function() {
+    return function () {
         const context = this;
         const args = arguments;
         clearTimeout(timeout);

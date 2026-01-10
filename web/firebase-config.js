@@ -1,12 +1,12 @@
 // Firebase configuration
 const firebaseConfig = {
-    apiKey: "AIzaSyDZUFpQQ1T-fzT32lJ_YsArB2UToprbuqE",
-    authDomain: "homemaster-7e7bc.firebaseapp.com",
-    projectId: "homemaster-7e7bc",
-    storageBucket: "homemaster-7e7bc.firebasestorage.app",
-    messagingSenderId: "910083285969",
-    appId: "1:910083285969:web:a5113acf40f291a684b6f0",
-    measurementId: "G-2QYQMFJW72"
+  apiKey: "AIzaSyDZUFpQQ1T-fzT32lJ_YsArB2UToprbuqE",
+  authDomain: "homemaster-7e7bc.firebaseapp.com",
+  projectId: "homemaster-7e7bc",
+  storageBucket: "homemaster-7e7bc.firebasestorage.app",
+  messagingSenderId: "910083285969",
+  appId: "1:910083285969:web:a5113acf40f291a684b6f0",
+  measurementId: "G-2QYQMFJW72"
 };
 
 // Initialize Firebase
@@ -18,12 +18,12 @@ const db = firebase.firestore();
 // Function to fetch service providers
 async function fetchServiceProviders() {
   try {
-    const snapshot = await db.collection('service_providers').get();
+    const snapshot = await db.collection('skilled_worker').get();
     const providers = [];
-    
+
     snapshot.forEach((doc) => {
       const data = doc.data();
-      
+
       // Extract location data properly
       let locationData = 'No location';
       if (data.location) {
@@ -42,7 +42,7 @@ async function fetchServiceProviders() {
             if (data.location.city) addressParts.push(data.location.city);
             if (data.location.state) addressParts.push(data.location.state);
             if (data.location.country) addressParts.push(data.location.country);
-            
+
             if (addressParts.length > 0) {
               locationData = addressParts.join(', ');
             }
@@ -55,7 +55,7 @@ async function fetchServiceProviders() {
           locationData = data.location;
         }
       }
-      
+
       // Get service type from the right field
       let serviceType = 'Not specified';
       if (data.serviceType) {
@@ -63,7 +63,7 @@ async function fetchServiceProviders() {
       } else if (data.serviceInfo && data.serviceInfo.serviceType) {
         serviceType = data.serviceInfo.serviceType;
       }
-      
+
       // Get the correct name
       let fullName = 'No Name';
       if (data.personalInfo && data.personalInfo.fullName) {
@@ -71,7 +71,7 @@ async function fetchServiceProviders() {
       } else if (data.fullName) {
         fullName = data.fullName;
       }
-      
+
       // Get status with a proper default
       let status = 'Inactive';
       if (data.status) {
@@ -79,7 +79,7 @@ async function fetchServiceProviders() {
       } else if (data.isActive) {
         status = data.isActive ? 'Active' : 'Inactive';
       }
-      
+
       // Get correct profile image
       let profileImage = '../assets/default_profile.png';
       if (data.profileImage) {
@@ -87,7 +87,7 @@ async function fetchServiceProviders() {
       } else if (data.personalInfo && data.personalInfo.profileImage) {
         profileImage = data.personalInfo.profileImage;
       }
-      
+
       // Get total completed jobs
       let jobsCompleted = 0;
       if (data.orders) {
@@ -97,7 +97,7 @@ async function fetchServiceProviders() {
       } else if (data.completedJobs) {
         jobsCompleted = data.completedJobs;
       }
-      
+
       providers.push({
         id: doc.id,
         fullName: fullName,
@@ -115,7 +115,7 @@ async function fetchServiceProviders() {
         workingHours: data.workingHours || { from: '9:00 AM', to: '5:00 PM' }
       });
     });
-    
+
     console.log('Fetched providers:', providers);
     return providers;
   } catch (error) {
@@ -127,7 +127,7 @@ async function fetchServiceProviders() {
 // Function to update provider status
 async function updateProviderStatus(providerId, newStatus) {
   try {
-    await db.collection('service_providers').doc(providerId).update({
+    await db.collection('skilled_worker').doc(providerId).update({
       status: newStatus
     });
     return true;
@@ -140,7 +140,7 @@ async function updateProviderStatus(providerId, newStatus) {
 // Function to delete provider
 async function deleteProvider(providerId) {
   try {
-    await db.collection('service_providers').doc(providerId).delete();
+    await db.collection('skilled_worker').doc(providerId).delete();
     return true;
   } catch (error) {
     console.error('Error deleting provider:', error);
@@ -191,43 +191,43 @@ async function logActivity(userId, event, level = 'INFO', category = 'User', sou
 async function fetchLogs(filters = {}) {
   try {
     console.log('Fetching logs with filters:', filters);
-    
+
     let query = db.collection('logs').orderBy('timestamp', 'desc');
-    
+
     // Apply date filters only
     if (filters.startDate) {
       const startDate = new Date(filters.startDate);
       startDate.setHours(0, 0, 0, 0);
       query = query.where('timestamp', '>=', startDate);
     }
-    
+
     if (filters.endDate) {
       const endDate = new Date(filters.endDate);
       endDate.setHours(23, 59, 59, 999);
       query = query.where('timestamp', '<=', endDate);
     }
-    
+
     // Limit to 500 most recent logs to get a larger dataset
     if (!filters.noLimit) {
       query = query.limit(500);
     }
-    
+
     console.log('Executing Firestore query:', query);
     const snapshot = await query.get();
     console.log('Query returned', snapshot.size, 'results');
-    
+
     // Process logs
     let logs = [];
     snapshot.forEach(doc => {
       const data = doc.data();
-      
+
       // Format the timestamp
       let formattedTimestamp = 'Unknown time';
       if (data.timestamp) {
         const timestamp = data.timestamp.toDate();
         formattedTimestamp = timestamp.toLocaleString();
       }
-      
+
       logs.push({
         id: doc.id,
         timestamp: formattedTimestamp,
@@ -243,7 +243,7 @@ async function fetchLogs(filters = {}) {
         details: data.details || {}
       });
     });
-    
+
     // Add user info to log records for better display
     logs = logs.map(log => {
       // Create a user-friendly display string for the log
@@ -264,28 +264,28 @@ async function fetchLogs(filters = {}) {
           }
         }
       }
-      
+
       // Add this to the event string if not already included
       if (!log.event.includes(userInfo)) {
         log.userDisplayInfo = userInfo;
       }
-      
+
       return log;
     });
-    
+
     // Apply client-side text search if needed
     if (filters.search) {
       const searchTerm = filters.search.toLowerCase();
       logs = logs.filter(log => {
         // Check basic fields
         if (log.event.toLowerCase().includes(searchTerm) ||
-            log.category.toLowerCase().includes(searchTerm) ||
-            log.source.toLowerCase().includes(searchTerm) ||
-            log.userId.toLowerCase().includes(searchTerm) ||
-            log.ipAddress.toLowerCase().includes(searchTerm)) {
+          log.category.toLowerCase().includes(searchTerm) ||
+          log.source.toLowerCase().includes(searchTerm) ||
+          log.userId.toLowerCase().includes(searchTerm) ||
+          log.ipAddress.toLowerCase().includes(searchTerm)) {
           return true;
         }
-        
+
         // Search in details object if it exists
         if (log.details) {
           // Convert details to string for searching
@@ -294,11 +294,11 @@ async function fetchLogs(filters = {}) {
             return true;
           }
         }
-        
+
         return false;
       });
     }
-    
+
     console.log('Filtered logs:', logs);
     return logs;
   } catch (error) {
@@ -312,19 +312,19 @@ async function exportLogsToCSV(filters = {}) {
   try {
     // Fetch logs with the provided filters
     const logs = await fetchLogs({ ...filters, noLimit: true });
-    
+
     if (logs.length === 0) {
       console.log('No logs to export');
       alert("No logs to export");
       return null;
     }
-    
+
     // Define the fields to export
     const fields = ['timestamp', 'level', 'category', 'source', 'event', 'ipAddress', 'userId'];
-    
+
     // Create CSV header row
     const header = fields.join(',') + '\n';
-    
+
     // Create CSV content
     const csv = logs.reduce((acc, log) => {
       const values = fields.map(field => {
@@ -334,16 +334,16 @@ async function exportLogsToCSV(filters = {}) {
       }).join(',');
       return acc + values + '\n';
     }, header);
-    
+
     console.log('CSV data created successfully');
-    
+
     // Create blob and download link
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
     link.setAttribute('download', `system_logs_${new Date().toISOString().slice(0, 10)}.csv`);
-    
+
     // Return the link for external clicking
     return link;
   } catch (error) {
@@ -356,27 +356,27 @@ async function exportLogsToCSV(filters = {}) {
 // Log authentication events
 function setupAuthLogging() {
   const auth = firebase.auth();
-  
+
   console.log('Setting up auth logging...');
-  
+
   // Track user login status to detect logouts
   let currentUserUID = null;
-  
+
   // Log sign-in and sign-out events
   auth.onAuthStateChanged(async user => {
     try {
       console.log('Auth state changed:', user ? `User ${user.uid} signed in` : 'User signed out');
-      
+
       // User signed in
       if (user) {
         // Store the current user ID to track for logout
         currentUserUID = user.uid;
-        
+
         // Check if user is homeowner or service provider
         let userType = 'Unknown';
         try {
           // Check if user is a service provider
-          const spDoc = await db.collection('service_providers').doc(user.uid).get();
+          const spDoc = await db.collection('skilled_worker').doc(user.uid).get();
           if (spDoc.exists) {
             userType = 'Service Provider';
           } else {
@@ -389,35 +389,35 @@ function setupAuthLogging() {
         } catch (e) {
           console.error('Error determining user type:', e);
         }
-        
+
         // Log login event
         console.log('Logging user login event for:', user.email || user.uid);
         logActivity(
-          user.uid, 
-          'User login successful', 
-          'INFO', 
-          'Authentication', 
+          user.uid,
+          'User login successful',
+          'INFO',
+          'Authentication',
           'Auth Service',
-          { 
+          {
             email: user.email || 'Unknown',
             displayName: user.displayName || 'Unknown',
             userType: userType
           }
         );
-      } 
+      }
       // User signed out
       else if (currentUserUID) {
         // Log logout event
         console.log('Logging user logout event for ID:', currentUserUID);
         logActivity(
-          currentUserUID, 
-          'User logout', 
-          'INFO', 
-          'Authentication', 
+          currentUserUID,
+          'User logout',
+          'INFO',
+          'Authentication',
           'Auth Service',
           { userId: currentUserUID }
         );
-        
+
         // Reset current user after logging the logout
         currentUserUID = null;
       }
@@ -425,7 +425,7 @@ function setupAuthLogging() {
       console.error('Error in auth state change logging:', error);
     }
   });
-  
+
   // Note: auth.onError() is not available in Firebase Auth
   // Authentication errors are handled through try-catch blocks and onAuthStateChanged
   console.log('Auth logging setup complete - errors will be caught in try-catch blocks');

@@ -50,7 +50,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       'serviceType': doc.data()['serviceType'] ?? 'Unknown',
                       'profileImage': doc.data()['profileImage'] ?? '',
                       'rating': doc.data()['rating'] ?? 4.0,
-                      'addedAt': doc.data()['addedAt'] as Timestamp? ?? Timestamp.now(),
+                      'addedAt': doc.data()['addedAt'] as Timestamp? ??
+                          Timestamp.now(),
                     })
                 .toList();
           });
@@ -155,10 +156,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     try {
       // Fetch the complete provider data from Firestore
       final providerDoc = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_worker')
           .doc(providerId)
           .get();
-      final status = (providerDoc.data()?['status'] ?? '').toString().toLowerCase();
+      final status =
+          (providerDoc.data()?['status'] ?? '').toString().toLowerCase();
       if (status != 'verified') {
         return; // skip unverified favorites from display
       }
@@ -176,7 +178,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           'rating': provider['rating'],
           'serviceInfo': completeProviderData['serviceInfo'] ?? {},
           'skills': List<String>.from(completeProviderData['skills'] ?? []),
-          'experience': completeProviderData['serviceInfo']?['experience'] ?? '0-1 years',
+          'experience':
+              completeProviderData['serviceInfo']?['experience'] ?? '0-1 years',
           'priceRate': completeProviderData['priceRate'],
           'location': completeProviderData['location'] ?? {},
           'businessInfo': completeProviderData['businessInfo'] ?? {},
@@ -307,7 +310,6 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   }
 
   Widget _buildFavoriteItem(Map<String, dynamic> provider) {
-        
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -323,7 +325,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       ),
       child: InkWell(
         onTap: () => _viewProviderDetails(provider['id']),
-        onLongPress: () => _showDeleteConfirmation(provider['id'], provider['name']),
+        onLongPress: () =>
+            _showDeleteConfirmation(provider['id'], provider['name']),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -363,7 +366,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       ),
               ),
               const SizedBox(width: 16),
-              
+
               // Provider details
               Expanded(
                 child: Column(
@@ -392,9 +395,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                           ),
                           splashRadius: 24,
                           onPressed: () => _showDeleteConfirmation(
-                            provider['id'], 
-                            provider['name']
-                          ),
+                              provider['id'], provider['name']),
                         ),
                       ],
                     ),
@@ -404,11 +405,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8, 
-                            vertical: 4
-                          ),
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                            color:
+                                const Color(0xFF003B73).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -477,7 +477,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   ),
                 ),
                 const SizedBox(width: 16),
-                
+
                 // Provider details placeholder
                 Expanded(
                   child: Column(
@@ -537,4 +537,4 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       ),
     );
   }
-} 
+}

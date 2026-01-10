@@ -54,8 +54,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .orderBy('timestamp', descending: true)
           .snapshots()
           .listen((snapshot) {
-        debugPrint('Notifications updated: received ${snapshot.docs.length} notifications');
-        
+        debugPrint(
+            'Notifications updated: received ${snapshot.docs.length} notifications');
+
         // Debug all notification documents
         for (int i = 0; i < snapshot.docs.length; i++) {
           final doc = snapshot.docs[i];
@@ -72,7 +73,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           }
           debugPrint('====================');
         }
-        
+
         // Check if there are any rating requests
         if (snapshot.docs.isNotEmpty) {
           final hasRatingRequests = snapshot.docs.any((doc) {
@@ -80,10 +81,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             final type = data['type'];
             return type == 'rating_request';
           });
-          
+
           debugPrint('Has rating requests: $hasRatingRequests');
         }
-        
+
         // Only update if mounted to avoid setState after dispose
         if (mounted) {
           setState(() {
@@ -97,14 +98,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   debugPrint('Action data type: ${actionData.runtimeType}');
                 }
               }
-              
+
               try {
                 return {
                   'id': doc.id,
                   'type': data['type'] ?? 'general',
                   'title': data['title'] ?? '',
                   'message': data['message'] ?? '',
-                  'timestamp': data['timestamp'] as Timestamp? ?? Timestamp.now(),
+                  'timestamp':
+                      data['timestamp'] as Timestamp? ?? Timestamp.now(),
                   'isRead': data['isRead'] ?? false,
                   'actionData': actionData,
                 };
@@ -195,25 +197,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     try {
       final userId = FirebaseAuth.instance.currentUser?.uid;
       if (userId == null) return;
-      
+
       // Get all unread notifications for the user
       final snapshot = await FirebaseFirestore.instance
           .collection('notifications')
           .where('userId', isEqualTo: userId)
           .where('isRead', isEqualTo: false)
           .get();
-      
+
       debugPrint('Marking ${snapshot.docs.length} notifications as read');
-      
+
       if (snapshot.docs.isEmpty) return;
-      
+
       // Create a batch update to mark all as read
       final batch = FirebaseFirestore.instance.batch();
       for (final doc in snapshot.docs) {
         batch.update(doc.reference, {'isRead': true});
       }
       await batch.commit();
-      
+
       // Update local state
       if (mounted) {
         setState(() {
@@ -236,7 +238,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
       if (mounted) {
         setState(() {
-          final index = _notifications.indexWhere((n) => n['id'] == notificationId);
+          final index =
+              _notifications.indexWhere((n) => n['id'] == notificationId);
           if (index != -1) {
             _notifications[index]['isRead'] = true;
           }
@@ -258,7 +261,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         setState(() {
           _notifications.removeWhere((n) => n['id'] == notificationId);
         });
-        
+
         Fluttertoast.showToast(
           msg: 'Notification removed',
           toastLength: Toast.LENGTH_SHORT,
@@ -277,24 +280,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     try {
       final userId = FirebaseAuth.instance.currentUser?.uid;
       if (userId == null) return;
-      
+
       // Get all notifications for this user
       final snapshot = await FirebaseFirestore.instance
           .collection('notifications')
           .where('userId', isEqualTo: userId)
           .get();
-      
+
       // Delete each notification
       final batch = FirebaseFirestore.instance.batch();
       for (final doc in snapshot.docs) {
         batch.delete(doc.reference);
       }
       await batch.commit();
-      
+
       setState(() {
         _notifications.clear();
       });
-      
+
       if (mounted && currentContext.mounted) {
         Navigator.pop(currentContext); // Close dialog
         Fluttertoast.showToast(
@@ -352,18 +355,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     debugPrint('Notification tapped: ${notification['type']}');
     // Mark as read first
     await _markAsRead(notification['id']);
-    
+
     if (!mounted) return;
-    
+
     // Handle the notification based on its type
     final type = notification['type'];
     final actionData = notification['actionData'];
-    
-    debugPrint('Notification type: $type, Action data: $actionData (${actionData.runtimeType})');
-    
+
+    debugPrint(
+        'Notification type: $type, Action data: $actionData (${actionData.runtimeType})');
+
     if (type == 'rating_request' && actionData != null) {
       Map<String, dynamic> actionDataMap;
-      
+
       // Handle different types of actionData (Map or String)
       if (actionData is Map) {
         debugPrint('ActionData is a Map');
@@ -372,9 +376,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         debugPrint('ActionData is a String, trying to parse');
         // Try to parse string to map if needed
         try {
-          actionDataMap = Map<String, dynamic>.from(
-            json.decode(actionData) as Map
-          );
+          actionDataMap =
+              Map<String, dynamic>.from(json.decode(actionData) as Map);
         } catch (e) {
           debugPrint('Failed to parse actionData string: $e');
           return;
@@ -387,20 +390,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           'requiresRating': true
         };
       }
-      
+
       // Log all keys and values in actionDataMap
       actionDataMap.forEach((key, value) {
         debugPrint('ActionData[$key] = $value (${value.runtimeType})');
       });
-      
+
       final requiresRating = actionDataMap['requiresRating'];
       final bookingId = actionDataMap['bookingId'];
-      
-      debugPrint('Requires rating: $requiresRating (${requiresRating.runtimeType}), Booking ID: $bookingId');
-      
+
+      debugPrint(
+          'Requires rating: $requiresRating (${requiresRating.runtimeType}), Booking ID: $bookingId');
+
       // Handle both boolean and string 'true'
       final shouldRate = requiresRating == true || requiresRating == 'true';
-      
+
       if (shouldRate && bookingId != null) {
         debugPrint('Showing rating dialog for booking: $bookingId');
         _showRatingDialog(bookingId as String);
@@ -413,7 +417,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
     // Handle other notification types as needed
   }
-  
+
   void _showRatingDialog(String bookingId) async {
     final currentContext = context;
     // Get booking data first to display details
@@ -423,7 +427,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .collection('bookings')
           .doc(bookingId)
           .get();
-            
+
       if (!bookingDoc.exists) {
         debugPrint('Booking not found: $bookingId');
         Fluttertoast.showToast(
@@ -435,25 +439,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         );
         return;
       }
-      
+
       if (!mounted || !currentContext.mounted) return;
-      
+
       final bookingData = bookingDoc.data() as Map<String, dynamic>;
       final providerId = bookingData['providerId'] ?? 'unknown-provider';
       final jobType = bookingData['jobType'] ?? 'Service';
-      
+
       // Try to get provider name, but use default if not available
       String providerName = 'Service Provider';
       try {
         if (providerId != 'test-provider-id') {
           final providerDoc = await FirebaseFirestore.instance
-              .collection('service_providers')
+              .collection('skilled_worker')
               .doc(providerId)
               .get();
-              
+
           if (providerDoc.exists) {
             final providerData = providerDoc.data();
-            final personalInfo = providerData?['personalInfo'] as Map<String, dynamic>?;
+            final personalInfo =
+                providerData?['personalInfo'] as Map<String, dynamic>?;
             if (personalInfo != null && personalInfo.containsKey('fullName')) {
               providerName = personalInfo['fullName'];
             }
@@ -462,17 +467,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       } catch (e) {
         debugPrint('Error getting provider details: $e');
       }
-      
+
       debugPrint('Showing rating dialog for $jobType by $providerName');
-      
+
       double rating = 5.0; // Default rating
       String comment = ''; // Optional comment
       bool isSubmitting = false; // Loading state
-      
+
       if (!mounted || !currentContext.mounted) return;
-      
+
       // Calculate proper sizing with constraints - more compact for mobile
-      
+
       showDialog(
         context: currentContext,
         barrierDismissible: true,
@@ -504,7 +509,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      
+
                       // Service info
                       Container(
                         padding: const EdgeInsets.all(12),
@@ -512,7 +517,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           color: const Color(0xFF003B73).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                            color:
+                                const Color(0xFF003B73).withValues(alpha: 0.2),
                             width: 1,
                           ),
                         ),
@@ -546,7 +552,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Stars row
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -559,7 +565,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 });
                               },
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 3),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 3),
                                 child: Icon(
                                   i <= rating ? Icons.star : Icons.star_border,
                                   color: const Color(0xFF003B73),
@@ -570,7 +577,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         ],
                       ),
                       const SizedBox(height: 24),
-                      
+
                       // Rating message
                       Text(
                         'How would you rate your overall experience with this service?',
@@ -580,7 +587,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Comment field
                       TextField(
                         onChanged: (value) {
@@ -588,7 +595,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         },
                         maxLines: 4,
                         decoration: InputDecoration(
-                          hintText: 'Share your experience, suggestions, or feedback...',
+                          hintText:
+                              'Share your experience, suggestions, or feedback...',
                           hintStyle: GoogleFonts.poppins(
                             color: Colors.grey[400],
                           ),
@@ -608,44 +616,49 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      
+
                       // Submit button
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: isSubmitting ? null : () async {
-                            final dialogContext = context;
-                            try {
-                              // Show loading state
-                              setState(() {
-                                isSubmitting = true;
-                              });
-                              
-                              // Submit the rating
-                              await _submitRating(bookingId, providerId, rating, comment);
-                              
-                              // Close dialog only after successful submission
-                              if (mounted && dialogContext.mounted) {
-                                Navigator.of(dialogContext).pop();
-                              }
-                            } catch (e) {
-                              debugPrint('Error in rating submission: $e');
-                              // Reset loading state
-                              if (mounted) {
-                                setState(() {
-                                  isSubmitting = false;
-                                });
-                              }
-                              // Don't close dialog on error, let user try again
-                              Fluttertoast.showToast(
-                                msg: 'Failed to submit rating. Please try again.',
-                                toastLength: Toast.LENGTH_SHORT,
-                                gravity: ToastGravity.BOTTOM,
-                                backgroundColor: Colors.red,
-                                textColor: Colors.white,
-                              );
-                            }
-                          },
+                          onPressed: isSubmitting
+                              ? null
+                              : () async {
+                                  final dialogContext = context;
+                                  try {
+                                    // Show loading state
+                                    setState(() {
+                                      isSubmitting = true;
+                                    });
+
+                                    // Submit the rating
+                                    await _submitRating(
+                                        bookingId, providerId, rating, comment);
+
+                                    // Close dialog only after successful submission
+                                    if (mounted && dialogContext.mounted) {
+                                      Navigator.of(dialogContext).pop();
+                                    }
+                                  } catch (e) {
+                                    debugPrint(
+                                        'Error in rating submission: $e');
+                                    // Reset loading state
+                                    if (mounted) {
+                                      setState(() {
+                                        isSubmitting = false;
+                                      });
+                                    }
+                                    // Don't close dialog on error, let user try again
+                                    Fluttertoast.showToast(
+                                      msg:
+                                          'Failed to submit rating. Please try again.',
+                                      toastLength: Toast.LENGTH_SHORT,
+                                      gravity: ToastGravity.BOTTOM,
+                                      backgroundColor: Colors.red,
+                                      textColor: Colors.white,
+                                    );
+                                  }
+                                },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF003B73),
                             foregroundColor: Colors.white,
@@ -663,7 +676,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                       height: 16,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                                Colors.white),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -693,8 +708,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           ),
         ),
-      );        
-    
+      );
     } catch (e) {
       debugPrint('Error showing rating dialog: $e');
       Fluttertoast.showToast(
@@ -706,42 +720,44 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       );
     }
   }
-  
+
   // Returns color based on rating
-  
-  
+
   // Returns icon based on rating
-  
-  Future<void> _submitRating(String bookingId, String providerId, double rating, String comment) async {
+
+  Future<void> _submitRating(String bookingId, String providerId, double rating,
+      String comment) async {
     try {
-      debugPrint('Submitting rating: $rating for booking $bookingId, provider $providerId');
-      
+      debugPrint(
+          'Submitting rating: $rating for booking $bookingId, provider $providerId');
+
       // Update the booking with the rating
       await FirebaseFirestore.instance
           .collection('bookings')
           .doc(bookingId)
           .update({
-            'rating': rating,
-            'ratingComment': comment,
-            'ratedAt': FieldValue.serverTimestamp(),
-          });
-      
+        'rating': rating,
+        'ratingComment': comment,
+        'ratedAt': FieldValue.serverTimestamp(),
+      });
+
       // Add debug info
       debugPrint('Rating submission - Booking ID: $bookingId, Rating: $rating');
-      
+
       // Skip provider rating update for test providers
-      if (providerId == 'test-provider-id' || providerId == 'unknown-provider') {
+      if (providerId == 'test-provider-id' ||
+          providerId == 'unknown-provider') {
         debugPrint('Skipping provider rating update for test provider');
       } else {
         // Also update the service provider's ratings
         final providerDoc = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(providerId)
             .get();
-        
+
         if (providerDoc.exists) {
           final providerData = providerDoc.data() as Map<String, dynamic>;
-          
+
           // Get current rating value (safely handle different types)
           double currentRating = 0.0;
           if (providerData.containsKey('rating')) {
@@ -754,11 +770,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               currentRating = double.tryParse(ratingValue) ?? 0.0;
             }
             // Debug type of rating
-            debugPrint('Current provider rating: $currentRating (original type: ${ratingValue.runtimeType})');
+            debugPrint(
+                'Current provider rating: $currentRating (original type: ${ratingValue.runtimeType})');
           } else {
             debugPrint('Provider has no existing rating');
           }
-          
+
           // Get total ratings value (safely handle different types)
           int totalRatings = 0;
           if (providerData.containsKey('totalRatings')) {
@@ -771,37 +788,40 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               totalRatings = totalRatingsValue.toInt();
             }
             // Debug type of totalRatings
-            debugPrint('Current total ratings: $totalRatings (original type: ${totalRatingsValue.runtimeType})');
+            debugPrint(
+                'Current total ratings: $totalRatings (original type: ${totalRatingsValue.runtimeType})');
           } else {
             debugPrint('Provider has no existing totalRatings');
           }
-          
+
           // Calculate new average rating
           final newTotalRatings = totalRatings + 1;
-          final newRating = ((currentRating * totalRatings) + rating) / newTotalRatings;
-          
-          debugPrint('New calculated rating: $newRating, New total: $newTotalRatings');
-          
+          final newRating =
+              ((currentRating * totalRatings) + rating) / newTotalRatings;
+
+          debugPrint(
+              'New calculated rating: $newRating, New total: $newTotalRatings');
+
           // Update provider's rating - store as double to avoid type issues
           await FirebaseFirestore.instance
-              .collection('service_providers')
+              .collection('skilled_worker')
               .doc(providerId)
               .update({
-                'rating': newRating,
-                'totalRatings': newTotalRatings,
-              });
-          
+            'rating': newRating,
+            'totalRatings': newTotalRatings,
+          });
+
           debugPrint('Provider rating updated successfully');
         } else {
           debugPrint('Provider not found, skipping rating update');
         }
       }
-      
+
       // Delete the notification after successful rating
       try {
         // Find the notification with this bookingId - try multiple approaches
         QuerySnapshot notificationsSnapshot;
-        
+
         // First try with actionData.bookingId
         try {
           notificationsSnapshot = await FirebaseFirestore.instance
@@ -823,20 +843,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             throw Exception('User ID not found');
           }
         }
-        
+
         // Delete each matching notification
         int deletedCount = 0;
         for (final doc in notificationsSnapshot.docs) {
           final data = doc.data() as Map<String, dynamic>;
           final actionData = data['actionData'];
-          
+
           // Check if this notification is for the correct booking
           bool shouldDelete = false;
           if (actionData is Map && actionData['bookingId'] == bookingId) {
             shouldDelete = true;
           } else if (actionData is String) {
             try {
-              final parsedData = json.decode(actionData) as Map<String, dynamic>;
+              final parsedData =
+                  json.decode(actionData) as Map<String, dynamic>;
               if (parsedData['bookingId'] == bookingId) {
                 shouldDelete = true;
               }
@@ -844,19 +865,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               debugPrint('Failed to parse actionData string: $e');
             }
           }
-          
+
           if (shouldDelete) {
             await doc.reference.delete();
             deletedCount++;
-            debugPrint('Deleted notification ${doc.id} after successful rating');
+            debugPrint(
+                'Deleted notification ${doc.id} after successful rating');
           }
         }
-        
+
         debugPrint('Deleted $deletedCount rating notifications');
       } catch (e) {
         debugPrint('Error deleting rating notification: $e');
       }
-      
+
       Fluttertoast.showToast(
         msg: 'Thank you for your rating!',
         toastLength: Toast.LENGTH_SHORT,
@@ -864,7 +886,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         backgroundColor: Colors.green,
         textColor: Colors.white,
       );
-      
+
       // Refresh notifications after successful rating
       _loadNotifications();
     } catch (e) {
@@ -878,8 +900,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       );
     }
   }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -912,21 +932,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           Container(
             margin: const EdgeInsets.only(right: 16),
             decoration: BoxDecoration(
-              color: _notifications.isEmpty 
-                  ? const Color.fromARGB(255, 30, 45, 209) 
+              color: _notifications.isEmpty
+                  ? const Color.fromARGB(255, 30, 45, 209)
                   : Colors.black.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: IconButton(
               icon: Icon(
-                UniconsLine.trash_alt, 
-                color: _notifications.isEmpty 
-                    ? const Color.fromARGB(255, 255, 255, 255) 
+                UniconsLine.trash_alt,
+                color: _notifications.isEmpty
+                    ? const Color.fromARGB(255, 255, 255, 255)
                     : const Color.fromARGB(255, 255, 255, 255),
               ),
               tooltip: "Clear All Notifications",
-              onPressed: _notifications.isEmpty 
-                  ? null 
+              onPressed: _notifications.isEmpty
+                  ? null
                   : () {
                       // Show confirmation dialog
                       showDialog(
@@ -1054,22 +1074,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           itemCount: _notifications.length,
                           itemBuilder: (context, index) {
                             final notification = _notifications[index];
-                            
+
                             // Add date headers
-                            final bool showHeader = index == 0 || 
+                            final bool showHeader = index == 0 ||
                                 !_isSameDay(
-                                  _notifications[index]['timestamp'].toDate(),
-                                  _notifications[index - 1]['timestamp'].toDate()
-                                );
-                            
+                                    _notifications[index]['timestamp'].toDate(),
+                                    _notifications[index - 1]['timestamp']
+                                        .toDate());
+
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 if (showHeader)
                                   Padding(
-                                    padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+                                    padding:
+                                        const EdgeInsets.fromLTRB(8, 16, 8, 8),
                                     child: Text(
-                                      _formatDateHeader(_notifications[index]['timestamp'].toDate()),
+                                      _formatDateHeader(_notifications[index]
+                                              ['timestamp']
+                                          .toDate()),
                                       style: GoogleFonts.poppins(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
@@ -1078,7 +1101,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     ),
                                   ),
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 4),
                                   child: _buildNotificationCard(notification),
                                 ),
                               ],
@@ -1094,35 +1118,55 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   // Helper method to check if two dates are the same day
   bool _isSameDay(DateTime date1, DateTime date2) {
-    return date1.year == date2.year && date1.month == date2.month && date1.day == date2.day;
+    return date1.year == date2.year &&
+        date1.month == date2.month &&
+        date1.day == date2.day;
   }
-  
+
   // Format date header
   String _formatDateHeader(DateTime date) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = DateTime(now.year, now.month, now.day - 1);
     final dateToCheck = DateTime(date.year, date.month, date.day);
-    
+
     if (dateToCheck == today) {
       return 'Today';
     } else if (dateToCheck == yesterday) {
       return 'Yesterday';
     } else if (now.difference(date).inDays < 7) {
       // Return day name for dates within the last week
-      final List<String> weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      final List<String> weekdays = [
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday'
+      ];
       return weekdays[date.weekday - 1]; // weekday is 1-7, array is 0-6
     } else {
       // Format date for older notifications
       return '${date.day} ${_getMonthName(date.month)} ${date.year != now.year ? date.year : ''}';
     }
   }
-  
+
   // Get month name
   String _getMonthName(int month) {
     const List<String> months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
     ];
     return months[month - 1]; // month is 1-12, array is 0-11
   }
@@ -1134,10 +1178,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final timeAgo = timeago.format(timestamp.toDate());
     final isRead = notification['isRead'] as bool;
     final type = notification['type'] as String;
-    
+
     // Special styling for rating requests
     final isRatingRequest = type == 'rating_request';
-    
+
     return Dismissible(
       key: Key(notification['id']),
       background: Container(
@@ -1152,11 +1196,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-                          const Icon(
-                UniconsLine.trash_alt,
-                color: Colors.black,
-                size: 24,
-              ),
+            const Icon(
+              UniconsLine.trash_alt,
+              color: Colors.black,
+              size: 24,
+            ),
             const SizedBox(height: 4),
             Text(
               'Delete',
@@ -1185,11 +1229,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               offset: const Offset(0, 1),
             ),
           ],
-          border: isRatingRequest 
+          border: isRatingRequest
               ? Border.all(color: Colors.amber, width: isRead ? 1 : 2)
-              : !isRead 
-                ? Border.all(color: const Color(0xFF003B73).withValues(alpha: 0.3), width: 1)
-                : null,
+              : !isRead
+                  ? Border.all(
+                      color: const Color(0xFF003B73).withValues(alpha: 0.3),
+                      width: 1)
+                  : null,
         ),
         child: Material(
           color: isRead ? Colors.white : const Color(0xFFF0F8FF),
@@ -1213,13 +1259,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         color: color.withValues(alpha: isRead ? 0.3 : 0.5),
                         width: isRead ? 1 : 1.5,
                       ),
-                      boxShadow: isRead ? [] : [
-                        BoxShadow(
-                          color: color.withValues(alpha: 0.2),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
+                      boxShadow: isRead
+                          ? []
+                          : [
+                              BoxShadow(
+                                color: color.withValues(alpha: 0.2),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
+                              ),
+                            ],
                     ),
                     child: Icon(
                       icon,
@@ -1264,7 +1312,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.amber.withValues(alpha: 0.3),
+                                      color:
+                                          Colors.amber.withValues(alpha: 0.3),
                                       blurRadius: 4,
                                       offset: const Offset(0, 2),
                                     ),
@@ -1302,7 +1351,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                                      color: const Color(0xFF003B73)
+                                          .withValues(alpha: 0.2),
                                       blurRadius: 4,
                                       offset: const Offset(0, 2),
                                     ),
@@ -1328,7 +1378,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             fontSize: 12,
                             height: 1.4,
                             color: isRead ? Colors.grey[700] : Colors.black87,
-                            fontWeight: isRead ? FontWeight.normal : FontWeight.w500,
+                            fontWeight:
+                                isRead ? FontWeight.normal : FontWeight.w500,
                           ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 2,
@@ -1435,7 +1486,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF003B73),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1488,7 +1540,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           ),
         ),
-        
+
         // Notifications list shimmer
         Expanded(
           child: ListView.builder(
@@ -1500,7 +1552,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 baseColor: Colors.grey[300]!,
                 highlightColor: Colors.grey[100]!,
                 child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
+                  margin:
+                      const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -1583,4 +1636,4 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ],
     );
   }
-} 
+}

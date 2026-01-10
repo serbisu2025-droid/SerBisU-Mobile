@@ -19,11 +19,11 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
   bool _isLoading = true;
   bool _isSaving = false;
   Map<String, dynamic> _userData = {};
-  
+
   TimeOfDay? _fromTime;
   TimeOfDay? _toTime;
   bool _fromFixIt = false;
-  
+
   // Days of the week
   final List<String> _daysOfWeek = [
     'Monday',
@@ -34,7 +34,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
     'Saturday',
     'Sunday'
   ];
-  
+
   // Selected working days
   Set<String> _selectedDays = {
     'Monday',
@@ -56,43 +56,42 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
     try {
       final user = _auth.currentUser;
       if (user != null) {
-        final doc = await _firestore
-            .collection('service_providers')
-            .doc(user.uid)
-            .get();
+        final doc =
+            await _firestore.collection('skilled_worker').doc(user.uid).get();
 
         if (doc.exists && mounted) {
           final data = doc.data() ?? {};
           setState(() {
             _userData = data;
-            
+
             // Load working hours
-            if (data['serviceInfo'] != null && 
+            if (data['serviceInfo'] != null &&
                 data['serviceInfo']['workingHours'] != null) {
               final workingHours = data['serviceInfo']['workingHours'];
-              
+
               // Parse time strings to TimeOfDay
               if (workingHours['from'] != null) {
                 _fromTime = _parseTimeString(workingHours['from']);
               }
-              
+
               if (workingHours['to'] != null) {
                 _toTime = _parseTimeString(workingHours['to']);
               }
             }
-            
+
             // Load from FixIt preference
-            if (data['serviceInfo'] != null && 
+            if (data['serviceInfo'] != null &&
                 data['serviceInfo']['fromFixIt'] != null) {
               _fromFixIt = data['serviceInfo']['fromFixIt'];
             }
-            
+
             // Load selected days if available
-            if (data['availability'] != null && 
+            if (data['availability'] != null &&
                 data['availability']['workingDays'] != null) {
-              _selectedDays = Set<String>.from(data['availability']['workingDays']);
+              _selectedDays =
+                  Set<String>.from(data['availability']['workingDays']);
             }
-            
+
             _isLoading = false;
           });
         }
@@ -114,27 +113,27 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
       }
     }
   }
-  
+
   // Helper to parse time string like "5:10 PM" to TimeOfDay
   TimeOfDay? _parseTimeString(String timeStr) {
     try {
       final parts = timeStr.split(' ');
       if (parts.length != 2) return null;
-      
+
       final timeParts = parts[0].split(':');
       if (timeParts.length != 2) return null;
-      
+
       int hour = int.parse(timeParts[0]);
       final int minute = int.parse(timeParts[1]);
       final String period = parts[1].toUpperCase();
-      
+
       // Convert to 24-hour format
       if (period == 'PM' && hour < 12) {
         hour += 12;
       } else if (period == 'AM' && hour == 12) {
         hour = 0;
       }
-      
+
       return TimeOfDay(hour: hour, minute: minute);
     } catch (e) {
       debugPrint('Error parsing time: $e');
@@ -150,11 +149,12 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
       ),
       builder: (BuildContext context) {
         // Local variables for time selection
-        TimeOfDay initialTime = isFromTime 
-          ? _fromTime ?? const TimeOfDay(hour: 9, minute: 0) 
-          : _toTime ?? const TimeOfDay(hour: 17, minute: 0);
-        
-        int selectedHour = initialTime.hourOfPeriod == 0 ? 12 : initialTime.hourOfPeriod;
+        TimeOfDay initialTime = isFromTime
+            ? _fromTime ?? const TimeOfDay(hour: 9, minute: 0)
+            : _toTime ?? const TimeOfDay(hour: 17, minute: 0);
+
+        int selectedHour =
+            initialTime.hourOfPeriod == 0 ? 12 : initialTime.hourOfPeriod;
         int selectedMinute = initialTime.minute;
         bool selectedIsAm = initialTime.period == DayPeriod.am;
 
@@ -281,12 +281,13 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                       ElevatedButton(
                         onPressed: () {
                           // Convert to 24-hour format
-                          int hour = selectedIsAm 
+                          int hour = selectedIsAm
                               ? (selectedHour == 12 ? 0 : selectedHour)
                               : (selectedHour == 12 ? 12 : selectedHour + 12);
-                          
-                          final TimeOfDay time = TimeOfDay(hour: hour, minute: selectedMinute);
-                          
+
+                          final TimeOfDay time =
+                              TimeOfDay(hour: hour, minute: selectedMinute);
+
                           setState(() {
                             if (isFromTime) {
                               _fromTime = time;
@@ -298,7 +299,8 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF003B73),
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 12),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -306,7 +308,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                         child: Text(
                           'Confirm',
                           style: GoogleFonts.poppins(
-                            fontSize: 16, 
+                            fontSize: 16,
                             fontWeight: FontWeight.w500,
                             color: Colors.white,
                           ),
@@ -364,7 +366,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
       ),
       body: _isLoading
           ? // Loading skeleton
-            SingleChildScrollView(
+          SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,7 +376,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                     height: 18,
                     color: Colors.grey[200],
                   ),
-                  
+
                   // Other skeleton parts...
                 ],
               ),
@@ -402,7 +404,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  
+
                   // Time Selection Section
                   Text(
                     'Working Hours',
@@ -413,15 +415,15 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  
+
                   // Simple time range display with arrow
                   Container(
-                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 16, horizontal: 20),
                     decoration: BoxDecoration(
-                      color: Colors.grey[50],
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey[200]!)
-                    ),
+                        color: Colors.grey[50],
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey[200]!)),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
@@ -429,8 +431,8 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                         GestureDetector(
                           onTap: () => _selectTime(context, true),
                           child: Text(
-                            _fromTime != null 
-                                ? _formatTimeWithAmPm(_fromTime!) 
+                            _fromTime != null
+                                ? _formatTimeWithAmPm(_fromTime!)
                                 : 'Select time',
                             style: GoogleFonts.poppins(
                               fontSize: 22,
@@ -449,8 +451,8 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                         GestureDetector(
                           onTap: () => _selectTime(context, false),
                           child: Text(
-                            _toTime != null 
-                                ? _formatTimeWithAmPm(_toTime!) 
+                            _toTime != null
+                                ? _formatTimeWithAmPm(_toTime!)
                                 : 'Select time',
                             style: GoogleFonts.poppins(
                               fontSize: 22,
@@ -462,7 +464,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                       ],
                     ),
                   ),
-                  
+
                   // Set All Day button
                   Align(
                     alignment: Alignment.center,
@@ -488,7 +490,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                       ),
                     ),
                   ),
-                  
+
                   // Working Days Section
                   const SizedBox(height: 32),
                   Text(
@@ -539,7 +541,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                       );
                     }).toList(),
                   ),
-                  
+
                   // Order Preference Section
                   const SizedBox(height: 32),
                   Text(
@@ -558,13 +560,17 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                       });
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: _fromFixIt ? const Color(0xFF003B73) : Colors.grey,
+                          color: _fromFixIt
+                              ? const Color(0xFF003B73)
+                              : Colors.grey,
                         ),
-                        color: _fromFixIt ? const Color(0xFFE6F0F7) : Colors.white,
+                        color:
+                            _fromFixIt ? const Color(0xFFE6F0F7) : Colors.white,
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -573,7 +579,9 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                             'From SerBisU',
                             style: GoogleFonts.poppins(
                               fontSize: 16,
-                              color: _fromFixIt ? const Color(0xFF003B73) : Colors.black87,
+                              color: _fromFixIt
+                                  ? const Color(0xFF003B73)
+                                  : Colors.black87,
                             ),
                           ),
                           if (_fromFixIt)
@@ -587,7 +595,9 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: (_fromTime != null && _toTime != null && _selectedDays.isNotEmpty)
+                    onPressed: (_fromTime != null &&
+                            _toTime != null &&
+                            _selectedDays.isNotEmpty)
                         ? _saveChanges
                         : null,
                     style: ElevatedButton.styleFrom(
@@ -606,7 +616,8 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                             width: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(Colors.white),
                             ),
                           )
                         : Text(
@@ -653,7 +664,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
       final user = _auth.currentUser;
       if (user == null) throw Exception('User not logged in');
 
-      await _firestore.collection('service_providers').doc(user.uid).update({
+      await _firestore.collection('skilled_worker').doc(user.uid).update({
         'serviceInfo': {
           ..._userData['serviceInfo'] ?? {},
           'workingHours': {
@@ -696,4 +707,4 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
       }
     }
   }
-} 
+}

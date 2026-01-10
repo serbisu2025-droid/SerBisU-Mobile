@@ -19,7 +19,8 @@ class PersonalInformationScreen extends StatefulWidget {
   const PersonalInformationScreen({super.key});
 
   @override
-  State<PersonalInformationScreen> createState() => _PersonalInformationScreenState();
+  State<PersonalInformationScreen> createState() =>
+      _PersonalInformationScreenState();
 }
 
 class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
@@ -30,7 +31,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   File? _imageFile;
   final ImagePicker _picker = ImagePicker();
   bool _isFreelancer = false;
-  
+
   final TextEditingController _fullNameController = TextEditingController();
   final TextEditingController _dateOfBirthController = TextEditingController();
   final TextEditingController _addressController = TextEditingController();
@@ -71,7 +72,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
         final doc = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(user.uid)
             .get();
 
@@ -80,10 +81,11 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
           if (data != null) {
             final personalInfo = data['personalInfo'] ?? {};
             final serviceInfo = data['serviceInfo'] ?? {};
-            
+
             // Format date of birth for display
             String formattedDateOfBirth = '';
-            if (personalInfo['dateOfBirth'] != null && personalInfo['dateOfBirth'].isNotEmpty) {
+            if (personalInfo['dateOfBirth'] != null &&
+                personalInfo['dateOfBirth'].isNotEmpty) {
               try {
                 // Handle both ISO format and already formatted dates
                 DateTime dateTime;
@@ -94,35 +96,41 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                   // Already formatted date
                   dateTime = DateTime.parse(personalInfo['dateOfBirth']);
                 }
-                formattedDateOfBirth = "${dateTime.year}/${dateTime.month.toString().padLeft(2, '0')}/${dateTime.day.toString().padLeft(2, '0')}";
+                formattedDateOfBirth =
+                    "${dateTime.year}/${dateTime.month.toString().padLeft(2, '0')}/${dateTime.day.toString().padLeft(2, '0')}";
               } catch (e) {
                 // If parsing fails, use the original value
                 formattedDateOfBirth = personalInfo['dateOfBirth'];
               }
             }
-            
+
             // Extract location data from nested structure
             final locationData = data['location'] ?? {};
             final coordinates = data['coordinates'];
-            
+
             // Set location coordinates
             if (coordinates is GeoPoint) {
-              _selectedLocation = LatLng(coordinates.latitude, coordinates.longitude);
+              _selectedLocation =
+                  LatLng(coordinates.latitude, coordinates.longitude);
             } else if (locationData is Map) {
               final lat = locationData['lat'] ?? locationData['latitude'];
-              final lng = locationData['lng'] ?? locationData['longitude'] ?? locationData['long'];
+              final lng = locationData['lng'] ??
+                  locationData['longitude'] ??
+                  locationData['long'];
               if (lat is num && lng is num) {
                 _selectedLocation = LatLng(lat.toDouble(), lng.toDouble());
               }
             }
-            
+
             setState(() {
               _fullNameController.text = personalInfo['fullName'] ?? '';
               _dateOfBirthController.text = formattedDateOfBirth;
-              _addressController.text = personalInfo['address'] ?? locationData['address'] ?? '';
+              _addressController.text =
+                  personalInfo['address'] ?? locationData['address'] ?? '';
               _emailController.text = user.email ?? '';
-              final String loadedMobile =
-                  (personalInfo['mobileNumber'] ?? personalInfo['phoneNumber'] ?? '') as String;
+              final String loadedMobile = (personalInfo['mobileNumber'] ??
+                  personalInfo['phoneNumber'] ??
+                  '') as String;
               _mobileController.text = loadedMobile;
               _originalPhoneNumber = loadedMobile;
               _verifiedPhoneNumber = loadedMobile;
@@ -132,7 +140,6 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
               _isLoading = false;
               _isFreelancer = serviceInfo['providerType'] == 'Freelancer';
             });
-            
           }
         }
       }
@@ -181,7 +188,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   /// Check internet connectivity
   Future<bool> _isInternetAvailable() async {
     var connectivityResult = await Connectivity().checkConnectivity();
-    return connectivityResult.isNotEmpty && connectivityResult.any((result) => result != ConnectivityResult.none);
+    return connectivityResult.isNotEmpty &&
+        connectivityResult.any((result) => result != ConnectivityResult.none);
   }
 
   /// Get current location
@@ -238,7 +246,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
           final data = json.decode(response.body);
           setState(() => _places = data['predictions'] ?? []);
         } else {
-          debugPrint("Error: ${response.statusCode} - ${response.reasonPhrase}");
+          debugPrint(
+              "Error: ${response.statusCode} - ${response.reasonPhrase}");
         }
       } catch (e) {
         debugPrint("Network Error: $e");
@@ -298,7 +307,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   /// Handle phone number change with OTP verification
   void _handlePhoneNumberChange() {
     final newPhoneNumber = _mobileController.text.trim();
-    
+
     if (newPhoneNumber.isEmpty) {
       Fluttertoast.showToast(
         msg: 'Please enter a phone number',
@@ -307,7 +316,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
       );
       return;
     }
-    
+
     if (newPhoneNumber == _originalPhoneNumber) {
       Fluttertoast.showToast(
         msg: 'This is already your current phone number',
@@ -316,7 +325,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
       );
       return;
     }
-    
+
     // Show OTP verification screen
     Navigator.push(
       context,
@@ -355,7 +364,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
           children: [
             // Top search bar
             Container(
-              padding: const EdgeInsets.only(top: 20, left: 16, right: 16, bottom: 16),
+              padding: const EdgeInsets.only(
+                  top: 20, left: 16, right: 16, bottom: 16),
               decoration: BoxDecoration(
                 color: const Color(0xFF87CEEB),
                 borderRadius: const BorderRadius.only(
@@ -419,7 +429,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                     child: Row(
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.arrow_back, color: Colors.black54),
+                          icon: const Icon(Icons.arrow_back,
+                              color: Colors.black54),
                           onPressed: () => Navigator.pop(context),
                         ),
                         Expanded(
@@ -432,7 +443,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                                 color: Colors.grey[600],
                               ),
                               border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 16),
                             ),
                             style: GoogleFonts.poppins(
                               fontSize: 16,
@@ -446,7 +458,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                 ],
               ),
             ),
-            
+
             // Results or empty state
             Expanded(
               child: _places.isNotEmpty
@@ -461,7 +473,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                       itemBuilder: (context, index) {
                         final place = _places[index];
                         return ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 12),
                           leading: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
@@ -554,7 +567,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         // Prepare location data to match registration format
         Map<String, dynamic> locationData = {};
         Map<String, dynamic> coordinatesData = {};
-        
+
         if (_selectedLocation != null) {
           // Create location object with nested structure like in registration
           locationData = {
@@ -580,7 +593,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         }
 
         await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(user.uid)
             .update({
           'personalInfo': {
@@ -673,7 +686,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                     ),
                   ),
                   const SizedBox(height: 32),
-                  
+
                   // Section header skeleton
                   Container(
                     width: 180,
@@ -681,10 +694,11 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                     color: Colors.grey[200],
                   ),
                   const SizedBox(height: 16),
-                  
+
                   // Form fields skeletons
-                  ...List.generate(6, (index) => 
-                    Column(
+                  ...List.generate(
+                    6,
+                    (index) => Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
@@ -706,7 +720,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                       ],
                     ),
                   ),
-                  
+
                   // Bio section skeleton
                   Container(
                     width: 80,
@@ -724,7 +738,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                     ),
                   ),
                   const SizedBox(height: 32),
-                  
+
                   // Save button skeleton
                   Container(
                     width: double.infinity,
@@ -756,12 +770,16 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                                 backgroundImage: _imageFile != null
                                     ? FileImage(_imageFile!)
                                     : _profileImageUrl.isNotEmpty
-                                        ? NetworkImage(_profileImageUrl) as ImageProvider
+                                        ? NetworkImage(_profileImageUrl)
+                                            as ImageProvider
                                         : null,
-                                child: (_imageFile == null && _profileImageUrl.isEmpty)
+                                child: (_imageFile == null &&
+                                        _profileImageUrl.isEmpty)
                                     ? Icon(
-                                        _isFreelancer ? Icons.person : Icons.business,
-                                        size: 40, 
+                                        _isFreelancer
+                                            ? Icons.person
+                                            : Icons.business,
+                                        size: 40,
                                         color: const Color(0xFF003B73),
                                       )
                                     : null,
@@ -774,7 +792,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF003B73),
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.white, width: 2),
+                                    border: Border.all(
+                                        color: Colors.white, width: 2),
                                   ),
                                   child: const Icon(
                                     Icons.camera_alt,
@@ -789,7 +808,9 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                       ),
                       const SizedBox(height: 32),
                       Text(
-                        _isFreelancer ? 'Personal Information' : 'Representative Information',
+                        _isFreelancer
+                            ? 'Personal Information'
+                            : 'Representative Information',
                         style: GoogleFonts.poppins(
                           fontSize: 18,
                           fontWeight: FontWeight.w600,
@@ -818,15 +839,18 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                            borderSide:
+                                const BorderSide(color: Color(0xFFE0E0E0)),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                            borderSide:
+                                const BorderSide(color: Color(0xFFE0E0E0)),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFF0074B7), width: 2),
+                            borderSide: const BorderSide(
+                                color: Color(0xFF0074B7), width: 2),
                           ),
                           errorBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -845,12 +869,14 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                               );
                               if (pickedDate != null) {
                                 setState(() {
-                                  _dateOfBirthController.text = "${pickedDate.year}/${pickedDate.month.toString().padLeft(2, '0')}/${pickedDate.day.toString().padLeft(2, '0')}";
+                                  _dateOfBirthController.text =
+                                      "${pickedDate.year}/${pickedDate.month.toString().padLeft(2, '0')}/${pickedDate.day.toString().padLeft(2, '0')}";
                                 });
                               }
                             },
                           ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 16),
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
@@ -893,21 +919,25 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                         maxLength: 150,
                         maxLines: 8,
                         decoration: InputDecoration(
-                          hintText: 'Share your professional background, skills, and what makes you unique...',
+                          hintText:
+                              'Share your professional background, skills, and what makes you unique...',
                           hintStyle: GoogleFonts.poppins(
                             color: Colors.grey[400],
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                            borderSide:
+                                const BorderSide(color: Color(0xFFE0E0E0)),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                            borderSide:
+                                const BorderSide(color: Color(0xFFE0E0E0)),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFF0074B7), width: 2),
+                            borderSide: const BorderSide(
+                                color: Color(0xFF0074B7), width: 2),
                           ),
                           filled: true,
                           fillColor: Colors.white,
@@ -1006,7 +1036,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
             ),
             filled: true,
             fillColor: Colors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             suffixIcon: IconButton(
               icon: const Icon(Icons.location_on),
               onPressed: _showLocationPicker,
@@ -1026,7 +1057,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     final currentPhone = _mobileController.text.trim();
     final hasChanged = currentPhone != _verifiedPhoneNumber;
     final needsVerification = hasChanged && currentPhone.isNotEmpty;
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1069,7 +1100,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF0074B7), width: 2),
+                    borderSide:
+                        const BorderSide(color: Color(0xFF0074B7), width: 2),
                   ),
                   errorBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -1077,7 +1109,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                   ),
                   filled: true,
                   fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 ),
                 style: GoogleFonts.poppins(
                   fontSize: 16,
@@ -1098,7 +1131,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 ),
                 child: Text(
                   'Verify',
@@ -1172,7 +1206,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         ),
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       ),
       style: GoogleFonts.poppins(
         fontSize: 16,

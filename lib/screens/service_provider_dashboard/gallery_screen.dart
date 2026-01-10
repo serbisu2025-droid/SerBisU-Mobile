@@ -16,26 +16,27 @@ class GalleryScreen extends StatefulWidget {
   State<GalleryScreen> createState() => _GalleryScreenState();
 }
 
-class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProviderStateMixin {
+class _GalleryScreenState extends State<GalleryScreen>
+    with SingleTickerProviderStateMixin {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseStorage _storage = FirebaseStorage.instance;
   final ImagePicker _picker = ImagePicker();
-  
+
   bool _isLoading = true;
   bool _isUploading = false;
   List<Map<String, dynamic>> _galleryItems = [];
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
   bool _isAnimationInitialized = false;
-  
+
   @override
   void initState() {
     super.initState();
     _initializeAnimation();
     _loadGalleryItems();
   }
-  
+
   void _initializeAnimation() {
     _animationController = AnimationController(
       vsync: this,
@@ -46,33 +47,35 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
     );
     _isAnimationInitialized = true;
   }
-  
+
   @override
   void dispose() {
     _animationController.dispose();
     super.dispose();
   }
-  
+
   Future<void> _loadGalleryItems() async {
     setState(() => _isLoading = true);
-    
+
     try {
       final user = _auth.currentUser;
       if (user != null) {
         final snapshot = await _firestore
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(user.uid)
             .collection('gallery')
             .orderBy('timestamp', descending: true)
             .get();
-            
-        final items = snapshot.docs.map((doc) => {
-          'id': doc.id,
-          'imageUrl': doc.data()['imageUrl'] as String,
-          'caption': doc.data()['caption'] as String? ?? '',
-          'timestamp': doc.data()['timestamp'] as Timestamp,
-        }).toList();
-        
+
+        final items = snapshot.docs
+            .map((doc) => {
+                  'id': doc.id,
+                  'imageUrl': doc.data()['imageUrl'] as String,
+                  'caption': doc.data()['caption'] as String? ?? '',
+                  'timestamp': doc.data()['timestamp'] as Timestamp,
+                })
+            .toList();
+
         setState(() => _galleryItems = items);
         if (_isAnimationInitialized) {
           _animationController.forward();
@@ -84,79 +87,79 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       setState(() => _isLoading = false);
     }
   }
-  
+
   Future<void> _pickAndUploadImage() async {
     try {
       debugPrint('Starting image picker...');
-      
+
       // Show bottom sheet to choose between camera and gallery
       final ImageSource? source = await _showImageSourceDialog();
       if (source == null) {
         debugPrint('User cancelled image source selection');
         return;
       }
-      
+
       debugPrint('Selected source: $source');
-      
+
       final XFile? image = await _picker.pickImage(
         source: source,
         maxWidth: 1200,
         imageQuality: 85,
       );
-      
+
       if (image == null) {
         debugPrint('No image selected');
         return;
       }
-      
+
       debugPrint('Image selected: ${image.path}');
-      
+
       setState(() => _isUploading = true);
-      
+
       // Prompt for caption
       String? caption = await _showCaptionDialog();
       if (caption == null) {
         setState(() => _isUploading = false);
         return;
       }
-      
+
       final user = _auth.currentUser;
       if (user == null) throw Exception('User not authenticated');
-      
+
       // Upload image to Firebase Storage
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final storageRef = _storage.ref()
-          .child('service_providers/${user.uid}/gallery/image_$timestamp.jpg');
-      
+      final storageRef = _storage
+          .ref()
+          .child('skilled_worker/${user.uid}/gallery/image_$timestamp.jpg');
+
       await storageRef.putFile(File(image.path));
       final imageUrl = await storageRef.getDownloadURL();
-      
+
       // Add to Firestore
       await _firestore
-          .collection('service_providers')
+          .collection('skilled_worker')
           .doc(user.uid)
           .collection('gallery')
           .add({
+        'imageUrl': imageUrl,
+        'caption': caption,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      // Add to main document for easy access in provider details
+      await _firestore.collection('skilled_worker').doc(user.uid).update({
+        'gallery': FieldValue.arrayUnion([
+          {
             'imageUrl': imageUrl,
             'caption': caption,
             'timestamp': FieldValue.serverTimestamp(),
-          });
-      
-      // Add to main document for easy access in provider details
-      await _firestore
-          .collection('service_providers')
-          .doc(user.uid)
-          .update({
-            'gallery': FieldValue.arrayUnion([{
-              'imageUrl': imageUrl,
-              'caption': caption,
-              'timestamp': FieldValue.serverTimestamp(),
-            }]),
-          });
-      
+          }
+        ]),
+      });
+
       // Refresh gallery items
       _loadGalleryItems();
-      
+
       if (mounted) {
         Fluttertoast.showToast(
           msg: 'Your image has been uploaded to your gallery.',
@@ -170,7 +173,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       debugPrint('Error uploading image: $e');
       if (mounted) {
         String errorMessage = 'Failed to upload image. Please try again.';
-        
+
         if (e.toString().contains('permission')) {
           errorMessage = 'Permission denied. Please check app permissions.';
         } else if (e.toString().contains('network')) {
@@ -178,7 +181,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
         } else if (e.toString().contains('storage')) {
           errorMessage = 'Storage error. Please try again.';
         }
-        
+
         Fluttertoast.showToast(
           msg: errorMessage,
           toastLength: Toast.LENGTH_LONG,
@@ -193,7 +196,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       }
     }
   }
-  
+
   Future<ImageSource?> _showImageSourceDialog() {
     return showModalBottomSheet<ImageSource>(
       context: context,
@@ -291,10 +294,10 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Future<String?> _showCaptionDialog() {
     final TextEditingController captionController = TextEditingController();
-    
+
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -363,42 +366,41 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Future<void> _deleteGalleryItem(String id, String imageUrl) async {
     try {
       final user = _auth.currentUser;
       if (user == null) throw Exception('User not authenticated');
-      
+
       // Delete from Firestore
       await _firestore
-          .collection('service_providers')
+          .collection('skilled_worker')
           .doc(user.uid)
           .collection('gallery')
           .doc(id)
           .delete();
-      
+
       // Update main document
-      await _firestore
-          .collection('service_providers')
-          .doc(user.uid)
-          .update({
-            'gallery': FieldValue.arrayRemove([{
-              'imageUrl': imageUrl,
-              // We only need the imageUrl to identify the item for removal
-              // Caption is not needed for this operation
-            }]),
-          });
-      
+      await _firestore.collection('skilled_worker').doc(user.uid).update({
+        'gallery': FieldValue.arrayRemove([
+          {
+            'imageUrl': imageUrl,
+            // We only need the imageUrl to identify the item for removal
+            // Caption is not needed for this operation
+          }
+        ]),
+      });
+
       // Try to delete from Storage (might fail if references are shared)
       try {
         await _storage.refFromURL(imageUrl).delete();
       } catch (e) {
         debugPrint('Note: Could not delete storage file: $e');
       }
-      
+
       // Refresh gallery items
       _loadGalleryItems();
-      
+
       if (mounted) {
         Fluttertoast.showToast(
           msg: 'Image has been removed from your gallery.',
@@ -421,7 +423,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       }
     }
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -518,7 +520,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       floatingActionButton: _buildFloatingActionButton(),
     );
   }
-  
+
   Widget _buildLoadingState() {
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -599,7 +601,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Widget _buildEmptyState() {
     return Center(
       child: SingleChildScrollView(
@@ -680,7 +682,8 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
                     backgroundColor: Colors.transparent,
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 18),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 32, vertical: 18),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -689,7 +692,8 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
               ),
               const SizedBox(height: 24),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 decoration: BoxDecoration(
                   color: Colors.grey[100],
                   borderRadius: BorderRadius.circular(20),
@@ -710,7 +714,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Widget _buildGalleryGrid() {
     return GridView.builder(
       padding: const EdgeInsets.all(20),
@@ -727,7 +731,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       },
     );
   }
-  
+
   Widget _buildFloatingActionButton() {
     return Container(
       decoration: BoxDecoration(
@@ -747,10 +751,12 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
         ],
       ),
       child: FloatingActionButton(
-        onPressed: _isUploading ? null : () {
-          debugPrint('Floating action button pressed');
-          _pickAndUploadImage();
-        },
+        onPressed: _isUploading
+            ? null
+            : () {
+                debugPrint('Floating action button pressed');
+                _pickAndUploadImage();
+              },
         backgroundColor: Colors.transparent,
         elevation: 0,
         child: _isUploading
@@ -766,7 +772,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Widget _buildGalleryItem(Map<String, dynamic> item) {
     return Hero(
       tag: 'gallery_${item['id']}',
@@ -843,7 +849,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
                       );
                     },
                   ),
-                  
+
                   // Caption overlay
                   if (item['caption'] != null && item['caption'].isNotEmpty)
                     Positioned(
@@ -876,7 +882,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
                         ),
                       ),
                     ),
-                    
+
                   // Delete button
                   Positioned(
                     top: 12,
@@ -907,13 +913,14 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
                       ),
                     ),
                   ),
-                  
+
                   // View indicator
                   Positioned(
                     top: 12,
                     left: 12,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.6),
                         borderRadius: BorderRadius.circular(12),
@@ -947,7 +954,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   void _showImageDetailDialog(Map<String, dynamic> item) {
     showDialog(
       context: context,
@@ -975,7 +982,8 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
                                 ? loadingProgress.cumulativeBytesLoaded /
                                     loadingProgress.expectedTotalBytes!
                                 : null,
-                            valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                                Colors.white),
                           ),
                         );
                       },
@@ -984,7 +992,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
                 ),
               ),
             ),
-            
+
             // Caption overlay
             if (item['caption'] != null && item['caption'].isNotEmpty)
               Positioned(
@@ -1013,7 +1021,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
                   ),
                 ),
               ),
-              
+
             // Close button
             Positioned(
               top: 50,
@@ -1031,7 +1039,8 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
                   ],
                 ),
                 child: IconButton(
-                  icon: const Icon(UniconsLine.times, color: Colors.white, size: 24),
+                  icon: const Icon(UniconsLine.times,
+                      color: Colors.white, size: 24),
                   onPressed: () => Navigator.pop(context),
                 ),
               ),
@@ -1041,7 +1050,7 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   void _showDeleteConfirmationDialog(Map<String, dynamic> item) {
     showDialog(
       context: context,
@@ -1126,4 +1135,4 @@ class _GalleryScreenState extends State<GalleryScreen> with SingleTickerProvider
       ),
     );
   }
-} 
+}

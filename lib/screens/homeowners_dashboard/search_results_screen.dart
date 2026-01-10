@@ -36,7 +36,8 @@ enum SortOption {
 class _SearchResultsScreenState extends State<SearchResultsScreen> {
   bool _isLoading = true;
   List<Map<String, dynamic>> _filteredProviders = [];
-  List<Map<String, dynamic>> _unsortedProviders = []; // Store original unsorted list
+  List<Map<String, dynamic>> _unsortedProviders =
+      []; // Store original unsorted list
   List<String> _matchedServices = [];
   SortOption _currentSort = SortOption.available;
   Position? _userPosition;
@@ -52,14 +53,15 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     // Load service icons first
     _loadServiceIcons().then((_) {
       _searchProviders();
-      
+
       // If we have matching services from all_services_screen, use them
-      if (widget.matchingServices != null && widget.matchingServices!.isNotEmpty) {
+      if (widget.matchingServices != null &&
+          widget.matchingServices!.isNotEmpty) {
         _processMatchingServices();
       }
     });
   }
-  
+
   // Get user's current location (same logic as home_dashboard.dart)
   Future<void> _getUserLocation() async {
     try {
@@ -81,14 +83,15 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             .collection('homeowners')
             .doc(user.uid)
             .get();
-        
+
         if (doc.exists) {
           final data = doc.data()!;
           final coords = _extractHomeownerCoordinates(data);
           if (coords != null && mounted) {
             // Create a Position-like object from coordinates
             // We'll store as Position for consistency
-            final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+            final position = await Geolocator.getCurrentPosition(
+                desiredAccuracy: LocationAccuracy.high);
             setState(() {
               _userPosition = position;
             });
@@ -99,7 +102,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       debugPrint('Error getting user location: $e');
     }
   }
-  
+
   // Helper to get current GPS position
   Future<Position?> _getCurrentPosition() async {
     try {
@@ -119,14 +122,15 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         return null;
       }
 
-      final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      final position = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high);
       return position;
     } catch (e) {
       debugPrint('Error getting current position: $e');
       return null;
     }
   }
-  
+
   // Extract coordinates from homeowner data (same as home_dashboard.dart)
   Map<String, double>? _extractHomeownerCoordinates(Map<String, dynamic> data) {
     try {
@@ -138,13 +142,13 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           'lng': coords.longitude,
         };
       }
-      
+
       // Try location field
       final loc = data['location'];
       if (loc is Map) {
         final lat = loc['latitude'] ?? loc['lat'];
         final lng = loc['longitude'] ?? loc['lng'] ?? loc['long'];
-        
+
         if (lat is num && lng is num) {
           return {
             'lat': lat.toDouble(),
@@ -161,19 +165,20 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           }
         }
       }
-      
+
       return null;
     } catch (e) {
       debugPrint('Error extracting homeowner coordinates: $e');
       return null;
     }
   }
-  
+
   // Calculate distance between two coordinates in kilometers
-  double _calculateDistance(double fromLat, double fromLng, double toLat, double toLng) {
+  double _calculateDistance(
+      double fromLat, double fromLng, double toLat, double toLng) {
     return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
   }
-  
+
   // Extract coordinates from service provider data (same comprehensive logic as home_dashboard.dart)
   Map<String, double>? _extractProviderLocation(Map<String, dynamic> provider) {
     try {
@@ -185,32 +190,32 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           'lng': coords.longitude,
         };
       }
-      
+
       // 2) Try location field (most common for service providers)
       final loc = provider['location'];
       if (loc is Map) {
         // Check for lat/lng format (service provider format)
         final lat = loc['lat'];
         final lng = loc['lng'];
-        
+
         if (lat is num && lng is num) {
           return {
             'lat': lat.toDouble(),
             'lng': lng.toDouble(),
           };
         }
-        
+
         // Check for latitude/longitude format
         final latitude = loc['latitude'];
         final longitude = loc['longitude'] ?? loc['long'];
-        
+
         if (latitude is num && longitude is num) {
           return {
             'lat': latitude.toDouble(),
             'lng': longitude.toDouble(),
           };
         }
-        
+
         // Check for nested coordinates
         final nestedCoords = loc['coordinates'];
         if (nestedCoords is GeoPoint) {
@@ -220,7 +225,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           };
         }
       }
-      
+
       // 3) Try serviceInfo.coordinates
       final serviceInfo = provider['serviceInfo'];
       if (serviceInfo is Map) {
@@ -231,12 +236,12 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             'lng': siCoords.longitude,
           };
         }
-        
+
         final siLoc = serviceInfo['location'];
         if (siLoc is Map) {
           final lat = siLoc['lat'] ?? siLoc['latitude'];
           final lng = siLoc['lng'] ?? siLoc['longitude'] ?? siLoc['long'];
-          
+
           if (lat is num && lng is num) {
             return {
               'lat': lat.toDouble(),
@@ -245,7 +250,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           }
         }
       }
-      
+
       // 4) Try businessInfo.coordinates
       final businessInfo = provider['businessInfo'];
       if (businessInfo is Map) {
@@ -256,12 +261,12 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             'lng': biCoords.longitude,
           };
         }
-        
+
         final biLoc = businessInfo['location'];
         if (biLoc is Map) {
           final lat = biLoc['lat'] ?? biLoc['latitude'];
           final lng = biLoc['lng'] ?? biLoc['longitude'] ?? biLoc['long'];
-          
+
           if (lat is num && lng is num) {
             return {
               'lat': lat.toDouble(),
@@ -270,7 +275,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           }
         }
       }
-      
+
       // 5) Try serviceArea.center
       final serviceArea = provider['serviceArea'];
       if (serviceArea is Map) {
@@ -282,29 +287,29 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           };
         }
       }
-      
+
       return null;
     } catch (e) {
       debugPrint('Error extracting provider location: $e');
       return null;
     }
   }
-  
+
   // Load service icons and other service data from Firestore
   Future<void> _loadServiceIcons() async {
     try {
       // First try to load from cache for immediate display
       await _loadCachedServiceIcons();
-      
+
       // Then fetch fresh data from Firestore
       final snapshot = await FirebaseFirestore.instance
           .collection('services')
           .where('active', isEqualTo: true)
           .get();
-      
+
       final Map<String, String> icons = {};
       final List<ServiceItem> services = [];
-      
+
       for (var doc in snapshot.docs) {
         final data = doc.data();
         final name = data['name'] as String?;
@@ -312,13 +317,14 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         final description = data['description'] as String?;
         final skills = data['skills'] as List<dynamic>?;
         final category = data['category'] as String?;
-        
+
         if (name != null && iconUrl != null) {
           icons[name] = iconUrl;
-          
+
           // Check if the iconUrl is valid
-          bool isNetworkImage = iconUrl.startsWith('http://') || iconUrl.startsWith('https://');
-          
+          bool isNetworkImage =
+              iconUrl.startsWith('http://') || iconUrl.startsWith('https://');
+
           // Create a service item for potential matching
           services.add(ServiceItem(
             name,
@@ -331,17 +337,18 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           ));
         }
       }
-      
+
       if (mounted) {
         setState(() {
           _serviceIcons = icons;
-          
+
           // If we don't have matching services from the parent, use the ones we just loaded
-          if (widget.matchingServices == null || widget.matchingServices!.isEmpty) {
+          if (widget.matchingServices == null ||
+              widget.matchingServices!.isEmpty) {
             _processMatchingServicesFromFirestore(services);
           }
         });
-        
+
         // Cache the service icons for future use
         _cacheServiceIcons(icons, services);
       }
@@ -350,33 +357,35 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       // Use default icon for all services if loading fails
     }
   }
-  
+
   // Load cached service icons
   Future<void> _loadCachedServiceIcons() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cachedIconsJson = prefs.getString('service_icons');
       final cachedServicesJson = prefs.getString('service_items');
-      
+
       if (cachedIconsJson != null) {
         final Map<String, dynamic> decodedIcons = jsonDecode(cachedIconsJson);
         final Map<String, String> icons = {};
-        
+
         decodedIcons.forEach((key, value) {
           icons[key] = value.toString();
         });
-        
+
         if (mounted) {
           setState(() {
             _serviceIcons = icons;
           });
         }
       }
-      
-      if (cachedServicesJson != null && (widget.matchingServices == null || widget.matchingServices!.isEmpty)) {
+
+      if (cachedServicesJson != null &&
+          (widget.matchingServices == null ||
+              widget.matchingServices!.isEmpty)) {
         final List<dynamic> decodedServices = jsonDecode(cachedServicesJson);
         final List<ServiceItem> services = [];
-        
+
         for (var item in decodedServices) {
           services.add(ServiceItem(
             item['name'],
@@ -384,11 +393,13 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             isNetworkImage: item['isNetworkImage'] ?? false,
             id: item['id'],
             description: item['description'],
-            skills: item['skills'] != null ? List<String>.from(item['skills']) : null,
+            skills: item['skills'] != null
+                ? List<String>.from(item['skills'])
+                : null,
             category: item['category'],
           ));
         }
-        
+
         if (mounted) {
           _processMatchingServicesFromFirestore(services);
         }
@@ -397,81 +408,85 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       debugPrint('Error loading cached service icons: $e');
     }
   }
-  
+
   // Cache service icons for future use
-  Future<void> _cacheServiceIcons(Map<String, String> icons, List<ServiceItem> services) async {
+  Future<void> _cacheServiceIcons(
+      Map<String, String> icons, List<ServiceItem> services) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      
+
       // Cache icons
       await prefs.setString('service_icons', jsonEncode(icons));
-      
+
       // Cache service items
-      final List<Map<String, dynamic>> serializedServices = services.map((service) => {
-        'name': service.name,
-        'iconPath': service.iconPath,
-        'isNetworkImage': service.isNetworkImage,
-        'id': service.id,
-        'description': service.description,
-        'skills': service.skills,
-        'category': service.category,
-      }).toList();
-      
+      final List<Map<String, dynamic>> serializedServices = services
+          .map((service) => {
+                'name': service.name,
+                'iconPath': service.iconPath,
+                'isNetworkImage': service.isNetworkImage,
+                'id': service.id,
+                'description': service.description,
+                'skills': service.skills,
+                'category': service.category,
+              })
+          .toList();
+
       await prefs.setString('service_items', jsonEncode(serializedServices));
     } catch (e) {
       debugPrint('Error caching service icons: $e');
     }
   }
-  
+
   // Process matching services loaded directly from Firestore
   void _processMatchingServicesFromFirestore(List<ServiceItem> services) {
     if (services.isEmpty) return;
-    
+
     final List<String> serviceNames = [];
-    
+
     // Add each service name to the matched services list
     for (var service in services) {
       if (!serviceNames.contains(service.name)) {
         serviceNames.add(service.name);
       }
     }
-    
+
     if (mounted) {
       setState(() {
         _matchedServices = serviceNames;
       });
     }
   }
-  
+
   // Process matching services from all_services_screen
   void _processMatchingServices() {
     if (widget.matchingServices == null) return;
-    
+
     final List<String> serviceNames = [];
-    
+
     // Add each service name to the matched services list
     for (var service in widget.matchingServices!) {
       if (!serviceNames.contains(service.name)) {
         serviceNames.add(service.name);
       }
     }
-    
+
     setState(() {
       _matchedServices = serviceNames;
     });
   }
-  
+
   // Filter providers based on selected sort option (using same logic as home_dashboard.dart)
-  List<Map<String, dynamic>> _filterProviders(List<Map<String, dynamic>> providers) {
+  List<Map<String, dynamic>> _filterProviders(
+      List<Map<String, dynamic>> providers) {
     final List<Map<String, dynamic>> filteredList = [];
-    
+
     switch (_currentSort) {
       case SortOption.available:
         // Filter to show only available providers (same logic as home_dashboard.dart)
         for (var provider in providers) {
           // Check availability - if isAvailable is not set, consider it available
           final isAvailable = provider['isAvailable'] ?? true;
-          
+
           // Handle different data types
           bool available = true;
           if (isAvailable is bool) {
@@ -479,13 +494,13 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           } else if (isAvailable is String) {
             available = isAvailable.toLowerCase() == 'true';
           }
-          
+
           if (available) {
             filteredList.add(provider);
           }
         }
         break;
-        
+
       case SortOption.mostRated:
         // Filter to show only 4+ star providers (4.0 and above)
         for (var provider in providers) {
@@ -495,14 +510,14 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           }
         }
         break;
-        
+
       case SortOption.nearby:
         // Filter to show only providers within 5km (same logic as home_dashboard.dart)
         if (_userPosition != null) {
           for (var provider in providers) {
             // Check availability first (same as home_dashboard.dart)
             final isAvailable = provider['isAvailable'] ?? true;
-            
+
             // Handle different data types
             bool available = true;
             if (isAvailable is bool) {
@@ -510,11 +525,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             } else if (isAvailable is String) {
               available = isAvailable.toLowerCase() == 'true';
             }
-            
+
             if (!available) {
               continue; // Skip unavailable providers
             }
-            
+
             final location = _extractProviderLocation(provider);
             if (location != null) {
               final distance = _calculateDistance(
@@ -523,7 +538,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 location['lat']!,
                 location['lng']!,
               );
-              
+
               // Only include providers within 5km
               if (distance <= 5.0) {
                 // Update distance in provider data for display
@@ -537,7 +552,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           // If no location, show all available providers
           for (var provider in providers) {
             final isAvailable = provider['isAvailable'] ?? true;
-            
+
             // Handle different data types
             bool available = true;
             if (isAvailable is bool) {
@@ -545,7 +560,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             } else if (isAvailable is String) {
               available = isAvailable.toLowerCase() == 'true';
             }
-            
+
             if (available) {
               filteredList.add(provider);
             }
@@ -553,14 +568,15 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         }
         break;
     }
-    
+
     return filteredList;
   }
-  
+
   // Sort providers based on selected sort option
-  List<Map<String, dynamic>> _sortProviders(List<Map<String, dynamic>> providers) {
+  List<Map<String, dynamic>> _sortProviders(
+      List<Map<String, dynamic>> providers) {
     final List<Map<String, dynamic>> sortedList = List.from(providers);
-    
+
     switch (_currentSort) {
       case SortOption.available:
         // Sort by rating (highest first) since we already filtered for available
@@ -570,7 +586,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           return bRating.compareTo(aRating);
         });
         break;
-        
+
       case SortOption.mostRated:
         // Sort by rating (highest first)
         sortedList.sort((a, b) {
@@ -579,18 +595,18 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           return bRating.compareTo(aRating);
         });
         break;
-        
+
       case SortOption.nearby:
         // Sort by distance (nearest first)
         if (_userPosition != null) {
           sortedList.sort((a, b) {
             final aLoc = _extractProviderLocation(a);
             final bLoc = _extractProviderLocation(b);
-            
+
             if (aLoc == null && bLoc == null) return 0;
             if (aLoc == null) return 1; // Put providers without location at end
             if (bLoc == null) return -1;
-            
+
             final aDistance = _calculateDistance(
               _userPosition!.latitude,
               _userPosition!.longitude,
@@ -603,7 +619,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               bLoc['lat']!,
               bLoc['lng']!,
             );
-            
+
             return aDistance.compareTo(bDistance);
           });
         } else {
@@ -616,15 +632,15 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         }
         break;
     }
-    
+
     return sortedList;
   }
-  
+
   // Helper method to safely convert rating to double
   double _getRatingAsDouble(Map<String, dynamic> provider) {
     final rating = provider['rating'];
     if (rating == null) return 0.0;
-    
+
     if (rating is double) return rating;
     if (rating is int) return rating.toDouble();
     if (rating is String) {
@@ -643,88 +659,93 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           .where('status', isEqualTo: 'verified')
           .get();
 
-              final providers = querySnapshot.docs
-          .map((doc) {
-          final data = doc.data();
-          
-          // Debug: Print the raw data structure to see what fields exist
-          if (doc.id == querySnapshot.docs.first.id) {
-            debugPrint('Raw provider data structure: $data');
-            debugPrint('serviceInfo: ${data['serviceInfo']}');
-            debugPrint('personalInfo: ${data['personalInfo']}');
-            debugPrint('businessInfo: ${data['businessInfo']}');
-            debugPrint('serviceType direct: ${data['serviceType']}');
-            debugPrint('type direct: ${data['type']}');
+      final providers = querySnapshot.docs.map((doc) {
+        final data = doc.data();
+
+        // Debug: Print the raw data structure to see what fields exist
+        if (doc.id == querySnapshot.docs.first.id) {
+          debugPrint('Raw provider data structure: $data');
+          debugPrint('serviceInfo: ${data['serviceInfo']}');
+          debugPrint('personalInfo: ${data['personalInfo']}');
+          debugPrint('businessInfo: ${data['businessInfo']}');
+          debugPrint('serviceType direct: ${data['serviceType']}');
+          debugPrint('type direct: ${data['type']}');
+        }
+
+        // Extract service type with proper fallback logic
+        String serviceType = 'Unknown';
+        if (data['serviceInfo']?['serviceType'] != null &&
+            data['serviceInfo']['serviceType'].toString().isNotEmpty) {
+          serviceType = data['serviceInfo']['serviceType'].toString();
+        } else if (data['serviceType'] != null &&
+            data['serviceType'].toString().isNotEmpty) {
+          serviceType = data['serviceType'].toString();
+        } else if (data['type'] != null && data['type'].toString().isNotEmpty) {
+          serviceType = data['type'].toString();
+        } else if (data['services'] != null &&
+            (data['services'] as List).isNotEmpty) {
+          // Use first service as service type if available
+          serviceType = (data['services'] as List).first.toString();
+        }
+
+        // Debug: Print the extracted service type for the first provider
+        if (doc.id == querySnapshot.docs.first.id) {
+          debugPrint('Extracted serviceType: $serviceType');
+          debugPrint(
+              'serviceInfo.serviceType: ${data['serviceInfo']?['serviceType']}');
+          debugPrint('direct serviceType: ${data['serviceType']}');
+          debugPrint('direct type: ${data['type']}');
+          debugPrint('services list: ${data['services']}');
+        }
+
+        // Extract business name with proper fallback logic
+        String businessName = '';
+        if (data['businessInfo']?['businessName'] != null &&
+            data['businessInfo']['businessName'].toString().isNotEmpty) {
+          businessName = data['businessInfo']['businessName'].toString();
+        } else if (data['businessName'] != null &&
+            data['businessName'].toString().isNotEmpty) {
+          businessName = data['businessName'].toString();
+        }
+        // Don't use personal name as business name to avoid duplication
+
+        // Calculate distance if user location is available
+        double? distanceKm;
+        if (_userPosition != null) {
+          final providerCoords = _extractProviderLocation({
+            'location': data['location'],
+            'coordinates': data['coordinates'],
+            'serviceInfo': data['serviceInfo'],
+            'businessInfo': data['businessInfo'],
+            'serviceArea': data['serviceArea'],
+          });
+          if (providerCoords != null) {
+            distanceKm = _calculateDistance(
+              _userPosition!.latitude,
+              _userPosition!.longitude,
+              providerCoords['lat']!,
+              providerCoords['lng']!,
+            );
           }
-          
-          // Extract service type with proper fallback logic
-          String serviceType = 'Unknown';
-          if (data['serviceInfo']?['serviceType'] != null && data['serviceInfo']['serviceType'].toString().isNotEmpty) {
-            serviceType = data['serviceInfo']['serviceType'].toString();
-          } else if (data['serviceType'] != null && data['serviceType'].toString().isNotEmpty) {
-            serviceType = data['serviceType'].toString();
-          } else if (data['type'] != null && data['type'].toString().isNotEmpty) {
-            serviceType = data['type'].toString();
-          } else if (data['services'] != null && (data['services'] as List).isNotEmpty) {
-            // Use first service as service type if available
-            serviceType = (data['services'] as List).first.toString();
-          }
-          
-          // Debug: Print the extracted service type for the first provider
-          if (doc.id == querySnapshot.docs.first.id) {
-            debugPrint('Extracted serviceType: $serviceType');
-            debugPrint('serviceInfo.serviceType: ${data['serviceInfo']?['serviceType']}');
-            debugPrint('direct serviceType: ${data['serviceType']}');
-            debugPrint('direct type: ${data['type']}');
-            debugPrint('services list: ${data['services']}');
-          }
-          
-          // Extract business name with proper fallback logic
-          String businessName = '';
-          if (data['businessInfo']?['businessName'] != null && data['businessInfo']['businessName'].toString().isNotEmpty) {
-            businessName = data['businessInfo']['businessName'].toString();
-          } else if (data['businessName'] != null && data['businessName'].toString().isNotEmpty) {
-            businessName = data['businessName'].toString();
-          }
-          // Don't use personal name as business name to avoid duplication
-          
-          // Calculate distance if user location is available
-          double? distanceKm;
-          if (_userPosition != null) {
-            final providerCoords = _extractProviderLocation({
-              'location': data['location'],
-              'coordinates': data['coordinates'],
-              'serviceInfo': data['serviceInfo'],
-              'businessInfo': data['businessInfo'],
-              'serviceArea': data['serviceArea'],
-            });
-            if (providerCoords != null) {
-              distanceKm = _calculateDistance(
-                _userPosition!.latitude,
-                _userPosition!.longitude,
-                providerCoords['lat']!,
-                providerCoords['lng']!,
-              );
-            }
-          }
-          
-          return {
-            'id': doc.id,
-            'name': data['personalInfo']?['fullName'] ?? 'Unknown',
-            'businessName': businessName,
-            'profileImage': data['profileImage'] ?? '',
-            'rating': data['rating'] ?? 4.5,
-            'price': data['priceRate']?['baseRate']?.toString() ?? '0',
-            'priceType': data['priceRate']?['rateType'] ?? 'Per Hour',
-            'experience': data['serviceInfo']?['experience'] ?? '0-1 years',
-            'serviceType': serviceType,
-            'services': data['services'] ?? [],
-            'skills': data['skills'] ?? [],
-            'isAvailable': data['isAvailable'] ?? true,
-            'location': data['location'] ?? {},
-            'distanceKm': distanceKm, // Add distance to provider data
-          };
-        }).toList();
+        }
+
+        return {
+          'id': doc.id,
+          'name': data['personalInfo']?['fullName'] ?? 'Unknown',
+          'businessName': businessName,
+          'profileImage': data['profileImage'] ?? '',
+          'rating': data['rating'] ?? 4.5,
+          'price': data['priceRate']?['baseRate']?.toString() ?? '0',
+          'priceType': data['priceRate']?['rateType'] ?? 'Per Hour',
+          'experience': data['serviceInfo']?['experience'] ?? '0-1 years',
+          'serviceType': serviceType,
+          'services': data['services'] ?? [],
+          'skills': data['skills'] ?? [],
+          'isAvailable': data['isAvailable'] ?? true,
+          'location': data['location'] ?? {},
+          'distanceKm': distanceKm, // Add distance to provider data
+        };
+      }).toList();
 
       // Filter providers based on search query
       final List<Map<String, dynamic>> filteredProviders = [];
@@ -732,7 +753,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       final query = widget.searchQuery.toLowerCase();
 
       // If we have matching services from the parent, use them
-      if (widget.matchingServices != null && widget.matchingServices!.isNotEmpty) {
+      if (widget.matchingServices != null &&
+          widget.matchingServices!.isNotEmpty) {
         for (var service in widget.matchingServices!) {
           if (!matchedServices.contains(service.name)) {
             matchedServices.add(service.name);
@@ -740,45 +762,49 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         }
       } else {
         // Otherwise search in our service icons and Firestore
-        
+
         // First look for matching services in our dynamic service list
         for (var service in _serviceIcons.keys) {
           if (service.toLowerCase().contains(query)) {
             matchedServices.add(service);
           }
         }
-        
+
         // If we have no matches yet, try to find matches in the Firestore services collection directly
         try {
           final servicesSnapshot = await FirebaseFirestore.instance
               .collection('services')
               .where('active', isEqualTo: true)
               .get();
-              
+
           for (var doc in servicesSnapshot.docs) {
             final data = doc.data();
             final name = data['name'] as String?;
             final description = data['description'] as String?;
             final skills = data['skills'] as List<dynamic>?;
             final category = data['category'] as String?;
-            
+
             bool isMatch = false;
-            
+
             // Check if name matches
             if (name != null && name.toLowerCase().contains(query)) {
               isMatch = true;
             }
-            
+
             // Check if description matches
-            if (!isMatch && description != null && description.toLowerCase().contains(query)) {
+            if (!isMatch &&
+                description != null &&
+                description.toLowerCase().contains(query)) {
               isMatch = true;
             }
-            
+
             // Check if category matches
-            if (!isMatch && category != null && category.toLowerCase().contains(query)) {
+            if (!isMatch &&
+                category != null &&
+                category.toLowerCase().contains(query)) {
               isMatch = true;
             }
-            
+
             // Check if any skill matches
             if (!isMatch && skills != null) {
               for (var skill in skills) {
@@ -788,11 +814,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 }
               }
             }
-            
+
             // If we found a match, add it to the matched services
             if (isMatch && name != null && !matchedServices.contains(name)) {
               matchedServices.add(name);
-              
+
               // Also add to service icons if not already there
               if (!_serviceIcons.containsKey(name) && data['icon'] != null) {
                 _serviceIcons[name] = data['icon'] as String;
@@ -808,13 +834,15 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       for (final provider in providers) {
         // Check if provider name contains search query
         final name = (provider['name']?.toString() ?? '').toLowerCase();
-        final businessName = (provider['businessName']?.toString() ?? '').toLowerCase();
-        final serviceType = (provider['serviceType']?.toString() ?? '').toLowerCase();
-        
+        final businessName =
+            (provider['businessName']?.toString() ?? '').toLowerCase();
+        final serviceType =
+            (provider['serviceType']?.toString() ?? '').toLowerCase();
+
         // Check if services contain the search query
         final services = List<String>.from(provider['services'] ?? []);
         final skills = List<String>.from(provider['skills'] ?? []);
-        
+
         bool matchesService = false;
         for (final service in services) {
           if (service.toLowerCase().contains(query)) {
@@ -824,7 +852,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             }
           }
         }
-        
+
         // Check if skills contain the search query
         bool matchesSkill = false;
         for (final skill in skills) {
@@ -836,10 +864,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             }
           }
         }
-        
+
         // Add provider to filtered list if matches any criteria
-        if (name.contains(query) || 
-            businessName.contains(query) || 
+        if (name.contains(query) ||
+            businessName.contains(query) ||
             serviceType.contains(query) ||
             matchesService ||
             matchesSkill) {
@@ -850,18 +878,19 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       // Debug: Print provider data to see what we're getting
       if (filteredProviders.isNotEmpty) {
         debugPrint('First provider data: ${filteredProviders.first}');
-        debugPrint('First provider serviceType: ${filteredProviders.first['serviceType']}');
+        debugPrint(
+            'First provider serviceType: ${filteredProviders.first['serviceType']}');
       }
-      
+
       // Store unsorted list for re-filtering and re-sorting
       _unsortedProviders = List.from(filteredProviders);
-      
+
       // Apply filtering based on sort option
       final filteredBySort = _filterProviders(filteredProviders);
-      
+
       // Apply sorting
       final sortedProviders = _sortProviders(filteredBySort);
-      
+
       setState(() {
         _filteredProviders = sortedProviders;
         _matchedServices = matchedServices;
@@ -1005,9 +1034,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               ],
             ),
           ),
-          
+
           const SizedBox(height: 32),
-          
+
           // Providers section skeleton
           Shimmer.fromColors(
             baseColor: Colors.grey[300]!,
@@ -1174,18 +1203,18 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       ),
     );
   }
-  
+
   Widget _buildSectionHeaderWithSort(String title) {
     return Text(
-            title,
-            style: GoogleFonts.poppins(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
+      title,
+      style: GoogleFonts.poppins(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: Colors.black87,
+      ),
     );
   }
-  
+
   // Sort button for AppBar
   Widget _buildSortButtonForAppBar() {
     String sortLabel;
@@ -1200,7 +1229,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         sortLabel = 'Nearby';
         break;
     }
-    
+
     return PopupMenuButton<SortOption>(
       icon: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1243,8 +1272,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               Icon(
                 Icons.check_circle_outline,
                 size: 20,
-                color: _currentSort == SortOption.available 
-                    ? const Color(0xFF1e40af) 
+                color: _currentSort == SortOption.available
+                    ? const Color(0xFF1e40af)
                     : Colors.grey,
               ),
               const SizedBox(width: 12),
@@ -1252,11 +1281,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 'Available',
                 style: GoogleFonts.poppins(
                   fontSize: 14,
-                  fontWeight: _currentSort == SortOption.available 
-                      ? FontWeight.w600 
+                  fontWeight: _currentSort == SortOption.available
+                      ? FontWeight.w600
                       : FontWeight.normal,
-                  color: _currentSort == SortOption.available 
-                      ? const Color(0xFF1e40af) 
+                  color: _currentSort == SortOption.available
+                      ? const Color(0xFF1e40af)
                       : Colors.black87,
                 ),
               ),
@@ -1270,8 +1299,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               Icon(
                 Icons.star_outline,
                 size: 20,
-                color: _currentSort == SortOption.mostRated 
-                    ? const Color(0xFF1e40af) 
+                color: _currentSort == SortOption.mostRated
+                    ? const Color(0xFF1e40af)
                     : Colors.grey,
               ),
               const SizedBox(width: 12),
@@ -1279,11 +1308,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 'Most Rated',
                 style: GoogleFonts.poppins(
                   fontSize: 14,
-                  fontWeight: _currentSort == SortOption.mostRated 
-                      ? FontWeight.w600 
+                  fontWeight: _currentSort == SortOption.mostRated
+                      ? FontWeight.w600
                       : FontWeight.normal,
-                  color: _currentSort == SortOption.mostRated 
-                      ? const Color(0xFF1e40af) 
+                  color: _currentSort == SortOption.mostRated
+                      ? const Color(0xFF1e40af)
                       : Colors.black87,
                 ),
               ),
@@ -1297,8 +1326,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               Icon(
                 Icons.location_on_outlined,
                 size: 20,
-                color: _currentSort == SortOption.nearby 
-                    ? const Color(0xFF1e40af) 
+                color: _currentSort == SortOption.nearby
+                    ? const Color(0xFF1e40af)
                     : Colors.grey,
               ),
               const SizedBox(width: 12),
@@ -1306,11 +1335,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 'Nearby',
                 style: GoogleFonts.poppins(
                   fontSize: 14,
-                  fontWeight: _currentSort == SortOption.nearby 
-                      ? FontWeight.w600 
+                  fontWeight: _currentSort == SortOption.nearby
+                      ? FontWeight.w600
                       : FontWeight.normal,
-                  color: _currentSort == SortOption.nearby 
-                      ? const Color(0xFF1e40af) 
+                  color: _currentSort == SortOption.nearby
+                      ? const Color(0xFF1e40af)
                       : Colors.black87,
                 ),
               ),
@@ -1337,7 +1366,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     );
   }
 
-
   Widget _buildMatchedServicesList() {
     return Container(
       padding: const EdgeInsets.only(bottom: 16),
@@ -1353,12 +1381,12 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         itemCount: _matchedServices.length,
         itemBuilder: (context, index) {
           final service = _matchedServices[index];
-          
+
           // Try to find the service in the matching services list first
           bool isNetworkImage = false;
           String iconPath = 'assets/icons/service_default.png';
           String? serviceId;
-          
+
           // First check if we have this service in the matching services from all_services_screen
           if (widget.matchingServices != null) {
             for (var item in widget.matchingServices!) {
@@ -1370,11 +1398,13 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               }
             }
           }
-          
+
           // If not found in matching services, check our dynamic service icons map
-          if (iconPath == 'assets/icons/service_default.png' && _serviceIcons.containsKey(service)) {
+          if (iconPath == 'assets/icons/service_default.png' &&
+              _serviceIcons.containsKey(service)) {
             String iconUrl = _serviceIcons[service]!;
-            if (iconUrl.startsWith('http://') || iconUrl.startsWith('https://')) {
+            if (iconUrl.startsWith('http://') ||
+                iconUrl.startsWith('https://')) {
               iconPath = iconUrl;
               isNetworkImage = true;
             } else {
@@ -1382,7 +1412,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               iconPath = 'assets/icons/${iconUrl.split('/').last}';
             }
           }
-          
+
           return GestureDetector(
             onTap: () {
               Navigator.push(
@@ -1419,31 +1449,31 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                       shape: BoxShape.circle,
                     ),
                     child: isNetworkImage
-                      ? Image.network(
-                          iconPath,
-                          width: 32,
-                          height: 32,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Icon(
-                              Icons.handyman,
-                              size: 32,
-                              color: const Color(0xFF003B73),
-                            );
-                          },
-                        )
-                      : Image.asset(
-                          iconPath,
-                          width: 32,
-                          height: 32,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Icon(
-                              Icons.handyman,
-                              size: 32,
-                              color: const Color(0xFF003B73),
-                            );
-                          },
-                        ),
+                        ? Image.network(
+                            iconPath,
+                            width: 32,
+                            height: 32,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Icon(
+                                Icons.handyman,
+                                size: 32,
+                                color: const Color(0xFF003B73),
+                              );
+                            },
+                          )
+                        : Image.asset(
+                            iconPath,
+                            width: 32,
+                            height: 32,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Icon(
+                                Icons.handyman,
+                                size: 32,
+                                color: const Color(0xFF003B73),
+                              );
+                            },
+                          ),
                   ),
                   const SizedBox(height: 8),
                   Padding(
@@ -1509,10 +1539,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                               .collection('service_providers')
                               .doc(provider['id'])
                               .get();
-                          
+
                           if (doc.exists && mounted && currentContext.mounted) {
                             final data = doc.data()!;
-                            
+
                             Navigator.push(
                               currentContext,
                               MaterialPageRoute(
@@ -1524,13 +1554,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                     'profileImage': provider['profileImage'],
                                     'rating': provider['rating'],
                                     'serviceInfo': data['serviceInfo'] ?? {},
-                                    'skills': List<String>.from(data['skills'] ?? []),
+                                    'skills':
+                                        List<String>.from(data['skills'] ?? []),
                                     'experience': provider['experience'],
                                     'priceRate': data['priceRate'] ?? {},
                                     'location': data['location'] ?? {},
                                     'businessInfo': data['businessInfo'] ?? {},
                                     'personalInfo': data['personalInfo'] ?? {},
-                                    'address': data['personalInfo']?['address'] ?? data['location']?['address'] ?? '',
+                                    'address': data['personalInfo']
+                                            ?['address'] ??
+                                        data['location']?['address'] ??
+                                        '',
                                     'orders': data['orders'] ?? 0,
                                     'gallery': data['gallery'] ?? [],
                                   },
@@ -1549,10 +1583,14 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                             CircleAvatar(
                               radius: 30,
                               backgroundColor: Colors.grey[200],
-                              backgroundImage: (provider['profileImage']?.toString() ?? '').isNotEmpty
-                                  ? NetworkImage(provider['profileImage'].toString())
-                                  : const AssetImage('assets/default_profile.png') 
-                                      as ImageProvider,
+                              backgroundImage:
+                                  (provider['profileImage']?.toString() ?? '')
+                                          .isNotEmpty
+                                      ? NetworkImage(
+                                          provider['profileImage'].toString())
+                                      : const AssetImage(
+                                              'assets/default_profile.png')
+                                          as ImageProvider,
                             ),
                             const SizedBox(width: 16),
                             Expanded(
@@ -1568,7 +1606,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  if (provider['businessName']?.toString().isNotEmpty == true) ...[
+                                  if (provider['businessName']
+                                          ?.toString()
+                                          .isNotEmpty ==
+                                      true) ...[
                                     Text(
                                       provider['businessName'].toString(),
                                       style: GoogleFonts.poppins(
@@ -1579,7 +1620,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                     const SizedBox(height: 2),
                                   ],
                                   Text(
-                                    provider['serviceType']?.toString() ?? 'Unknown Service',
+                                    provider['serviceType']?.toString() ??
+                                        'Unknown Service',
                                     style: GoogleFonts.poppins(
                                       fontSize: 12,
                                       color: const Color(0xFF003B73),
@@ -1618,8 +1660,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                           vertical: 4,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                                          borderRadius: BorderRadius.circular(4),
+                                          color: const Color(0xFF003B73)
+                                              .withValues(alpha: 0.1),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
@@ -1631,7 +1675,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
-                                              (provider['rating'] ?? 0.0).toStringAsFixed(1),
+                                              (provider['rating'] ?? 0.0)
+                                                  .toStringAsFixed(1),
                                               style: GoogleFonts.poppins(
                                                 fontSize: 14,
                                                 fontWeight: FontWeight.w500,
@@ -1649,8 +1694,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                             vertical: 4,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                                            borderRadius: BorderRadius.circular(4),
+                                            color: const Color(0xFF003B73)
+                                                .withValues(alpha: 0.1),
+                                            borderRadius:
+                                                BorderRadius.circular(4),
                                           ),
                                           child: Text(
                                             'P${provider['price'] ?? '0'} ${provider['priceType'] ?? 'Per Hour'}',
@@ -1689,4 +1736,4 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       ),
     );
   }
-} 
+}

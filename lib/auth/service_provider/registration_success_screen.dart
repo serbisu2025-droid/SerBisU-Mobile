@@ -10,7 +10,8 @@ class RegistrationSuccessScreen extends StatefulWidget {
   const RegistrationSuccessScreen({super.key});
 
   @override
-  State<RegistrationSuccessScreen> createState() => _RegistrationSuccessScreenState();
+  State<RegistrationSuccessScreen> createState() =>
+      _RegistrationSuccessScreenState();
 }
 
 class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
@@ -24,14 +25,14 @@ class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
 
   Future<void> _sendConfirmationSms() async {
     if (_smsSent) return; // Prevent multiple sends
-    
+
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) return;
 
       // Get provider data from Firestore
       final doc = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_worker')
           .doc(user.uid)
           .get();
 
@@ -41,12 +42,15 @@ class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
       final dynamic phoneDyn = data['personalInfo']?['phoneNumber'] ??
           data['businessInfo']?['businessPhone'];
       final String? phone = phoneDyn?.toString();
-      
+
       if (phone == null || phone.trim().isEmpty) return;
 
-      final String name = (data['personalInfo']?['fullName'] ?? 'Service Provider').toString();
-      final String message = 'Hi $name, your SerBisU service provider registration was submitted successfully. Please wait while we verify your account.'; // Fix: Missing closing parenthesis
-      final uri = Uri.parse('https://us-central1-homemaster-7e7bc.cloudfunctions.net/api/send-sms');
+      final String name =
+          (data['personalInfo']?['fullName'] ?? 'Service Provider').toString();
+      final String message =
+          'Hi $name, your SerBisU service provider registration was submitted successfully. Please wait while we verify your account.'; // Fix: Missing closing parenthesis
+      final uri = Uri.parse(
+          'https://us-central1-homemaster-7e7bc.cloudfunctions.net/api/send-sms');
 
       await http.post(
         uri,
@@ -58,7 +62,7 @@ class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
           'draw': 1,
         }),
       );
-      
+
       setState(() {
         _smsSent = true;
       });
@@ -115,7 +119,8 @@ class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
                   decoration: BoxDecoration(
                     color: const Color(0xFFF5F9FC),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE6F0F7), width: 1),
+                    border:
+                        Border.all(color: const Color(0xFFE6F0F7), width: 1),
                   ),
                   child: Column(
                     children: [
@@ -159,7 +164,8 @@ class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE6F0F7), width: 1),
+                    border:
+                        Border.all(color: const Color(0xFFE6F0F7), width: 1),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,7 +230,7 @@ class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
       ),
     );
   }
-  
+
   Widget _buildStep(IconData icon, String title, String subtitle) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -37,7 +37,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     _loadServiceDescription();
   }
 
-  Map<String, dynamic>? _getPriceRateForService(Map<String, dynamic> providerData, String serviceName) {
+  Map<String, dynamic>? _getPriceRateForService(
+      Map<String, dynamic> providerData, String serviceName) {
     try {
       final dynamic sp = providerData['servicePricing'];
       if (sp is Map<String, dynamic>) {
@@ -50,7 +51,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           } else if (baseRateAny is String) {
             baseRate = double.tryParse(baseRateAny);
           }
-          final String rateType = (entry['rateType'] as String?) ?? (providerData['priceRate']?['rateType'] as String? ?? 'Per Hour');
+          final String rateType = (entry['rateType'] as String?) ??
+              (providerData['priceRate']?['rateType'] as String? ?? 'Per Hour');
           if (baseRate != null) {
             return {
               'baseRate': baseRate,
@@ -92,7 +94,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
       // Query A: primary service type in nested serviceInfo
       final QuerySnapshot queryA = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_worker')
           .where('status', isEqualTo: 'verified')
           .where('serviceInfo.serviceType', isEqualTo: widget.serviceName)
           .get();
@@ -102,7 +104,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         idToProvider[doc.id] = {
           'id': doc.id,
           'name': data['personalInfo']?['fullName'] ?? 'Unknown',
-          'serviceType': data['serviceInfo']?['serviceType'] ?? widget.serviceName,
+          'serviceType':
+              data['serviceInfo']?['serviceType'] ?? widget.serviceName,
           'profileImage': data['profileImage'] ?? '',
           'rating': (data['rating'] ?? 0).toDouble(),
           'isVerified': data['status'] == 'verified',
@@ -117,50 +120,58 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       // Query B: top-level serviceType (kept for compatibility)
       try {
         final QuerySnapshot queryB = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .where('status', isEqualTo: 'verified')
             .where('serviceType', isEqualTo: widget.serviceName)
             .get();
         for (var doc in queryB.docs) {
           final data = doc.data() as Map<String, dynamic>;
-          idToProvider.putIfAbsent(doc.id, () => {
-                'id': doc.id,
-                'name': data['personalInfo']?['fullName'] ?? 'Unknown',
-                'serviceType': data['serviceInfo']?['serviceType'] ?? widget.serviceName,
-                'profileImage': data['profileImage'] ?? '',
-                'rating': (data['rating'] ?? 0).toDouble(),
-                'isVerified': data['status'] == 'verified',
-                'location': data['location'] ?? {},
-                'personalInfo': data['personalInfo'] ?? {},
-                'serviceInfo': data['serviceInfo'] ?? {},
-                'servicePricing': data['servicePricing'] ?? {},
-                'priceRate': _getPriceRateForService(data, widget.serviceName),
-              });
+          idToProvider.putIfAbsent(
+              doc.id,
+              () => {
+                    'id': doc.id,
+                    'name': data['personalInfo']?['fullName'] ?? 'Unknown',
+                    'serviceType': data['serviceInfo']?['serviceType'] ??
+                        widget.serviceName,
+                    'profileImage': data['profileImage'] ?? '',
+                    'rating': (data['rating'] ?? 0).toDouble(),
+                    'isVerified': data['status'] == 'verified',
+                    'location': data['location'] ?? {},
+                    'personalInfo': data['personalInfo'] ?? {},
+                    'serviceInfo': data['serviceInfo'] ?? {},
+                    'servicePricing': data['servicePricing'] ?? {},
+                    'priceRate':
+                        _getPriceRateForService(data, widget.serviceName),
+                  });
         }
       } catch (_) {}
 
       // Query C: services array contains this service name (providers offering multiple services)
       try {
         final QuerySnapshot queryC = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .where('status', isEqualTo: 'verified')
             .where('services', arrayContains: widget.serviceName)
             .get();
         for (var doc in queryC.docs) {
           final data = doc.data() as Map<String, dynamic>;
-          idToProvider.putIfAbsent(doc.id, () => {
-                'id': doc.id,
-                'name': data['personalInfo']?['fullName'] ?? 'Unknown',
-                'serviceType': data['serviceInfo']?['serviceType'] ?? widget.serviceName,
-                'profileImage': data['profileImage'] ?? '',
-                'rating': (data['rating'] ?? 0).toDouble(),
-                'isVerified': data['status'] == 'verified',
-                'location': data['location'] ?? {},
-                'personalInfo': data['personalInfo'] ?? {},
-                'serviceInfo': data['serviceInfo'] ?? {},
-                'servicePricing': data['servicePricing'] ?? {},
-                'priceRate': _getPriceRateForService(data, widget.serviceName),
-              });
+          idToProvider.putIfAbsent(
+              doc.id,
+              () => {
+                    'id': doc.id,
+                    'name': data['personalInfo']?['fullName'] ?? 'Unknown',
+                    'serviceType': data['serviceInfo']?['serviceType'] ??
+                        widget.serviceName,
+                    'profileImage': data['profileImage'] ?? '',
+                    'rating': (data['rating'] ?? 0).toDouble(),
+                    'isVerified': data['status'] == 'verified',
+                    'location': data['location'] ?? {},
+                    'personalInfo': data['personalInfo'] ?? {},
+                    'serviceInfo': data['serviceInfo'] ?? {},
+                    'servicePricing': data['servicePricing'] ?? {},
+                    'priceRate':
+                        _getPriceRateForService(data, widget.serviceName),
+                  });
         }
       } catch (_) {}
 
@@ -256,7 +267,9 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                       ),
                       textAlign: TextAlign.center,
                     ),
-                    if (!_isLoadingDescription && (_serviceDescription != null && _serviceDescription!.trim().isNotEmpty)) ...[
+                    if (!_isLoadingDescription &&
+                        (_serviceDescription != null &&
+                            _serviceDescription!.trim().isNotEmpty)) ...[
                       const SizedBox(height: 8),
                       Text(
                         _serviceDescription!,
@@ -326,17 +339,17 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) {
             return _buildFallbackIcon();
-        },
-      ),
-    );
+          },
+        ),
+      );
     }
   }
 
   Widget _buildFallbackIcon() {
     return Container(
-                    width: 60,
-                    height: 60,
-                          decoration: BoxDecoration(
+      width: 60,
+      height: 60,
+      decoration: BoxDecoration(
         color: Colors.grey[200],
         borderRadius: BorderRadius.circular(12),
       ),
@@ -347,7 +360,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       ),
     );
   }
-  
+
   Future<void> _loadServiceDescription() async {
     // If description is already provided, use it
     if (widget.description != null && widget.description!.trim().isNotEmpty) {
@@ -390,7 +403,9 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
       if (mounted) {
         setState(() {
-          _serviceDescription = serviceData != null ? (serviceData['description'] as String?) : null;
+          _serviceDescription = serviceData != null
+              ? (serviceData['description'] as String?)
+              : null;
           _isLoadingDescription = false;
         });
       }
@@ -456,7 +471,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     }
 
     return Column(
-      children: _providers.map((provider) => _buildProviderCard(provider)).toList(),
+      children:
+          _providers.map((provider) => _buildProviderCard(provider)).toList(),
     );
   }
 
@@ -466,8 +482,11 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     final String profileImage = provider['profileImage'] ?? '';
     final double rating = (provider['rating'] ?? 0).toDouble();
     final bool isVerified = provider['isVerified'] == true;
-    final String address = provider['location']?['address'] ?? provider['personalInfo']?['address'] ?? 'Address not specified';
-    final Map<String, dynamic>? priceRate = provider['priceRate'] as Map<String, dynamic>?;
+    final String address = provider['location']?['address'] ??
+        provider['personalInfo']?['address'] ??
+        'Address not specified';
+    final Map<String, dynamic>? priceRate =
+        provider['priceRate'] as Map<String, dynamic>?;
 
     String formatPrice(Map<String, dynamic>? pr) {
       if (pr == null) return 'Price not set';
@@ -497,7 +516,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         leading: CircleAvatar(
           radius: 24,
           backgroundColor: Colors.grey[200],
-          backgroundImage: profileImage.isNotEmpty ? NetworkImage(profileImage) : null,
+          backgroundImage:
+              profileImage.isNotEmpty ? NetworkImage(profileImage) : null,
           child: profileImage.isEmpty
               ? Icon(UniconsLine.user, color: Colors.white)
               : null,
@@ -601,24 +621,34 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             if (providerId.isNotEmpty) {
               try {
                 final doc = await FirebaseFirestore.instance
-                    .collection('service_providers')
+                    .collection('skilled_worker')
                     .doc(providerId)
                     .get();
                 if (doc.exists) {
                   final data = doc.data() ?? {};
                   providerDetails = {
                     'uid': providerId,
-                    'name': data['personalInfo']?['fullName'] ?? providerDetails['name'],
-                    'serviceType': data['serviceInfo']?['serviceType'] ?? providerDetails['serviceType'],
-                    'profileImage': data['profileImage'] ?? providerDetails['profileImage'],
+                    'name': data['personalInfo']?['fullName'] ??
+                        providerDetails['name'],
+                    'serviceType': data['serviceInfo']?['serviceType'] ??
+                        providerDetails['serviceType'],
+                    'profileImage':
+                        data['profileImage'] ?? providerDetails['profileImage'],
                     'rating': data['rating'] ?? providerDetails['rating'],
-                    'serviceInfo': data['serviceInfo'] ?? providerDetails['serviceInfo'],
+                    'serviceInfo':
+                        data['serviceInfo'] ?? providerDetails['serviceInfo'],
                     'skills': List<String>.from(data['skills'] ?? const []),
-                    'experience': data['serviceInfo']?['experience'] ?? '0-1 years',
-                    'priceRate': _getPriceRateForService(data, widget.serviceName) ?? data['priceRate'],
-                    'servicePricing': data['servicePricing'] ?? providerDetails['servicePricing'] ?? {},
+                    'experience':
+                        data['serviceInfo']?['experience'] ?? '0-1 years',
+                    'priceRate':
+                        _getPriceRateForService(data, widget.serviceName) ??
+                            data['priceRate'],
+                    'servicePricing': data['servicePricing'] ??
+                        providerDetails['servicePricing'] ??
+                        {},
                     'location': data['location'] ?? providerDetails['location'],
-                    'personalInfo': data['personalInfo'] ?? providerDetails['personalInfo'],
+                    'personalInfo':
+                        data['personalInfo'] ?? providerDetails['personalInfo'],
                     'businessInfo': data['businessInfo'] ?? {},
                     'orders': data['orders'] ?? 0,
                     'gallery': data['gallery'] ?? const [],
@@ -647,7 +677,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                   provider: {
                     'uid': provider['id'] ?? '',
                     'name': provider['name'] ?? 'Unknown',
-                    'serviceType': provider['serviceType'] ?? widget.serviceName,
+                    'serviceType':
+                        provider['serviceType'] ?? widget.serviceName,
                     'profileImage': provider['profileImage'] ?? '',
                     'rating': provider['rating'] ?? 0.0,
                     'location': provider['location'] ?? {},

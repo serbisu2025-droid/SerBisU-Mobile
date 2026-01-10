@@ -32,8 +32,9 @@ class ConnectivityService {
   void initialize() {
     // Register app lifecycle observer
     WidgetsBinding.instance.addObserver(_lifecycleObserver);
-    
-    _connectivity.onConnectivityChanged.listen((List<ConnectivityResult> results) {
+
+    _connectivity.onConnectivityChanged
+        .listen((List<ConnectivityResult> results) {
       final result = results.first;
       if (result == ConnectivityResult.none) {
         _isOnline = false;
@@ -56,24 +57,28 @@ class ConnectivityService {
     if (user != null) {
       try {
         // Check if user is a homeowner
-        final homeownerDoc = await _firestore.collection('homeowners').doc(user.uid).get();
-        
+        final homeownerDoc =
+            await _firestore.collection('homeowners').doc(user.uid).get();
+
         if (homeownerDoc.exists) {
           await _firestore.collection('homeowners').doc(user.uid).update({
             'isOnline': isOnline,
             'lastSeen': FieldValue.serverTimestamp(),
           });
-          debugPrint('Homeowner status updated to ${isOnline ? "online" : "offline"}');
+          debugPrint(
+              'Homeowner status updated to ${isOnline ? "online" : "offline"}');
         } else {
           // Check if user is a service provider
-          final serviceProviderDoc = await _firestore.collection('service_providers').doc(user.uid).get();
-          
+          final serviceProviderDoc =
+              await _firestore.collection('skilled_worker').doc(user.uid).get();
+
           if (serviceProviderDoc.exists) {
-            await _firestore.collection('service_providers').doc(user.uid).update({
+            await _firestore.collection('skilled_worker').doc(user.uid).update({
               'isOnline': isOnline,
               'lastSeen': FieldValue.serverTimestamp(),
             });
-            debugPrint('Service provider status updated to ${isOnline ? "online" : "offline"}');
+            debugPrint(
+                'Service provider status updated to ${isOnline ? "online" : "offline"}');
           }
         }
       } catch (e) {
@@ -88,8 +93,9 @@ class ConnectivityService {
     if (user != null) {
       try {
         // Check if user is a homeowner
-        final homeownerDoc = await _firestore.collection('homeowners').doc(user.uid).get();
-        
+        final homeownerDoc =
+            await _firestore.collection('homeowners').doc(user.uid).get();
+
         if (homeownerDoc.exists) {
           await _firestore.collection('homeowners').doc(user.uid).update({
             'isOnline': false,
@@ -98,14 +104,16 @@ class ConnectivityService {
           debugPrint('Homeowner status updated to offline (app closed)');
         } else {
           // Check if user is a service provider
-          final serviceProviderDoc = await _firestore.collection('service_providers').doc(user.uid).get();
-          
+          final serviceProviderDoc =
+              await _firestore.collection('skilled_worker').doc(user.uid).get();
+
           if (serviceProviderDoc.exists) {
-            await _firestore.collection('service_providers').doc(user.uid).update({
+            await _firestore.collection('skilled_worker').doc(user.uid).update({
               'isOnline': false,
               'lastSeen': FieldValue.serverTimestamp(),
             });
-            debugPrint('Service provider status updated to offline (app closed)');
+            debugPrint(
+                'Service provider status updated to offline (app closed)');
           }
         }
       } catch (e) {
@@ -124,4 +132,4 @@ class ConnectivityService {
 
   // Get current online status
   bool get isOnline => _isOnline;
-} 
+}
