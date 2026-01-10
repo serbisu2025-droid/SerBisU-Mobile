@@ -132,7 +132,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
       // Transform the data to match what verification_details_screen expects
       final transformedData = {
         'workerId': verificationData['workerId'] ??
-            'SP-${DateTime.now().millisecondsSinceEpoch}',
+            'SW-${DateTime.now().millisecondsSinceEpoch}',
         'workerName': verificationData['fullName'],
         'dateOfBirth': verificationData['dateOfBirth'] ?? '',
         'address': verificationData['address'] ?? '',

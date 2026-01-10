@@ -41,9 +41,9 @@ class _SkilledWorkerDashboardState extends State<SkilledWorkerDashboard>
   // Initialize _screens directly
   final List<Widget> _screens = [
     const SPHomeScreen(),
-    const SPJobsScreen(),
-    const SPMessagesScreen(),
-    const SPProfileScreen(),
+    const SWJobsScreen(),
+    const SWMessagesScreen(),
+    const SWProfileScreen(),
   ];
 
   // Track app idle time
@@ -1359,7 +1359,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                     if (mounted && context.mounted) {
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (context) => const SPJobsScreen(),
+                          builder: (context) => const SWJobsScreen(),
                         ),
                       );
                     }
