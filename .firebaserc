@@ -1,5 +1,8 @@
 {
   "projects": {
-    "default": "homemaster-7e7bc"
-  }
+    "default": "serbisu-d3fef",
+    "staging": "serbisu-d3fef"
+  },
+  "targets": {},
+  "etags": {}
 }

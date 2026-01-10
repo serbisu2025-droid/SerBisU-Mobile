@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:SerBisU/auth/service_provider/location_screen.dart';
-import 'package:SerBisU/auth/service_provider/utils/registration_progress.dart';
+import 'package:serbisu/auth/service_provider/location_screen.dart';
+import 'package:serbisu/auth/service_provider/utils/registration_progress.dart';
 import '../role_selection.dart';
 
 class ServiceProviderSelectionScreen extends StatefulWidget {
@@ -52,9 +52,8 @@ class ServiceProviderSelectionScreenState
             children: [
               // Progress Indicator
               RegistrationProgress.buildProgressIndicator(
-                ServiceProviderRegistrationScreen.serviceType
-              ),
-              
+                  ServiceProviderRegistrationScreen.serviceType),
+
               const SizedBox(height: 20),
               Text(
                 'What type of service provider are you?',
@@ -75,10 +74,11 @@ class ServiceProviderSelectionScreenState
               const SizedBox(height: 32),
               _buildRoleOption('Business', 'I run a business with employees'),
               const SizedBox(height: 16),
-              _buildRoleOption('Freelancer', 'I offer services on a project basis'),
-              
+              _buildRoleOption(
+                  'Freelancer', 'I offer services on a project basis'),
+
               const Spacer(),
-              
+
               ElevatedButton(
                 onPressed: _selectedRole != null
                     ? () {
@@ -100,8 +100,10 @@ class ServiceProviderSelectionScreenState
                                 userData: {
                                   'personalInfo': {},
                                   'serviceInfo': {
-                                    'serviceType': 'Service Provider', // This will be replaced later with actual service
-                                    'providerType': _selectedRole, // Store whether this is a Freelancer or Business
+                                    'serviceType':
+                                        'Service Provider', // This will be replaced later with actual service
+                                    'providerType':
+                                        _selectedRole, // Store whether this is a Freelancer or Business
                                   },
                                 },
                               ),
@@ -111,12 +113,11 @@ class ServiceProviderSelectionScreenState
                       }
                     : null,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _selectedRole != null 
-                      ? const Color(0xFF003B73) 
+                  backgroundColor: _selectedRole != null
+                      ? const Color(0xFF003B73)
                       : Colors.grey[300],
-                  foregroundColor: _selectedRole != null 
-                      ? Colors.white 
-                      : Colors.grey[600],
+                  foregroundColor:
+                      _selectedRole != null ? Colors.white : Colors.grey[600],
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -183,7 +184,7 @@ class ServiceProviderSelectionScreenState
                 ],
               ),
             ),
-            if (isSelected) 
+            if (isSelected)
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(

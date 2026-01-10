@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:SerBisU/utils/ui_mode_service.dart';
+import 'package:serbisu/utils/ui_mode_service.dart';
 
 /// A widget that ensures consistent behavior between hardware back button
 /// and app bar back button presses
@@ -20,7 +20,7 @@ class ConsistentBackButton extends StatelessWidget {
       onPressed: () {
         // Ensure UI mode is maintained when using app bar back button
         UIModeService().setFullScreenMode();
-        
+
         if (onPressed != null) {
           onPressed!();
         } else {
@@ -52,12 +52,12 @@ class BackButtonHandler extends StatelessWidget {
 
     // ignore: deprecated_member_use
     return WillPopScope(
-      onWillPop: onWillPop ?? 
-        () async {
-          // Ensure UI mode is maintained when using hardware back button
-          UIModeService().setFullScreenMode();
-          return true;
-        },
+      onWillPop: onWillPop ??
+          () async {
+            // Ensure UI mode is maintained when using hardware back button
+            UIModeService().setFullScreenMode();
+            return true;
+          },
       child: child,
     );
   }
@@ -71,4 +71,4 @@ extension BackButtonScaffold on Scaffold {
       child: this,
     );
   }
-} 
+}
