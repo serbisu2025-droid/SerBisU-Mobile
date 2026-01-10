@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../screens/homeowners_dashboard/home_dashboard.dart';
 import '../../screens/homeowners_dashboard/all_services_screen.dart';
-import '../../screens/homeowners_dashboard/all_providers.dart';
+import '../../screens/homeowners_dashboard/all_workers.dart';
 import '../../screens/homeowners_dashboard/search_screen.dart';
 import '../../screens/onboarding/service_preferences_screen.dart';
 import '../../screens/onboarding/app_tutorial_screen.dart';
@@ -14,19 +14,21 @@ class HomeownerRegistrationSuccessScreen extends StatefulWidget {
   const HomeownerRegistrationSuccessScreen({super.key});
 
   @override
-  State<HomeownerRegistrationSuccessScreen> createState() => _HomeownerRegistrationSuccessScreenState();
+  State<HomeownerRegistrationSuccessScreen> createState() =>
+      _HomeownerRegistrationSuccessScreenState();
 }
 
-class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrationSuccessScreen>
+class _HomeownerRegistrationSuccessScreenState
+    extends State<HomeownerRegistrationSuccessScreen>
     with TickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
-  
+
   // User data
   String _userName = '';
   List<Map<String, dynamic>> _recommendedServices = [];
-  List<Map<String, dynamic>> _nearbyProviders = [];
+  List<Map<String, dynamic>> _nearbyWorkers = [];
   bool _isLoading = true;
 
   @override
@@ -75,7 +77,8 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
           final data = userData.data();
           if (data != null) {
             setState(() {
-              _userName = '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}';
+              _userName =
+                  '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}';
             });
           }
         }
@@ -106,15 +109,15 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
         };
       }).toList();
 
-      // Load nearby providers
-      final providersSnapshot = await FirebaseFirestore.instance
-          .collection('service_providers')
+      // Load nearby workers
+      final workersSnapshot = await FirebaseFirestore.instance
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .orderBy('rating', descending: true)
           .limit(4)
           .get();
 
-      final providers = providersSnapshot.docs.map((doc) {
+      final workers = workersSnapshot.docs.map((doc) {
         final data = doc.data();
         return {
           'id': doc.id,
@@ -128,7 +131,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
       if (mounted) {
         setState(() {
           _recommendedServices = services;
-          _nearbyProviders = providers;
+          _nearbyWorkers = workers;
           _isLoading = false;
         });
       }
@@ -157,7 +160,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
             child: Column(
               children: [
                 const SizedBox(height: 40),
-                
+
                 // Success animation
                 AnimatedBuilder(
                   animation: _scaleAnimation,
@@ -172,7 +175,8 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                              color: const Color(0xFF003B73)
+                                  .withValues(alpha: 0.2),
                               blurRadius: 20,
                               spreadRadius: 5,
                             ),
@@ -187,9 +191,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 40),
-                
+
                 // Welcome message
                 AnimatedBuilder(
                   animation: _fadeAnimation,
@@ -209,7 +213,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            _userName.isNotEmpty 
+                            _userName.isNotEmpty
                                 ? 'Hi $_userName, your account is ready!'
                                 : 'Your account is ready!',
                             style: GoogleFonts.poppins(
@@ -223,9 +227,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 32),
-                
+
                 // Quick start section
                 AnimatedBuilder(
                   animation: _fadeAnimation,
@@ -238,7 +242,8 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                         decoration: BoxDecoration(
                           color: const Color(0xFFF5F9FC),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE6F0F7), width: 1),
+                          border: Border.all(
+                              color: const Color(0xFFE6F0F7), width: 1),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,9 +281,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 // Quick actions
                 AnimatedBuilder(
                   animation: _fadeAnimation,
@@ -313,9 +318,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                           const SizedBox(height: 12),
                           _buildQuickActionCard(
                             icon: UniconsLine.users_alt,
-                            title: 'Find Providers',
+                            title: 'Find Workers',
                             subtitle: 'Connect with verified professionals',
-                            onTap: () => _navigateToAllProviders(),
+                            onTap: () => _navigateToAllWorkers(),
                           ),
                           const SizedBox(height: 12),
                           _buildQuickActionCard(
@@ -329,9 +334,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 // Recommended services
                 if (!_isLoading && _recommendedServices.isNotEmpty)
                   AnimatedBuilder(
@@ -367,11 +372,11 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                       );
                     },
                   ),
-                
+
                 const SizedBox(height: 24),
-                
-                // Top providers
-                if (!_isLoading && _nearbyProviders.isNotEmpty)
+
+                // Top workers
+                if (!_isLoading && _nearbyWorkers.isNotEmpty)
                   AnimatedBuilder(
                     animation: _fadeAnimation,
                     builder: (context, child) {
@@ -381,7 +386,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Top Rated Providers',
+                              'Top Rated Workers',
                               style: GoogleFonts.poppins(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
@@ -393,10 +398,10 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                               height: 80,
                               child: ListView.builder(
                                 scrollDirection: Axis.horizontal,
-                                itemCount: _nearbyProviders.length,
+                                itemCount: _nearbyWorkers.length,
                                 itemBuilder: (context, index) {
-                                  final provider = _nearbyProviders[index];
-                                  return _buildProviderCard(provider);
+                                  final worker = _nearbyWorkers[index];
+                                  return _buildWorkerCard(worker);
                                 },
                               ),
                             ),
@@ -405,9 +410,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                       );
                     },
                   ),
-                
+
                 const SizedBox(height: 32),
-                
+
                 // Main action button
                 AnimatedBuilder(
                   animation: _fadeAnimation,
@@ -440,9 +445,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // Help and tutorial buttons
                 AnimatedBuilder(
                   animation: _fadeAnimation,
@@ -488,7 +493,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 40),
               ],
             ),
@@ -619,7 +624,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
     );
   }
 
-  Widget _buildProviderCard(Map<String, dynamic> provider) {
+  Widget _buildWorkerCard(Map<String, dynamic> worker) {
     return Container(
       width: 200,
       margin: const EdgeInsets.only(right: 12),
@@ -645,25 +650,25 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
               color: const Color(0xFFE6F0F7),
               shape: BoxShape.circle,
             ),
-                                              child: provider['profileImage'].isNotEmpty
-                                      ? ClipOval(
-                                          child: Image.network(
-                                            provider['profileImage'],
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (context, error, stackTrace) {
-                                              return const Icon(
-                                                Icons.person,
-                                                color: Color(0xFF003B73),
-                                                size: 20,
-                                              );
-                                            },
-                                          ),
-                                        )
-                                      : const Icon(
-                                          Icons.person,
-                                          color: Color(0xFF003B73),
-                                          size: 20,
-                                        ),
+            child: worker['profileImage'].isNotEmpty
+                ? ClipOval(
+                    child: Image.network(
+                      worker['profileImage'],
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Icon(
+                          Icons.person,
+                          color: Color(0xFF003B73),
+                          size: 20,
+                        );
+                      },
+                    ),
+                  )
+                : const Icon(
+                    Icons.person,
+                    color: Color(0xFF003B73),
+                    size: 20,
+                  ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -672,7 +677,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  provider['name'],
+                  worker['name'],
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -682,7 +687,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  provider['serviceType'],
+                  worker['serviceType'],
                   style: GoogleFonts.poppins(
                     fontSize: 12,
                     color: Colors.grey[600],
@@ -699,7 +704,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      provider['rating'].toStringAsFixed(1),
+                      worker['rating'].toStringAsFixed(1),
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -732,7 +737,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
         builder: (context) => const SearchScreen(
           allServices: [],
           allServicesMap: {},
-          providers: [],
+          workers: [],
         ),
       ),
     );
@@ -747,11 +752,11 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
     );
   }
 
-  void _navigateToAllProviders() {
+  void _navigateToAllWorkers() {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const AllProvidersScreen(),
+        builder: (context) => const AllWorkersScreen(),
       ),
     );
   }
@@ -811,8 +816,8 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
             const SizedBox(height: 12),
             _buildHelpItem(
               Icons.message,
-              'Chat with providers',
-              'Communicate directly with service providers through the app.',
+              'Chat with workers',
+              'Communicate directly with Skilled Workers through the app.',
             ),
             const SizedBox(height: 12),
             _buildHelpItem(
@@ -888,8 +893,10 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
 
   Color _parseColor(String colorString) {
     try {
-      String hexColor = colorString.startsWith('#') ? colorString : '#$colorString';
-      return Color(int.parse(hexColor.replaceAll('#', ''), radix: 16) + 0xFF000000);
+      String hexColor =
+          colorString.startsWith('#') ? colorString : '#$colorString';
+      return Color(
+          int.parse(hexColor.replaceAll('#', ''), radix: 16) + 0xFF000000);
     } catch (e) {
       return const Color(0xFF3B82F6);
     }

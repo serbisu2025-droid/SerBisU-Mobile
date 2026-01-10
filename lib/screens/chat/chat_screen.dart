@@ -19,7 +19,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final List<ChatMessage> _messages = [];
   final GeminiService _gemini = GeminiService();
   bool _isTyping = false;
-  
+
   // Conversation context tracking
   String? _lastAIResponse;
   bool _waitingForFollowUp = false;
@@ -43,7 +43,8 @@ class _ChatScreenState extends State<ChatScreen> {
         return null;
       }
 
-      final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      final position = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high);
       return position;
     } catch (e) {
       debugPrint('Error getting current position: $e');
@@ -51,7 +52,8 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  double _distanceKm(double fromLat, double fromLng, double toLat, double toLng) {
+  double _distanceKm(
+      double fromLat, double fromLng, double toLat, double toLng) {
     return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
   }
 
@@ -74,13 +76,13 @@ class _ChatScreenState extends State<ChatScreen> {
             .collection('homeowners')
             .doc(user.uid)
             .get();
-        
+
         if (doc.exists) {
           final data = doc.data()!;
           return _extractHomeownerCoordinates(data);
         }
       }
-      
+
       return null;
     } catch (e) {
       debugPrint('Error getting homeowner location: $e');
@@ -99,13 +101,13 @@ class _ChatScreenState extends State<ChatScreen> {
           'lng': coords.longitude,
         };
       }
-      
+
       // Try location field
       final loc = data['location'];
       if (loc is Map) {
         final lat = loc['latitude'] ?? loc['lat'];
         final lng = loc['longitude'] ?? loc['lng'] ?? loc['long'];
-        
+
         if (lat is num && lng is num) {
           return {
             'lat': lat.toDouble(),
@@ -122,7 +124,7 @@ class _ChatScreenState extends State<ChatScreen> {
           }
         }
       }
-      
+
       return null;
     } catch (e) {
       debugPrint('Error extracting homeowner coordinates: $e');
@@ -130,8 +132,8 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  /// Extract coordinates from service provider data
-  Map<String, double>? _extractProviderCoordinates(Map<String, dynamic> data) {
+  /// Extract coordinates from Skilled Worker data
+  Map<String, double>? _extractWorkerCoordinates(Map<String, dynamic> data) {
     try {
       // 1) Try coordinates field (GeoPoint)
       final coords = data['coordinates'];
@@ -141,32 +143,32 @@ class _ChatScreenState extends State<ChatScreen> {
           'lng': coords.longitude,
         };
       }
-      
-      // 2) Try location field (most common for service providers)
+
+      // 2) Try location field (most common for Skilled Workers)
       final loc = data['location'];
       if (loc is Map) {
-        // Check for lat/lng format (service provider format)
+        // Check for lat/lng format (Skilled Worker format)
         final lat = loc['lat'];
         final lng = loc['lng'];
-        
+
         if (lat is num && lng is num) {
           return {
             'lat': lat.toDouble(),
             'lng': lng.toDouble(),
           };
         }
-        
+
         // Check for latitude/longitude format
         final latitude = loc['latitude'];
         final longitude = loc['longitude'] ?? loc['long'];
-        
+
         if (latitude is num && longitude is num) {
           return {
             'lat': latitude.toDouble(),
             'lng': longitude.toDouble(),
           };
         }
-        
+
         // Check for nested coordinates
         final nestedCoords = loc['coordinates'];
         if (nestedCoords is GeoPoint) {
@@ -176,7 +178,7 @@ class _ChatScreenState extends State<ChatScreen> {
           };
         }
       }
-      
+
       // 3) Try serviceInfo.coordinates
       final serviceInfo = data['serviceInfo'];
       if (serviceInfo is Map) {
@@ -187,12 +189,12 @@ class _ChatScreenState extends State<ChatScreen> {
             'lng': siCoords.longitude,
           };
         }
-        
+
         final siLoc = serviceInfo['location'];
         if (siLoc is Map) {
           final lat = siLoc['lat'] ?? siLoc['latitude'];
           final lng = siLoc['lng'] ?? siLoc['longitude'] ?? siLoc['long'];
-          
+
           if (lat is num && lng is num) {
             return {
               'lat': lat.toDouble(),
@@ -201,7 +203,7 @@ class _ChatScreenState extends State<ChatScreen> {
           }
         }
       }
-      
+
       // 4) Try businessInfo.coordinates
       final businessInfo = data['businessInfo'];
       if (businessInfo is Map) {
@@ -212,12 +214,12 @@ class _ChatScreenState extends State<ChatScreen> {
             'lng': biCoords.longitude,
           };
         }
-        
+
         final biLoc = businessInfo['location'];
         if (biLoc is Map) {
           final lat = biLoc['lat'] ?? biLoc['latitude'];
           final lng = biLoc['lng'] ?? biLoc['longitude'] ?? biLoc['long'];
-          
+
           if (lat is num && lng is num) {
             return {
               'lat': lat.toDouble(),
@@ -226,7 +228,7 @@ class _ChatScreenState extends State<ChatScreen> {
           }
         }
       }
-      
+
       // 5) Try serviceArea.center
       final serviceArea = data['serviceArea'];
       if (serviceArea is Map) {
@@ -238,10 +240,10 @@ class _ChatScreenState extends State<ChatScreen> {
           };
         }
       }
-      
+
       return null;
     } catch (e) {
-      debugPrint('Error extracting provider coordinates: $e');
+      debugPrint('Error extracting worker coordinates: $e');
       return null;
     }
   }
@@ -249,38 +251,46 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Handle follow-up responses based on previous AI question
   String _handleFollowUpResponse(String userResponse, String lastAIResponse) {
     debugPrint('Handling follow-up: "$userResponse" to "$lastAIResponse"');
-    
+
     // If user is asking about a specific service mentioned in previous response
-    if (lastAIResponse.contains('What home service') && (userResponse.contains('plumbing') || userResponse.contains('electrical') || userResponse.contains('cleaning') || userResponse.contains('painting'))) {
+    if (lastAIResponse.contains('What home service') &&
+        (userResponse.contains('plumbing') ||
+            userResponse.contains('electrical') ||
+            userResponse.contains('cleaning') ||
+            userResponse.contains('painting'))) {
       return '''Great choice! ${userResponse.toUpperCase()} is a popular service in SerBisU. 
 
-**To find $userResponse providers:**
+**To find $userResponse workers:**
 1. **Search**: Type "$userResponse" in the search bar
 2. **Browse Categories**: Check the relevant category
-3. **View Providers**: See all available $userResponse professionals
-4. **Check Ratings**: Look for highly-rated providers
-5. **Contact**: Message providers to discuss your needs
+3. **View Workers**: See all available $userResponse professionals
+4. **Check Ratings**: Look for highly-rated workers
+5. **Contact**: Message workers to discuss your needs
 
 **What specific $userResponse work do you need done?**''';
     }
-    
+
     // If user is asking about booking process
-    if (lastAIResponse.contains('How can I help') && (userResponse.contains('book') || userResponse.contains('schedule'))) {
+    if (lastAIResponse.contains('How can I help') &&
+        (userResponse.contains('book') || userResponse.contains('schedule'))) {
       return '''Perfect! Here's how to book services in SerBisU:
 
 **Step-by-Step Booking:**
-1. **Find Provider**: Search or browse for your service
+1. **Find Worker**: Search or browse for your service
 2. **View Profile**: Check ratings, experience, and availability
-3. **Message Provider**: Discuss your specific needs
+3. **Message Worker**: Discuss your specific needs
 4. **Get Quote**: Ask for pricing and timeline
 5. **Schedule**: Set up appointment time
 6. **Confirm**: Finalize your booking
 
 **What type of service do you want to book?**''';
     }
-    
+
     // If user is asking about support
-    if (lastAIResponse.contains('What specific problem') && (userResponse.contains('scam') || userResponse.contains('fraud') || userResponse.contains('fake'))) {
+    if (lastAIResponse.contains('What specific problem') &&
+        (userResponse.contains('scam') ||
+            userResponse.contains('fraud') ||
+            userResponse.contains('fake'))) {
       return '''**🚨 Scam Alert - Immediate Action Required!**
 
 **Report This Scam:**
@@ -299,22 +309,25 @@ class _ChatScreenState extends State<ChatScreen> {
 
 **What evidence do you have of this scam?**''';
     }
-    
+
     // If user is asking about app features
-    if (lastAIResponse.contains('What home service can I help you find') && (userResponse.contains('how') || userResponse.contains('what') || userResponse.contains('where'))) {
+    if (lastAIResponse.contains('What home service can I help you find') &&
+        (userResponse.contains('how') ||
+            userResponse.contains('what') ||
+            userResponse.contains('where'))) {
       return '''I'd be happy to explain SerBisU features! 
 
 **Key Features:**
 • **Search & Browse** - Find services by category or keyword
-• **Provider Profiles** - View ratings, experience, and reviews
-• **Real-time Messaging** - Chat directly with providers
-• **Location Services** - Find providers near you
+• **Worker Profiles** - View ratings, experience, and reviews
+• **Real-time Messaging** - Chat directly with workers
+• **Location Services** - Find workers near you
 • **Booking System** - Schedule appointments easily
 • **Rating System** - Rate and review services
 
 **Which feature would you like to learn more about?**''';
     }
-    
+
     // Default follow-up response
     return '''Thanks for your response! 😊
 
@@ -329,7 +342,9 @@ Or if you have any other questions about SerBisU, just ask!''';
 
   /// Get scam and support response
   String _getScamSupportResponse(String query) {
-    if (query.contains('scam') || query.contains('fraud') || query.contains('fake')) {
+    if (query.contains('scam') ||
+        query.contains('fraud') ||
+        query.contains('fake')) {
       return '''**🚨 Scam Reporting & Safety in SerBisU**
 
 **How to Report Scams:**
@@ -340,7 +355,7 @@ Or if you have any other questions about SerBisU, just ask!''';
 5. **Submit Report** → Our team will investigate immediately
 
 **What to Report:**
-• Fake service providers
+• Fake Skilled Workers
 • Fraudulent requests for money
 • Suspicious behavior
 • Unauthorized charges
@@ -349,7 +364,7 @@ Or if you have any other questions about SerBisU, just ask!''';
 **Safety Tips:**
 • Only communicate through SerBisU's messaging system
 • Never share personal financial information
-• Verify provider credentials before booking
+• Verify worker credentials before booking
 • Report suspicious activity immediately
 • Use SerBisU's secure payment system
 
@@ -359,7 +374,9 @@ Or if you have any other questions about SerBisU, just ask!''';
 • Include screenshots and details
 
 **Remember:** SerBisU will never ask for your password or payment details outside the app!''';
-    } else if (query.contains('customer support') || query.contains('help') || query.contains('contact')) {
+    } else if (query.contains('customer support') ||
+        query.contains('help') ||
+        query.contains('contact')) {
       return '''**📞 Customer Support in SerBisU**
 
 **How to Contact Support:**
@@ -376,7 +393,7 @@ Or if you have any other questions about SerBisU, just ask!''';
 • Booking problems
 • Payment concerns
 • App technical issues
-• Provider disputes
+• Worker disputes
 • General questions
 
 **Response Times:**
@@ -385,11 +402,13 @@ Or if you have any other questions about SerBisU, just ask!''';
 • **Phone**: Business hours
 
 **Pro Tip:** Use the in-app support for fastest response!''';
-    } else if (query.contains('problem') || query.contains('issue') || query.contains('complaint')) {
+    } else if (query.contains('problem') ||
+        query.contains('issue') ||
+        query.contains('complaint')) {
       return '''**🔧 Problem Resolution in SerBisU**
 
 **For Service Issues:**
-1. **Contact Provider First** → Use SerBisU messaging
+1. **Contact Worker First** → Use SerBisU messaging
 2. **Rate & Review** → Leave honest feedback
 3. **Report to Support** → If issue persists
 
@@ -404,13 +423,13 @@ Or if you have any other questions about SerBisU, just ask!''';
 3. **Contact Support** → For refunds or disputes
 
 **Quick Fixes:**
-• **Can't find providers?** → Check location permissions
+• **Can't find workers?** → Check location permissions
 • **Messages not sending?** → Check internet connection
 • **Booking failed?** → Try again or contact support
 
 **Need immediate help?** Go to Settings → Customer Support → Live Chat''';
     }
-    
+
     return '''**🆘 Need Help with SerBisU?**
 
 **Quick Support Options:**
@@ -419,11 +438,11 @@ Or if you have any other questions about SerBisU, just ask!''';
 • **Settings** → Report Issue → Choose category
 
 **Common Issues:**
-• Can't find service providers
+• Can't find Skilled Workers
 • Booking problems
 • Payment issues
 • App not working
-• Provider disputes
+• Worker disputes
 
 **Emergency:** Use the "Report Scam" option in settings for urgent issues.
 
@@ -432,7 +451,9 @@ What specific problem are you experiencing?''';
 
   /// Get human-like response for general conversation
   String _getHumanLikeResponse(String query) {
-    if (query.contains('hi') || query.contains('hello') || query.contains('hey')) {
+    if (query.contains('hi') ||
+        query.contains('hello') ||
+        query.contains('hey')) {
       final greetings = [
         "Hi there! 👋 How can I help you with SerBisU today?",
         "Hello! 😊 I'm here to help you find the best home services. What do you need?",
@@ -453,28 +474,39 @@ What specific problem are you experiencing?''';
     } else if (query.contains('bye') || query.contains('goodbye')) {
       return "Goodbye! 👋 Have a great day and don't hesitate to come back if you need help with SerBisU!";
     }
-    
+
     return "Hi! 😊 I'm here to help you with SerBisU home services. What can I do for you today?";
   }
 
   /// Get polite decline response for non-service requests
   String _getPoliteDeclineResponse(String query) {
-    if (query.contains('money') || query.contains('give me') || query.contains('loan') || query.contains('cash')) {
-      return "I'm sorry, but I can't help with money or financial requests. 😅 I'm here to help you find home service providers through SerBisU. Is there a home service you need help with?";
-    } else if (query.contains('job') || query.contains('work') || query.contains('hire')) {
-      return "I can't help with job requests, but I can help you find service providers for your home needs! 🏠 What home service are you looking for?";
+    if (query.contains('money') ||
+        query.contains('give me') ||
+        query.contains('loan') ||
+        query.contains('cash')) {
+      return "I'm sorry, but I can't help with money or financial requests. 😅 I'm here to help you find home Skilled Workers through SerBisU. Is there a home service you need help with?";
+    } else if (query.contains('job') ||
+        query.contains('work') ||
+        query.contains('hire')) {
+      return "I can't help with job requests, but I can help you find Skilled Workers for your home needs! 🏠 What home service are you looking for?";
     } else if (query.contains('dating') || query.contains('relationship')) {
-      return "I'm focused on helping with home services through SerBisU! 😊 Is there a home service provider you need help finding?";
+      return "I'm focused on helping with home services through SerBisU! 😊 Is there a home Skilled Worker you need help finding?";
     } else if (query.contains('weather')) {
-      return "I can't check the weather, but I can help you find home service providers! 🏠 What service do you need?";
-    } else if (query.contains('news') || query.contains('sports') || query.contains('entertainment')) {
+      return "I can't check the weather, but I can help you find home Skilled Workers! 🏠 What service do you need?";
+    } else if (query.contains('news') ||
+        query.contains('sports') ||
+        query.contains('entertainment')) {
       return "I'm here to help with SerBisU home services! 😊 What home service can I help you find today?";
-    } else if (query.contains('shopping') || query.contains('buy') || query.contains('sell')) {
-      return "I can't help with shopping, but I can help you find service providers for your home! 🏠 What home service do you need?";
-    } else if (query.contains('travel') || query.contains('food') || query.contains('restaurant')) {
-      return "I'm focused on home services through SerBisU! 🏠 Is there a home service provider you need help finding?";
+    } else if (query.contains('shopping') ||
+        query.contains('buy') ||
+        query.contains('sell')) {
+      return "I can't help with shopping, but I can help you find Skilled Workers for your home! 🏠 What home service do you need?";
+    } else if (query.contains('travel') ||
+        query.contains('food') ||
+        query.contains('restaurant')) {
+      return "I'm focused on home services through SerBisU! 🏠 Is there a home Skilled Worker you need help finding?";
     }
-    
+
     return "I'm sorry, but I can only help with SerBisU home services. 😊 What home service can I help you find today?";
   }
 
@@ -484,15 +516,15 @@ What specific problem are you experiencing?''';
       if (query.contains('book') || query.contains('schedule')) {
         return '''**How to Book Services in SerBisU:**
 
-1. **Find a Provider**: Browse categories or search for specific services
-2. **View Provider Details**: Tap on any provider card to see their profile
+1. **Find a Worker**: Browse categories or search for specific services
+2. **View Worker Details**: Tap on any worker card to see their profile
 3. **Check Availability**: Look for the online status (🟢 Online / 🔴 Offline)
-4. **Contact Provider**: Use the messaging feature to discuss your needs
+4. **Contact Worker**: Use the messaging feature to discuss your needs
 5. **Schedule Service**: Follow the booking process to set up your appointment
 6. **Track Progress**: Monitor your booking status in the app
 
 **Available Categories**: ${appData['categories']}
-**Total Providers**: ${appData['providerCount']} verified service providers
+**Total Workers**: ${appData['workerCount']} verified Skilled Workers
 
 Need help with any specific step?''';
       } else if (query.contains('search') || query.contains('find')) {
@@ -501,23 +533,23 @@ Need help with any specific step?''';
 **Search Methods:**
 • **Search Bar**: Type any service name (e.g., "plumbing", "cleaning")
 • **Browse Categories**: Tap on service categories like Maintenance, Cleaning
-• **All Providers**: View complete listings in "All Providers" section
+• **All Workers**: View complete listings in "All Workers" section
 • **Filters**: Use filters to narrow by rating, distance, or service type
 
 **Popular Services**: ${appData['popularServices']}
 
 **Pro Tips:**
 • Use specific keywords for better results
-• Check provider ratings before booking
-• Use location services for nearby providers
+• Check worker ratings before booking
+• Use location services for nearby workers
 • Save favorites for repeat bookings''';
       } else if (query.contains('message') || query.contains('chat')) {
-        return '''**How to Message Providers in SerBisU:**
+        return '''**How to Message Workers in SerBisU:**
 
-1. **Select Provider**: Tap on any provider card
+1. **Select Worker**: Tap on any worker card
 2. **Tap Message**: Look for the message/chat button
 3. **Start Conversation**: Type your message and send
-4. **Real-time Chat**: Get instant responses from providers
+4. **Real-time Chat**: Get instant responses from workers
 5. **Share Details**: Discuss your specific needs and requirements
 
 **Features:**
@@ -534,24 +566,24 @@ Need help with any specific step?''';
       } else if (query.contains('favorite')) {
         return '''**How to Use Favorites in SerBisU:**
 
-1. **Find Providers**: Browse or search for service providers
-2. **Tap Heart Icon**: Look for the favorite button on provider cards
-3. **Save to Favorites**: Tap to add providers to your favorites
-4. **Access Favorites**: Go to your profile to view saved providers
+1. **Find Workers**: Browse or search for Skilled Workers
+2. **Tap Heart Icon**: Look for the favorite button on worker cards
+3. **Save to Favorites**: Tap to add workers to your favorites
+4. **Access Favorites**: Go to your profile to view saved workers
 5. **Quick Booking**: Book directly from your favorites list
 
 **Benefits:**
-• Quick access to preferred providers
+• Quick access to preferred workers
 • Faster repeat bookings
 • Personalized recommendations
-• Easy provider management''';
+• Easy worker management''';
       }
     } else if (query.contains('what is') || query.contains('what are')) {
       if (query.contains('rating') || query.contains('review')) {
         return '''**Ratings & Reviews in SerBisU:**
 
 **How Ratings Work:**
-• **Provider Ratings**: Based on completed services and customer feedback
+• **Worker Ratings**: Based on completed services and customer feedback
 • **5-Star System**: Easy to understand rating scale
 • **Review System**: Detailed feedback from previous customers
 • **Verified Reviews**: Only from actual service completions
@@ -564,7 +596,7 @@ Need help with any specific step?''';
 5. Submit your feedback
 
 **Why Ratings Matter:**
-• Help other homeowners choose quality providers
+• Help other homeowners choose quality workers
 • Encourage excellent service
 • Build trust in the platform
 • Improve overall service quality''';
@@ -578,8 +610,8 @@ Need help with any specific step?''';
 **How Services Work:**
 • **Browse by Category**: Find services organized by type
 • **Search Specific Services**: Use keywords to find exactly what you need
-• **Provider Matching**: Get matched with qualified service providers
-• **Quality Assurance**: All providers are verified and rated
+• **Worker Matching**: Get matched with qualified Skilled Workers
+• **Quality Assurance**: All workers are verified and rated
 
 **Service Types Include:**
 • Home maintenance and repairs
@@ -588,25 +620,25 @@ Need help with any specific step?''';
 • Handyman services
 • Specialized trades
 
-**Total Providers**: ${appData['providerCount']} verified service providers available''';
+**Total Workers**: ${appData['workerCount']} verified Skilled Workers available''';
       }
     }
-    
+
     // Default response for app feature queries
     return '''**SerBisU App Features:**
 
 **Core Features:**
 • **Service Discovery**: Browse categories and search for services
-• **Provider Matching**: Find qualified, verified service providers
-• **Real-time Messaging**: Chat directly with providers
-• **Location Services**: Find providers near you
-• **Rating System**: See provider ratings and reviews
-• **Favorites**: Save your preferred providers
+• **Worker Matching**: Find qualified, verified Skilled workers
+• **Real-time Messaging**: Chat directly with workers
+• **Location Services**: Find workers near you
+• **Rating System**: See worker ratings and reviews
+• **Favorites**: Save your preferred workers
 • **Booking Management**: Track your appointments
 
 **Available Categories**: ${appData['categories']}
 **Popular Services**: ${appData['popularServices']}
-**Total Providers**: ${appData['providerCount']}
+**Total Workers**: ${appData['workerCount']}
 
 Need help with a specific feature? Just ask!''';
   }
@@ -615,47 +647,52 @@ Need help with a specific feature? Just ask!''';
   Future<Map<String, dynamic>> _getAppContextData() async {
     try {
       debugPrint('Getting app context data...');
-      
+
       // Get categories
       final categoriesSnapshot = await FirebaseFirestore.instance
           .collection('categories')
           .where('active', isEqualTo: true)
           .limit(10)
           .get();
-      
+
       final categories = categoriesSnapshot.docs
           .map((doc) => doc.data()['name'] ?? 'Unknown')
           .toList();
-      
-      // Get service providers count
-      final providersSnapshot = await FirebaseFirestore.instance
-          .collection('service_providers')
+
+      // Get Skilled Workers count
+      final workersSnapshot = await FirebaseFirestore.instance
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .get();
-      
+
       // Get popular services
       final servicesSnapshot = await FirebaseFirestore.instance
           .collection('services')
           .where('active', isEqualTo: true)
           .limit(5)
           .get();
-      
+
       final popularServices = servicesSnapshot.docs
           .map((doc) => doc.data()['name'] ?? 'Unknown')
           .toList();
-      
+
       return {
-        'categories': categories.isNotEmpty ? categories.join(', ') : 'Maintenance, Cleaning, Home Improvement',
-        'providerCount': providersSnapshot.docs.length,
-        'popularServices': popularServices.isNotEmpty ? popularServices.join(', ') : 'Plumbing, Electrical, Cleaning',
+        'categories': categories.isNotEmpty
+            ? categories.join(', ')
+            : 'Maintenance, Cleaning, Home Improvement',
+        'workerCount': workersSnapshot.docs.length,
+        'popularServices': popularServices.isNotEmpty
+            ? popularServices.join(', ')
+            : 'Plumbing, Electrical, Cleaning',
         'appName': 'SerBisU',
         'timestamp': DateTime.now().toIso8601String(),
       };
     } catch (e) {
       debugPrint('Error getting app context data: $e');
       return {
-        'categories': 'Maintenance, Cleaning, Home Improvement, Handyman Services',
-        'providerCount': 'Multiple',
+        'categories':
+            'Maintenance, Cleaning, Home Improvement, Handyman Services',
+        'workerCount': 'Multiple',
         'popularServices': 'Plumbing, Electrical, Cleaning, Painting',
         'appName': 'SerBisU',
         'timestamp': DateTime.now().toIso8601String(),
@@ -663,61 +700,69 @@ Need help with a specific feature? Just ask!''';
     }
   }
 
-  /// Get all available service providers from Firestore
-  Future<List<Map<String, dynamic>>> _getAllAvailableProviders() async {
+  /// Get all available Skilled Workers from Firestore
+  Future<List<Map<String, dynamic>>> _getAllAvailableWorkers() async {
     try {
-      debugPrint('Getting all available providers...');
-      
+      debugPrint('Getting all available workers...');
+
       // Get homeowner's current location for distance calculation (optional)
       final homeownerLocation = await _getHomeownerLocation();
       debugPrint('Homeowner location available: ${homeownerLocation != null}');
 
-      // First try to fetch verified and available service providers
-      QuerySnapshot<Map<String, dynamic>> snapshot = await FirebaseFirestore.instance
-          .collection('service_providers')
+      // First try to fetch verified and available Skilled Workers
+      QuerySnapshot<Map<String, dynamic>> snapshot = await FirebaseFirestore
+          .instance
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .where('isAvailable', isEqualTo: true)
           .limit(100)
           .get();
 
-      debugPrint('Fetched ${snapshot.docs.length} providers with isAvailable=true from Firestore');
+      debugPrint(
+          'Fetched ${snapshot.docs.length} workers with isAvailable=true from Firestore');
 
-      // If no providers found with isAvailable=true, try fetching all verified providers
+      // If no workers found with isAvailable=true, try fetching all verified workers
       if (snapshot.docs.isEmpty) {
-        debugPrint('No providers with isAvailable=true, fetching all verified providers...');
+        debugPrint(
+            'No workers with isAvailable=true, fetching all verified workers...');
         snapshot = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_workers')
             .where('status', isEqualTo: 'verified')
             .limit(100)
             .get();
-        debugPrint('Fetched ${snapshot.docs.length} verified providers from Firestore');
+        debugPrint(
+            'Fetched ${snapshot.docs.length} verified workers from Firestore');
       }
 
-      final List<Map<String, dynamic>> allProviders = [];
+      final List<Map<String, dynamic>> allWorkers = [];
 
       for (final doc in snapshot.docs) {
         final data = doc.data();
-        
-        // Extract provider coordinates for distance calculation (if location available)
+
+        // Extract worker coordinates for distance calculation (if location available)
         double? distanceKm;
         if (homeownerLocation != null) {
-          final providerCoords = _extractProviderCoordinates(data);
-          if (providerCoords != null) {
+          final workerCoords = _extractWorkerCoordinates(data);
+          if (workerCoords != null) {
             distanceKm = _distanceKm(
-              homeownerLocation['lat']!, 
-              homeownerLocation['lng']!, 
-              providerCoords['lat']!, 
-              providerCoords['lng']!
-            );
+                homeownerLocation['lat']!,
+                homeownerLocation['lng']!,
+                workerCoords['lat']!,
+                workerCoords['lng']!);
           }
         }
-        
-        allProviders.add({
+
+        allWorkers.add({
           'id': doc.id,
-          'name': data['personalInfo']?['fullName'] ?? data['name'] ?? 'Unknown',
+          'name':
+              data['personalInfo']?['fullName'] ?? data['name'] ?? 'Unknown',
           'serviceType': data['serviceInfo']?['serviceType'] ?? 'Unknown',
-          'rating': (data['rating'] is num) ? (data['rating'] as num).toDouble() : 4.8,
-          'address': data['personalInfo']?['address'] ?? data['location']?['address'] ?? 'Location not available',
+          'rating': (data['rating'] is num)
+              ? (data['rating'] as num).toDouble()
+              : 4.8,
+          'address': data['personalInfo']?['address'] ??
+              data['location']?['address'] ??
+              'Location not available',
           'distanceKm': distanceKm,
           'isOnline': data['isOnline'] ?? false,
           'lastSeen': data['lastSeen'],
@@ -727,10 +772,10 @@ Need help with a specific feature? Just ask!''';
           'isAvailable': data['isAvailable'] ?? true,
         });
       }
-      
+
       // Sort by rating (highest first) if no location, or by distance if location available
       if (homeownerLocation != null) {
-        allProviders.sort((a, b) {
+        allWorkers.sort((a, b) {
           final aDistance = a['distanceKm'] as double?;
           final bDistance = b['distanceKm'] as double?;
           if (aDistance == null && bDistance == null) return 0;
@@ -739,16 +784,17 @@ Need help with a specific feature? Just ask!''';
           return aDistance.compareTo(bDistance);
         });
       } else {
-        allProviders.sort((a, b) => (b['rating'] as double).compareTo(a['rating'] as double));
+        allWorkers.sort(
+            (a, b) => (b['rating'] as double).compareTo(a['rating'] as double));
       }
 
-      debugPrint('Found ${allProviders.length} available providers');
-      // Return top 10 providers
-      final result = allProviders.take(10).toList();
-      debugPrint('Returning ${result.length} providers');
+      debugPrint('Found ${allWorkers.length} available workers');
+      // Return top 10 workers
+      final result = allWorkers.take(10).toList();
+      debugPrint('Returning ${result.length} workers');
       return result;
     } catch (e) {
-      debugPrint('Error fetching nearest providers: $e');
+      debugPrint('Error fetching nearest workers: $e');
       return [];
     }
   }
@@ -831,7 +877,8 @@ Need help with a specific feature? Just ask!''';
                   : ListView.builder(
                       reverse: true,
                       itemCount: _messages.length,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
                       itemBuilder: (context, index) {
                         return _messages[index];
                       },
@@ -861,7 +908,8 @@ Need help with a specific feature? Just ask!''';
                     ),
                     const SizedBox(width: 12),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 16),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(20),
@@ -932,7 +980,8 @@ Need help with a specific feature? Just ask!''';
                       shape: BoxShape.circle,
                     ),
                     child: IconButton(
-                      icon: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                      icon: const Icon(Icons.send_rounded,
+                          color: Colors.white, size: 20),
                       onPressed: _sendMessage,
                       padding: const EdgeInsets.all(12),
                     ),
@@ -1002,45 +1051,63 @@ Need help with a specific feature? Just ask!''';
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _buildQuickAction(
-                          'Find available service providers',
+                          'Find available Skilled Workers',
                           Icons.people_rounded,
                           () async {
                             setState(() {
                               _isTyping = true;
                             });
                             try {
-                              debugPrint('Fetching available service providers...');
-                              final availableProviders = await _getAllAvailableProviders();
-                              debugPrint('Received ${availableProviders.length} providers');
-                              
+                              debugPrint(
+                                  'Fetching available Skilled Workers...');
+                              final availableWorkers =
+                                  await _getAllAvailableWorkers();
+                              debugPrint(
+                                  'Received ${availableWorkers.length} workers');
+
                               String response;
-                              
-                              if (availableProviders.isEmpty) {
-                                response = "I couldn't find any available service providers at the moment. This might be because:\n\n• No verified providers are currently available\n• There might be a connection issue\n• All providers might be offline\n\n**What you can do:**\n• Check the 'All Providers' section to see all service providers\n• Try again later as providers may become available\n• Contact support if the issue persists";
+
+                              if (availableWorkers.isEmpty) {
+                                response =
+                                    "I couldn't find any available Skilled Workers at the moment. This might be because:\n\n• No verified workers are currently available\n• There might be a connection issue\n• All workers might be offline\n\n**What you can do:**\n• Check the 'All Workers' section to see all Skilled Workers\n• Try again later as workers may become available\n• Contact support if the issue persists";
                               } else {
-                                response = "**✅ Found ${availableProviders.length} Available Service Provider${availableProviders.length > 1 ? 's' : ''}:**\n\n";
-                                for (int i = 0; i < availableProviders.length; i++) {
-                                  final provider = availableProviders[i];
-                                  response += "**${i + 1}. ${provider['name']}**\n";
+                                response =
+                                    "**✅ Found ${availableWorkers.length} Available Skilled Worker${availableWorkers.length > 1 ? 's' : ''}:**\n\n";
+                                for (int i = 0;
+                                    i < availableWorkers.length;
+                                    i++) {
+                                  final worker = availableWorkers[i];
+                                  response +=
+                                      "**${i + 1}. ${worker['name']}**\n";
                                   response += "━━━━━━━━━━━━━━━━━━━━\n";
-                                  response += "• **Service Type**: ${provider['serviceType']}\n";
-                                  response += "• **Rating**: ${provider['rating'].toStringAsFixed(1)} ⭐\n";
-                                  response += "• **Experience**: ${provider['experience']}\n";
-                                  response += "• **Orders Completed**: ${provider['orders']}\n";
-                                  response += "• **Status**: ${provider['isOnline'] ? '🟢 Online' : '🔴 Offline'}\n";
-                                  if (provider['distanceKm'] != null) {
-                                    response += "• **Distance**: ${(provider['distanceKm'] as double).toStringAsFixed(1)} km away\n";
+                                  response +=
+                                      "• **Service Type**: ${worker['serviceType']}\n";
+                                  response +=
+                                      "• **Rating**: ${worker['rating'].toStringAsFixed(1)} ⭐\n";
+                                  response +=
+                                      "• **Experience**: ${worker['experience']}\n";
+                                  response +=
+                                      "• **Orders Completed**: ${worker['orders']}\n";
+                                  response +=
+                                      "• **Status**: ${worker['isOnline'] ? '🟢 Online' : '🔴 Offline'}\n";
+                                  if (worker['distanceKm'] != null) {
+                                    response +=
+                                        "• **Distance**: ${(worker['distanceKm'] as double).toStringAsFixed(1)} km away\n";
                                   }
-                                  response += "• **Address**: ${provider['address']}\n";
-                                  if (provider['skills'] is List && (provider['skills'] as List).isNotEmpty) {
-                                    response += "• **Skills**: ${(provider['skills'] as List).take(3).join(', ')}${(provider['skills'] as List).length > 3 ? '...' : ''}\n";
+                                  response +=
+                                      "• **Address**: ${worker['address']}\n";
+                                  if (worker['skills'] is List &&
+                                      (worker['skills'] as List).isNotEmpty) {
+                                    response +=
+                                        "• **Skills**: ${(worker['skills'] as List).take(3).join(', ')}${(worker['skills'] as List).length > 3 ? '...' : ''}\n";
                                   }
                                   response += "\n";
                                 }
                                 response += "━━━━━━━━━━━━━━━━━━━━\n\n";
-                                response += "💡 **Tip**: You can view more details about any provider by going to the 'All Providers' section in the app.";
+                                response +=
+                                    "💡 **Tip**: You can view more details about any worker by going to the 'All Workers' section in the app.";
                               }
-                              
+
                               if (mounted) {
                                 setState(() {
                                   _isTyping = false;
@@ -1052,40 +1119,41 @@ Need help with a specific feature? Just ask!''';
                               if (mounted) {
                                 setState(() {
                                   _isTyping = false;
-                                  _addAIResponse("Sorry, I encountered an error while fetching service providers: ${e.toString()}\n\nPlease try again or check your internet connection.");
+                                  _addAIResponse(
+                                      "Sorry, I encountered an error while fetching Skilled Workers: ${e.toString()}\n\nPlease try again or check your internet connection.");
                                 });
                               }
                             }
                           },
                         ),
-                         const SizedBox(height: 16),
-                         _buildQuickAction(
-                           'How to use the app',
-                           Icons.help_outline_rounded,
-                           () async {
-                             setState(() {
-                               _isTyping = true;
-                             });
-                             try {
-                               final response = '''
+                        const SizedBox(height: 16),
+                        _buildQuickAction(
+                          'How to use the app',
+                          Icons.help_outline_rounded,
+                          () async {
+                            setState(() {
+                              _isTyping = true;
+                            });
+                            try {
+                              final response = '''
 # 📱 How to Use SerBisU App
 
 ## **Getting Started**
 • Open the app and create your account
-• Set your location for accurate service provider matching
+• Set your location for accurate Skilled Worker matching
 • Complete your profile with contact information
 
-## **Finding Service Providers**
+## **Finding Skilled Workers**
 • **Browse Categories**: Tap on service categories (Maintenance, Cleaning, etc.)
 • **Search Services**: Use the search bar to find specific services
-• **View All Providers**: Check the "All Providers" section for complete listings
+• **View All Workers**: Check the "All Workers" section for complete listings
 • **Filter Results**: Use filters to narrow down by rating, distance, or service type
 
 ## **Booking Services**
-• **Select Provider**: Tap on any provider card to view details
-• **Check Availability**: See provider's online status and last seen
+• **Select Worker**: Tap on any worker card to view details
+• **Check Availability**: See worker's online status and last seen
 • **View Ratings**: Check ratings, reviews, and completed orders
-• **Contact Provider**: Use the messaging feature to discuss your needs
+• **Contact Worker**: Use the messaging feature to discuss your needs
 • **Book Service**: Follow the booking process to schedule your service
 
 ## **Managing Your Bookings**
@@ -1094,47 +1162,49 @@ Need help with a specific feature? Just ask!''';
 • **Rate & Review**: Provide feedback after service completion
 
 ## **Key Features**
-• **Real-time Messaging**: Chat with service providers instantly
-• **Location Services**: Find providers near you
-• **Rating System**: See provider ratings and reviews
-• **Favorites**: Save your preferred providers
+• **Real-time Messaging**: Chat with Skilled Workers instantly
+• **Location Services**: Find workers near you
+• **Rating System**: See worker ratings and reviews
+• **Favorites**: Save your preferred workers
 • **Search**: Find specific services quickly
 
 ## **💡 Pro Tips:**
 • Keep your location updated for better matches
-• Read provider reviews before booking
+• Read worker reviews before booking
 • Communicate clearly about your needs
-• Rate providers after service completion
+• Rate workers after service completion
 • Use the favorites feature for repeat bookings
 
 Need help with any specific feature? Just ask me!''';
-                               
-                               if (mounted) {
-                                 setState(() {
-                                   _isTyping = false;
-                                   _addAIResponse(response);
-                                 });
-                               }
-                             } catch (e) {
-                               if (mounted) {
-                                 setState(() {
-                                   _isTyping = false;
-                                   _addAIResponse("Sorry, I encountered an error. Please try again.");
-                                 });
-                               }
-                             }
-                           },
-                         ),
-                         const SizedBox(height: 16),
-                         _buildQuickAction(
-                           'Report scam or get help',
-                           Icons.security_rounded,
-                           () async {
-                             setState(() {
-                               _isTyping = true;
-                             });
-                             try {
-                               final response = '''**🚨 Scam Reporting & Safety in SerBisU**
+
+                              if (mounted) {
+                                setState(() {
+                                  _isTyping = false;
+                                  _addAIResponse(response);
+                                });
+                              }
+                            } catch (e) {
+                              if (mounted) {
+                                setState(() {
+                                  _isTyping = false;
+                                  _addAIResponse(
+                                      "Sorry, I encountered an error. Please try again.");
+                                });
+                              }
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        _buildQuickAction(
+                          'Report scam or get help',
+                          Icons.security_rounded,
+                          () async {
+                            setState(() {
+                              _isTyping = true;
+                            });
+                            try {
+                              final response =
+                                  '''**🚨 Scam Reporting & Safety in SerBisU**
 
 **How to Report Scams:**
 1. **Go to Settings** → Tap the profile icon in the app
@@ -1144,7 +1214,7 @@ Need help with any specific feature? Just ask me!''';
 5. **Submit Report** → Our team will investigate immediately
 
 **What to Report:**
-• Fake service providers
+• Fake Skilled Workers
 • Fraudulent requests for money
 • Suspicious behavior
 • Unauthorized charges
@@ -1153,7 +1223,7 @@ Need help with any specific feature? Just ask me!''';
 **Safety Tips:**
 • Only communicate through SerBisU's messaging system
 • Never share personal financial information
-• Verify provider credentials before booking
+• Verify worker credentials before booking
 • Report suspicious activity immediately
 • Use SerBisU's secure payment system
 
@@ -1165,23 +1235,24 @@ Need help with any specific feature? Just ask me!''';
 **Remember:** SerBisU will never ask for your password or payment details outside the app!
 
 **Need immediate help?** Go to Settings → Customer Support → Live Chat''';
-                               
-                               if (mounted) {
-                                 setState(() {
-                                   _isTyping = false;
-                                   _addAIResponse(response);
-                                 });
-                               }
-                             } catch (e) {
-                               if (mounted) {
-                                 setState(() {
-                                   _isTyping = false;
-                                   _addAIResponse("Sorry, I encountered an error. Please try again.");
-                                 });
-                               }
-                             }
-                           },
-                         ),
+
+                              if (mounted) {
+                                setState(() {
+                                  _isTyping = false;
+                                  _addAIResponse(response);
+                                });
+                              }
+                            } catch (e) {
+                              if (mounted) {
+                                setState(() {
+                                  _isTyping = false;
+                                  _addAIResponse(
+                                      "Sorry, I encountered an error. Please try again.");
+                                });
+                              }
+                            }
+                          },
+                        ),
                       ],
                     ),
                   ),
@@ -1197,10 +1268,11 @@ Need help with any specific feature? Just ask me!''';
 
   Widget _buildQuickAction(String text, IconData icon, [VoidCallback? onTap]) {
     return InkWell(
-      onTap: onTap ?? () {
-        _messageController.text = text;
-        _sendMessage();
-      },
+      onTap: onTap ??
+          () {
+            _messageController.text = text;
+            _sendMessage();
+          },
       borderRadius: BorderRadius.circular(20),
       child: Container(
         width: double.infinity,
@@ -1276,27 +1348,27 @@ Need help with any specific feature? Just ask me!''';
 
     try {
       String response;
-      
-      // Check if user is asking about service providers or nearest providers
+
+      // Check if user is asking about Skilled Workers or nearest workers
       final lowerMessage = userMessage.toLowerCase().trim();
       debugPrint('User message: "$lowerMessage"');
-      
+
       // More comprehensive detection
-      final isProviderQuery = lowerMessage.contains('service provider') || 
-          lowerMessage.contains('nearest') || 
+      final isWorkerQuery = lowerMessage.contains('Skilled Worker') ||
+          lowerMessage.contains('nearest') ||
           lowerMessage.contains('nearby') ||
           lowerMessage.contains('close') ||
           lowerMessage.contains('distance') ||
-          lowerMessage.contains('provider') ||
+          lowerMessage.contains('worker') ||
           lowerMessage.contains('available') ||
           lowerMessage.contains('find') ||
           lowerMessage.contains('show me') ||
-          lowerMessage.contains('i want service provider') ||
-          lowerMessage.contains('is there any service provider') ||
-          lowerMessage.contains('any service provider available') ||
-          lowerMessage == 'i want service provider' ||
-          lowerMessage == 'is there any service provider available?';
-      
+          lowerMessage.contains('i want Skilled Worker') ||
+          lowerMessage.contains('is there any Skilled Worker') ||
+          lowerMessage.contains('any Skilled Worker available') ||
+          lowerMessage == 'i want Skilled Worker' ||
+          lowerMessage == 'is there any Skilled Worker available?';
+
       // Check for specific app feature queries
       final isAppFeatureQuery = lowerMessage.contains('how to') ||
           lowerMessage.contains('how do i') ||
@@ -1315,7 +1387,7 @@ Need help with any specific feature? Just ask me!''';
           lowerMessage.contains('service') ||
           lowerMessage.contains('app') ||
           lowerMessage.contains('feature');
-      
+
       // Check for general conversation
       final isGeneralChat = lowerMessage.contains('hi') ||
           lowerMessage.contains('hello') ||
@@ -1329,7 +1401,7 @@ Need help with any specific feature? Just ask me!''';
           lowerMessage.contains('thank you') ||
           lowerMessage.contains('bye') ||
           lowerMessage.contains('goodbye');
-      
+
       // Check for scam-related queries
       final isScamQuery = lowerMessage.contains('scam') ||
           lowerMessage.contains('fraud') ||
@@ -1341,7 +1413,7 @@ Need help with any specific feature? Just ask me!''';
           lowerMessage.contains('customer support') ||
           lowerMessage.contains('help') ||
           lowerMessage.contains('contact');
-      
+
       // Check for non-home service requests
       final isNonServiceRequest = lowerMessage.contains('money') ||
           lowerMessage.contains('give me') ||
@@ -1364,14 +1436,14 @@ Need help with any specific feature? Just ask me!''';
           lowerMessage.contains('travel') ||
           lowerMessage.contains('food') ||
           lowerMessage.contains('restaurant');
-      
-      debugPrint('Is provider query: $isProviderQuery');
+
+      debugPrint('Is worker query: $isWorkerQuery');
       debugPrint('Is app feature query: $isAppFeatureQuery');
       debugPrint('Is general chat: $isGeneralChat');
       debugPrint('Is scam query: $isScamQuery');
       debugPrint('Is non-service request: $isNonServiceRequest');
       debugPrint('Waiting for follow-up: $_waitingForFollowUp');
-      
+
       // Check if this is a follow-up response to a previous question
       if (_waitingForFollowUp && _lastAIResponse != null) {
         debugPrint('Processing follow-up response...');
@@ -1379,43 +1451,53 @@ Need help with any specific feature? Just ask me!''';
         _waitingForFollowUp = false;
         _lastAIResponse = null;
       } else if (isScamQuery) {
-        debugPrint('Detected scam/support query, providing help information...');
+        debugPrint(
+            'Detected scam/support query, providing help information...');
         response = _getScamSupportResponse(lowerMessage);
-      } else if (isProviderQuery) {
-        
-        debugPrint('Detected provider-related query, fetching available providers...');
-        
+      } else if (isWorkerQuery) {
+        debugPrint(
+            'Detected worker-related query, fetching available workers...');
+
         // Add a quick debug response first
         if (lowerMessage.contains('test') || lowerMessage.contains('debug')) {
-          response = "✅ **Debug: Provider query detected!**\n\nI can see you're asking about service providers. Let me fetch the available ones for you...";
+          response =
+              "✅ **Debug: Worker query detected!**\n\nI can see you're asking about Skilled Workers. Let me fetch the available ones for you...";
         } else {
-          final availableProviders = await _getAllAvailableProviders();
-          debugPrint('Found ${availableProviders.length} available providers');
-        
-          if (availableProviders.isEmpty) {
-            response = "I couldn't find any available service providers at the moment. This might be because:\n\n• No verified providers are currently available\n• There might be a connection issue\n• All providers might be offline\n\n**What you can do:**\n• Check the 'All Providers' section to see all service providers\n• Try again later as providers may become available\n• Contact support if the issue persists\n\nWould you like me to help you with anything else about our services?";
+          final availableWorkers = await _getAllAvailableWorkers();
+          debugPrint('Found ${availableWorkers.length} available workers');
+
+          if (availableWorkers.isEmpty) {
+            response =
+                "I couldn't find any available Skilled Workers at the moment. This might be because:\n\n• No verified workers are currently available\n• There might be a connection issue\n• All workers might be offline\n\n**What you can do:**\n• Check the 'All Workers' section to see all Skilled Workers\n• Try again later as workers may become available\n• Contact support if the issue persists\n\nWould you like me to help you with anything else about our services?";
           } else {
-          response = "**✅ Here are ${availableProviders.length} Available Service Provider${availableProviders.length > 1 ? 's' : ''}:**\n\n";
-            for (int i = 0; i < availableProviders.length; i++) {
-              final provider = availableProviders[i];
-              response += "**${i + 1}. ${provider['name']}**\n";
+            response =
+                "**✅ Here are ${availableWorkers.length} Available Skilled Worker${availableWorkers.length > 1 ? 's' : ''}:**\n\n";
+            for (int i = 0; i < availableWorkers.length; i++) {
+              final worker = availableWorkers[i];
+              response += "**${i + 1}. ${worker['name']}**\n";
               response += "━━━━━━━━━━━━━━━━━━━━\n";
-            response += "• **Service Type**: ${provider['serviceType']}\n";
-            response += "• **Rating**: ${provider['rating'].toStringAsFixed(1)} ⭐\n";
-            response += "• **Experience**: ${provider['experience']}\n";
-            response += "• **Orders Completed**: ${provider['orders']}\n";
-            response += "• **Status**: ${provider['isOnline'] ? '🟢 Online' : '🔴 Offline'}\n";
-              if (provider['distanceKm'] != null) {
-              response += "• **Distance**: ${(provider['distanceKm'] as double).toStringAsFixed(1)} km away\n";
+              response += "• **Service Type**: ${worker['serviceType']}\n";
+              response +=
+                  "• **Rating**: ${worker['rating'].toStringAsFixed(1)} ⭐\n";
+              response += "• **Experience**: ${worker['experience']}\n";
+              response += "• **Orders Completed**: ${worker['orders']}\n";
+              response +=
+                  "• **Status**: ${worker['isOnline'] ? '🟢 Online' : '🔴 Offline'}\n";
+              if (worker['distanceKm'] != null) {
+                response +=
+                    "• **Distance**: ${(worker['distanceKm'] as double).toStringAsFixed(1)} km away\n";
               }
-            response += "• **Address**: ${provider['address']}\n";
-              if (provider['skills'] is List && (provider['skills'] as List).isNotEmpty) {
-              response += "• **Skills**: ${(provider['skills'] as List).take(3).join(', ')}${(provider['skills'] as List).length > 3 ? '...' : ''}\n";
+              response += "• **Address**: ${worker['address']}\n";
+              if (worker['skills'] is List &&
+                  (worker['skills'] as List).isNotEmpty) {
+                response +=
+                    "• **Skills**: ${(worker['skills'] as List).take(3).join(', ')}${(worker['skills'] as List).length > 3 ? '...' : ''}\n";
               }
               response += "\n";
             }
-          response += "━━━━━━━━━━━━━━━━━━━━\n\n";
-          response += "💡 **Tip**: You can view more details about any provider by going to the 'All Providers' section in the app.";
+            response += "━━━━━━━━━━━━━━━━━━━━\n\n";
+            response +=
+                "💡 **Tip**: You can view more details about any worker by going to the 'All Workers' section in the app.";
           }
         }
       } else if (isGeneralChat) {
@@ -1425,14 +1507,16 @@ Need help with any specific feature? Just ask me!''';
         debugPrint('Detected non-service request, politely declining...');
         response = _getPoliteDeclineResponse(lowerMessage);
       } else if (isAppFeatureQuery) {
-        debugPrint('Detected app feature query, providing specific guidance...');
+        debugPrint(
+            'Detected app feature query, providing specific guidance...');
         // Provide specific app feature guidance
         try {
           final appData = await _getAppContextData();
           response = _getAppFeatureResponse(lowerMessage, appData);
         } catch (e) {
           debugPrint('Error getting app feature response: $e');
-          response = "I'd be happy to help you with SerBisU app features! Could you be more specific about what you need help with?";
+          response =
+              "I'd be happy to help you with SerBisU app features! Could you be more specific about what you need help with?";
         }
       } else {
         debugPrint('Using enhanced AI for general query');
@@ -1443,15 +1527,15 @@ Need help with any specific feature? Just ask me!''';
 User Query: "$userMessage"
 
 Context about SerBisU App:
-- This is a home services app connecting homeowners with service providers
+- This is a home services app connecting homeowners with Skilled Workers
 - Available service categories: ${appData['categories']}
-- Total service providers: ${appData['providerCount']}
+- Total Skilled Workers: ${appData['workerCount']}
 - Popular services: ${appData['popularServices']}
 - App features: Real-time messaging, location-based matching, rating system, favorites
 
 Please provide a helpful, specific response about SerBisU app features and services.
 Do not repeat generic welcome messages. Give direct, actionable answers related to home services.
-If the user asks about specific services, mention the available categories and how to find providers.
+If the user asks about specific services, mention the available categories and how to find workers.
 If they ask about booking, explain the process in SerBisU app.
 If they ask about features, mention the real features available in this app.
 ''';
@@ -1459,20 +1543,26 @@ If they ask about features, mention the real features available in this app.
         } catch (e) {
           debugPrint('Error getting app context: $e');
           // Fallback to basic response
-          response = "I'm sorry, I'm not able to answer that question. 😅\n\nHowever, I can help you with SerBisU home services! Here are some things I can assist you with:\n\n• **Finding Service Providers** - Browse and search for home service professionals\n• **Booking Services** - Schedule appointments with verified providers\n• **App Features** - Learn how to use SerBisU effectively\n• **Home Services** - Get help with plumbing, electrical, cleaning, and more\n\nWhat home service can I help you find today?";
+          response =
+              "I'm sorry, I'm not able to answer that question. 😅\n\nHowever, I can help you with SerBisU home services! Here are some things I can assist you with:\n\n• **Finding Skilled Workers** - Browse and search for home service professionals\n• **Booking Services** - Schedule appointments with verified workers\n• **App Features** - Learn how to use SerBisU effectively\n• **Home Services** - Get help with plumbing, electrical, cleaning, and more\n\nWhat home service can I help you find today?";
         }
       }
-      
+
       if (mounted) {
         setState(() {
           _isTyping = false;
           _addAIResponse(response);
-          
+
           // Check if the response ends with a question to track follow-up
-          if (response.contains('?') && (response.contains('What') || response.contains('Which') || response.contains('How') || response.contains('Do you'))) {
+          if (response.contains('?') &&
+              (response.contains('What') ||
+                  response.contains('Which') ||
+                  response.contains('How') ||
+                  response.contains('Do you'))) {
             _waitingForFollowUp = true;
             _lastAIResponse = response;
-            debugPrint('AI response ends with question, waiting for follow-up...');
+            debugPrint(
+                'AI response ends with question, waiting for follow-up...');
           } else {
             _waitingForFollowUp = false;
             _lastAIResponse = null;
@@ -1503,7 +1593,6 @@ If they ask about features, mention the real features available in this app.
       });
     }
   }
-
 }
 
 class ChatMessage extends StatelessWidget {
@@ -1558,8 +1647,8 @@ class ChatMessage extends StatelessWidget {
                   bottomRight: Radius.circular(isUser ? 8 : 24),
                 ),
                 border: Border.all(
-                  color: isUser 
-                      ? Colors.transparent 
+                  color: isUser
+                      ? Colors.transparent
                       : const Color(0xFF003B73).withValues(alpha: 0.1),
                   width: 1,
                 ),
@@ -1600,7 +1689,8 @@ class ChatMessage extends StatelessWidget {
                         code: GoogleFonts.poppins(
                           color: const Color(0xFF003B73),
                           fontSize: 14,
-                          backgroundColor: const Color(0xFF003B73).withValues(alpha: 0.1),
+                          backgroundColor:
+                              const Color(0xFF003B73).withValues(alpha: 0.1),
                         ),
                       ),
                     )

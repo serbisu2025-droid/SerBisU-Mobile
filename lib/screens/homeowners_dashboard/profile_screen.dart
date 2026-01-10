@@ -12,7 +12,6 @@ import 'favorites_screen.dart';
 import 'booking_history_screen.dart'; // Added for AppLifecycleObserver
 import 'contact_support_screen.dart';
 
-
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -53,7 +52,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   void initState() {
     super.initState();
     _loadUserData();
-    
+
     // Add app lifecycle observer
     WidgetsBinding.instance.addObserver(AppLifecycleObserver(
       onBackground: () async {
@@ -182,7 +181,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 radius: 35,
                                 backgroundColor: Colors.grey[200],
                                 backgroundImage: _profileImageUrl.isNotEmpty
-                                    ? NetworkImage(_profileImageUrl) as ImageProvider
+                                    ? NetworkImage(_profileImageUrl)
+                                        as ImageProvider
                                     : null,
                                 child: _profileImageUrl.isEmpty
                                     ? Icon(
@@ -228,7 +228,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                   // Account Settings Section
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -300,15 +301,16 @@ class _ProfileScreenState extends State<ProfileScreen>
                     showDivider: true,
                   ),
 
-                  // Service Provider Section
+                  // Skilled Worker Section
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Service Provider',
+                          'Skilled Worker',
                           style: GoogleFonts.poppins(
                             fontSize: 24,
                             fontWeight: FontWeight.w600,
@@ -336,7 +338,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                   // Support Section
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -356,7 +359,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                     icon: UniconsLine.info_circle,
                     title: 'Visit Our Website',
                     onTap: () async {
-                      final Uri url = Uri.parse('https://serbisu-playstore.web.app/'); //TODO: Change to the actual website
+                      final Uri url = Uri.parse(
+                          'https://serbisu-playstore.web.app/'); //TODO: Change to the actual website
                       if (await canLaunchUrl(url)) {
                         await launchUrl(url);
                       }
@@ -379,7 +383,8 @@ class _ProfileScreenState extends State<ProfileScreen>
 
                   // Logout Button
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 16),
                     child: Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
@@ -424,7 +429,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                       ),
                     ),
                   ),
-                  
+
                   // Extra space at bottom to ensure scrollability
                   const SizedBox(height: 100),
                 ],
@@ -432,7 +437,6 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
     );
   }
-
 
   Widget _buildMenuItem({
     required IconData icon,
@@ -547,64 +551,65 @@ class _ProfileScreenState extends State<ProfileScreen>
                 const SizedBox(width: 16),
                 Expanded(
                   child: ElevatedButton(
-                                                        onPressed: () async {
-                                      final currentContext = context;
-                                      try {
-                                        final user = _auth.currentUser;
-                                        if (user != null) {
-                                          final userData = await _firestore
-                                              .collection('homeowners')
-                                              .doc(user.uid)
-                                              .get();
-                                          
-                                          // First log the logout event
-                                          await _firestore.collection('logs').add({
-                                            'userId': user.uid,
-                                            'event': 'User Logout',
-                                            'level': 'INFO',
-                                            'category': 'Authentication',
-                                            'source': 'Mobile App',
-                                            'ipAddress': 'Mobile Device',
-                                            'userAgent': 'Flutter App',
-                                            'timestamp': FieldValue.serverTimestamp(),
-                                            'details': {
-                                              'email': user.email,
-                                              'displayName': userData.exists ? 
-                                                  '${userData.data()?['firstName'] ?? ''} ${userData.data()?['lastName'] ?? ''}' : '',
-                                              'userType': 'Homeowner',
-                                              'deviceInfo': 'Mobile Device'
-                                            }
-                                          });
-                                          
-                                          // Then update status to offline
-                                          await _updateUserOfflineStatus();
-                                        }
-                                        
-                                        // Finally sign out
-                                        await _auth.signOut();
-                                        
-                                        if (currentContext.mounted) {
-                                          Navigator.of(currentContext).pushAndRemoveUntil(
-                                            MaterialPageRoute(
-                                              builder: (context) => const SignInScreen(),
-                                            ),
-                                            (route) => false,
-                                          );
-                                        }
-                                      } catch (e) {
-                                        debugPrint('Error during logout: $e');
-                                        // Still try to sign out even if logging failed
-                                        await _auth.signOut();
-                                        if (currentContext.mounted) {
-                                          Navigator.of(currentContext).pushAndRemoveUntil(
-                                            MaterialPageRoute(
-                                              builder: (context) => const SignInScreen(),
-                                            ),
-                                            (route) => false,
-                                          );
-                                        }
-                                      }
-                                    },
+                    onPressed: () async {
+                      final currentContext = context;
+                      try {
+                        final user = _auth.currentUser;
+                        if (user != null) {
+                          final userData = await _firestore
+                              .collection('homeowners')
+                              .doc(user.uid)
+                              .get();
+
+                          // First log the logout event
+                          await _firestore.collection('logs').add({
+                            'userId': user.uid,
+                            'event': 'User Logout',
+                            'level': 'INFO',
+                            'category': 'Authentication',
+                            'source': 'Mobile App',
+                            'ipAddress': 'Mobile Device',
+                            'userAgent': 'Flutter App',
+                            'timestamp': FieldValue.serverTimestamp(),
+                            'details': {
+                              'email': user.email,
+                              'displayName': userData.exists
+                                  ? '${userData.data()?['firstName'] ?? ''} ${userData.data()?['lastName'] ?? ''}'
+                                  : '',
+                              'userType': 'Homeowner',
+                              'deviceInfo': 'Mobile Device'
+                            }
+                          });
+
+                          // Then update status to offline
+                          await _updateUserOfflineStatus();
+                        }
+
+                        // Finally sign out
+                        await _auth.signOut();
+
+                        if (currentContext.mounted) {
+                          Navigator.of(currentContext).pushAndRemoveUntil(
+                            MaterialPageRoute(
+                              builder: (context) => const SignInScreen(),
+                            ),
+                            (route) => false,
+                          );
+                        }
+                      } catch (e) {
+                        debugPrint('Error during logout: $e');
+                        // Still try to sign out even if logging failed
+                        await _auth.signOut();
+                        if (currentContext.mounted) {
+                          Navigator.of(currentContext).pushAndRemoveUntil(
+                            MaterialPageRoute(
+                              builder: (context) => const SignInScreen(),
+                            ),
+                            (route) => false,
+                          );
+                        }
+                      }
+                    },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF003B73),
                       foregroundColor: Colors.white,

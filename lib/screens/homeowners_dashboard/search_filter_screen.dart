@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class SearchFilterScreen extends StatefulWidget {
-  final List<Map<String, dynamic>> providers;
+  final List<Map<String, dynamic>> workers;
   final Function(List<Map<String, dynamic>>) onApplyFilters;
 
   const SearchFilterScreen({
     super.key,
-    required this.providers,
+    required this.workers,
     required this.onApplyFilters,
   });
 
@@ -36,23 +36,23 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
   }
 
   void _initializeFilterOptions() {
-    // Extract unique service types and specializations from providers
+    // Extract unique service types and specializations from workers
     final serviceTypes = <String>{};
     final specializations = <String>{};
     double maxPrice = 0;
 
-    for (final provider in widget.providers) {
+    for (final worker in widget.workers) {
       // Add service type
-      if (provider['serviceType'] != null) {
-        serviceTypes.add(provider['serviceType']);
+      if (worker['serviceType'] != null) {
+        serviceTypes.add(worker['serviceType']);
       }
 
       // Add specializations from skills
-      final skills = List<String>.from(provider['skills'] ?? []);
+      final skills = List<String>.from(worker['skills'] ?? []);
       specializations.addAll(skills);
 
       // Update max price
-      final price = double.tryParse(provider['price']?.toString() ?? '0') ?? 0;
+      final price = double.tryParse(worker['price']?.toString() ?? '0') ?? 0;
       if (price > maxPrice) maxPrice = price;
     }
 
@@ -65,54 +65,54 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
   }
 
   void _applyFilters() {
-    List<Map<String, dynamic>> filteredProviders = List.from(widget.providers);
+    List<Map<String, dynamic>> filteredWorkers = List.from(widget.workers);
 
     // Apply service type filter
     if (_selectedServiceTypes.isNotEmpty) {
-      filteredProviders = filteredProviders.where((provider) {
-        return _selectedServiceTypes.contains(provider['serviceType']);
+      filteredWorkers = filteredWorkers.where((worker) {
+        return _selectedServiceTypes.contains(worker['serviceType']);
       }).toList();
     }
 
     // Apply availability filter
     if (_selectedAvailability != 'Any') {
-      filteredProviders = filteredProviders.where((provider) {
-        final availability = provider['availability'] ?? 'Available';
+      filteredWorkers = filteredWorkers.where((worker) {
+        final availability = worker['availability'] ?? 'Available';
         return availability == _selectedAvailability;
       }).toList();
     }
 
     // Apply rating filter
     if (_ratingValue > 0) {
-      filteredProviders = filteredProviders.where((provider) {
-        final rating = (provider['rating'] ?? 0.0).toDouble();
+      filteredWorkers = filteredWorkers.where((worker) {
+        final rating = (worker['rating'] ?? 0.0).toDouble();
         return rating >= _ratingValue;
       }).toList();
     }
 
     // Apply price range filter
-    filteredProviders = filteredProviders.where((provider) {
-      final price = double.tryParse(provider['price']?.toString() ?? '0') ?? 0;
+    filteredWorkers = filteredWorkers.where((worker) {
+      final price = double.tryParse(worker['price']?.toString() ?? '0') ?? 0;
       return price >= _priceRange.start && price <= _priceRange.end;
     }).toList();
 
     // Apply experience filter
     if (_selectedExperience.isNotEmpty) {
-      filteredProviders = filteredProviders.where((provider) {
-        final experience = provider['experience'] ?? '0-1 years';
+      filteredWorkers = filteredWorkers.where((worker) {
+        final experience = worker['experience'] ?? '0-1 years';
         return _selectedExperience.contains(experience);
       }).toList();
     }
 
     // Apply specializations filter
     if (_selectedSpecializations.isNotEmpty) {
-      filteredProviders = filteredProviders.where((provider) {
-        final skills = List<String>.from(provider['skills'] ?? []);
+      filteredWorkers = filteredWorkers.where((worker) {
+        final skills = List<String>.from(worker['skills'] ?? []);
         return skills.any((skill) => _selectedSpecializations.contains(skill));
       }).toList();
     }
 
-    widget.onApplyFilters(filteredProviders);
+    widget.onApplyFilters(filteredWorkers);
     Navigator.pop(context);
   }
 

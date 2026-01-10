@@ -5,14 +5,15 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class PaymentService {
-  // This would be your actual API key from GCash or your payment provider
+  // This would be your actual API key from GCash or your payment worker
   // In production, this should be securely stored or fetched from a backend
   static const String _apiKey = 'your_gcash_api_key';
-  static const String _apiBaseUrl = 'https://api.sandbox.gcash.com/v1'; // Sandbox URL
+  static const String _apiBaseUrl =
+      'https://api.sandbox.gcash.com/v1'; // Sandbox URL
 
   // Create a payment intent
   Future<Map<String, dynamic>> createGCashPaymentIntent({
-    required double amount, 
+    required double amount,
     required String description,
     required String customerName,
     required String customerEmail,
@@ -59,7 +60,7 @@ class PaymentService {
     try {
       // For demo purposes, we'll simulate a payment response
       // In production, you would call createGCashPaymentIntent and get a real checkout URL
-      
+
       final bool paymentResult = await _showGCashWebView(
         context: context,
         checkoutUrl: 'https://api.sandbox.gcash.com/checkout?mock=success',
@@ -92,7 +93,7 @@ class PaymentService {
     required double amount,
   }) async {
     bool paymentSuccess = false;
-    
+
     await showDialog(
       context: context,
       barrierDismissible: false,
@@ -158,7 +159,7 @@ class PaymentService {
         );
       },
     );
-    
+
     return paymentSuccess;
   }
 
@@ -188,4 +189,4 @@ class PaymentService {
       throw Exception('Failed to update payment status');
     }
   }
-} 
+}

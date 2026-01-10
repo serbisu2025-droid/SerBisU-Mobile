@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'service_provider/service_provider_selection.dart';
+import 'skilled_worker/skilled_worker_selection.dart';
 import 'sign_in_screen.dart';
 import 'homeowner/homeowner_location.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -60,7 +60,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                 ),
                 const SizedBox(height: 40),
                 _buildRoleOption(
-                    'Service Provider', 'I offer professional services.'),
+                    'Skilled Worker', 'I offer professional services.'),
                 const SizedBox(height: 16),
                 _buildRoleOption(
                     'Looking For Service', 'I am looking for home services.'),
@@ -80,12 +80,12 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                   child: ElevatedButton(
                     onPressed: _selectedRole != null
                         ? () {
-                            if (_selectedRole == 'Service Provider') {
+                            if (_selectedRole == 'Skilled Worker') {
                               Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(
                                   builder: (context) =>
-                                      const ServiceProviderSelectionScreen(),
+                                      const SkilledWorkerSelectionScreen(),
                                 ),
                               );
                             } else {

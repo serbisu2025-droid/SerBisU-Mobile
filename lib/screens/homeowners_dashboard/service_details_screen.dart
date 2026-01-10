@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:unicons/unicons.dart';
-import 'provider_details_screen.dart';
+import 'worker_details_screen.dart';
 
 class ServiceDetailsScreen extends StatefulWidget {
   final String serviceName;
@@ -25,21 +25,22 @@ class ServiceDetailsScreen extends StatefulWidget {
 }
 
 class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
-  bool _isLoadingProviders = true;
-  List<Map<String, dynamic>> _providers = [];
+  bool _isLoadingWorkers = true;
+  List<Map<String, dynamic>> _workers = [];
   bool _isLoadingDescription = true;
   String? _serviceDescription;
 
   @override
   void initState() {
     super.initState();
-    _loadProvidersForService();
+    _loadWorkersForService();
     _loadServiceDescription();
   }
 
-  Map<String, dynamic>? _getPriceRateForService(Map<String, dynamic> providerData, String serviceName) {
+  Map<String, dynamic>? _getPriceRateForService(
+      Map<String, dynamic> workerData, String serviceName) {
     try {
-      final dynamic sp = providerData['servicePricing'];
+      final dynamic sp = workerData['servicePricing'];
       if (sp is Map<String, dynamic>) {
         final dynamic entry = sp[serviceName];
         if (entry is Map<String, dynamic>) {
@@ -50,7 +51,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           } else if (baseRateAny is String) {
             baseRate = double.tryParse(baseRateAny);
           }
-          final String rateType = (entry['rateType'] as String?) ?? (providerData['priceRate']?['rateType'] as String? ?? 'Per Hour');
+          final String rateType = (entry['rateType'] as String?) ??
+              (workerData['priceRate']?['rateType'] as String? ?? 'Per Hour');
           if (baseRate != null) {
             return {
               'baseRate': baseRate,
@@ -61,7 +63,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       }
     } catch (_) {}
 
-    final dynamic fallback = providerData['priceRate'];
+    final dynamic fallback = workerData['priceRate'];
     if (fallback is Map<String, dynamic>) {
       final dynamic baseRateAny = fallback['baseRate'];
       double? baseRate;
@@ -81,28 +83,29 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     return null;
   }
 
-  Future<void> _loadProvidersForService() async {
+  Future<void> _loadWorkersForService() async {
     setState(() {
-      _isLoadingProviders = true;
+      _isLoadingWorkers = true;
     });
 
     try {
-      // Build a merged set of providers that match by primary serviceType OR services array
-      final Map<String, Map<String, dynamic>> idToProvider = {};
+      // Build a merged set of workers that match by primary serviceType OR services array
+      final Map<String, Map<String, dynamic>> idToWorker = {};
 
       // Query A: primary service type in nested serviceInfo
       final QuerySnapshot queryA = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .where('serviceInfo.serviceType', isEqualTo: widget.serviceName)
           .get();
 
       for (var doc in queryA.docs) {
         final data = doc.data() as Map<String, dynamic>;
-        idToProvider[doc.id] = {
+        idToWorker[doc.id] = {
           'id': doc.id,
           'name': data['personalInfo']?['fullName'] ?? 'Unknown',
-          'serviceType': data['serviceInfo']?['serviceType'] ?? widget.serviceName,
+          'serviceType':
+              data['serviceInfo']?['serviceType'] ?? widget.serviceName,
           'profileImage': data['profileImage'] ?? '',
           'rating': (data['rating'] ?? 0).toDouble(),
           'isVerified': data['status'] == 'verified',
@@ -117,66 +120,74 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       // Query B: top-level serviceType (kept for compatibility)
       try {
         final QuerySnapshot queryB = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_workers')
             .where('status', isEqualTo: 'verified')
             .where('serviceType', isEqualTo: widget.serviceName)
             .get();
         for (var doc in queryB.docs) {
           final data = doc.data() as Map<String, dynamic>;
-          idToProvider.putIfAbsent(doc.id, () => {
-                'id': doc.id,
-                'name': data['personalInfo']?['fullName'] ?? 'Unknown',
-                'serviceType': data['serviceInfo']?['serviceType'] ?? widget.serviceName,
-                'profileImage': data['profileImage'] ?? '',
-                'rating': (data['rating'] ?? 0).toDouble(),
-                'isVerified': data['status'] == 'verified',
-                'location': data['location'] ?? {},
-                'personalInfo': data['personalInfo'] ?? {},
-                'serviceInfo': data['serviceInfo'] ?? {},
-                'servicePricing': data['servicePricing'] ?? {},
-                'priceRate': _getPriceRateForService(data, widget.serviceName),
-              });
+          idToWorker.putIfAbsent(
+              doc.id,
+              () => {
+                    'id': doc.id,
+                    'name': data['personalInfo']?['fullName'] ?? 'Unknown',
+                    'serviceType': data['serviceInfo']?['serviceType'] ??
+                        widget.serviceName,
+                    'profileImage': data['profileImage'] ?? '',
+                    'rating': (data['rating'] ?? 0).toDouble(),
+                    'isVerified': data['status'] == 'verified',
+                    'location': data['location'] ?? {},
+                    'personalInfo': data['personalInfo'] ?? {},
+                    'serviceInfo': data['serviceInfo'] ?? {},
+                    'servicePricing': data['servicePricing'] ?? {},
+                    'priceRate':
+                        _getPriceRateForService(data, widget.serviceName),
+                  });
         }
       } catch (_) {}
 
-      // Query C: services array contains this service name (providers offering multiple services)
+      // Query C: services array contains this service name (workers offering multiple services)
       try {
         final QuerySnapshot queryC = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_workers')
             .where('status', isEqualTo: 'verified')
             .where('services', arrayContains: widget.serviceName)
             .get();
         for (var doc in queryC.docs) {
           final data = doc.data() as Map<String, dynamic>;
-          idToProvider.putIfAbsent(doc.id, () => {
-                'id': doc.id,
-                'name': data['personalInfo']?['fullName'] ?? 'Unknown',
-                'serviceType': data['serviceInfo']?['serviceType'] ?? widget.serviceName,
-                'profileImage': data['profileImage'] ?? '',
-                'rating': (data['rating'] ?? 0).toDouble(),
-                'isVerified': data['status'] == 'verified',
-                'location': data['location'] ?? {},
-                'personalInfo': data['personalInfo'] ?? {},
-                'serviceInfo': data['serviceInfo'] ?? {},
-                'servicePricing': data['servicePricing'] ?? {},
-                'priceRate': _getPriceRateForService(data, widget.serviceName),
-              });
+          idToWorker.putIfAbsent(
+              doc.id,
+              () => {
+                    'id': doc.id,
+                    'name': data['personalInfo']?['fullName'] ?? 'Unknown',
+                    'serviceType': data['serviceInfo']?['serviceType'] ??
+                        widget.serviceName,
+                    'profileImage': data['profileImage'] ?? '',
+                    'rating': (data['rating'] ?? 0).toDouble(),
+                    'isVerified': data['status'] == 'verified',
+                    'location': data['location'] ?? {},
+                    'personalInfo': data['personalInfo'] ?? {},
+                    'serviceInfo': data['serviceInfo'] ?? {},
+                    'servicePricing': data['servicePricing'] ?? {},
+                    'priceRate':
+                        _getPriceRateForService(data, widget.serviceName),
+                  });
         }
       } catch (_) {}
 
-      final List<Map<String, dynamic>> loaded = idToProvider.values.toList();
+      final List<Map<String, dynamic>> loaded = idToWorker.values.toList();
 
       if (mounted) {
         setState(() {
-          _providers = loaded;
-          _isLoadingProviders = false;
+          _workers = loaded;
+          _isLoadingWorkers = false;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _providers = [];
-          _isLoadingProviders = false;
+          _workers = [];
+          _isLoadingWorkers = false;
         });
       }
     }
@@ -256,7 +267,9 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                       ),
                       textAlign: TextAlign.center,
                     ),
-                    if (!_isLoadingDescription && (_serviceDescription != null && _serviceDescription!.trim().isNotEmpty)) ...[
+                    if (!_isLoadingDescription &&
+                        (_serviceDescription != null &&
+                            _serviceDescription!.trim().isNotEmpty)) ...[
                       const SizedBox(height: 8),
                       Text(
                         _serviceDescription!,
@@ -274,11 +287,11 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
               const SizedBox(height: 24),
 
-              // Service providers section
+              // Skilled Workers section
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                  'Service Providers',
+                  'Skilled Workers',
                   style: GoogleFonts.poppins(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
@@ -291,7 +304,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _buildProvidersList(),
+                child: _buildWorkersList(),
               ),
 
               // Removed Book Now button
@@ -326,17 +339,17 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) {
             return _buildFallbackIcon();
-        },
-      ),
-    );
+          },
+        ),
+      );
     }
   }
 
   Widget _buildFallbackIcon() {
     return Container(
-                    width: 60,
-                    height: 60,
-                          decoration: BoxDecoration(
+      width: 60,
+      height: 60,
+      decoration: BoxDecoration(
         color: Colors.grey[200],
         borderRadius: BorderRadius.circular(12),
       ),
@@ -347,7 +360,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       ),
     );
   }
-  
+
   Future<void> _loadServiceDescription() async {
     // If description is already provided, use it
     if (widget.description != null && widget.description!.trim().isNotEmpty) {
@@ -390,7 +403,9 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
       if (mounted) {
         setState(() {
-          _serviceDescription = serviceData != null ? (serviceData['description'] as String?) : null;
+          _serviceDescription = serviceData != null
+              ? (serviceData['description'] as String?)
+              : null;
           _isLoadingDescription = false;
         });
       }
@@ -403,8 +418,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     }
   }
 
-  Widget _buildProvidersList() {
-    if (_isLoadingProviders) {
+  Widget _buildWorkersList() {
+    if (_isLoadingWorkers) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -420,7 +435,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       );
     }
 
-    if (_providers.isEmpty) {
+    if (_workers.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -434,7 +449,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'No service providers available',
+                'No Skilled Workers available',
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   color: Colors.grey[600],
@@ -442,7 +457,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Service providers will appear here once they are added',
+                'Skilled Workers will appear here once they are added',
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   color: Colors.grey[500],
@@ -456,18 +471,21 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     }
 
     return Column(
-      children: _providers.map((provider) => _buildProviderCard(provider)).toList(),
+      children: _workers.map((worker) => _buildWorkerCard(worker)).toList(),
     );
   }
 
-  Widget _buildProviderCard(Map<String, dynamic> provider) {
-    final String name = provider['name'] ?? 'Unknown';
-    final String serviceType = provider['serviceType'] ?? widget.serviceName;
-    final String profileImage = provider['profileImage'] ?? '';
-    final double rating = (provider['rating'] ?? 0).toDouble();
-    final bool isVerified = provider['isVerified'] == true;
-    final String address = provider['location']?['address'] ?? provider['personalInfo']?['address'] ?? 'Address not specified';
-    final Map<String, dynamic>? priceRate = provider['priceRate'] as Map<String, dynamic>?;
+  Widget _buildWorkerCard(Map<String, dynamic> worker) {
+    final String name = worker['name'] ?? 'Unknown';
+    final String serviceType = worker['serviceType'] ?? widget.serviceName;
+    final String profileImage = worker['profileImage'] ?? '';
+    final double rating = (worker['rating'] ?? 0).toDouble();
+    final bool isVerified = worker['isVerified'] == true;
+    final String address = worker['location']?['address'] ??
+        worker['personalInfo']?['address'] ??
+        'Address not specified';
+    final Map<String, dynamic>? priceRate =
+        worker['priceRate'] as Map<String, dynamic>?;
 
     String formatPrice(Map<String, dynamic>? pr) {
       if (pr == null) return 'Price not set';
@@ -497,7 +515,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         leading: CircleAvatar(
           radius: 24,
           backgroundColor: Colors.grey[200],
-          backgroundImage: profileImage.isNotEmpty ? NetworkImage(profileImage) : null,
+          backgroundImage:
+              profileImage.isNotEmpty ? NetworkImage(profileImage) : null,
           child: profileImage.isEmpty
               ? Icon(UniconsLine.user, color: Colors.white)
               : null,
@@ -580,45 +599,55 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         ),
         onTap: () async {
           try {
-            // Try to fetch complete provider document to ensure required fields like uid are present
-            final String providerId = provider['id'] as String? ?? '';
-            Map<String, dynamic> providerDetails = {
-              'uid': providerId,
-              'name': provider['name'] ?? 'Unknown',
-              'serviceType': provider['serviceType'] ?? widget.serviceName,
-              'profileImage': provider['profileImage'] ?? '',
-              'rating': provider['rating'] ?? 0.0,
-              'isVerified': provider['isVerified'] ?? false,
-              'location': provider['location'] ?? {},
-              'personalInfo': provider['personalInfo'] ?? {},
-              'serviceInfo': provider['serviceInfo'] ?? {},
+            // Try to fetch complete worker document to ensure required fields like uid are present
+            final String workerId = worker['id'] as String? ?? '';
+            Map<String, dynamic> workerDetails = {
+              'uid': workerId,
+              'name': worker['name'] ?? 'Unknown',
+              'serviceType': worker['serviceType'] ?? widget.serviceName,
+              'profileImage': worker['profileImage'] ?? '',
+              'rating': worker['rating'] ?? 0.0,
+              'isVerified': worker['isVerified'] ?? false,
+              'location': worker['location'] ?? {},
+              'personalInfo': worker['personalInfo'] ?? {},
+              'serviceInfo': worker['serviceInfo'] ?? {},
               'orders': 0,
               'gallery': const [],
-              'servicePricing': provider['servicePricing'] ?? {},
-              'priceRate': provider['priceRate'],
+              'servicePricing': worker['servicePricing'] ?? {},
+              'priceRate': worker['priceRate'],
             };
 
-            if (providerId.isNotEmpty) {
+            if (workerId.isNotEmpty) {
               try {
                 final doc = await FirebaseFirestore.instance
-                    .collection('service_providers')
-                    .doc(providerId)
+                    .collection('skilled_workers')
+                    .doc(workerId)
                     .get();
                 if (doc.exists) {
                   final data = doc.data() ?? {};
-                  providerDetails = {
-                    'uid': providerId,
-                    'name': data['personalInfo']?['fullName'] ?? providerDetails['name'],
-                    'serviceType': data['serviceInfo']?['serviceType'] ?? providerDetails['serviceType'],
-                    'profileImage': data['profileImage'] ?? providerDetails['profileImage'],
-                    'rating': data['rating'] ?? providerDetails['rating'],
-                    'serviceInfo': data['serviceInfo'] ?? providerDetails['serviceInfo'],
+                  workerDetails = {
+                    'uid': workerId,
+                    'name': data['personalInfo']?['fullName'] ??
+                        workerDetails['name'],
+                    'serviceType': data['serviceInfo']?['serviceType'] ??
+                        workerDetails['serviceType'],
+                    'profileImage':
+                        data['profileImage'] ?? workerDetails['profileImage'],
+                    'rating': data['rating'] ?? workerDetails['rating'],
+                    'serviceInfo':
+                        data['serviceInfo'] ?? workerDetails['serviceInfo'],
                     'skills': List<String>.from(data['skills'] ?? const []),
-                    'experience': data['serviceInfo']?['experience'] ?? '0-1 years',
-                    'priceRate': _getPriceRateForService(data, widget.serviceName) ?? data['priceRate'],
-                    'servicePricing': data['servicePricing'] ?? providerDetails['servicePricing'] ?? {},
-                    'location': data['location'] ?? providerDetails['location'],
-                    'personalInfo': data['personalInfo'] ?? providerDetails['personalInfo'],
+                    'experience':
+                        data['serviceInfo']?['experience'] ?? '0-1 years',
+                    'priceRate':
+                        _getPriceRateForService(data, widget.serviceName) ??
+                            data['priceRate'],
+                    'servicePricing': data['servicePricing'] ??
+                        workerDetails['servicePricing'] ??
+                        {},
+                    'location': data['location'] ?? workerDetails['location'],
+                    'personalInfo':
+                        data['personalInfo'] ?? workerDetails['personalInfo'],
                     'businessInfo': data['businessInfo'] ?? {},
                     'orders': data['orders'] ?? 0,
                     'gallery': data['gallery'] ?? const [],
@@ -632,8 +661,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => ProviderDetailsScreen(
-                  provider: providerDetails,
+                builder: (context) => WorkerDetailsScreen(
+                  worker: workerDetails,
                 ),
               ),
             );
@@ -643,17 +672,17 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => ProviderDetailsScreen(
-                  provider: {
-                    'uid': provider['id'] ?? '',
-                    'name': provider['name'] ?? 'Unknown',
-                    'serviceType': provider['serviceType'] ?? widget.serviceName,
-                    'profileImage': provider['profileImage'] ?? '',
-                    'rating': provider['rating'] ?? 0.0,
-                    'location': provider['location'] ?? {},
-                    'isVerified': provider['isVerified'] ?? false,
-                    'servicePricing': provider['servicePricing'] ?? {},
-                    'priceRate': provider['priceRate'],
+                builder: (context) => WorkerDetailsScreen(
+                  worker: {
+                    'uid': worker['id'] ?? '',
+                    'name': worker['name'] ?? 'Unknown',
+                    'serviceType': worker['serviceType'] ?? widget.serviceName,
+                    'profileImage': worker['profileImage'] ?? '',
+                    'rating': worker['rating'] ?? 0.0,
+                    'location': worker['location'] ?? {},
+                    'isVerified': worker['isVerified'] ?? false,
+                    'servicePricing': worker['servicePricing'] ?? {},
+                    'priceRate': worker['priceRate'],
                   },
                 ),
               ),

@@ -25,7 +25,7 @@ class AuthService {
     return _auth.currentUser?.uid;
   }
 
-  // Check if user is a service provider or homeowner
+  // Check if user is a Skilled Worker or homeowner
   Future<String?> getUserRole() async {
     if (_auth.currentUser == null) {
       return null;
@@ -34,12 +34,12 @@ class AuthService {
     try {
       final userId = _auth.currentUser!.uid;
 
-      // Check if user is a service provider
+      // Check if user is a Skilled Worker
       final spDoc =
-          await _firestore.collection('service_providers').doc(userId).get();
+          await _firestore.collection('skilled_workers').doc(userId).get();
 
       if (spDoc.exists) {
-        return 'service_provider';
+        return 'skilled_worker';
       }
 
       // Check if user is a homeowner
@@ -141,8 +141,8 @@ class AuthService {
       String userType = 'Unknown';
       try {
         final role = await getUserRole();
-        if (role == 'service_provider') {
-          userType = 'Service Provider';
+        if (role == 'skilled_worker') {
+          userType = 'Skilled Worker';
         } else if (role == 'homeowner') {
           userType = 'Homeowner';
         }
@@ -251,8 +251,8 @@ class AuthService {
       String userType = 'Unknown';
       try {
         final role = await getUserRole();
-        if (role == 'service_provider') {
-          userType = 'Service Provider';
+        if (role == 'skilled_worker') {
+          userType = 'Skilled Worker';
         } else if (role == 'homeowner') {
           userType = 'Homeowner';
         }

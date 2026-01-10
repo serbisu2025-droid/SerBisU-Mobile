@@ -13,13 +13,13 @@ import '../chat/chat_screen.dart';
 import 'notifications_screen.dart';
 import 'schedule_screen.dart';
 import 'profile_screen.dart';
-import 'all_providers.dart';
+import 'all_workers.dart';
 import 'all_services_screen.dart';
 import 'messages_screen.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
-import 'provider_details_screen.dart';
+import 'worker_details_screen.dart';
 import 'service_details_screen.dart';
 import 'search_screen.dart';
 import 'favorite_button.dart';
@@ -29,7 +29,7 @@ import '../../services/cache_service.dart';
 
 class HomeDashboard extends StatefulWidget {
   final int initialIndex;
-  
+
   const HomeDashboard({super.key, this.initialIndex = 0});
 
   @override
@@ -56,7 +56,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
     _selectedIndex = widget.initialIndex;
     // Initialize page controller with initial index
     _pageController = PageController(initialPage: widget.initialIndex);
-    
   }
 
   @override
@@ -80,19 +79,20 @@ class _HomeDashboardState extends State<HomeDashboard> {
       ),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        extendBody: true, // This ensures the body extends behind the bottom navigation bar
+        extendBody:
+            true, // This ensures the body extends behind the bottom navigation bar
         body: PageView.builder(
-        controller: _pageController,
-        itemCount: _screens.length,
-        onPageChanged: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        physics: const NeverScrollableScrollPhysics(),
-        itemBuilder: (context, index) {
-          return _screens[index];
-        },
+          controller: _pageController,
+          itemCount: _screens.length,
+          onPageChanged: (index) {
+            setState(() {
+              _selectedIndex = index;
+            });
+          },
+          physics: const NeverScrollableScrollPhysics(),
+          itemBuilder: (context, index) {
+            return _screens[index];
+          },
         ),
         bottomNavigationBar: AnimatedBottomNav(
           selectedIndex: _selectedIndex,
@@ -137,10 +137,10 @@ class HomeContent extends StatefulWidget {
   const HomeContent({super.key});
 
   @override
-  State<HomeContent> createState() => _HomeContentState();
+  State<HomeContent> createState() => worker();
 }
 
-class _HomeContentState extends State<HomeContent> {
+class worker extends State<HomeContent> {
   final PageController _bannerController = PageController();
   List<Map<String, dynamic>> _bannerImages = [
     {
@@ -160,9 +160,7 @@ class _HomeContentState extends State<HomeContent> {
     },
   ];
   bool _isLoading = true;
-  List<Map<String, dynamic>> _providers = [];
-  
-
+  List<Map<String, dynamic>> _workers = [];
 
   // Add variables for search functionality
   List<String> _allServices = [];
@@ -172,32 +170,32 @@ class _HomeContentState extends State<HomeContent> {
   String _userName = '';
   String _userAddress = '';
   String _profileImageUrl = '';
-  
+
   // Initialize cache service
   final CacheService _cacheService = CacheService();
-  // Nearest providers state
-  List<Map<String, dynamic>> _nearestProviders = [];
+  // Nearest workers state
+  List<Map<String, dynamic>> _nearestWorkers = [];
   bool _nearestLoading = true;
 
   @override
   void initState() {
     super.initState();
 
-    
     // Load all services for search
     _loadAllServicesForSearch();
-    
+
     // Load data with caching
     _loadDataWithCache();
-    
+
     // Load categories data
     _loadCategories();
-    
+
     // Load services data
     _loadPopularServices();
-    // Load nearest providers
-    _loadNearestProviders();
-    
+
+    // Load nearest workers
+    _loadNearestWorkers();
+
     // Debug: Print initial state
     debugPrint('HomeDashboard initialized');
   }
@@ -208,31 +206,32 @@ class _HomeContentState extends State<HomeContent> {
       setState(() {
         _isLoading = true;
       });
-      
+
       // Load cached data first (in parallel) - this will only load if cache is valid
       await Future.wait([
         _loadCachedUserData(),
         _loadCachedBanners(),
-        _loadCachedProviders(),
+        _loadCachedWorkers(),
         _loadCachedCategories(),
         _loadCachedServices(),
-        _loadCachedNearestProviders(),
+        _loadCachedNearestWorkers(),
       ]);
-      
+
       // If we have cached data, stop showing shimmer immediately
-      if (_providers.isNotEmpty || _bannerImages.isNotEmpty || _userName.isNotEmpty) {
+      if (_workers.isNotEmpty ||
+          _bannerImages.isNotEmpty ||
+          _userName.isNotEmpty) {
         setState(() {
           _isLoading = false;
         });
       }
-      
+
       // Only load fresh data from Firestore if cache is missing or expired
       // This will run in background and update UI when complete
       _loadFreshDataInBackground();
-      
     } catch (e) {
       debugPrint('Error loading data with cache: $e');
-      
+
       // Fallback to direct loading if caching fails
       _loadData();
     }
@@ -245,12 +244,12 @@ class _HomeContentState extends State<HomeContent> {
       await Future.wait([
         _loadUserData(),
         _loadBannerImages(),
-        _loadProviders(),
+        _loadWorkers(),
         _loadCategories(),
         _loadPopularServices(),
-        _loadNearestProviders(),
+        _loadNearestWorkers(),
       ]);
-      
+
       // Update UI with fresh data
       if (mounted) {
         setState(() {
@@ -267,7 +266,7 @@ class _HomeContentState extends State<HomeContent> {
     try {
       await Future.wait([
         _loadBannerImages(),
-        _loadProviders(),
+        _loadWorkers(),
         _loadUserData(),
       ]);
     } finally {
@@ -298,7 +297,8 @@ class _HomeContentState extends State<HomeContent> {
         return null;
       }
 
-      final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      final position = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high);
       return position;
     } catch (e) {
       debugPrint('Error getting current position: $e');
@@ -306,11 +306,12 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  double _distanceKm(double fromLat, double fromLng, double toLat, double toLng) {
+  double _distanceKm(
+      double fromLat, double fromLng, double toLat, double toLng) {
     return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
   }
 
-  Future<void> _loadNearestProviders() async {
+  Future<void> _loadNearestWorkers() async {
     try {
       setState(() {
         _nearestLoading = true;
@@ -318,93 +319,98 @@ class _HomeContentState extends State<HomeContent> {
 
       // Get homeowner's current location
       final homeownerLocation = await _getHomeownerLocation();
-      
+
       if (homeownerLocation == null) {
-        debugPrint('No homeowner location available for nearest providers');
+        debugPrint('No homeowner location available for nearest workers');
         setState(() {
-          _nearestProviders = [];
+          _nearestWorkers = [];
           _nearestLoading = false;
         });
         return;
       }
 
-      debugPrint('Homeowner location: ${homeownerLocation['lat']}, ${homeownerLocation['lng']}');
+      debugPrint(
+          'Homeowner location: ${homeownerLocation['lat']}, ${homeownerLocation['lng']}');
 
-      // Fetch verified and available service providers
+      // Fetch verified and available Skilled Workers
       final snapshot = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .limit(200) // Increased limit for better coverage
           .get();
 
-      final List<Map<String, dynamic>> providersWithDistance = [];
+      final List<Map<String, dynamic>> workersWithDistance = [];
       int processed = 0;
       int withValidCoords = 0;
 
       for (final doc in snapshot.docs) {
         final data = doc.data();
         processed++;
-        
+
         // Check availability
         final isAvailable = data['isAvailable'] ?? true;
         if (!isAvailable) {
           continue;
         }
-        
-        // Extract provider coordinates using improved logic
-        final providerCoords = _extractProviderCoordinates(data);
-        
-        if (providerCoords == null) {
-          debugPrint('No valid coordinates for provider ${doc.id}');
+
+        // Extract worker coordinates using improved logic
+        final workerCoords = _extractWorkerCoordinates(data);
+
+        if (workerCoords == null) {
+          debugPrint('No valid coordinates for worker ${doc.id}');
           continue;
         }
-        
+
         withValidCoords++;
-        
+
         // Calculate distance
         final distanceKm = _distanceKm(
-          homeownerLocation['lat']!, 
-          homeownerLocation['lng']!, 
-          providerCoords['lat']!, 
-          providerCoords['lng']!
-        );
-        
-        // Only include providers within reasonable distance (e.g., 50km)
+            homeownerLocation['lat']!,
+            homeownerLocation['lng']!,
+            workerCoords['lat']!,
+            workerCoords['lng']!);
+
+        // Only include workers within reasonable distance (e.g., 50km)
         if (distanceKm <= 50.0) {
-          providersWithDistance.add({
+          workersWithDistance.add({
             'id': doc.id,
-            'name': data['personalInfo']?['fullName'] ?? data['name'] ?? 'Unknown',
+            'name':
+                data['personalInfo']?['fullName'] ?? data['name'] ?? 'Unknown',
             'serviceType': data['serviceInfo']?['serviceType'] ?? 'Unknown',
             'profileImage': data['profileImage'] ?? '',
-            'rating': (data['rating'] is num) ? (data['rating'] as num).toDouble() : 4.8,
+            'rating': (data['rating'] is num)
+                ? (data['rating'] as num).toDouble()
+                : 4.8,
             'isVerified': data['status'] == 'verified',
             'location': data['location'] ?? {},
             'distanceKm': distanceKm,
-            'coordinates': providerCoords,
+            'coordinates': workerCoords,
           });
         }
       }
-      
-      debugPrint('Processed $processed providers, with valid coords: $withValidCoords, within 50km: ${providersWithDistance.length}');
+
+      debugPrint(
+          'Processed $processed workers, with valid coords: $withValidCoords, within 50km: ${workersWithDistance.length}');
 
       // Sort by distance (nearest first)
-      providersWithDistance.sort((a, b) => (a['distanceKm'] as double).compareTo(b['distanceKm'] as double));
+      workersWithDistance.sort((a, b) =>
+          (a['distanceKm'] as double).compareTo(b['distanceKm'] as double));
 
-      // Take top 10 nearest providers
-      final nearestProviders = providersWithDistance.take(10).toList();
+      // Take top 10 nearest workers
+      final nearestWorkers = workersWithDistance.take(10).toList();
 
       setState(() {
-        _nearestProviders = nearestProviders;
+        _nearestWorkers = nearestWorkers;
         _nearestLoading = false;
       });
 
-      // Cache the nearest providers
-      await _cacheService.cacheNearestProviders(nearestProviders);
-      debugPrint('Cached ${nearestProviders.length} nearest providers');
+      // Cache the nearest workers
+      await _cacheService.cacheNearestWorkers(nearestWorkers);
+      debugPrint('Cached ${nearestWorkers.length} nearest workers');
     } catch (e) {
-      debugPrint('Error loading nearest providers: $e');
+      debugPrint('Error loading nearest workers: $e');
       setState(() {
-        _nearestProviders = [];
+        _nearestWorkers = [];
         _nearestLoading = false;
       });
     }
@@ -429,13 +435,13 @@ class _HomeContentState extends State<HomeContent> {
             .collection('homeowners')
             .doc(user.uid)
             .get();
-        
+
         if (doc.exists) {
           final data = doc.data()!;
           return _extractHomeownerCoordinates(data);
         }
       }
-      
+
       return null;
     } catch (e) {
       debugPrint('Error getting homeowner location: $e');
@@ -454,13 +460,13 @@ class _HomeContentState extends State<HomeContent> {
           'lng': coords.longitude,
         };
       }
-      
+
       // Try location field
       final loc = data['location'];
       if (loc is Map) {
         final lat = loc['latitude'] ?? loc['lat'];
         final lng = loc['longitude'] ?? loc['lng'] ?? loc['long'];
-        
+
         if (lat is num && lng is num) {
           return {
             'lat': lat.toDouble(),
@@ -477,7 +483,7 @@ class _HomeContentState extends State<HomeContent> {
           }
         }
       }
-      
+
       return null;
     } catch (e) {
       debugPrint('Error extracting homeowner coordinates: $e');
@@ -485,8 +491,8 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  /// Extract coordinates from service provider data
-  Map<String, double>? _extractProviderCoordinates(Map<String, dynamic> data) {
+  /// Extract coordinates from Skilled Worker data
+  Map<String, double>? _extractWorkerCoordinates(Map<String, dynamic> data) {
     try {
       // 1) Try coordinates field (GeoPoint)
       final coords = data['coordinates'];
@@ -496,32 +502,32 @@ class _HomeContentState extends State<HomeContent> {
           'lng': coords.longitude,
         };
       }
-      
-      // 2) Try location field (most common for service providers)
+
+      // 2) Try location field (most common for Skilled Workers)
       final loc = data['location'];
       if (loc is Map) {
-        // Check for lat/lng format (service provider format)
+        // Check for lat/lng format (Skilled Worker format)
         final lat = loc['lat'];
         final lng = loc['lng'];
-        
+
         if (lat is num && lng is num) {
           return {
             'lat': lat.toDouble(),
             'lng': lng.toDouble(),
           };
         }
-        
+
         // Check for latitude/longitude format
         final latitude = loc['latitude'];
         final longitude = loc['longitude'] ?? loc['long'];
-        
+
         if (latitude is num && longitude is num) {
           return {
             'lat': latitude.toDouble(),
             'lng': longitude.toDouble(),
           };
         }
-        
+
         // Check for nested coordinates
         final nestedCoords = loc['coordinates'];
         if (nestedCoords is GeoPoint) {
@@ -531,7 +537,7 @@ class _HomeContentState extends State<HomeContent> {
           };
         }
       }
-      
+
       // 3) Try serviceInfo.coordinates
       final serviceInfo = data['serviceInfo'];
       if (serviceInfo is Map) {
@@ -542,12 +548,12 @@ class _HomeContentState extends State<HomeContent> {
             'lng': siCoords.longitude,
           };
         }
-        
+
         final siLoc = serviceInfo['location'];
         if (siLoc is Map) {
           final lat = siLoc['lat'] ?? siLoc['latitude'];
           final lng = siLoc['lng'] ?? siLoc['longitude'] ?? siLoc['long'];
-          
+
           if (lat is num && lng is num) {
             return {
               'lat': lat.toDouble(),
@@ -556,7 +562,7 @@ class _HomeContentState extends State<HomeContent> {
           }
         }
       }
-      
+
       // 4) Try businessInfo.coordinates
       final businessInfo = data['businessInfo'];
       if (businessInfo is Map) {
@@ -567,12 +573,12 @@ class _HomeContentState extends State<HomeContent> {
             'lng': biCoords.longitude,
           };
         }
-        
+
         final biLoc = businessInfo['location'];
         if (biLoc is Map) {
           final lat = biLoc['lat'] ?? biLoc['latitude'];
           final lng = biLoc['lng'] ?? biLoc['longitude'] ?? biLoc['long'];
-          
+
           if (lat is num && lng is num) {
             return {
               'lat': lat.toDouble(),
@@ -581,7 +587,7 @@ class _HomeContentState extends State<HomeContent> {
           }
         }
       }
-      
+
       // 5) Try serviceArea.center
       final serviceArea = data['serviceArea'];
       if (serviceArea is Map) {
@@ -593,10 +599,10 @@ class _HomeContentState extends State<HomeContent> {
           };
         }
       }
-      
+
       return null;
     } catch (e) {
-      debugPrint('Error extracting provider coordinates: $e');
+      debugPrint('Error extracting worker coordinates: $e');
       return null;
     }
   }
@@ -633,18 +639,18 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  // Load cached providers
-  Future<void> _loadCachedProviders() async {
+  // Load cached workers
+  Future<void> _loadCachedWorkers() async {
     try {
-      final providers = await _cacheService.getCachedProviders();
-      if (providers != null && providers.isNotEmpty && mounted) {
+      final workers = await _cacheService.getCachedWorkers();
+      if (workers != null && workers.isNotEmpty && mounted) {
         setState(() {
-          _providers = providers;
+          _workers = workers;
         });
-        debugPrint('Loaded ${providers.length} providers from cache');
+        debugPrint('Loaded ${workers.length} workers from cache');
       }
     } catch (e) {
-      debugPrint('Error loading cached providers: $e');
+      debugPrint('Error loading cached workers: $e');
     }
   }
 
@@ -680,19 +686,19 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  // Load cached nearest providers
-  Future<void> _loadCachedNearestProviders() async {
+  // Load cached nearest workers
+  Future<void> _loadCachedNearestWorkers() async {
     try {
-      final providers = await _cacheService.getCachedNearestProviders();
-      if (providers != null && providers.isNotEmpty && mounted) {
+      final workers = await _cacheService.getCachedNearestWorkers();
+      if (workers != null && workers.isNotEmpty && mounted) {
         setState(() {
-          _nearestProviders = providers;
+          _nearestWorkers = workers;
           _nearestLoading = false;
         });
-        debugPrint('Loaded ${providers.length} nearest providers from cache');
+        debugPrint('Loaded ${workers.length} nearest workers from cache');
       }
     } catch (e) {
-      debugPrint('Error loading cached nearest providers: $e');
+      debugPrint('Error loading cached nearest workers: $e');
     }
   }
 
@@ -701,7 +707,7 @@ class _HomeContentState extends State<HomeContent> {
       // Fetch banners from Firestore
       final snapshot = await FirebaseFirestore.instance
           .collection('banners')
-          .where('active', isEqualTo: true)  // Only get active banners
+          .where('active', isEqualTo: true) // Only get active banners
           .get();
 
       if (snapshot.docs.isNotEmpty && mounted) {
@@ -711,21 +717,24 @@ class _HomeContentState extends State<HomeContent> {
                   'id': doc.id,
                   'image': doc.data()['image'] ?? 'assets/banners/banner1.png',
                   'title': doc.data()['title'] ?? 'Home Services',
-                  'description': doc.data()['description'] ?? 'Get professional home services at your doorstep',
+                  'description': doc.data()['description'] ??
+                      'Get professional home services at your doorstep',
                   'link': doc.data()['link'] ?? '',
-                  'position': doc.data()['position'] ?? 999, // Default to high number if no position
+                  'position': doc.data()['position'] ??
+                      999, // Default to high number if no position
                 })
             .toList();
-        
+
         // Sort banners by position
-        loadedBanners.sort((a, b) => (a['position'] as num).compareTo(b['position'] as num));
-        
+        loadedBanners.sort(
+            (a, b) => (a['position'] as num).compareTo(b['position'] as num));
+
         // If we have banners from Firestore, use them
         if (loadedBanners.isNotEmpty) {
           setState(() {
             _bannerImages = loadedBanners;
           });
-          
+
           // Cache the banners
           await _cacheService.cacheBanners(loadedBanners);
           debugPrint('Cached ${loadedBanners.length} banners');
@@ -737,44 +746,43 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  Future<void> _loadProviders() async {
+  Future<void> _loadWorkers() async {
     try {
       // Get homeowner's current location for distance calculation
       final homeownerLocation = await _getHomeownerLocation();
-      
-      // Fetch only top rated verified providers for the dashboard
+
+      // Fetch only top rated verified workers for the dashboard
       final snapshot = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .orderBy('rating', descending: true)
           .limit(20)
           .get();
 
       if (mounted) {
-        final List<Map<String, dynamic>> loadedProviders = [];
-        
+        final List<Map<String, dynamic>> loadedWorkers = [];
+
         for (final doc in snapshot.docs) {
           final data = doc.data();
-          
+
           // Filter by availability - if isAvailable is not set, consider it available
           final isAvailable = data['isAvailable'] ?? true;
           if (!isAvailable) continue;
-          
+
           // Calculate distance if homeowner location is available
           double? distanceKm;
           if (homeownerLocation != null) {
-            final providerCoords = _extractProviderCoordinates(data);
-            if (providerCoords != null) {
+            final workerCoords = _extractWorkerCoordinates(data);
+            if (workerCoords != null) {
               distanceKm = _distanceKm(
-                homeownerLocation['lat']!,
-                homeownerLocation['lng']!,
-                providerCoords['lat']!,
-                providerCoords['lng']!
-              );
+                  homeownerLocation['lat']!,
+                  homeownerLocation['lng']!,
+                  workerCoords['lat']!,
+                  workerCoords['lng']!);
             }
           }
-          
-          loadedProviders.add({
+
+          loadedWorkers.add({
             'id': doc.id,
             'name': data['personalInfo']?['fullName'] ?? 'Unknown',
             'serviceType': data['serviceInfo']?['serviceType'] ?? 'Unknown',
@@ -786,17 +794,17 @@ class _HomeContentState extends State<HomeContent> {
             'distanceKm': distanceKm,
           });
         }
-            
+
         setState(() {
-          _providers = loadedProviders;
+          _workers = loadedWorkers;
         });
-        
-        // Cache the providers
-        await _cacheService.cacheProviders(loadedProviders);
-        debugPrint('Cached ${loadedProviders.length} providers');
+
+        // Cache the workers
+        await _cacheService.cacheWorkers(loadedWorkers);
+        debugPrint('Cached ${loadedWorkers.length} workers');
       }
     } catch (e) {
-      debugPrint('Error loading providers: $e');
+      debugPrint('Error loading workers: $e');
     }
   }
 
@@ -813,16 +821,17 @@ class _HomeContentState extends State<HomeContent> {
         if (userData.exists && mounted) {
           final data = userData.data();
           if (data != null) {
-            final fullName = '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}';
+            final fullName =
+                '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}';
             final location = data['location'] ?? 'Set your address';
             final profileImageUrl = data['profileImageUrl'] ?? '';
-            
+
             setState(() {
               _userName = fullName;
               _userAddress = location;
               _profileImageUrl = profileImageUrl;
             });
-            
+
             // Cache the user data
             await _cacheService.cacheUserData({
               'fullName': fullName,
@@ -863,8 +872,6 @@ class _HomeContentState extends State<HomeContent> {
 
   // New method to handle search query
 
-
-  
   // Method to handle pull to refresh
   Future<void> _refreshData() async {
     try {
@@ -872,29 +879,28 @@ class _HomeContentState extends State<HomeContent> {
       setState(() {
         _isLoading = true;
       });
-      
+
       // Clear all cache to force fresh data loading
       await _cacheService.clearAllCache();
-      
+
       // Refresh all data in parallel
       await Future.wait([
         _loadUserData(),
         _loadBannerImages(),
-        _loadProviders(),
+        _loadWorkers(),
         _loadCategories(),
         _loadPopularServices(),
         _loadAllServicesForSearch(),
-        _loadNearestProviders(),
+        _loadNearestWorkers(),
       ]);
-      
+
       // Update UI
       setState(() {
         _isLoading = false;
       });
-      
     } catch (e) {
       debugPrint('Error refreshing data: $e');
-      
+
       // Reset loading state
       setState(() {
         _isLoading = false;
@@ -902,17 +908,16 @@ class _HomeContentState extends State<HomeContent> {
     }
   }
 
-  
   // Load all services from Firestore or cache for search functionality
   Future<void> _loadAllServicesForSearch() async {
     try {
       // Try to load from cache first
       final cachedServicesMap = await _loadCachedServicesMap();
-      
+
       if (cachedServicesMap != null && cachedServicesMap.isNotEmpty) {
         _updateSearchServicesList(cachedServicesMap);
       }
-      
+
       // Then try to load from Firestore
       final QuerySnapshot snapshot = await FirebaseFirestore.instance
           .collection('services')
@@ -922,7 +927,7 @@ class _HomeContentState extends State<HomeContent> {
       if (snapshot.docs.isNotEmpty) {
         // Group services by category
         final Map<String, List<ServiceItem>> servicesByCategory = {};
-        
+
         for (var doc in snapshot.docs) {
           final data = doc.data() as Map<String, dynamic>;
           final category = data['category'] ?? 'Other services';
@@ -930,17 +935,17 @@ class _HomeContentState extends State<HomeContent> {
           final iconUrl = data['icon'] ?? '';
           final description = data['description'] ?? '';
           final skills = data['skills'] as List<dynamic>?;
-          
+
           if (name.isNotEmpty) {
             if (!servicesByCategory.containsKey(category)) {
               servicesByCategory[category] = [];
             }
-            
+
             // Check if the iconUrl is valid
-            bool isValidUrl = iconUrl.isNotEmpty && 
-                (iconUrl.startsWith('http://') || 
-                 iconUrl.startsWith('https://'));
-            
+            bool isValidUrl = iconUrl.isNotEmpty &&
+                (iconUrl.startsWith('http://') ||
+                    iconUrl.startsWith('https://'));
+
             // If the URL is not valid or if it's a Firebase Storage URL, handle accordingly
             String iconPath;
             if (isValidUrl) {
@@ -955,12 +960,12 @@ class _HomeContentState extends State<HomeContent> {
               // Default icon if no icon provided
               iconPath = 'assets/icons/service_default.png';
             }
-            
+
             // Create a service item with id and description
             servicesByCategory[category]!.add(
               ServiceItem(
-                name, 
-                iconPath, 
+                name,
+                iconPath,
                 isNetworkImage: isValidUrl,
                 id: doc.id,
                 description: description,
@@ -971,10 +976,10 @@ class _HomeContentState extends State<HomeContent> {
             );
           }
         }
-        
+
         // Cache services for search functionality
         _cacheServicesMap(servicesByCategory);
-        
+
         // Update the search services list
         _updateSearchServicesList(servicesByCategory);
       }
@@ -989,42 +994,44 @@ class _HomeContentState extends State<HomeContent> {
       }
     }
   }
-  
-  // Update the search services list from the services map and include service provider skills
+
+  // Update the search services list from the services map and include Skilled Worker skills
   void _updateSearchServicesList(Map<String, List<ServiceItem>> servicesMap) {
     // Create a flat list of all service names and skills for search
     final Set<String> searchTerms = <String>{};
-    
+
     // Add services and their details
     servicesMap.forEach((category, services) {
       // Add category as a searchable term
       searchTerms.add(category);
-      
+
       for (var service in services) {
         // Add service name
         searchTerms.add(service.name);
-        
+
         // Add service description words if available
         if (service.description != null && service.description!.isNotEmpty) {
           final descriptionWords = service.description!
               .split(' ')
               .where((word) => word.length > 3) // Only add meaningful words
-              .map((word) => word.replaceAll(RegExp(r'[^\w\s]'), '').trim()) // Remove punctuation
+              .map((word) => word
+                  .replaceAll(RegExp(r'[^\w\s]'), '')
+                  .trim()) // Remove punctuation
               .where((word) => word.isNotEmpty);
           searchTerms.addAll(descriptionWords);
         }
-        
+
         // Add skills to the search list if available
         if (service.skills != null && service.skills!.isNotEmpty) {
           searchTerms.addAll(service.skills!);
         }
       }
     });
-    
-    // Also fetch skills from service providers to ensure comprehensive search
-    _fetchServiceProviderSkills().then((providerSkills) {
-      searchTerms.addAll(providerSkills);
-      
+
+    // Also fetch skills from Skilled Workers to ensure comprehensive search
+    _fetchServiceWorkerSkills().then((workerSkills) {
+      searchTerms.addAll(workerSkills);
+
       // Update state with the new search terms
       if (mounted) {
         setState(() {
@@ -1033,7 +1040,7 @@ class _HomeContentState extends State<HomeContent> {
         });
       }
     }).catchError((e) {
-      // If fetching provider skills fails, still update with what we have
+      // If fetching worker skills fails, still update with what we have
       if (mounted) {
         setState(() {
           _allServicesMap = servicesMap;
@@ -1042,81 +1049,84 @@ class _HomeContentState extends State<HomeContent> {
       }
     });
   }
-  
-  // Fetch skills from service providers to include in search
-  Future<Set<String>> _fetchServiceProviderSkills() async {
+
+  // Fetch skills from Skilled Workers to include in search
+  Future<Set<String>> _fetchServiceWorkerSkills() async {
     final Set<String> skills = <String>{};
-    
+
     try {
       // Try to load from cache first
       final prefs = await SharedPreferences.getInstance();
-      final cachedSkills = prefs.getStringList('provider_skills');
-      
+      final cachedSkills = prefs.getStringList('worker_skills');
+
       if (cachedSkills != null && cachedSkills.isNotEmpty) {
         skills.addAll(cachedSkills);
       }
-      
+
       // Then fetch from Firestore
       final snapshot = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
           .get();
-          
+
       for (var doc in snapshot.docs) {
         final data = doc.data();
-        
+
         // Check availability - if isAvailable is not set, consider it available
         final isAvailable = data['isAvailable'] ?? true;
         if (!isAvailable) {
-          continue; // Skip unavailable providers
+          continue; // Skip unavailable workers
         }
-        
-        final providerSkills = data['skills'] as List<dynamic>?;
+
+        final workerSkills = data['skills'] as List<dynamic>?;
         final serviceType = data['serviceInfo']?['serviceType'] as String?;
-        
-        if (providerSkills != null && providerSkills.isNotEmpty) {
-          for (var skill in providerSkills) {
+
+        if (workerSkills != null && workerSkills.isNotEmpty) {
+          for (var skill in workerSkills) {
             if (skill is String && skill.isNotEmpty) {
               skills.add(skill);
             }
           }
         }
-        
+
         if (serviceType != null && serviceType.isNotEmpty) {
           skills.add(serviceType);
         }
       }
-      
+
       // Cache the skills for future use
-      await prefs.setStringList('provider_skills', skills.toList());
-      
+      await prefs.setStringList('worker_skills', skills.toList());
+
       return skills;
     } catch (e) {
-      debugPrint('Error fetching service provider skills: $e');
+      debugPrint('Error fetching Skilled Worker skills: $e');
       return skills; // Return whatever we have
     }
   }
-  
+
   // Method removed as it's no longer needed
-  
+
   // Cache services map for search functionality
-  Future<void> _cacheServicesMap(Map<String, List<ServiceItem>> servicesMap) async {
+  Future<void> _cacheServicesMap(
+      Map<String, List<ServiceItem>> servicesMap) async {
     try {
       // Convert services to a format that can be stored in SharedPreferences
       final Map<String, List<Map<String, dynamic>>> serializableServices = {};
-      
+
       servicesMap.forEach((category, items) {
-        serializableServices[category] = items.map((item) => {
-          'name': item.name,
-          'iconPath': item.iconPath,
-          'isNetworkImage': item.isNetworkImage,
-          'id': item.id ?? '',
-          'description': item.description ?? '',
-          'skills': item.skills ?? [],
-          'iconBgColor': item.iconBgColor,
-        }).toList();
+        serializableServices[category] = items
+            .map((item) => {
+                  'name': item.name,
+                  'iconPath': item.iconPath,
+                  'isNetworkImage': item.isNetworkImage,
+                  'id': item.id ?? '',
+                  'description': item.description ?? '',
+                  'skills': item.skills ?? [],
+                  'iconBgColor': item.iconBgColor,
+                })
+            .toList();
       });
-      
+
       // Store in shared preferences as JSON
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('services_map', jsonEncode(serializableServices));
@@ -1125,33 +1135,35 @@ class _HomeContentState extends State<HomeContent> {
       debugPrint('Error caching services map: $e');
     }
   }
-  
+
   // Load cached services map
   Future<Map<String, List<ServiceItem>>?> _loadCachedServicesMap() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cachedData = prefs.getString('services_map');
-      
+
       if (cachedData != null) {
         final Map<String, dynamic> decoded = jsonDecode(cachedData);
         final Map<String, List<ServiceItem>> result = {};
-        
+
         decoded.forEach((category, items) {
           if (items is List) {
             result[category] = items.map((item) {
-                          return ServiceItem(
-              item['name'], 
-              item['iconPath'], 
-              isNetworkImage: item['isNetworkImage'] ?? false,
-              id: item['id'],
-              description: item['description'] ?? '',
-              skills: item['skills'] != null ? List<String>.from(item['skills']) : null,
-              iconBgColor: item['iconBgColor'],
-            );
+              return ServiceItem(
+                item['name'],
+                item['iconPath'],
+                isNetworkImage: item['isNetworkImage'] ?? false,
+                id: item['id'],
+                description: item['description'] ?? '',
+                skills: item['skills'] != null
+                    ? List<String>.from(item['skills'])
+                    : null,
+                iconBgColor: item['iconBgColor'],
+              );
             }).toList();
           }
         });
-        
+
         debugPrint('Loaded services map from cache');
         return result;
       }
@@ -1165,9 +1177,9 @@ class _HomeContentState extends State<HomeContent> {
   // New method to handle banner taps with navigation based on link format
   void _handleBannerTap(Map<String, dynamic> banner) {
     final link = banner['link'] as String;
-    
+
     if (link.isEmpty) return;
-    
+
     try {
       if (link.startsWith('service/')) {
         // Navigate to service details
@@ -1181,10 +1193,10 @@ class _HomeContentState extends State<HomeContent> {
             ),
           ),
         );
-      } else if (link.startsWith('provider/')) {
-        // Navigate to provider details
-        final providerId = link.substring('provider/'.length);
-        _navigateToProviderDetails(providerId);
+      } else if (link.startsWith('worker/')) {
+        // Navigate to worker details
+        final workerId = link.substring('worker/'.length);
+        _navigateToWorkerDetails(workerId);
       } else {
         Fluttertoast.showToast(
           msg: 'Banner link: $link',
@@ -1205,50 +1217,53 @@ class _HomeContentState extends State<HomeContent> {
       );
     }
   }
-  
-  // Helper method to navigate to provider details
-  Future<void> _navigateToProviderDetails(String providerId) async {
+
+  // Helper method to navigate to worker details
+  Future<void> _navigateToWorkerDetails(String workerId) async {
     try {
-      final providerDoc = await FirebaseFirestore.instance
-          .collection('service_providers')
-          .doc(providerId)
+      final workerDoc = await FirebaseFirestore.instance
+          .collection('skilled_workers')
+          .doc(workerId)
           .get();
-      
-      if (providerDoc.exists && mounted) {
-        final completeProviderData = providerDoc.data()!;
-        
-        // Create a properly structured provider object
-        final providerDetails = {
-          'uid': providerId,
-          'name': completeProviderData['personalInfo']?['fullName'] ?? 'Unknown',
-          'serviceType': completeProviderData['serviceInfo']?['serviceType'] ?? 'Unknown',
-          'profileImage': completeProviderData['profileImage'] ?? '',
-          'rating': completeProviderData['rating'] ?? 4.8,
-          'serviceInfo': completeProviderData['serviceInfo'] ?? {},
-          'skills': List<String>.from(completeProviderData['skills'] ?? []),
-          'experience': completeProviderData['serviceInfo']?['experience'] ?? '0-1 years',
-          'priceRate': completeProviderData['priceRate'],
-          'location': completeProviderData['location'] ?? {},
-          'personalInfo': completeProviderData['personalInfo'] ?? {},
-          'businessInfo': completeProviderData['businessInfo'] ?? {},
-          'orders': completeProviderData['orders'] ?? 0,
-          'gallery': completeProviderData['gallery'] ?? [],
-          'isVerified': completeProviderData['status'] == 'verified',
+
+      if (workerDoc.exists && mounted) {
+        final completeWorkerData = workerDoc.data()!;
+
+        // Create a properly structured worker object
+        final workerDetails = {
+          'uid': workerId,
+          'name':
+              completeWorkerData['personalInfo']?['fullName'] ?? 'Unknown',
+          'serviceType':
+              completeWorkerData['serviceInfo']?['serviceType'] ?? 'Unknown',
+          'profileImage': completeWorkerData['profileImage'] ?? '',
+          'rating': completeWorkerData['rating'] ?? 4.8,
+          'serviceInfo': completeWorkerData['serviceInfo'] ?? {},
+          'skills': List<String>.from(completeWorkerData['skills'] ?? []),
+          'experience':
+              completeWorkerData['serviceInfo']?['experience'] ?? '0-1 years',
+          'priceRate': completeWorkerData['priceRate'],
+          'location': completeWorkerData['location'] ?? {},
+          'personalInfo': completeWorkerData['personalInfo'] ?? {},
+          'businessInfo': completeWorkerData['businessInfo'] ?? {},
+          'orders': completeWorkerData['orders'] ?? 0,
+          'gallery': completeWorkerData['gallery'] ?? [],
+          'isVerified': completeWorkerData['status'] == 'verified',
         };
 
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => ProviderDetailsScreen(
-              provider: providerDetails,
+            builder: (context) => WorkerDetailsScreen(
+              worker: workerDetails,
             ),
           ),
         );
       }
     } catch (e) {
-      debugPrint('Error navigating to provider details: $e');
+      debugPrint('Error navigating to worker details: $e');
       Fluttertoast.showToast(
-        msg: 'Error loading provider details',
+        msg: 'Error loading worker details',
         toastLength: Toast.LENGTH_SHORT,
         gravity: ToastGravity.BOTTOM,
         backgroundColor: Colors.red,
@@ -1273,39 +1288,57 @@ class _HomeContentState extends State<HomeContent> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Stack(
-        children: [
-          // Main content with CustomScrollView and SliverAppBar
-          CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              // SliverAppBar for the top section with profile and search
-              SliverAppBar(
-                expandedHeight: 120, // Height when expanded (profile visible)
-                collapsedHeight: 70, // Height when collapsed (search bar only)
-                pinned: true, // Keep search bar visible when scrolling
-                backgroundColor: Colors.transparent,
-                flexibleSpace: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFF1e40af), // #1e40af
-                        Color(0xFF3b82f6), // #3b82f6
-                      ],
+          children: [
+            // Main content with CustomScrollView and SliverAppBar
+            CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                // SliverAppBar for the top section with profile and search
+                SliverAppBar(
+                  expandedHeight: 120, // Height when expanded (profile visible)
+                  collapsedHeight:
+                      70, // Height when collapsed (search bar only)
+                  pinned: true, // Keep search bar visible when scrolling
+                  backgroundColor: Colors.transparent,
+                  flexibleSpace: Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF1e40af), // #1e40af
+                          Color(0xFF3b82f6), // #3b82f6
+                        ],
+                      ),
+                    ),
+                    child: FlexibleSpaceBar(
+                      background: _buildTopSection(),
+                      title:
+                          _buildSearchBarForTitle(), // Use original search bar as title
+                      titlePadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      expandedTitleScale: 1.0,
                     ),
                   ),
-                  child: FlexibleSpaceBar(
-                    background: _buildTopSection(),
-                    title: _buildSearchBarForTitle(), // Use original search bar as title
-                    titlePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    expandedTitleScale: 1.0,
+                  bottom: PreferredSize(
+                    preferredSize: const Size.fromHeight(0),
+                    child: Container(
+                      height: 0,
+                      decoration: const BoxDecoration(
+                        color: Color.fromARGB(255, 255, 255, 255),
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(24),
+                          topRight: Radius.circular(24),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(0),
+
+                // Main content area with pull to refresh
+                SliverFillRemaining(
                   child: Container(
-                    height: 0,
+                    margin: const EdgeInsets.only(top: 5),
                     decoration: const BoxDecoration(
                       color: Color.fromARGB(255, 255, 255, 255),
                       borderRadius: BorderRadius.only(
@@ -1313,78 +1346,69 @@ class _HomeContentState extends State<HomeContent> {
                         topRight: Radius.circular(24),
                       ),
                     ),
-                  ),
-                ),
-              ),
-              
-          // Main content area with pull to refresh
-          SliverFillRemaining(
-            child: Container(
-              margin: const EdgeInsets.only(top: 5),
-              decoration: const BoxDecoration(
-                color: Color.fromARGB(255, 255, 255, 255),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(24),
-                  topRight: Radius.circular(24),
-                ),
-              ),
-              child: RefreshIndicator(
-                onRefresh: _refreshData,
-                color: const Color(0xFF003B73),
-                backgroundColor: Colors.white,
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Banner section
-                      _isLoading ? _buildBannerShimmer() : _buildBannerCarousel(),
-                      
-                      // Categories/Quick links row
-                      _buildCategoriesRow(),
-                      
-                      // Popular Services
-                      _buildSectionHeader('Popular Services', 
-                        icon: UniconsLine.star,
-                        onViewAll: () {
-                          _navigateToAllServices(context);
-                      }),
-                      
-                      // Services list with shimmer
-                      _isLoading ? _buildServicesShimmer() : _buildServicesList(),
+                    child: RefreshIndicator(
+                      onRefresh: _refreshData,
+                      color: const Color(0xFF003B73),
+                      backgroundColor: Colors.white,
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Banner section
+                            _isLoading
+                                ? _buildBannerShimmer()
+                                : _buildBannerCarousel(),
 
-                      // Top Rated Service Providers
-                      _buildSectionHeader('Top Rated Service Providers', 
-                        icon: UniconsLine.users_alt,
-                        onViewAll: () {
-                          _navigateToAllProviders(context);
-                      }),
-                      
-                      // Providers list with shimmer
-                      _isLoading ? _buildProvidersShimmer() : _buildProvidersList(),
-                      
-                      // Nearest Service Providers
-                      _buildNearestProvidersSectionHeader(),
-                      _nearestLoading ? _buildProvidersShimmer() : _buildNearestProvidersList(),
-                      
-                      // Bottom spacing
-                      SizedBox(height: MediaQuery.of(context).size.height * 0.15),
-                    ],
+                            // Categories/Quick links row
+                            _buildCategoriesRow(),
+
+                            // Popular Services
+                            _buildSectionHeader('Popular Services',
+                                icon: UniconsLine.star, onViewAll: () {
+                              _navigateToAllServices(context);
+                            }),
+
+                            // Services list with shimmer
+                            _isLoading
+                                ? _buildServicesShimmer()
+                                : _buildServicesList(),
+
+                            // Top Rated Skilled Workers
+                            _buildSectionHeader('Top Rated Skilled Workers',
+                                icon: UniconsLine.users_alt, onViewAll: () {
+                              _navigateToAllWorkers(context);
+                            }),
+
+                            //  list with shimmer
+                            _isLoading
+                                ? _buildWorkersShimmer()
+                                : _buildWorkersList(),
+
+                            // Nearest Skilled Workers
+                            _buildNearestWorkersSectionHeader(),
+                            _nearestLoading
+                                ? _buildWorkersShimmer()
+                                : _buildNearestWorkersList(),
+
+                            // Bottom spacing
+                            SizedBox(
+                                height:
+                                    MediaQuery.of(context).size.height * 0.15),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ),
-            ],
-          ),
-          
-
-        ],
+          ],
+        ),
       ),
-    ),
-  );
-    }
-  
+    );
+  }
+
   // Method to build search bar for SliverAppBar title (extracted from original)
   Widget _buildSearchBarForTitle() {
     return Container(
@@ -1398,7 +1422,7 @@ class _HomeContentState extends State<HomeContent> {
               builder: (context) => SearchScreen(
                 allServices: _allServices,
                 allServicesMap: _allServicesMap,
-                providers: _providers,
+                workers: _workers,
               ),
             ),
           );
@@ -1430,7 +1454,7 @@ class _HomeContentState extends State<HomeContent> {
       ),
     );
   }
-  
+
   // New method to build the top section with gradient background
   Widget _buildTopSection() {
     return Container(
@@ -1442,7 +1466,7 @@ class _HomeContentState extends State<HomeContent> {
             height: 24,
             color: Colors.transparent,
           ),
-          
+
           // User info and actions row
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -1461,10 +1485,13 @@ class _HomeContentState extends State<HomeContent> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                              color: const Color(0xFF003B73)
+                                  .withValues(alpha: 0.2),
                               width: 2,
                             ),
-                            color: _profileImageUrl.isEmpty ? const Color(0xFF003B73).withValues(alpha: 0.1) : null,
+                            color: _profileImageUrl.isEmpty
+                                ? const Color(0xFF003B73).withValues(alpha: 0.1)
+                                : null,
                           ),
                           child: _profileImageUrl.isNotEmpty
                               ? Center(
@@ -1475,7 +1502,8 @@ class _HomeContentState extends State<HomeContent> {
                                       child: Image.network(
                                         _profileImageUrl,
                                         fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) {
+                                        errorBuilder:
+                                            (context, error, stackTrace) {
                                           return Icon(
                                             UniconsLine.user,
                                             color: Colors.white,
@@ -1500,33 +1528,34 @@ class _HomeContentState extends State<HomeContent> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                                                             Text(
-                                 _userName.isNotEmpty ? _userName : 'Hi there',
-                                 style: GoogleFonts.poppins(
-                                   color: Colors.white,
-                                   fontSize: 16,
-                                   fontWeight: FontWeight.w600,
-                                 ),
-                                 overflow: TextOverflow.ellipsis,
-                               ),
+                              Text(
+                                _userName.isNotEmpty ? _userName : 'Hi there',
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                               Row(
                                 children: [
                                   Icon(
-                                    UniconsLine.map_marker, 
+                                    UniconsLine.map_marker,
                                     size: 14,
                                     color: Colors.white.withValues(alpha: 0.9),
                                   ),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
-                                     _userAddress,
-                                     style: GoogleFonts.poppins(
-                                       color: Colors.white.withValues(alpha: 0.9),
-                                       fontSize: 12,
-                                       fontWeight: FontWeight.w400,
-                                     ),
-                                     overflow: TextOverflow.ellipsis,
-                                   ),
+                                      _userAddress,
+                                      style: GoogleFonts.poppins(
+                                        color:
+                                            Colors.white.withValues(alpha: 0.9),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -1537,13 +1566,14 @@ class _HomeContentState extends State<HomeContent> {
                     ),
                   ),
                 ),
-                
+
                 // Action button (chat only)
                 IconButton(
                   onPressed: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (context) => const ChatScreen()),
+                      MaterialPageRoute(
+                          builder: (context) => const ChatScreen()),
                     );
                   },
                   icon: Icon(
@@ -1555,7 +1585,7 @@ class _HomeContentState extends State<HomeContent> {
               ],
             ),
           ),
-          
+
           // Spacer for search bar (now handled by SliverAppBar title)
           const SizedBox(height: 5),
         ],
@@ -1579,7 +1609,9 @@ class _HomeContentState extends State<HomeContent> {
             ),
           ),
           const SizedBox(height: 16),
-          _categoriesLoading ? _buildCategoriesShimmer() : _buildCategoriesGrid(),
+          _categoriesLoading
+              ? _buildCategoriesShimmer()
+              : _buildCategoriesGrid(),
         ],
       ),
     );
@@ -1625,98 +1657,100 @@ class _HomeContentState extends State<HomeContent> {
     final iconUrl = category['icon'] ?? '';
     final color = category['color'] ?? '#3b82f6';
     final isActive = category['active'] ?? true;
-    
+
     if (!isActive) return const SizedBox.shrink();
-    
+
     return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _navigateToCategoryServices(name),
-        borderRadius: BorderRadius.circular(16),
-        splashColor: Colors.white.withValues(alpha: 0.3),
-        highlightColor: Colors.white.withValues(alpha: 0.1),
-        child: Container(
-          decoration: BoxDecoration(
-            color: _parseColor(color),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Category Icon
-            Container(
-              width: 48,
-              height: 48,
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                    spreadRadius: 1,
-                  ),
-                ],
-              ),
-              child: iconUrl.isNotEmpty
-                ? ClipRRect(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _navigateToCategoryServices(name),
+          borderRadius: BorderRadius.circular(16),
+          splashColor: Colors.white.withValues(alpha: 0.3),
+          highlightColor: Colors.white.withValues(alpha: 0.1),
+          child: Container(
+            decoration: BoxDecoration(
+              color: _parseColor(color),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.1),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Category Icon
+                Container(
+                  width: 48,
+                  height: 48,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      iconUrl,
-                      width: 48,
-                      height: 48,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Icon(
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                  child: iconUrl.isNotEmpty
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            iconUrl,
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Icon(
+                                UniconsLine.wrench,
+                                color: Colors.white,
+                                size: 32,
+                              );
+                            },
+                          ),
+                        )
+                      : Icon(
                           UniconsLine.wrench,
                           color: Colors.white,
                           size: 32,
-                        );
-                      },
-                    ),
-                  )
-                : Icon(
-                    UniconsLine.wrench,
-                    color: Colors.white,
-                    size: 32,
-                  ),
-            ),
-            // Category Name
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                name,
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                        ),
                 ),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
+                // Category Name
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    name,
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-    ));
+          ),
+        ));
   }
 
   // Helper method to parse hex color string to Color
   Color _parseColor(String colorString) {
     try {
       // Remove # if present
-      String hexColor = colorString.startsWith('#') ? colorString : '#$colorString';
+      String hexColor =
+          colorString.startsWith('#') ? colorString : '#$colorString';
       // Parse hex color
-      return Color(int.parse(hexColor.replaceAll('#', ''), radix: 16) + 0xFF000000);
+      return Color(
+          int.parse(hexColor.replaceAll('#', ''), radix: 16) + 0xFF000000);
     } catch (e) {
       // Return default blue color if parsing fails
       return const Color(0xFF3B82F6);
@@ -1791,15 +1825,16 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  void _navigateToAllProviders(BuildContext context) {
+  void _navigateToAllWorkers(BuildContext context) {
     Navigator.of(context).push(
       SlideUpPageRoute(
-        page: const AllProvidersScreen(),
+        page: const AllWorkersScreen(),
       ),
     );
   }
 
-  Widget _buildSectionHeader(String title, {required VoidCallback onViewAll, IconData? icon}) {
+  Widget _buildSectionHeader(String title,
+      {required VoidCallback onViewAll, IconData? icon}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
       child: Row(
@@ -1808,7 +1843,8 @@ class _HomeContentState extends State<HomeContent> {
           Expanded(
             child: Row(
               children: [
-                if (icon != null) Icon(icon, size: 20, color: Color(0xFF003B73)),
+                if (icon != null)
+                  Icon(icon, size: 20, color: Color(0xFF003B73)),
                 if (icon != null) SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -1831,7 +1867,8 @@ class _HomeContentState extends State<HomeContent> {
                 onTap: onViewAll,
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1859,8 +1896,8 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  /// Build section header for nearest providers with refresh button
-  Widget _buildNearestProvidersSectionHeader() {
+  /// Build section header for nearest workers with refresh button
+  Widget _buildNearestWorkersSectionHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
       child: Row(
@@ -1869,11 +1906,12 @@ class _HomeContentState extends State<HomeContent> {
           Expanded(
             child: Row(
               children: [
-                Icon(UniconsLine.map_marker, size: 20, color: Color(0xFF003B73)),
+                Icon(UniconsLine.map_marker,
+                    size: 20, color: Color(0xFF003B73)),
                 SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'Nearest Service Providers',
+                    'Nearest Skilled Workers',
                     style: GoogleFonts.poppins(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
@@ -1886,14 +1924,15 @@ class _HomeContentState extends State<HomeContent> {
           ),
           // View All button
           Hero(
-            tag: 'view-all-button-nearest-providers',
+            tag: 'view-all-button-nearest-workers',
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () => _navigateToAllProviders(context),
+                onTap: () => _navigateToAllWorkers(context),
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1925,46 +1964,75 @@ class _HomeContentState extends State<HomeContent> {
   List<Map<String, dynamic>> _categories = [];
   bool _categoriesLoading = true;
   StreamSubscription<QuerySnapshot>? _categoriesSubscription;
-  
+
   // Services data
   List<Map<String, dynamic>> _popularServices = [];
   bool _servicesLoading = true;
   StreamSubscription<QuerySnapshot>? _servicesSubscription;
-  
+
   // Load categories from Firestore
   Future<void> _loadCategories() async {
     try {
       setState(() => _categoriesLoading = true);
-      
+
       // Set up real-time listener for categories
       _setupCategoriesListener();
-      
     } catch (e) {
       debugPrint('Error loading categories: $e');
-      
+
       // Use fallback categories on error
       if (_categories.isEmpty) {
         setState(() {
           _categories = [
-            {'name': 'Maintenance', 'icon': '', 'color': '#10b981', 'active': true},
-            {'name': 'Cleaning', 'icon': '', 'color': '#3b82f6', 'active': true},
-            {'name': 'Home Improvement', 'icon': '', 'color': '#f59e0b', 'active': true},
-            {'name': 'Handyman Services', 'icon': '', 'color': '#8b5cf6', 'active': true},
-            {'name': 'Painting Services', 'icon': '', 'color': '#ef4444', 'active': true},
-            {'name': 'Other Services', 'icon': '', 'color': '#6b7280', 'active': true},
+            {
+              'name': 'Maintenance',
+              'icon': '',
+              'color': '#10b981',
+              'active': true
+            },
+            {
+              'name': 'Cleaning',
+              'icon': '',
+              'color': '#3b82f6',
+              'active': true
+            },
+            {
+              'name': 'Home Improvement',
+              'icon': '',
+              'color': '#f59e0b',
+              'active': true
+            },
+            {
+              'name': 'Handyman Services',
+              'icon': '',
+              'color': '#8b5cf6',
+              'active': true
+            },
+            {
+              'name': 'Painting Services',
+              'icon': '',
+              'color': '#ef4444',
+              'active': true
+            },
+            {
+              'name': 'Other Services',
+              'icon': '',
+              'color': '#6b7280',
+              'active': true
+            },
           ];
           _categoriesLoading = false;
         });
       }
     }
   }
-  
+
   // Set up real-time listener for categories
   void _setupCategoriesListener() {
     try {
       // Cancel existing subscription if any
       _categoriesSubscription?.cancel();
-      
+
       // Listen for changes in categories collection
       _categoriesSubscription = FirebaseFirestore.instance
           .collection('categories')
@@ -1985,7 +2053,7 @@ class _HomeContentState extends State<HomeContent> {
       _fetchCategoriesOnce();
     }
   }
-  
+
   // Handle categories snapshot changes
   void _handleCategoriesSnapshot(QuerySnapshot snapshot) async {
     if (snapshot.docs.isNotEmpty) {
@@ -2000,17 +2068,18 @@ class _HomeContentState extends State<HomeContent> {
           'description': data['description'] ?? '',
         };
       }).toList();
-      
+
       // Filter active categories manually if needed
-      final activeCategories = categories.where((cat) => cat['active'] != false).toList();
-      
+      final activeCategories =
+          categories.where((cat) => cat['active'] != false).toList();
+
       if (mounted) {
         setState(() {
           _categories = activeCategories;
           _categoriesLoading = false;
         });
       }
-      
+
       // Cache the categories
       await _cacheService.cacheCategories(activeCategories);
       debugPrint('Cached ${activeCategories.length} categories');
@@ -2019,18 +2088,43 @@ class _HomeContentState extends State<HomeContent> {
       // Use fallback categories if none found
       setState(() {
         _categories = [
-          {'name': 'Maintenance', 'icon': '', 'color': '#10b981', 'active': true},
+          {
+            'name': 'Maintenance',
+            'icon': '',
+            'color': '#10b981',
+            'active': true
+          },
           {'name': 'Cleaning', 'icon': '', 'color': '#3b82f6', 'active': true},
-          {'name': 'Home Improvement', 'icon': '', 'color': '#f59e0b', 'active': true},
-          {'name': 'Handyman Services', 'icon': '', 'color': '#8b5cf6', 'active': true},
-          {'name': 'Painting Services', 'icon': '', 'color': '#ef4444', 'active': true},
-          {'name': 'Other Services', 'icon': '', 'color': '#6b7280', 'active': true},
+          {
+            'name': 'Home Improvement',
+            'icon': '',
+            'color': '#f59e0b',
+            'active': true
+          },
+          {
+            'name': 'Handyman Services',
+            'icon': '',
+            'color': '#8b5cf6',
+            'active': true
+          },
+          {
+            'name': 'Painting Services',
+            'icon': '',
+            'color': '#ef4444',
+            'active': true
+          },
+          {
+            'name': 'Other Services',
+            'icon': '',
+            'color': '#6b7280',
+            'active': true
+          },
         ];
         _categoriesLoading = false;
       });
     }
   }
-  
+
   // Fallback method for one-time fetch if listener fails
   Future<void> _fetchCategoriesOnce() async {
     try {
@@ -2043,11 +2137,10 @@ class _HomeContentState extends State<HomeContent> {
       } catch (e) {
         // If that fails, try without the where clause
         debugPrint('Error with active filter, trying without: $e');
-        snapshot = await FirebaseFirestore.instance
-            .collection('categories')
-            .get();
+        snapshot =
+            await FirebaseFirestore.instance.collection('categories').get();
       }
-      
+
       if (snapshot.docs.isNotEmpty) {
         _handleCategoriesSnapshot(snapshot);
       }
@@ -2055,12 +2148,12 @@ class _HomeContentState extends State<HomeContent> {
       debugPrint('Error in fallback categories fetch: $e');
     }
   }
-  
+
   // Load services from Firestore
   Future<void> _loadPopularServices() async {
     try {
       setState(() => _servicesLoading = true);
-      
+
       // Try to load from cache first for immediate display
       final cachedServices = await _cacheService.getCachedServices();
       if (cachedServices != null && cachedServices.isNotEmpty) {
@@ -2069,35 +2162,64 @@ class _HomeContentState extends State<HomeContent> {
           _servicesLoading = false;
         });
       }
-      
+
       // Set up real-time listener for services
       _setupServicesListener();
-      
     } catch (e) {
       debugPrint('Error loading services: $e');
-      
+
       // Use fallback services on error if no cached services
       if (_popularServices.isEmpty) {
         setState(() {
           _popularServices = [
-            {'name': 'Plumber', 'iconPath': 'assets/icons/plumbing.png', 'isNetworkImage': false, 'category': 'Maintenance', 'iconBgColor': '#10b981'},
-            {'name': 'Electric', 'iconPath': 'assets/icons/electrical.png', 'isNetworkImage': false, 'category': 'Maintenance', 'iconBgColor': '#3b82f6'},
-            {'name': 'Cleaning', 'iconPath': 'assets/icons/cleaning.png', 'isNetworkImage': false, 'category': 'Cleaning', 'iconBgColor': '#f59e0b'},
-            {'name': 'Painting', 'iconPath': 'assets/icons/painting.png', 'isNetworkImage': false, 'category': 'Home Improvement', 'iconBgColor': '#ef4444'},
-            {'name': 'Carpentry', 'iconPath': 'assets/icons/carpentry.png', 'isNetworkImage': false, 'category': 'Handyman Services', 'iconBgColor': '#8b5cf6'},
+            {
+              'name': 'Plumber',
+              'iconPath': 'assets/icons/plumbing.png',
+              'isNetworkImage': false,
+              'category': 'Maintenance',
+              'iconBgColor': '#10b981'
+            },
+            {
+              'name': 'Electric',
+              'iconPath': 'assets/icons/electrical.png',
+              'isNetworkImage': false,
+              'category': 'Maintenance',
+              'iconBgColor': '#3b82f6'
+            },
+            {
+              'name': 'Cleaning',
+              'iconPath': 'assets/icons/cleaning.png',
+              'isNetworkImage': false,
+              'category': 'Cleaning',
+              'iconBgColor': '#f59e0b'
+            },
+            {
+              'name': 'Painting',
+              'iconPath': 'assets/icons/painting.png',
+              'isNetworkImage': false,
+              'category': 'Home Improvement',
+              'iconBgColor': '#ef4444'
+            },
+            {
+              'name': 'Carpentry',
+              'iconPath': 'assets/icons/carpentry.png',
+              'isNetworkImage': false,
+              'category': 'Handyman Services',
+              'iconBgColor': '#8b5cf6'
+            },
           ];
           _servicesLoading = false;
         });
       }
     }
   }
-  
+
   // Set up real-time listener for services
   void _setupServicesListener() {
     try {
       // Cancel existing subscription if any
       _servicesSubscription?.cancel();
-      
+
       // Listen for changes in services collection
       _servicesSubscription = FirebaseFirestore.instance
           .collection('services')
@@ -2119,33 +2241,43 @@ class _HomeContentState extends State<HomeContent> {
       _fetchServicesOnce();
     }
   }
-  
+
   // Handle services snapshot changes
   void _handleServicesSnapshot(QuerySnapshot snapshot) {
     if (snapshot.docs.isNotEmpty) {
       final services = snapshot.docs.map((doc) {
         final data = doc.data() as Map<String, dynamic>;
-        
+
         // Check if icon URL is valid - services use their own icons, not category icons
         String iconPath;
         final iconUrl = data['icon'] ?? '';
-        final bool isNetworkImage = iconUrl.isNotEmpty && 
+        final bool isNetworkImage = iconUrl.isNotEmpty &&
             (iconUrl.startsWith('http://') || iconUrl.startsWith('https://'));
-            
+
         if (isNetworkImage) {
           iconPath = iconUrl;
         } else if (iconUrl.isNotEmpty) {
           // For local assets
           iconPath = 'assets/icons/${iconUrl.split('/').last}';
           // Use default if not in known assets
-          if (!['plumbing.png', 'electrical.png', 'cleaning.png', 'painting.png', 'carpentry.png', 
-               'ac.png', 'sliding.png', 'flooring.png', 'gutter.png', 'laundry.png'].contains(iconPath.split('/').last)) {
+          if (![
+            'plumbing.png',
+            'electrical.png',
+            'cleaning.png',
+            'painting.png',
+            'carpentry.png',
+            'ac.png',
+            'sliding.png',
+            'flooring.png',
+            'gutter.png',
+            'laundry.png'
+          ].contains(iconPath.split('/').last)) {
             iconPath = 'assets/icons/service_default.png';
           }
         } else {
           iconPath = 'assets/icons/service_default.png';
         }
-        
+
         return {
           'id': doc.id,
           'name': data['name'] ?? 'Unknown Service',
@@ -2155,13 +2287,13 @@ class _HomeContentState extends State<HomeContent> {
           'iconBgColor': data['iconBgColor'] ?? '#3b82f6',
         };
       }).toList();
-      
-             // Cache services
-       // ignore: body_might_complete_normally_catch_error
-       _cacheService.cacheServices(services).catchError((e) {
-         debugPrint('Error caching services: $e');
-       });
-      
+
+      // Cache services
+      // ignore: body_might_complete_normally_catch_error
+      _cacheService.cacheServices(services).catchError((e) {
+        debugPrint('Error caching services: $e');
+      });
+
       if (mounted) {
         setState(() {
           _popularServices = services;
@@ -2172,17 +2304,47 @@ class _HomeContentState extends State<HomeContent> {
       // Use fallback if no services found and no cached services
       setState(() {
         _popularServices = [
-          {'name': 'Plumber', 'iconPath': 'assets/icons/plumbing.png', 'isNetworkImage': false, 'category': 'Maintenance', 'iconBgColor': '#10b981'},
-          {'name': 'Electric', 'iconPath': 'assets/icons/electrical.png', 'isNetworkImage': false, 'category': 'Maintenance', 'iconBgColor': '#3b82f6'},
-          {'name': 'Cleaning', 'iconPath': 'assets/icons/cleaning.png', 'isNetworkImage': false, 'category': 'Cleaning', 'iconBgColor': '#f59e0b'},
-          {'name': 'Painting', 'iconPath': 'assets/icons/painting.png', 'isNetworkImage': false, 'category': 'Home Improvement', 'iconBgColor': '#ef4444'},
-          {'name': 'Carpentry', 'iconPath': 'assets/icons/carpentry.png', 'isNetworkImage': false, 'category': 'Handyman Services', 'iconBgColor': '#8b5cf6'},
+          {
+            'name': 'Plumber',
+            'iconPath': 'assets/icons/plumbing.png',
+            'isNetworkImage': false,
+            'category': 'Maintenance',
+            'iconBgColor': '#10b981'
+          },
+          {
+            'name': 'Electric',
+            'iconPath': 'assets/icons/electrical.png',
+            'isNetworkImage': false,
+            'category': 'Maintenance',
+            'iconBgColor': '#3b82f6'
+          },
+          {
+            'name': 'Cleaning',
+            'iconPath': 'assets/icons/cleaning.png',
+            'isNetworkImage': false,
+            'category': 'Cleaning',
+            'iconBgColor': '#f59e0b'
+          },
+          {
+            'name': 'Painting',
+            'iconPath': 'assets/icons/painting.png',
+            'isNetworkImage': false,
+            'category': 'Home Improvement',
+            'iconBgColor': '#ef4444'
+          },
+          {
+            'name': 'Carpentry',
+            'iconPath': 'assets/icons/carpentry.png',
+            'isNetworkImage': false,
+            'category': 'Handyman Services',
+            'iconBgColor': '#8b5cf6'
+          },
         ];
         _servicesLoading = false;
       });
     }
   }
-  
+
   // Fallback method for one-time fetch if listener fails
   Future<void> _fetchServicesOnce() async {
     try {
@@ -2191,7 +2353,7 @@ class _HomeContentState extends State<HomeContent> {
           .where('active', isEqualTo: true)
           .limit(10)
           .get();
-          
+
       if (snapshot.docs.isNotEmpty) {
         _handleServicesSnapshot(snapshot);
       }
@@ -2199,12 +2361,12 @@ class _HomeContentState extends State<HomeContent> {
       debugPrint('Error in fallback services fetch: $e');
     }
   }
-  
+
   Widget _buildServicesList() {
     if (_servicesLoading) {
       return _buildServicesShimmer();
     }
-    
+
     return AnimationLimiter(
       child: SizedBox(
         height: 120,
@@ -2221,7 +2383,7 @@ class _HomeContentState extends State<HomeContent> {
                 horizontalOffset: 50.0,
                 child: FadeInAnimation(
                   child: _buildServiceCard(
-                    service['name'], 
+                    service['name'],
                     service['iconPath'],
                     isNetworkImage: service['isNetworkImage'] ?? false,
                     id: service['id'],
@@ -2236,7 +2398,8 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  Widget _buildServiceCard(String title, String iconPath, {bool isNetworkImage = false, String? id, String? iconBgColor}) {
+  Widget _buildServiceCard(String title, String iconPath,
+      {bool isNetworkImage = false, String? id, String? iconBgColor}) {
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -2285,15 +2448,28 @@ class _HomeContentState extends State<HomeContent> {
                 ],
               ),
               child: isNetworkImage
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        iconPath,
+                        width: 32,
+                        height: 32,
+                        fit: BoxFit.cover,
+                        cacheHeight: 64,
+                        cacheWidth: 64,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Image.asset(
+                            'assets/icons/service_default.png',
+                            width: 32,
+                            height: 32,
+                          );
+                        },
+                      ),
+                    )
+                  : Image.asset(
                       iconPath,
                       width: 32,
                       height: 32,
-                      fit: BoxFit.cover,
-                      cacheHeight: 64,
-                      cacheWidth: 64,
                       errorBuilder: (context, error, stackTrace) {
                         return Image.asset(
                           'assets/icons/service_default.png',
@@ -2302,19 +2478,6 @@ class _HomeContentState extends State<HomeContent> {
                         );
                       },
                     ),
-                  )
-                : Image.asset(
-                    iconPath,
-                    width: 32,
-                    height: 32,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Image.asset(
-                        'assets/icons/service_default.png',
-                        width: 32,
-                        height: 32,
-                      );
-                    },
-                  ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -2333,16 +2496,16 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  Widget _buildProvidersList() {
+  Widget _buildWorkersList() {
     return AnimationLimiter(
       child: SizedBox(
         height: 300,
         child: ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           scrollDirection: Axis.horizontal,
-          itemCount: _providers.length,
+          itemCount: _workers.length,
           itemBuilder: (context, index) {
-            final provider = _providers[index];
+            final worker = _workers[index];
             return AnimationConfiguration.staggeredList(
               position: index,
               duration: const Duration(milliseconds: 375),
@@ -2376,8 +2539,10 @@ class _HomeContentState extends State<HomeContent> {
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                   colors: [
-                                    const Color(0xFF003B73).withValues(alpha: 0.1),
-                                    const Color(0xFF3b82f6).withValues(alpha: 0.1),
+                                    const Color(0xFF003B73)
+                                        .withValues(alpha: 0.1),
+                                    const Color(0xFF3b82f6)
+                                        .withValues(alpha: 0.1),
                                   ],
                                 ),
                                 borderRadius: const BorderRadius.vertical(
@@ -2393,22 +2558,25 @@ class _HomeContentState extends State<HomeContent> {
                                     shape: BoxShape.circle,
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.1),
+                                        color:
+                                            Colors.black.withValues(alpha: 0.1),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
                                       ),
                                     ],
                                   ),
-                                  child: provider['profileImage'].isNotEmpty
+                                  child: worker['profileImage'].isNotEmpty
                                       ? ClipOval(
                                           child: Image.network(
-                                            provider['profileImage'],
+                                            worker['profileImage'],
                                             fit: BoxFit.cover,
-                                            errorBuilder: (context, error, stackTrace) {
+                                            errorBuilder:
+                                                (context, error, stackTrace) {
                                               return Center(
                                                 child: Icon(
                                                   UniconsLine.user,
-                                                  color: const Color(0xFF003B73),
+                                                  color:
+                                                      const Color(0xFF003B73),
                                                   size: 28,
                                                 ),
                                               );
@@ -2430,8 +2598,8 @@ class _HomeContentState extends State<HomeContent> {
                               top: 8,
                               right: 8,
                               child: FavoriteButton(
-                                providerId: provider['id'],
-                                providerData: provider,
+                                workerId: worker['id'],
+                                workerData: worker,
                               ),
                             ),
                           ],
@@ -2447,7 +2615,7 @@ class _HomeContentState extends State<HomeContent> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      provider['name'],
+                                      worker['name'],
                                       style: GoogleFonts.poppins(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w600,
@@ -2458,7 +2626,7 @@ class _HomeContentState extends State<HomeContent> {
                                     ),
                                     const SizedBox(height: 6),
                                     // Distance display (if available)
-                                    if (provider['distanceKm'] != null)
+                                    if (worker['distanceKm'] != null)
                                       Row(
                                         children: [
                                           const Icon(
@@ -2468,7 +2636,7 @@ class _HomeContentState extends State<HomeContent> {
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
-                                            '${(provider['distanceKm'] as double).toStringAsFixed(1)} km away',
+                                            '${(worker['distanceKm'] as double).toStringAsFixed(1)} km away',
                                             style: GoogleFonts.poppins(
                                               fontSize: 11,
                                               color: Colors.grey[700],
@@ -2477,7 +2645,8 @@ class _HomeContentState extends State<HomeContent> {
                                           ),
                                         ],
                                       ),
-                                    if (provider['distanceKm'] != null) const SizedBox(height: 4),
+                                    if (worker['distanceKm'] != null)
+                                      const SizedBox(height: 4),
                                     // Address display
                                     Row(
                                       children: [
@@ -2489,7 +2658,10 @@ class _HomeContentState extends State<HomeContent> {
                                         const SizedBox(width: 4),
                                         Expanded(
                                           child: Text(
-                                            provider['location']?['address'] ?? provider['personalInfo']?['address'] ?? 'Location not available',
+                                            worker['location']?['address'] ??
+                                                worker['personalInfo']
+                                                    ?['address'] ??
+                                                'Location not available',
                                             style: GoogleFonts.poppins(
                                               fontSize: 11,
                                               color: Colors.grey[600],
@@ -2510,7 +2682,7 @@ class _HomeContentState extends State<HomeContent> {
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          provider['rating'].toStringAsFixed(1),
+                                          worker['rating'].toStringAsFixed(1),
                                           style: GoogleFonts.poppins(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
@@ -2528,46 +2700,75 @@ class _HomeContentState extends State<HomeContent> {
                                       // Store context in a local variable
                                       final currentContext = context;
                                       try {
-                                        // Fetch the complete provider data from Firestore
-                                        final providerDoc = await FirebaseFirestore.instance
-                                            .collection('service_providers')
-                                            .doc(provider['id'])
-                                            .get();
+                                        // Fetch the complete worker data from Firestore
+                                        final workerDoc =
+                                            await FirebaseFirestore.instance
+                                                .collection('skilled_workers')
+                                                .doc(worker['id'])
+                                                .get();
 
-                                        if (providerDoc.exists && currentContext.mounted) {
-                                          final completeProviderData = providerDoc.data()!;
+                                        if (workerDoc.exists &&
+                                            currentContext.mounted) {
+                                          final completeWorkerData =
+                                              workerDoc.data()!;
 
-                                          // Create a properly structured provider object
-                                          final providerDetails = {
-                                            'uid': provider['id'],
-                                            'name': provider['name'],
-                                            'serviceType': provider['serviceType'],
-                                            'profileImage': provider['profileImage'],
-                                            'rating': provider['rating'],
-                                            'serviceInfo': completeProviderData['serviceInfo'] ?? {},
-                                            'skills': List<String>.from(completeProviderData['skills'] ?? []),
-                                            'experience': completeProviderData['serviceInfo']?['experience'] ?? '0-1 years',
-                                            'priceRate': completeProviderData['priceRate'],
-                                            'location': completeProviderData['location'] ?? {},
-                                            'personalInfo': completeProviderData['personalInfo'] ?? {},
-                                            'businessInfo': completeProviderData['businessInfo'] ?? {},
-                                            'orders': completeProviderData['orders'] ?? 0,
-                                            'gallery': completeProviderData['gallery'] ?? [],
-                                            'isVerified': completeProviderData['status'] == 'verified',
+                                          // Create a properly structured worker object
+                                          final workerDetails = {
+                                            'uid': worker['id'],
+                                            'name': worker['name'],
+                                            'serviceType':
+                                                worker['serviceType'],
+                                            'profileImage':
+                                                worker['profileImage'],
+                                            'rating': worker['rating'],
+                                            'serviceInfo': completeWorkerData[
+                                                    'serviceInfo'] ??
+                                                {},
+                                            'skills': List<String>.from(
+                                                completeWorkerData[
+                                                        'skills'] ??
+                                                    []),
+                                            'experience': completeWorkerData[
+                                                        'serviceInfo']
+                                                    ?['experience'] ??
+                                                '0-1 years',
+                                            'priceRate': completeWorkerData[
+                                                'priceRate'],
+                                            'location': completeWorkerData[
+                                                    'location'] ??
+                                                {},
+                                            'personalInfo':
+                                                completeWorkerData[
+                                                        'personalInfo'] ??
+                                                    {},
+                                            'businessInfo':
+                                                completeWorkerData[
+                                                        'businessInfo'] ??
+                                                    {},
+                                            'orders': completeWorkerData[
+                                                    'orders'] ??
+                                                0,
+                                            'gallery': completeWorkerData[
+                                                    'gallery'] ??
+                                                [],
+                                            'isVerified': completeWorkerData[
+                                                    'status'] ==
+                                                'verified',
                                           };
 
                                           Navigator.push(
                                             currentContext,
                                             MaterialPageRoute(
-                                              builder: (context) => ProviderDetailsScreen(
-                                                provider: providerDetails,
+                                              builder: (context) =>
+                                                  WorkerDetailsScreen(
+                                                worker: workerDetails,
                                               ),
                                             ),
                                           );
                                         }
                                       } catch (e) {
                                         Fluttertoast.showToast(
-                                          msg: 'Error loading provider details',
+                                          msg: 'Error loading worker details',
                                           toastLength: Toast.LENGTH_SHORT,
                                           gravity: ToastGravity.BOTTOM,
                                           backgroundColor: Colors.red,
@@ -2582,7 +2783,8 @@ class _HomeContentState extends State<HomeContent> {
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(12),
                                       ),
-                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 10),
                                       minimumSize: const Size(0, 40),
                                     ),
                                     child: Text(
@@ -2609,17 +2811,17 @@ class _HomeContentState extends State<HomeContent> {
       ),
     );
   }
-  
-  Widget _buildNearestProvidersList() {
+
+  Widget _buildNearestWorkersList() {
     if (_nearestLoading) {
-      return _buildProvidersShimmer();
+      return _buildWorkersShimmer();
     }
 
-    if (_nearestProviders.isEmpty) {
+    if (_nearestWorkers.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Text(
-          'No nearby providers found',
+          'No nearby workers found',
           style: GoogleFonts.poppins(
             color: Colors.grey[600],
             fontSize: 13,
@@ -2634,10 +2836,10 @@ class _HomeContentState extends State<HomeContent> {
         child: ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           scrollDirection: Axis.horizontal,
-          itemCount: _nearestProviders.length,
+          itemCount: _nearestWorkers.length,
           itemBuilder: (context, index) {
-            final provider = _nearestProviders[index];
-            final distanceKm = (provider['distanceKm'] as double);
+            final worker = _nearestWorkers[index];
+            final distanceKm = (worker['distanceKm'] as double);
             return AnimationConfiguration.staggeredList(
               position: index,
               duration: const Duration(milliseconds: 375),
@@ -2671,8 +2873,10 @@ class _HomeContentState extends State<HomeContent> {
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                   colors: [
-                                    const Color(0xFF003B73).withValues(alpha: 0.1),
-                                    const Color(0xFF3b82f6).withValues(alpha: 0.1),
+                                    const Color(0xFF003B73)
+                                        .withValues(alpha: 0.1),
+                                    const Color(0xFF3b82f6)
+                                        .withValues(alpha: 0.1),
                                   ],
                                 ),
                                 borderRadius: const BorderRadius.vertical(
@@ -2688,22 +2892,27 @@ class _HomeContentState extends State<HomeContent> {
                                     shape: BoxShape.circle,
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.1),
+                                        color:
+                                            Colors.black.withValues(alpha: 0.1),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
                                       ),
                                     ],
                                   ),
-                                  child: provider['profileImage'].toString().isNotEmpty
+                                  child: worker['profileImage']
+                                          .toString()
+                                          .isNotEmpty
                                       ? ClipOval(
                                           child: Image.network(
-                                            provider['profileImage'],
+                                            worker['profileImage'],
                                             fit: BoxFit.cover,
-                                            errorBuilder: (context, error, stackTrace) {
+                                            errorBuilder:
+                                                (context, error, stackTrace) {
                                               return Center(
                                                 child: Icon(
                                                   UniconsLine.user,
-                                                  color: const Color(0xFF003B73),
+                                                  color:
+                                                      const Color(0xFF003B73),
                                                   size: 28,
                                                 ),
                                               );
@@ -2725,8 +2934,8 @@ class _HomeContentState extends State<HomeContent> {
                               top: 8,
                               right: 8,
                               child: FavoriteButton(
-                                providerId: provider['id'],
-                                providerData: provider,
+                                workerId: worker['id'],
+                                workerData: worker,
                               ),
                             ),
                           ],
@@ -2742,7 +2951,7 @@ class _HomeContentState extends State<HomeContent> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      provider['name'],
+                                      worker['name'],
                                       style: GoogleFonts.poppins(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w600,
@@ -2782,7 +2991,10 @@ class _HomeContentState extends State<HomeContent> {
                                         const SizedBox(width: 4),
                                         Expanded(
                                           child: Text(
-                                            provider['location']?['address'] ?? provider['personalInfo']?['address'] ?? 'Location not available',
+                                            worker['location']?['address'] ??
+                                                worker['personalInfo']
+                                                    ?['address'] ??
+                                                'Location not available',
                                             style: GoogleFonts.poppins(
                                               fontSize: 11,
                                               color: Colors.grey[600],
@@ -2803,7 +3015,8 @@ class _HomeContentState extends State<HomeContent> {
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          (provider['rating'] as double).toStringAsFixed(1),
+                                          (worker['rating'] as double)
+                                              .toStringAsFixed(1),
                                           style: GoogleFonts.poppins(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
@@ -2820,43 +3033,72 @@ class _HomeContentState extends State<HomeContent> {
                                     onPressed: () async {
                                       final currentContext = context;
                                       try {
-                                        final providerDoc = await FirebaseFirestore.instance
-                                            .collection('service_providers')
-                                            .doc(provider['id'])
-                                            .get();
+                                        final workerDoc =
+                                            await FirebaseFirestore.instance
+                                                .collection('skilled_workers')
+                                                .doc(worker['id'])
+                                                .get();
 
-                                        if (providerDoc.exists && currentContext.mounted) {
-                                          final completeProviderData = providerDoc.data()!;
-                                          final providerDetails = {
-                                            'uid': provider['id'],
-                                            'name': provider['name'],
-                                            'serviceType': provider['serviceType'],
-                                            'profileImage': provider['profileImage'],
-                                            'rating': provider['rating'],
-                                            'serviceInfo': completeProviderData['serviceInfo'] ?? {},
-                                            'skills': List<String>.from(completeProviderData['skills'] ?? []),
-                                            'experience': completeProviderData['serviceInfo']?['experience'] ?? '0-1 years',
-                                            'priceRate': completeProviderData['priceRate'],
-                                            'location': completeProviderData['location'] ?? {},
-                                            'personalInfo': completeProviderData['personalInfo'] ?? {},
-                                            'businessInfo': completeProviderData['businessInfo'] ?? {},
-                                            'orders': completeProviderData['orders'] ?? 0,
-                                            'gallery': completeProviderData['gallery'] ?? [],
-                                            'isVerified': completeProviderData['status'] == 'verified',
+                                        if (workerDoc.exists &&
+                                            currentContext.mounted) {
+                                          final completeWorkerData =
+                                              workerDoc.data()!;
+                                          final workerDetails = {
+                                            'uid': worker['id'],
+                                            'name': worker['name'],
+                                            'serviceType':
+                                                worker['serviceType'],
+                                            'profileImage':
+                                                worker['profileImage'],
+                                            'rating': worker['rating'],
+                                            'serviceInfo': completeWorkerData[
+                                                    'serviceInfo'] ??
+                                                {},
+                                            'skills': List<String>.from(
+                                                completeWorkerData[
+                                                        'skills'] ??
+                                                    []),
+                                            'experience': completeWorkerData[
+                                                        'serviceInfo']
+                                                    ?['experience'] ??
+                                                '0-1 years',
+                                            'priceRate': completeWorkerData[
+                                                'priceRate'],
+                                            'location': completeWorkerData[
+                                                    'location'] ??
+                                                {},
+                                            'personalInfo':
+                                                completeWorkerData[
+                                                        'personalInfo'] ??
+                                                    {},
+                                            'businessInfo':
+                                                completeWorkerData[
+                                                        'businessInfo'] ??
+                                                    {},
+                                            'orders': completeWorkerData[
+                                                    'orders'] ??
+                                                0,
+                                            'gallery': completeWorkerData[
+                                                    'gallery'] ??
+                                                [],
+                                            'isVerified': completeWorkerData[
+                                                    'status'] ==
+                                                'verified',
                                           };
 
                                           Navigator.push(
                                             currentContext,
                                             MaterialPageRoute(
-                                              builder: (context) => ProviderDetailsScreen(
-                                                provider: providerDetails,
+                                              builder: (context) =>
+                                                  WorkerDetailsScreen(
+                                                worker: workerDetails,
                                               ),
                                             ),
                                           );
                                         }
                                       } catch (e) {
                                         Fluttertoast.showToast(
-                                          msg: 'Error loading provider details',
+                                          msg: 'Error loading worker details',
                                           toastLength: Toast.LENGTH_SHORT,
                                           gravity: ToastGravity.BOTTOM,
                                           backgroundColor: Colors.red,
@@ -2871,7 +3113,8 @@ class _HomeContentState extends State<HomeContent> {
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(12),
                                       ),
-                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 10),
                                       minimumSize: const Size(0, 40),
                                     ),
                                     child: Text(
@@ -2919,8 +3162,7 @@ class _HomeContentState extends State<HomeContent> {
               autoPlayCurve: Curves.fastOutSlowIn,
               enableInfiniteScroll: true,
               onPageChanged: (index, reason) {
-                setState(() {
-                });
+                setState(() {});
               },
             ),
             itemBuilder: (context, index, realIndex) {
@@ -2951,7 +3193,8 @@ class _HomeContentState extends State<HomeContent> {
                                 width: double.infinity,
                                 fit: BoxFit.cover,
                                 errorBuilder: (context, error, stackTrace) {
-                                  debugPrint('Error loading banner image: $error');
+                                  debugPrint(
+                                      'Error loading banner image: $error');
                                   return Image.asset(
                                     'assets/banners/banner1.png',
                                     height: 200,
@@ -2967,7 +3210,7 @@ class _HomeContentState extends State<HomeContent> {
                                 fit: BoxFit.cover,
                               ),
                       ),
-                      
+
                       // Gradient overlay for better text visibility
                       ClipRRect(
                         borderRadius: BorderRadius.circular(16),
@@ -2986,7 +3229,7 @@ class _HomeContentState extends State<HomeContent> {
                           ),
                         ),
                       ),
-                      
+
                       // Banner content
                       Positioned(
                         bottom: 0,
@@ -3006,7 +3249,8 @@ class _HomeContentState extends State<HomeContent> {
                                   shadows: [
                                     Shadow(
                                       blurRadius: 3.0,
-                                      color: Colors.black.withValues(alpha: 0.3),
+                                      color:
+                                          Colors.black.withValues(alpha: 0.3),
                                       offset: const Offset(1, 1),
                                     ),
                                   ],
@@ -3021,7 +3265,8 @@ class _HomeContentState extends State<HomeContent> {
                                   shadows: [
                                     Shadow(
                                       blurRadius: 3.0,
-                                      color: Colors.black.withValues(alpha: 0.3),
+                                      color:
+                                          Colors.black.withValues(alpha: 0.3),
                                       offset: const Offset(1, 1),
                                     ),
                                   ],
@@ -3031,7 +3276,8 @@ class _HomeContentState extends State<HomeContent> {
                               if (banner['link']?.isNotEmpty == true)
                                 Container(
                                   margin: const EdgeInsets.only(top: 8),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: Colors.white.withValues(alpha: 0.3),
                                     borderRadius: BorderRadius.circular(12),
@@ -3183,8 +3429,8 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  // Shimmer for providers section
-  Widget _buildProvidersShimmer() {
+  // Shimmer for workers section
+  Widget _buildWorkersShimmer() {
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(16),
@@ -3227,6 +3473,4 @@ class _HomeContentState extends State<HomeContent> {
       ),
     );
   }
-  
-
 }

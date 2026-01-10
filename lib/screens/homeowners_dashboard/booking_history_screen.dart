@@ -20,18 +20,18 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
   bool _isLoading = true;
   List<Map<String, dynamic>> _completedBookings = [];
   final Map<String, Map<String, dynamic>> _serviceIcons = {};
-  
+
   @override
   void initState() {
     super.initState();
     _loadServiceIcons();
     _loadCompletedBookings();
   }
-  
+
   Future<void> _loadServiceIcons() async {
     try {
       final servicesSnapshot = await _firestore.collection('services').get();
-      
+
       for (var doc in servicesSnapshot.docs) {
         final data = doc.data();
         final serviceName = data['name']?.toString().toLowerCase() ?? '';
@@ -46,32 +46,32 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
       debugPrint('Error loading service icons: $e');
     }
   }
-  
+
   Future<void> _loadCompletedBookings() async {
     setState(() {
       _isLoading = true;
     });
-    
+
     try {
       final currentUser = _auth.currentUser;
       if (currentUser == null) {
         throw Exception('No authenticated user found');
       }
-      
+
       final bookingsSnapshot = await _firestore
           .collection('bookings')
           .where('homeownerId', isEqualTo: currentUser.uid)
           .where('status', isEqualTo: 'Completed')
           .orderBy('completedAt', descending: true)
           .get();
-      
+
       final bookings = bookingsSnapshot.docs.map((doc) {
         final data = doc.data();
         return {
           'id': doc.id,
           'jobType': data['jobType'] ?? 'Service',
-          'providerName': data['provider']?['name'] ?? 'Provider',
-          'providerImage': data['provider']?['profileImage'] ?? '',
+          'workerName': data['worker']?['name'] ?? 'Worker',
+          'workerImage': data['worker']?['profileImage'] ?? '',
           'price': data['price'] ?? 'P0',
           'date': data['date'] ?? 'No date specified',
           'completedAt': data['completedAt'] as Timestamp?,
@@ -81,7 +81,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
           'description': data['description'] ?? 'No description available',
         };
       }).toList();
-      
+
       setState(() {
         _completedBookings = bookings;
         _isLoading = false;
@@ -161,7 +161,8 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                             ),
                           ],
                         ),
-                        child: _buildServiceIcon(booking['jobType'], size: 64, iconSize: 32),
+                        child: _buildServiceIcon(booking['jobType'],
+                            size: 64, iconSize: 32),
                       ),
                       const SizedBox(width: 20),
                       Expanded(
@@ -179,9 +180,11 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                             ),
                             const SizedBox(height: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                                color: const Color(0xFF003B73)
+                                    .withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
@@ -201,7 +204,8 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                   const SizedBox(height: 20),
                   // Status badge
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
                       color: Colors.green[50],
                       borderRadius: BorderRadius.circular(20),
@@ -241,8 +245,8 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildDetailSection(
-                      'Service Provider',
-                      booking['providerName'],
+                      'Skilled Worker',
+                      booking['workerName'],
                       UniconsLine.user,
                     ),
                     _buildDetailSection(
@@ -252,8 +256,8 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                     ),
                     _buildDetailSection(
                       'Service Date',
-                      DateFormat('MMM dd, yyyy \'at\' hh:mm a')
-                          .format((booking['completedAt'] as Timestamp).toDate()),
+                      DateFormat('MMM dd, yyyy \'at\' hh:mm a').format(
+                          (booking['completedAt'] as Timestamp).toDate()),
                       UniconsLine.calendar_alt,
                     ),
                     _buildDetailSection(
@@ -380,14 +384,15 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
       ),
     );
   }
-  
+
   Widget _buildBookingCard(Map<String, dynamic> booking) {
     String formattedDate = '';
     if (booking['completedAt'] != null) {
       final completedAt = (booking['completedAt'] as Timestamp).toDate();
-      formattedDate = DateFormat('MMM dd, yyyy \'at\' hh:mm a').format(completedAt);
+      formattedDate =
+          DateFormat('MMM dd, yyyy \'at\' hh:mm a').format(completedAt);
     }
-    
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Material(
@@ -429,10 +434,11 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                       ),
                     ],
                   ),
-                  child: _buildServiceIcon(booking['jobType'], size: 56, iconSize: 28),
+                  child: _buildServiceIcon(booking['jobType'],
+                      size: 56, iconSize: 28),
                 ),
                 const SizedBox(width: 16),
-                
+
                 // Booking Details with improved layout
                 Expanded(
                   child: Column(
@@ -456,9 +462,11 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                           ),
                           const SizedBox(width: 12),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                              color: const Color(0xFF003B73)
+                                  .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -473,7 +481,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      
+
                       // Reference Number and Status Row
                       Row(
                         children: [
@@ -490,7 +498,8 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                           ),
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               color: Colors.green[50],
                               borderRadius: BorderRadius.circular(6),
@@ -522,7 +531,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      
+
                       // Date with icon
                       Row(
                         children: [
@@ -555,16 +564,17 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
       ),
     );
   }
-  
-  Widget _buildServiceIcon(String jobType, {double size = 48, double iconSize = 24}) {
+
+  Widget _buildServiceIcon(String jobType,
+      {double size = 48, double iconSize = 24}) {
     final iconData = _getServiceIconData(jobType);
     final iconUrl = iconData['icon'] ?? '';
     final iconBgColor = iconData['iconBgColor'] ?? '#3b82f6';
-    
+
     // Check if we have a valid icon URL
-    bool isNetworkImage = iconUrl.isNotEmpty && 
+    bool isNetworkImage = iconUrl.isNotEmpty &&
         (iconUrl.startsWith('http://') || iconUrl.startsWith('https://'));
-    
+
     return Container(
       width: size,
       height: size,
@@ -595,45 +605,45 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
             ),
     );
   }
-  
+
   Map<String, dynamic> _getServiceIconData(String jobType) {
     final serviceName = jobType.toLowerCase();
-    
+
     // Try to find exact match first
     if (_serviceIcons.containsKey(serviceName)) {
       return _serviceIcons[serviceName]!;
     }
-    
+
     // Try to find partial match
     for (String key in _serviceIcons.keys) {
       if (serviceName.contains(key) || key.contains(serviceName)) {
         return _serviceIcons[key]!;
       }
     }
-    
+
     // Return default if no match found
     return {
       'icon': '',
       'iconBgColor': '#3b82f6',
     };
   }
-  
+
   Color _parseColor(String colorString) {
     try {
       // Remove # if present
       String cleanColor = colorString.replaceAll('#', '');
-      
+
       // Add alpha if not present (make it 6 characters)
       if (cleanColor.length == 6) {
         cleanColor = 'FF$cleanColor';
       }
-      
+
       return Color(int.parse(cleanColor, radix: 16));
     } catch (e) {
       return const Color(0xFF3b82f6); // Default blue color
     }
   }
-  
+
   IconData _getServiceIcon(String jobType) {
     final type = jobType.toLowerCase();
     if (type.contains('plumb')) return UniconsLine.wrench;
@@ -641,7 +651,8 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
     if (type.contains('clean')) return UniconsLine.brush_alt;
     if (type.contains('paint')) return UniconsLine.paint_tool;
     if (type.contains('repair')) return UniconsLine.wrench;
-    if (type.contains('garden') || type.contains('lawn')) return UniconsLine.trees;
+    if (type.contains('garden') || type.contains('lawn'))
+      return UniconsLine.trees;
     if (type.contains('pest')) return UniconsLine.bug;
     if (type.contains('lock')) return UniconsLine.lock;
     if (type.contains('roof')) return UniconsLine.home;
@@ -698,7 +709,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                 ),
     );
   }
-  
+
   Widget _buildLoadingState() {
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -766,7 +777,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
       },
     );
   }
-  
+
   Widget _buildEmptyState() {
     return Center(
       child: SingleChildScrollView(
@@ -821,7 +832,8 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
               ),
               const SizedBox(height: 24),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 decoration: BoxDecoration(
                   color: const Color(0xFF003B73).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
@@ -852,4 +864,4 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
       ),
     );
   }
-} 
+}

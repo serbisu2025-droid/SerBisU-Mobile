@@ -27,7 +27,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _passwordController.dispose();
     super.dispose();
   }
-  
+
   // Log signup activity to Firestore logs collection
   Future<void> _logSignupActivity(String userId, String email) async {
     try {
@@ -35,7 +35,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       final deviceInfoPlugin = DeviceInfoPlugin();
       String deviceId = 'unknown';
       String deviceModel = 'unknown';
-      
+
       if (Platform.isAndroid) {
         final androidInfo = await deviceInfoPlugin.androidInfo;
         deviceId = androidInfo.id;
@@ -45,7 +45,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
         deviceId = iosInfo.identifierForVendor ?? 'unknown';
         deviceModel = iosInfo.model;
       }
-      
+
       // Create log entry
       await FirebaseFirestore.instance.collection('logs').add({
         'userId': userId,
@@ -60,10 +60,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
           'email': email,
           'signupMethod': 'Email/Password',
           'deviceInfo': deviceModel,
-          'platform': Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iOS' : 'Unknown'
+          'platform': Platform.isAndroid
+              ? 'Android'
+              : Platform.isIOS
+                  ? 'iOS'
+                  : 'Unknown'
         }
       });
-      
+
       debugPrint('Signup activity logged successfully');
     } catch (e) {
       debugPrint('Error logging signup activity: $e');
@@ -122,7 +126,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
       // Log signup activity
       if (userCredential.user != null) {
-        await _logSignupActivity(userCredential.user!.uid, _emailController.text.trim());
+        await _logSignupActivity(
+            userCredential.user!.uid, _emailController.text.trim());
       }
 
       // Send verification email
@@ -130,7 +135,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
       // Show verification required dialog
       if (!mounted) return;
-      
+
       await showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -215,15 +220,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
-      
+
       String errorTitle = 'Registration Error';
       String errorMessage = 'An error occurred during registration';
-      
+
       // Handle specific Firebase Auth errors
       switch (e.code) {
         case 'email-already-in-use':
           errorTitle = 'Email Already Registered';
-          errorMessage = 'This email address is already registered. Please try signing in instead or use a different email.';
+          errorMessage =
+              'This email address is already registered. Please try signing in instead or use a different email.';
           break;
         case 'invalid-email':
           errorTitle = 'Invalid Email';
@@ -231,11 +237,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
           break;
         case 'weak-password':
           errorTitle = 'Weak Password';
-          errorMessage = 'Password is too weak. Please choose a stronger password with at least 6 characters.';
+          errorMessage =
+              'Password is too weak. Please choose a stronger password with at least 6 characters.';
           break;
         case 'operation-not-allowed':
           errorTitle = 'Registration Disabled';
-          errorMessage = 'Email/password registration is currently disabled. Please contact support.';
+          errorMessage =
+              'Email/password registration is currently disabled. Please contact support.';
           break;
         case 'network-request-failed':
           errorTitle = 'Network Error';
@@ -243,13 +251,15 @@ class _SignUpScreenState extends State<SignUpScreen> {
           break;
         case 'too-many-requests':
           errorTitle = 'Too Many Attempts';
-          errorMessage = 'Too many registration attempts. Please wait a few minutes before trying again.';
+          errorMessage =
+              'Too many registration attempts. Please wait a few minutes before trying again.';
           break;
         default:
           errorTitle = 'Registration Error';
-          errorMessage = e.message ?? 'An unexpected error occurred. Please try again.';
+          errorMessage =
+              e.message ?? 'An unexpected error occurred. Please try again.';
       }
-      
+
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -277,7 +287,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      
+
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -341,7 +351,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'By using SerBisU services, you agree to be bound by these terms and conditions. Our platform connects users with qualified service providers for home maintenance and repair services.',
+                'By using SerBisU services, you agree to be bound by these terms and conditions. Our platform connects users with qualified Skilled Workers for home maintenance and repair services.',
                 style: GoogleFonts.poppins(fontSize: 12),
               ),
               const SizedBox(height: 16),
@@ -354,12 +364,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                '• Provide accurate information when creating your account\n• Ensure all contact details are current and valid\n• Treat service providers with respect and professionalism\n• Pay for services as agreed upon with the service provider',
+                '• Provide accurate information when creating your account\n• Ensure all contact details are current and valid\n• Treat Skilled Workers with respect and professionalism\n• Pay for services as agreed upon with the Skilled Worker',
                 style: GoogleFonts.poppins(fontSize: 12),
               ),
               const SizedBox(height: 16),
               Text(
-                '3. Service Provider Standards',
+                '3. Skilled Worker Standards',
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -367,7 +377,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'All service providers on our platform are verified and licensed professionals. They are required to maintain high standards of service and customer satisfaction.',
+                'All Skilled Workers on our platform are verified and licensed professionals. They are required to maintain high standards of service and customer satisfaction.',
                 style: GoogleFonts.poppins(fontSize: 12),
               ),
               const SizedBox(height: 16),
@@ -380,7 +390,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Payment terms are agreed upon between you and the service provider. SerBisU facilitates the connection but is not responsible for payment disputes between users and service providers.',
+                'Payment terms are agreed upon between you and the Skilled Worker. SerBisU facilitates the connection but is not responsible for payment disputes between users and Skilled Workers.',
                 style: GoogleFonts.poppins(fontSize: 12),
               ),
               const SizedBox(height: 16),
@@ -406,7 +416,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'SerBisU acts as a platform connecting users with service providers. We are not liable for the quality of work performed by service providers or any damages that may occur during service provision.',
+                'SerBisU acts as a platform connecting users with Skilled Workers. We are not liable for the quality of work performed by Skilled Workers or any damages that may occur during service provision.',
                 style: GoogleFonts.poppins(fontSize: 12),
               ),
               const SizedBox(height: 16),
@@ -511,7 +521,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   controller: _emailController,
                   decoration: InputDecoration(
                     hintText: 'E-Mail',
-                    prefixIcon: Icon(UniconsLine.envelope, color: Colors.grey[600]),
+                    prefixIcon:
+                        Icon(UniconsLine.envelope, color: Colors.grey[600]),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                       borderSide: BorderSide(color: Colors.grey[300]!),
@@ -524,7 +535,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       borderRadius: BorderRadius.circular(8),
                       borderSide: BorderSide(color: const Color(0xFF003B73)),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -537,7 +549,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     prefixIcon: Icon(UniconsLine.lock, color: Colors.grey[600]),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _obscurePassword ? UniconsLine.eye_slash : UniconsLine.eye,
+                        _obscurePassword
+                            ? UniconsLine.eye_slash
+                            : UniconsLine.eye,
                         color: Colors.grey[600],
                       ),
                       onPressed: () {
@@ -558,7 +572,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       borderRadius: BorderRadius.circular(8),
                       borderSide: BorderSide(color: const Color(0xFF003B73)),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -567,7 +582,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   children: [
                     Checkbox(
                       value: _acceptedTerms,
-                      onChanged: (value) => setState(() => _acceptedTerms = value ?? false),
+                      onChanged: (value) =>
+                          setState(() => _acceptedTerms = value ?? false),
                       activeColor: const Color(0xFF003B73),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(4),
@@ -576,7 +592,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     Expanded(
                       child: RichText(
                         text: TextSpan(
-                          style: const TextStyle(color: Color(0xFF666666), fontSize: 14),
+                          style: const TextStyle(
+                              color: Color(0xFF666666), fontSize: 14),
                           children: [
                             const TextSpan(text: 'I Agree With SerBisU\'s '),
                             WidgetSpan(
@@ -621,22 +638,23 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       minimumSize: const Size(double.infinity, 50),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
+                      ),
+                      elevation: 0,
                     ),
-                    elevation: 0,
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(color: Colors.white),
-                        )
-                      : Text(
-                          'Sign Up',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child:
+                                CircularProgressIndicator(color: Colors.white),
+                          )
+                        : Text(
+                            'Sign Up',
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
                   ),
                 ),
                 const SizedBox(height: 20),

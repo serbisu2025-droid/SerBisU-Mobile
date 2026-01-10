@@ -14,7 +14,7 @@ import 'booking_summary_screen.dart';
 import 'widgets/booking_timeline.dart';
 
 class BookingAddressScreen extends StatefulWidget {
-  final Map<String, dynamic> provider;
+  final Map<String, dynamic> worker;
   final DateTime selectedDate;
   final String selectedTime;
   final String notes;
@@ -23,7 +23,7 @@ class BookingAddressScreen extends StatefulWidget {
 
   const BookingAddressScreen({
     super.key,
-    required this.provider,
+    required this.worker,
     required this.selectedDate,
     required this.selectedTime,
     this.notes = '',
@@ -60,7 +60,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
 
   Future<bool> _isInternetAvailable() async {
     var connectivityResult = await Connectivity().checkConnectivity();
-    return connectivityResult.isNotEmpty && connectivityResult.any((result) => result != ConnectivityResult.none);
+    return connectivityResult.isNotEmpty &&
+        connectivityResult.any((result) => result != ConnectivityResult.none);
   }
 
   Future<void> _checkLocationPermission() async {
@@ -95,7 +96,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
       setState(() {
         _selectedPosition = LatLng(position.latitude, position.longitude);
         if (mapController != null) {
-          mapController!.animateCamera(CameraUpdate.newLatLng(_selectedPosition!));
+          mapController!
+              .animateCamera(CameraUpdate.newLatLng(_selectedPosition!));
         }
       });
     } catch (e) {
@@ -120,7 +122,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
           final data = json.decode(response.body);
           setState(() => _places = data['predictions'] ?? []);
         } else {
-          debugPrint("Error: ${response.statusCode} - ${response.reasonPhrase}");
+          debugPrint(
+              "Error: ${response.statusCode} - ${response.reasonPhrase}");
         }
       } catch (e) {
         debugPrint("Network Error: $e");
@@ -218,7 +221,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
         final updateData = <String, dynamic>{
           'location': _addressController.text,
         };
-        
+
         // Add coordinates if available
         if (_selectedPosition != null) {
           updateData['coordinates'] = GeoPoint(
@@ -226,13 +229,13 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
             _selectedPosition!.longitude,
           );
         }
-        
+
         // Update the user's profile with the new address
         await FirebaseFirestore.instance
             .collection('homeowners')
             .doc(user.uid)
             .update(updateData);
-            
+
         debugPrint('User address saved successfully');
       }
     } catch (e) {
@@ -250,10 +253,10 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
 
       // Wait for the map to be ready
       await Future.delayed(const Duration(milliseconds: 500));
-      
+
       // Capture the map as a snapshot
       final Uint8List? imageBytes = await mapController!.takeSnapshot();
-      
+
       if (imageBytes != null) {
         debugPrint('Map snapshot captured successfully');
         return imageBytes;
@@ -309,7 +312,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                       // Full screen map
                       GoogleMap(
                         initialCameraPosition: CameraPosition(
-                          target: _selectedPosition ?? const LatLng(8.3252, 123.8550),
+                          target: _selectedPosition ??
+                              const LatLng(8.3252, 123.8550),
                           zoom: 16,
                         ),
                         myLocationEnabled: true,
@@ -326,12 +330,13 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                 Marker(
                                   markerId: const MarkerId('selected'),
                                   position: _selectedPosition!,
-                                  icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+                                  icon: BitmapDescriptor.defaultMarkerWithHue(
+                                      BitmapDescriptor.hueAzure),
                                 ),
                               }
                             : {},
                       ),
-                      
+
                       // Close button at top left
                       Positioned(
                         top: 16,
@@ -349,12 +354,13 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                             ],
                           ),
                           child: IconButton(
-                            icon: const Icon(Icons.close, color: Colors.black54),
+                            icon:
+                                const Icon(Icons.close, color: Colors.black54),
                             onPressed: () => Navigator.pop(context),
                           ),
                         ),
                       ),
-                      
+
                       // My location button
                       Positioned(
                         bottom: 200,
@@ -372,35 +378,36 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                             ],
                           ),
                           child: IconButton(
-                            icon: const Icon(Icons.my_location, color: Colors.red),
+                            icon: const Icon(Icons.my_location,
+                                color: Colors.red),
                             onPressed: _getCurrentLocation,
                           ),
                         ),
                       ),
-                      
-                                             // Bottom card with location details
-                       Positioned(
-                         bottom: 20,
-                         left: 0,
-                         right: 0,
-                         child: Container(
-                           padding: const EdgeInsets.all(16),
-                           margin: const EdgeInsets.symmetric(horizontal: 12),
-                           decoration: BoxDecoration(
-                             color: Colors.white,
-                             borderRadius: BorderRadius.circular(16),
-                             boxShadow: [
-                               BoxShadow(
-                                 color: Colors.black.withAlpha(26),
-                                 blurRadius: 10,
-                                 offset: const Offset(0, 2),
-                               ),
-                             ],
-                           ),
-                           child: Column(
-                             crossAxisAlignment: CrossAxisAlignment.start,
-                             mainAxisSize: MainAxisSize.min,
-                             children: [
+
+                      // Bottom card with location details
+                      Positioned(
+                        bottom: 20,
+                        left: 0,
+                        right: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          margin: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withAlpha(26),
+                                blurRadius: 10,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                               Row(
                                 children: [
                                   const Icon(
@@ -411,7 +418,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                   const SizedBox(width: 16),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           _getLocationName(),
@@ -435,14 +443,13 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                     ),
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.edit, color: Colors.grey),
+                                    icon: const Icon(Icons.edit,
+                                        color: Colors.grey),
                                     onPressed: () => _showAddressEditDialog(),
                                   ),
                                 ],
                               ),
-                              
                               const SizedBox(height: 8),
-                              
                               if (_places.isNotEmpty)
                                 Container(
                                   height: 150,
@@ -450,7 +457,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: Colors.grey[200]!),
+                                    border:
+                                        Border.all(color: Colors.grey[200]!),
                                   ),
                                   child: ListView.builder(
                                     itemCount: _places.length,
@@ -461,7 +469,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                       return ListTile(
                                         title: Text(
                                           place['description'] ?? '',
-                                          style: GoogleFonts.poppins(fontSize: 14),
+                                          style:
+                                              GoogleFonts.poppins(fontSize: 14),
                                         ),
                                         onTap: () => _selectPlace(
                                           place['place_id'],
@@ -471,9 +480,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                     },
                                   ),
                                 ),
-                              
                               const SizedBox(height: 8),
-                              
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 16,
@@ -493,7 +500,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Text(
-                                        'Your service provider will arrive at the pinned location. You can edit your written address on the next page.',
+                                        'Your Skilled Worker will arrive at the pinned location. You can edit your written address on the next page.',
                                         style: GoogleFonts.poppins(
                                           fontSize: 14,
                                           color: const Color(0xFF2196F3),
@@ -504,9 +511,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                   ],
                                 ),
                               ),
-                              
                               const SizedBox(height: 12),
-                              
                               SizedBox(
                                 height: 52,
                                 width: double.infinity,
@@ -516,29 +521,36 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                           if (widget.isEditing) {
                                             // If we're editing, return to the summary screen with the new address
                                             Navigator.pop(context, {
-                                              'address': _addressController.text,
+                                              'address':
+                                                  _addressController.text,
                                               'coordinates': _selectedPosition,
                                             });
                                           } else {
                                             // Save the address to user's profile before proceeding
                                             await _saveUserAddress();
-                                            
+
                                             // Capture map snapshot
-                                            final mapSnapshot = await _captureMapSnapshot();
-                                            
+                                            final mapSnapshot =
+                                                await _captureMapSnapshot();
+
                                             // Navigate to the summary screen
                                             Navigator.push(
                                               // ignore: use_build_context_synchronously
                                               context,
                                               MaterialPageRoute(
-                                                builder: (context) => BookingSummaryScreen(
-                                                  provider: widget.provider,
-                                                  selectedDate: widget.selectedDate,
-                                                  selectedTime: widget.selectedTime,
-                                                  serviceAddress: _addressController.text,
+                                                builder: (context) =>
+                                                    BookingSummaryScreen(
+                                                  worker: widget.worker,
+                                                  selectedDate:
+                                                      widget.selectedDate,
+                                                  selectedTime:
+                                                      widget.selectedTime,
+                                                  serviceAddress:
+                                                      _addressController.text,
                                                   notes: widget.notes,
                                                   mapSnapshot: mapSnapshot,
-                                                  selectedService: widget.selectedService,
+                                                  selectedService:
+                                                      widget.selectedService,
                                                 ),
                                               ),
                                             );
@@ -548,14 +560,17 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: const Color(0xFF003B73),
                                     foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 0),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 0),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     elevation: 0,
                                   ),
                                   child: Text(
-                                    widget.isEditing ? 'Save Address' : 'Checkout',
+                                    widget.isEditing
+                                        ? 'Save Address'
+                                        : 'Checkout',
                                     style: GoogleFonts.poppins(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600,
@@ -579,15 +594,15 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
     if (_addressController.text.isEmpty) {
       return 'Select Location';
     }
-    
+
     final parts = _addressController.text.split(',');
     if (parts.isNotEmpty) {
       return parts.first.trim();
     }
-    
+
     return 'Selected Location';
   }
-  
+
   void _showAddressEditDialog() {
     showModalBottomSheet(
       context: context,
@@ -602,7 +617,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
           children: [
             // Top search bar
             Container(
-              padding: const EdgeInsets.only(top: 40, left: 16, right: 16, bottom: 16),
+              padding: const EdgeInsets.only(
+                  top: 40, left: 16, right: 16, bottom: 16),
               decoration: BoxDecoration(
                 color: const Color(0xFF87CEEB),
                 borderRadius: const BorderRadius.only(
@@ -666,7 +682,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                     child: Row(
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.arrow_back, color: Colors.black54),
+                          icon: const Icon(Icons.arrow_back,
+                              color: Colors.black54),
                           onPressed: () => Navigator.pop(context),
                         ),
                         Expanded(
@@ -679,7 +696,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                 color: Colors.grey[600],
                               ),
                               border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 16),
                             ),
                             style: GoogleFonts.poppins(
                               fontSize: 16,
@@ -693,7 +711,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                 ],
               ),
             ),
-            
+
             // Results or empty state
             Expanded(
               child: _places.isNotEmpty
@@ -708,7 +726,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                       itemBuilder: (context, index) {
                         final place = _places[index];
                         return ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 12),
                           leading: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
@@ -769,11 +788,13 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                           ElevatedButton.icon(
                             onPressed: () async {
                               // Request location permission
-                              LocationPermission permission = await Geolocator.checkPermission();
+                              LocationPermission permission =
+                                  await Geolocator.checkPermission();
                               if (permission == LocationPermission.denied) {
-                                permission = await Geolocator.requestPermission();
+                                permission =
+                                    await Geolocator.requestPermission();
                               }
-                              
+
                               if (permission == LocationPermission.whileInUse ||
                                   permission == LocationPermission.always) {
                                 try {
@@ -786,29 +807,33 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                       child: CircularProgressIndicator(),
                                     ),
                                   );
-                                  
+
                                   // Get current position
-                                  Position position = await Geolocator.getCurrentPosition(
-                                    desiredAccuracy: LocationAccuracy.high
-                                  );
-                                  
+                                  Position position =
+                                      await Geolocator.getCurrentPosition(
+                                          desiredAccuracy:
+                                              LocationAccuracy.high);
+
                                   // Get address from coordinates
                                   final url = Uri.parse(
-                                    "https://maps.googleapis.com/maps/api/geocode/json?latlng=${position.latitude},${position.longitude}&key=AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g"
-                                  );
-                                  
+                                      "https://maps.googleapis.com/maps/api/geocode/json?latlng=${position.latitude},${position.longitude}&key=AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g");
+
                                   final response = await http.get(url);
                                   if (response.statusCode == 200) {
                                     final data = json.decode(response.body);
-                                    if (data['results'] != null && data['results'].isNotEmpty) {
-                                      final address = data['results'][0]['formatted_address'];
+                                    if (data['results'] != null &&
+                                        data['results'].isNotEmpty) {
+                                      final address = data['results'][0]
+                                          ['formatted_address'];
                                       setState(() {
                                         _addressController.text = address;
-                                        _selectedPosition = LatLng(position.latitude, position.longitude);
+                                        _selectedPosition = LatLng(
+                                            position.latitude,
+                                            position.longitude);
                                       });
                                     }
                                   }
-                                  
+
                                   // Close loading dialog and edit dialog
                                   // ignore: use_build_context_synchronously
                                   Navigator.pop(context); // Close loading
@@ -835,7 +860,8 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                   builder: (context) => AlertDialog(
                                     title: Text(
                                       'Location Permission Required',
-                                      style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                                      style: GoogleFonts.poppins(
+                                          fontWeight: FontWeight.w600),
                                     ),
                                     content: Text(
                                       'Please enable location permissions in your device settings to use this feature.',
@@ -880,4 +906,4 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
       ),
     );
   }
-} 
+}
