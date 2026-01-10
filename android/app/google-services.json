@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "795888443068-kuhnf11rmt8neo2komcet6kmnepubsk4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.admin.serbisu",
+            "certificate_hash": "cd8174ba6300e10e10ca86d137fb386da0ce11bc"
+          }
+        },
+        {
           "client_id": "795888443068-adj92fqbmoela6hka5buhl9aqibk3jju.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -29,6 +37,13 @@
             {
               "client_id": "795888443068-adj92fqbmoela6hka5buhl9aqibk3jju.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "795888443068-pbfk67n78f4rqgghd4vir14nk9324np0.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.homemaster.RunnerTests"
+              }
             }
           ]
         }

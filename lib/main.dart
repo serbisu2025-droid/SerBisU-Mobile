@@ -3,33 +3,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'firebase_options.dart';
-import 'package:SerBisU/screens/splash/splash_screen.dart';
-import 'package:SerBisU/services/notification_service.dart';
-import 'package:SerBisU/services/connectivity_service.dart';
-import 'package:SerBisU/utils/ui_mode_service.dart';
+import 'package:serbisu/screens/splash/splash_screen.dart';
+import 'package:serbisu/services/notification_service.dart';
+import 'package:serbisu/services/connectivity_service.dart';
+import 'package:serbisu/utils/ui_mode_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Initialize UI mode service to handle system UI mode consistently
   UIModeService().setFullScreenMode();
-  
+
   // Set preferred orientations (optional)
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
-  
+
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  
+
   // Initialize notification service
   await NotificationService().initialize();
-  
+
   // Initialize connectivity service to track user online status
   ConnectivityService().initialize();
-  
+
   runApp(const MyApp());
 }
 
@@ -45,7 +45,7 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
   }
-  
+
   @override
   void dispose() {
     // Clean up connectivity service
@@ -71,4 +71,3 @@ class _MyAppState extends State<MyApp> {
     );
   }
 }
-

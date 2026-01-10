@@ -7,7 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:SerBisU/auth/service_provider/utils/registration_progress.dart';
+import 'package:serbisu/auth/service_provider/utils/registration_progress.dart';
 
 import 'business_info_screen.dart';
 import 'service_offer_selection.dart'; // Add this import for freelancers to skip business info
@@ -15,7 +15,7 @@ import 'service_offer_selection.dart'; // Add this import for freelancers to ski
 
 class LocationScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
-  
+
   const LocationScreen({
     super.key,
     required this.userData,
@@ -55,12 +55,12 @@ class _LocationScreenState extends State<LocationScreen> {
   /// ✅ Checks Internet Connectivity
   Future<bool> _isInternetAvailable() async {
     var connectivityResult = await Connectivity().checkConnectivity();
-    return connectivityResult.isNotEmpty && connectivityResult.any((result) => result != ConnectivityResult.none);
+    return connectivityResult.isNotEmpty &&
+        connectivityResult.any((result) => result != ConnectivityResult.none);
   }
 
   /// ✅ Checks Location Permissions and Gets User's Location
   Future<void> _checkLocationPermission() async {
-    
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       _showErrorDialog("Location services are disabled. Please enable GPS.");
@@ -78,7 +78,6 @@ class _LocationScreenState extends State<LocationScreen> {
     } else {
       _showErrorDialog("Location permission denied. Enable it in settings.");
     }
-    
   }
 
   /// ✅ Fetches User's Current Location
@@ -96,7 +95,8 @@ class _LocationScreenState extends State<LocationScreen> {
       setState(() {
         _currentPosition = LatLng(position.latitude, position.longitude);
         _selectedPosition = _currentPosition;
-        mapController?.animateCamera(CameraUpdate.newLatLngZoom(_currentPosition!, 15));
+        mapController
+            ?.animateCamera(CameraUpdate.newLatLngZoom(_currentPosition!, 15));
       });
     } catch (e) {
       if (!mounted) return;
@@ -189,7 +189,8 @@ class _LocationScreenState extends State<LocationScreen> {
   }
 
   bool _isLocationSelected() {
-    return _addressController.text.trim().isNotEmpty && _selectedPosition != null;
+    return _addressController.text.trim().isNotEmpty &&
+        _selectedPosition != null;
   }
 
   @override
@@ -216,13 +217,15 @@ class _LocationScreenState extends State<LocationScreen> {
         children: [
           // Progress bar
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
             child: RegistrationProgress.buildProgressIndicator(
               ServiceProviderRegistrationScreen.location,
-              isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
+              isFreelancer: widget.userData['serviceInfo']?['providerType'] ==
+                  'Freelancer',
             ),
           ),
-          
+
           Expanded(
             child: Stack(
               children: [
@@ -235,8 +238,7 @@ class _LocationScreenState extends State<LocationScreen> {
                     });
                     if (_currentPosition != null) {
                       controller.animateCamera(
-                        CameraUpdate.newLatLngZoom(_currentPosition!, 15)
-                      );
+                          CameraUpdate.newLatLngZoom(_currentPosition!, 15));
                     }
                   },
                   onTap: (LatLng position) {
@@ -250,7 +252,7 @@ class _LocationScreenState extends State<LocationScreen> {
                   zoomControlsEnabled: false,
                   mapToolbarEnabled: false,
                 ),
-                
+
                 // My location button
                 Positioned(
                   bottom: 200,
@@ -273,7 +275,7 @@ class _LocationScreenState extends State<LocationScreen> {
                     ),
                   ),
                 ),
-                
+
                 // Bottom card with location details
                 Positioned(
                   bottom: 20,
@@ -319,8 +321,8 @@ class _LocationScreenState extends State<LocationScreen> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   Text(
-                                    _addressController.text.isEmpty 
-                                        ? 'Select your service location' 
+                                    _addressController.text.isEmpty
+                                        ? 'Select your service location'
                                         : _addressController.text,
                                     style: GoogleFonts.poppins(
                                       fontSize: 14,
@@ -338,9 +340,7 @@ class _LocationScreenState extends State<LocationScreen> {
                             ),
                           ],
                         ),
-                        
                         const SizedBox(height: 8),
-                        
                         if (_places.isNotEmpty)
                           Container(
                             height: 150,
@@ -369,9 +369,7 @@ class _LocationScreenState extends State<LocationScreen> {
                               },
                             ),
                           ),
-                        
                         const SizedBox(height: 8),
-                        
                         Container(
                           padding: const EdgeInsets.symmetric(
                             vertical: 16,
@@ -402,9 +400,7 @@ class _LocationScreenState extends State<LocationScreen> {
                             ],
                           ),
                         ),
-                        
                         const SizedBox(height: 12),
-                        
                         SizedBox(
                           height: 52,
                           width: double.infinity,
@@ -424,18 +420,23 @@ class _LocationScreenState extends State<LocationScreen> {
                                         _selectedPosition!.longitude,
                                       ),
                                       // Ensure verificationData is preserved
-                                      'verificationData': widget.userData['verificationData'] ?? {},
+                                      'verificationData':
+                                          widget.userData['verificationData'] ??
+                                              {},
                                     };
-                                    
-                                                                        // Check service type to determine next screen
-                                    final providerType = widget.userData['serviceInfo']?['providerType'];
-                                    
+
+                                    // Check service type to determine next screen
+                                    final providerType =
+                                        widget.userData['serviceInfo']
+                                            ?['providerType'];
+
                                     if (providerType == 'Freelancer') {
                                       // Skip business info screen for freelancers
                                       Navigator.push(
                                         context,
                                         MaterialPageRoute(
-                                          builder: (context) => ServiceOfferSelectionScreen(
+                                          builder: (context) =>
+                                              ServiceOfferSelectionScreen(
                                             userData: updatedUserData,
                                           ),
                                         ),
@@ -445,7 +446,8 @@ class _LocationScreenState extends State<LocationScreen> {
                                       Navigator.push(
                                         context,
                                         MaterialPageRoute(
-                                          builder: (context) => BusinessInfoScreen(
+                                          builder: (context) =>
+                                              BusinessInfoScreen(
                                             userData: updatedUserData,
                                           ),
                                         ),
@@ -454,11 +456,11 @@ class _LocationScreenState extends State<LocationScreen> {
                                   }
                                 : null,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _isLocationSelected() 
-                                  ? const Color(0xFF003B73) 
+                              backgroundColor: _isLocationSelected()
+                                  ? const Color(0xFF003B73)
                                   : Colors.grey[300],
-                              foregroundColor: _isLocationSelected() 
-                                  ? Colors.white 
+                              foregroundColor: _isLocationSelected()
+                                  ? Colors.white
                                   : Colors.grey[600],
                               padding: const EdgeInsets.symmetric(vertical: 0),
                               shape: RoundedRectangleBorder(
@@ -495,7 +497,8 @@ class _LocationScreenState extends State<LocationScreen> {
         Marker(
           markerId: const MarkerId('selected'),
           position: _selectedPosition!,
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+          icon:
+              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
         ),
       );
     }
@@ -506,15 +509,15 @@ class _LocationScreenState extends State<LocationScreen> {
     if (_addressController.text.isEmpty) {
       return 'Select Location';
     }
-    
+
     final parts = _addressController.text.split(',');
     if (parts.isNotEmpty) {
       return parts.first.trim();
     }
-    
+
     return 'Selected Location';
   }
-  
+
   void _showAddressEditDialog() {
     showModalBottomSheet(
       context: context,
@@ -529,7 +532,8 @@ class _LocationScreenState extends State<LocationScreen> {
           children: [
             // Top search bar
             Container(
-              padding: const EdgeInsets.only(top: 20, left: 16, right: 16, bottom: 16),
+              padding: const EdgeInsets.only(
+                  top: 20, left: 16, right: 16, bottom: 16),
               decoration: BoxDecoration(
                 color: const Color(0xFF87CEEB),
                 borderRadius: const BorderRadius.only(
@@ -593,7 +597,8 @@ class _LocationScreenState extends State<LocationScreen> {
                     child: Row(
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.arrow_back, color: Colors.black54),
+                          icon: const Icon(Icons.arrow_back,
+                              color: Colors.black54),
                           onPressed: () => Navigator.pop(context),
                         ),
                         Expanded(
@@ -606,7 +611,8 @@ class _LocationScreenState extends State<LocationScreen> {
                                 color: Colors.grey[600],
                               ),
                               border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 16),
                             ),
                             style: GoogleFonts.poppins(
                               fontSize: 16,
@@ -620,7 +626,7 @@ class _LocationScreenState extends State<LocationScreen> {
                 ],
               ),
             ),
-            
+
             // Results or empty state
             Expanded(
               child: _places.isNotEmpty
@@ -635,7 +641,8 @@ class _LocationScreenState extends State<LocationScreen> {
                       itemBuilder: (context, index) {
                         final place = _places[index];
                         return ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 12),
                           leading: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
