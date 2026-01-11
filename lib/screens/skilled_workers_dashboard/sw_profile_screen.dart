@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:serbisu/screens/skilled_workers_dashboard/support.dart';
-import '../../auth/sign_in_screen.dart';
+import '../../features/common/login/sign_in_screen.dart';
 import 'personal_information_screen.dart';
 import 'qr_code_screen.dart';
 import 'business_information_screen.dart';

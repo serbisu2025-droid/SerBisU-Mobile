@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../widgets/custom_dialog.dart';
+import '../../../widgets/custom_dialog.dart';
 import 'package:unicons/unicons.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {

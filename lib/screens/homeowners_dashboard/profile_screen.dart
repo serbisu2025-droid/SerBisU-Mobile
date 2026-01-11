@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../auth/sign_in_screen.dart';
+import '../../features/common/login/sign_in_screen.dart';
 import 'edit_profile_screen.dart';
 import 'package:unicons/unicons.dart';
 import 'package:shimmer/shimmer.dart';

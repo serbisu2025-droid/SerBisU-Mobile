@@ -20,7 +20,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 
 import '../../services/notification_service.dart';
 import '../../utils/ui_mode_service.dart';
-import '../../auth/skilled_worker/skilled_worker_selection.dart';
+import '../../features/skilled_worker/registration/skilled_worker_selection.dart';
 import 'tips_screen.dart';
 
 class SkilledWorkerDashboard extends StatefulWidget {

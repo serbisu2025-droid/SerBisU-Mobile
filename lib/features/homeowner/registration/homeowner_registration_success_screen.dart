@@ -3,12 +3,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../../screens/homeowners_dashboard/home_dashboard.dart';
-import '../../screens/homeowners_dashboard/all_services_screen.dart';
-import '../../screens/homeowners_dashboard/all_workers.dart';
-import '../../screens/homeowners_dashboard/search_screen.dart';
-import '../../screens/onboarding/service_preferences_screen.dart';
-import '../../screens/onboarding/app_tutorial_screen.dart';
+import '../../../screens/homeowners_dashboard/home_dashboard.dart';
+import '../../../screens/homeowners_dashboard/all_services_screen.dart';
+import '../../../screens/homeowners_dashboard/all_workers.dart';
+import '../../../screens/homeowners_dashboard/search_screen.dart';
+import '../../../screens/onboarding/service_preferences_screen.dart';
+import '../../../screens/onboarding/app_tutorial_screen.dart';
 
 class HomeownerRegistrationSuccessScreen extends StatefulWidget {
   const HomeownerRegistrationSuccessScreen({super.key});
