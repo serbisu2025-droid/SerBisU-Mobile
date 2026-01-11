@@ -60,10 +60,10 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                 ),
                 const SizedBox(height: 40),
                 _buildRoleOption(
-                    'Service Provider', 'I offer professional services.'),
+                    'Skilled Worker', 'I offer professional services.'),
                 const SizedBox(height: 16),
                 _buildRoleOption(
-                    'Looking For Service', 'I am looking for home services.'),
+                    'Homeowner', 'I am looking for home services.'),
                 const SizedBox(height: 24),
                 Container(
                   decoration: const BoxDecoration(
