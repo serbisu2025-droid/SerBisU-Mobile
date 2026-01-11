@@ -12,7 +12,8 @@ class ServiceProviderBioScreen extends StatefulWidget {
   });
 
   @override
-  State<ServiceProviderBioScreen> createState() => _ServiceProviderBioScreenState();
+  State<ServiceProviderBioScreen> createState() =>
+      _ServiceProviderBioScreenState();
 }
 
 class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
@@ -53,13 +54,13 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
           children: [
             // Progress bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(
                 ServiceProviderRegistrationScreen.bio,
-                isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
               ),
             ),
-            
+
             Expanded(
               child: Form(
                 key: _formKey,
@@ -86,7 +87,7 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                       ),
                       const SizedBox(height: 24),
                       // Phone number removed – now collected at the end with OTP verification
-                      
+
                       // Name field
                       Text(
                         'Your Full Name',
@@ -114,7 +115,8 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                            borderSide: const BorderSide(
+                                color: Color(0xFF003B73), width: 2),
                           ),
                           filled: true,
                           fillColor: Colors.white,
@@ -128,7 +130,7 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                         },
                       ),
                       const SizedBox(height: 24),
-                      
+
                       // Birthday field
                       Text(
                         'Date of Birth',
@@ -143,9 +145,12 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                         onTap: () async {
                           final DateTime? picked = await showDatePicker(
                             context: context,
-                            initialDate: DateTime.now().subtract(const Duration(days: 6570)), // 18 years ago
-                            firstDate: DateTime.now().subtract(const Duration(days: 36500)), // 100 years ago
-                            lastDate: DateTime.now().subtract(const Duration(days: 6570)), // 18 years ago
+                            initialDate: DateTime.now().subtract(
+                                const Duration(days: 6570)), // 18 years ago
+                            firstDate: DateTime.now().subtract(
+                                const Duration(days: 36500)), // 100 years ago
+                            lastDate: DateTime.now().subtract(
+                                const Duration(days: 6570)), // 18 years ago
                           );
                           if (picked != null && picked != _selectedDate) {
                             setState(() {
@@ -164,7 +169,9 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                             children: [
                               Icon(
                                 Icons.calendar_today,
-                                color: _selectedDate != null ? const Color(0xFF003B73) : Colors.grey[400],
+                                color: _selectedDate != null
+                                    ? const Color(0xFF003B73)
+                                    : Colors.grey[400],
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -173,7 +180,9 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                                       ? '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}'
                                       : 'Select your date of birth',
                                   style: GoogleFonts.poppins(
-                                    color: _selectedDate != null ? Colors.black87 : Colors.grey[400],
+                                    color: _selectedDate != null
+                                        ? Colors.black87
+                                        : Colors.grey[400],
                                     fontSize: 16,
                                   ),
                                 ),
@@ -194,7 +203,7 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                           ),
                         ),
                       const SizedBox(height: 24),
-                      
+
                       // Bio field
                       Text(
                         'Your Bio',
@@ -210,7 +219,8 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                         maxLength: 500,
                         maxLines: 8,
                         decoration: InputDecoration(
-                          hintText: 'Share your professional background, skills, and what makes you unique...',
+                          hintText:
+                              'Share your professional background, skills, and what makes you unique...',
                           hintStyle: GoogleFonts.poppins(
                             color: Colors.grey[400],
                           ),
@@ -224,7 +234,8 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                            borderSide: const BorderSide(
+                                color: Color(0xFF003B73), width: 2),
                           ),
                           filled: true,
                           fillColor: Colors.white,
@@ -238,9 +249,10 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                         },
                       ),
                       const SizedBox(height: 32),
-                                              ElevatedButton(
-                                                  onPressed: () {
-                          if (_formKey.currentState!.validate() && _selectedDate != null) {
+                      ElevatedButton(
+                        onPressed: () {
+                          if (_formKey.currentState!.validate() &&
+                              _selectedDate != null) {
                             final userData = {
                               ...widget.userData,
                               'personalInfo': {
@@ -253,9 +265,10 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                                 'bio': _bioController.text.trim(),
                               },
                               // Ensure verificationData is preserved
-                              'verificationData': widget.userData['verificationData'] ?? {},
+                              'verificationData':
+                                  widget.userData['verificationData'] ?? {},
                             };
-                            
+
                             Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -267,7 +280,8 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
                           } else if (_selectedDate == null) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Please select your date of birth'),
+                                content:
+                                    Text('Please select your date of birth'),
                                 backgroundColor: Colors.red,
                               ),
                             );
@@ -301,4 +315,4 @@ class _ServiceProviderBioScreenState extends State<ServiceProviderBioScreen> {
       ),
     );
   }
-} 
+}

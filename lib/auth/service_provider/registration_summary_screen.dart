@@ -34,9 +34,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         throw Exception('User not authenticated');
       }
 
-      // Determine if this is a freelancer
-      final isFreelancer =
-          widget.userData['serviceInfo']?['providerType'] == 'Freelancer';
+      // As Business selection is removed, every provider is treated as a Freelancer
+      const isFreelancer = true;
 
       // SMS notification will be sent from the success screen
 
@@ -74,31 +73,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         }());
       }
 
-      // Business Permit upload
-      if (widget.userData['businessPermitPath'] != null) {
-        uploadTasks.add(() async {
-          final file = File(widget.userData['businessPermitPath']);
-          final fileName = file.path.split('/').last;
-          final isPdf = fileName.toLowerCase().endsWith('.pdf');
-          final permitRef = FirebaseStorage.instance.ref().child(
-              'skilled_worker/${user.uid}/business_permit${isPdf ? '.pdf' : '.jpg'}');
-          await permitRef.putFile(file);
-          businessPermitUrl = await permitRef.getDownloadURL();
-        }());
-      }
-
-      // SECT Registration upload
-      if (widget.userData['sectRegistrationPath'] != null) {
-        uploadTasks.add(() async {
-          final file = File(widget.userData['sectRegistrationPath']);
-          final fileName = file.path.split('/').last;
-          final isPdf = fileName.toLowerCase().endsWith('.pdf');
-          final sectRef = FirebaseStorage.instance.ref().child(
-              'skilled_worker/${user.uid}/sect_registration${isPdf ? '.pdf' : '.jpg'}');
-          await sectRef.putFile(file);
-          sectRegistrationUrl = await sectRef.getDownloadURL();
-        }());
-      }
+      // Business Permit and SECT Registration uploads removed as Business selection is removed
 
       // Face Scan upload
       if (widget.userData['faceScanPath'] != null) {
@@ -367,10 +342,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
   @override
   Widget build(BuildContext context) {
     final personalInfo = widget.userData['personalInfo'] ?? {};
-    final businessInfo = widget.userData['businessInfo'] ?? {};
     final serviceInfo = widget.userData['serviceInfo'] ?? {};
     final locationInfo = widget.userData['location'] ?? {};
-    final isFreelancer = serviceInfo['providerType'] == 'Freelancer';
 
     return WillPopScope(
       onWillPop: () async {
@@ -464,34 +437,11 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Provider Type
-                    _buildSectionCard(
-                      title: 'Provider Type',
-                      icon: Icons.work,
-                      children: [
-                        _buildInfoRow(
-                            'Type', isFreelancer ? 'Freelancer' : 'Business'),
-                      ],
-                    ),
+                    // Provider Type removed as only Freelancer is available
 
                     const SizedBox(height: 16),
 
-                    // Business Information Section (only if not freelancer)
-                    if (!isFreelancer)
-                      _buildSectionCard(
-                        title: 'Business Information',
-                        icon: Icons.business,
-                        children: [
-                          _buildInfoRow('Business Name',
-                              businessInfo['businessName'] ?? 'Not provided'),
-                          _buildInfoRow('Business Type',
-                              businessInfo['businessType'] ?? 'Not provided'),
-                          _buildInfoRow('Business Phone',
-                              businessInfo['businessPhone'] ?? 'Not provided'),
-                        ],
-                      ),
-
-                    if (!isFreelancer) const SizedBox(height: 16),
+                    // Business Information Section removed
 
                     // Service Information Section
                     _buildSectionCard(
@@ -680,44 +630,25 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                       children: [
                         _buildInfoRow('ID Verification', 'Completed',
                             isVerified: true),
-                        if (isFreelancer) ...[
-                          _buildInfoRow(
-                              'Barangay Clearance',
-                              widget.userData['brgyClearancePath'] != null
-                                  ? 'Uploaded'
-                                  : 'Not provided',
-                              isVerified:
-                                  widget.userData['brgyClearancePath'] != null),
-                          _buildInfoRow(
-                              'Proof of Work',
-                              widget.userData['proofOfWorkPaths'] != null &&
-                                      (widget.userData['proofOfWorkPaths']
-                                              as List)
-                                          .isNotEmpty
-                                  ? 'Uploaded (${(widget.userData['proofOfWorkPaths'] as List).length} images)'
-                                  : 'Not provided (optional)',
-                              isVerified: widget.userData['proofOfWorkPaths'] !=
-                                      null &&
-                                  (widget.userData['proofOfWorkPaths'] as List)
-                                      .isNotEmpty),
-                        ] else ...[
-                          _buildInfoRow(
-                              'Business Permit',
-                              widget.userData['businessPermitPath'] != null
-                                  ? 'Uploaded'
-                                  : 'Not provided',
-                              isVerified:
-                                  widget.userData['businessPermitPath'] !=
-                                      null),
-                          _buildInfoRow(
-                              'SECT Registration',
-                              widget.userData['sectRegistrationPath'] != null
-                                  ? 'Uploaded'
-                                  : 'Not provided',
-                              isVerified:
-                                  widget.userData['sectRegistrationPath'] !=
-                                      null),
-                        ],
+                        _buildInfoRow(
+                            'Barangay Clearance',
+                            widget.userData['brgyClearancePath'] != null
+                                ? 'Uploaded'
+                                : 'Not provided',
+                            isVerified:
+                                widget.userData['brgyClearancePath'] != null),
+                        _buildInfoRow(
+                            'Proof of Work',
+                            widget.userData['proofOfWorkPaths'] != null &&
+                                    (widget.userData['proofOfWorkPaths']
+                                            as List)
+                                        .isNotEmpty
+                                ? 'Uploaded (${(widget.userData['proofOfWorkPaths'] as List).length} images)'
+                                : 'Not provided (optional)',
+                            isVerified: widget.userData['proofOfWorkPaths'] !=
+                                    null &&
+                                (widget.userData['proofOfWorkPaths'] as List)
+                                    .isNotEmpty),
                         _buildInfoRow(
                             'Face Scan',
                             widget.userData['faceScanPath'] != null

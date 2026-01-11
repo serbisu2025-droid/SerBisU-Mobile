@@ -3,25 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// A utility class to manage and display the registration progress for service providers
 class RegistrationProgress {
-  // Define all steps in the service provider registration process for business type
-  static const List<String> businessRegistrationSteps = [
-    'Service Type',
-    'Location',
-    'Business Info',
-    'Service Offers',
-    'Working Hours',
-    'Bio',
-    'Skills',
-    'Price Rate',
-    'Document Upload',
-    'Face Verification',
-    'Phone Number',
-    'OTP Verification',
-  ];
-  
-  // Define steps for freelancer registration (without Business Info)
-  static const List<String> freelancerRegistrationSteps = [
-    'Service Type',
+  // Define steps for registration
+  static const List<String> registrationSteps = [
     'Location',
     'Service Offers',
     'Working Hours',
@@ -35,87 +18,52 @@ class RegistrationProgress {
   ];
 
   /// Get the step index for the given screen type
-  static int getStepIndex(ServiceProviderRegistrationScreen screen, bool isFreelancer) {
-    if (isFreelancer) {
-      switch (screen) {
-        case ServiceProviderRegistrationScreen.serviceType:
-          return 0;
-        case ServiceProviderRegistrationScreen.location:
-          return 1;
-        case ServiceProviderRegistrationScreen.offerSelection:
-          return 2;
-        case ServiceProviderRegistrationScreen.workingHours:
-          return 3;
-        case ServiceProviderRegistrationScreen.bio:
-          return 4;
-        case ServiceProviderRegistrationScreen.skills:
-          return 5;
-        case ServiceProviderRegistrationScreen.priceRate:
-          return 6;
-        case ServiceProviderRegistrationScreen.documentUpload:
-          return 7;
-        case ServiceProviderRegistrationScreen.faceScan:
-          return 8;
-        case ServiceProviderRegistrationScreen.phone:
-          return 9;
-        case ServiceProviderRegistrationScreen.otp:
-          return 10;
-        case ServiceProviderRegistrationScreen.summary:
-          // Summary is not shown in the progress steps
-          return 10;
-        default:
-          // For businessInfo, we'll never reach this in freelancer flow
-          return 0;
-      }
-    } else {
-      switch (screen) {
-        case ServiceProviderRegistrationScreen.serviceType:
-          return 0;
-        case ServiceProviderRegistrationScreen.location:
-          return 1;
-        case ServiceProviderRegistrationScreen.businessInfo:
-          return 2;
-        case ServiceProviderRegistrationScreen.offerSelection:
-          return 3;
-        case ServiceProviderRegistrationScreen.workingHours:
-          return 4;
-        case ServiceProviderRegistrationScreen.bio:
-          return 5;
-        case ServiceProviderRegistrationScreen.skills:
-          return 6;
-        case ServiceProviderRegistrationScreen.priceRate:
-          return 7;
-        case ServiceProviderRegistrationScreen.documentUpload:
-          return 8;
-        case ServiceProviderRegistrationScreen.faceScan:
-          return 9;
-        case ServiceProviderRegistrationScreen.phone:
-          return 10;
-        case ServiceProviderRegistrationScreen.otp:
-          return 11;
-        case ServiceProviderRegistrationScreen.summary:
-          // Summary is not shown in the progress steps
-          return 11;
-      }
+  static int getStepIndex(ServiceProviderRegistrationScreen screen) {
+    switch (screen) {
+      case ServiceProviderRegistrationScreen.location:
+        return 0;
+      case ServiceProviderRegistrationScreen.offerSelection:
+        return 1;
+      case ServiceProviderRegistrationScreen.workingHours:
+        return 2;
+      case ServiceProviderRegistrationScreen.bio:
+        return 3;
+      case ServiceProviderRegistrationScreen.skills:
+        return 4;
+      case ServiceProviderRegistrationScreen.priceRate:
+        return 5;
+      case ServiceProviderRegistrationScreen.documentUpload:
+        return 6;
+      case ServiceProviderRegistrationScreen.faceScan:
+        return 7;
+      case ServiceProviderRegistrationScreen.phone:
+        return 8;
+      case ServiceProviderRegistrationScreen.otp:
+        return 9;
+      case ServiceProviderRegistrationScreen.summary:
+        // Summary is not shown in the progress steps
+        return 9;
+      default:
+        return 0;
     }
   }
 
   /// Calculate progress percentage
-  static double calculateProgress(ServiceProviderRegistrationScreen currentScreen, bool isFreelancer) {
-    final stepIndex = getStepIndex(currentScreen, isFreelancer);
-    final totalSteps = isFreelancer ? freelancerRegistrationSteps.length : businessRegistrationSteps.length;
+  static double calculateProgress(
+      ServiceProviderRegistrationScreen currentScreen) {
+    final stepIndex = getStepIndex(currentScreen);
+    final totalSteps = registrationSteps.length;
     return (stepIndex + 1) / totalSteps;
   }
 
   /// Build a progress indicator widget for the registration process
-  static Widget buildProgressIndicator(ServiceProviderRegistrationScreen currentScreen, {bool? isFreelancer}) {
-    // Determine if user is freelancer from context or parameter
-    final isFreelancerUser = isFreelancer ?? false;
-    
-    final steps = isFreelancerUser ? freelancerRegistrationSteps : businessRegistrationSteps;
-    final currentStep = getStepIndex(currentScreen, isFreelancerUser) + 1;
+  static Widget buildProgressIndicator(
+      ServiceProviderRegistrationScreen currentScreen,
+      {bool? isFreelancer}) {
+    final steps = registrationSteps;
+    final currentStep = getStepIndex(currentScreen) + 1;
     final totalSteps = steps.length;
-    
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Column(
@@ -126,7 +74,7 @@ class RegistrationProgress {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: LinearProgressIndicator(
-                    value: calculateProgress(currentScreen, isFreelancerUser),
+                    value: calculateProgress(currentScreen),
                     backgroundColor: Colors.grey[200],
                     valueColor: const AlwaysStoppedAnimation<Color>(
                       Color(0xFF003B73),
@@ -151,9 +99,9 @@ class RegistrationProgress {
             alignment: Alignment.centerLeft,
             child: Text(
               // For summary, show the last step label
-              currentScreen == ServiceProviderRegistrationScreen.summary 
+              currentScreen == ServiceProviderRegistrationScreen.summary
                   ? steps.last
-                  : steps[getStepIndex(currentScreen, isFreelancerUser) % steps.length],
+                  : steps[getStepIndex(currentScreen) % steps.length],
               style: GoogleFonts.poppins(
                 fontSize: 12,
                 color: Colors.grey[600],
@@ -169,9 +117,7 @@ class RegistrationProgress {
 
 /// Enum representing the different screens in the service provider registration flow
 enum ServiceProviderRegistrationScreen {
-  serviceType,
   location,
-  businessInfo,
   offerSelection,
   workingHours,
   bio,
@@ -181,5 +127,8 @@ enum ServiceProviderRegistrationScreen {
   faceScan,
   phone,
   otp,
-  summary
-} 
+  summary,
+  // Kept for compatibility but unused
+  serviceType,
+  businessInfo
+}

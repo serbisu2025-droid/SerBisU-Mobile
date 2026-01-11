@@ -27,8 +27,6 @@ class DocumentUploadScreen extends StatefulWidget {
 class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   String? _licenseFrontPath;
   String? _licenseBackPath;
-  String? _businessPermitPath;
-  String? _sectRegistrationPath;
   String? _brgyClearancePath;
   final List<String> _proofOfWorkPaths = [];
   bool _isProcessing = false;
@@ -39,11 +37,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   @override
   void initState() {
     super.initState();
-    // Initialize service type flag - check the providerType field
-    final providerType = widget.userData['serviceInfo']?['providerType'];
-    if (providerType == 'Freelancer') {
-      _isFreelancer = true;
-    }
+    // Every service provider is now a Freelancer
+    _isFreelancer = true;
   }
 
   Future<String> _extractTextFromImage(String imagePath) async {
@@ -806,11 +801,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           }
 
           setState(() {
-            if (documentType == 'BusinessPermit') {
-              _businessPermitPath = filePath;
-            } else if (documentType == 'SECTRegistration') {
-              _sectRegistrationPath = filePath;
-            } else if (documentType == 'BrgyClearance') {
+            if (documentType == 'BrgyClearance') {
               _brgyClearancePath = filePath;
             } else if (documentType == 'ProofOfWork') {
               _proofOfWorkPaths.add(filePath);
@@ -971,7 +962,6 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                       horizontal: 24.0, vertical: 16.0),
                   child: RegistrationProgress.buildProgressIndicator(
                     ServiceProviderRegistrationScreen.documentUpload,
-                    isFreelancer: _isFreelancer,
                   ),
                 ),
 
@@ -1091,163 +1081,71 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           const SizedBox(height: 32),
                         ],
 
-                        // Only show these sections for Business type (not Freelancer)
-                        if (!_isFreelancer) ...[
-                          // Business Permit Section
-                          Text(
-                            'Business Permit (required)',
-                            style: GoogleFonts.poppins(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w500,
-                              color: const Color(0xFF1A1A1A),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _buildSimpleUploadButton(
-                            isUploaded: _businessPermitPath != null,
-                            imagePath: _businessPermitPath,
-                            onUpload: () =>
-                                _uploadAdditionalDocument('BusinessPermit'),
-                            onChange: () =>
-                                _uploadAdditionalDocument('BusinessPermit'),
-                            documentType: 'Business Permit',
-                          ),
-                          const SizedBox(height: 32),
-
-                          // SECT Registration Section
-                          Text(
-                            'SEC Registration Certificate (required)',
-                            style: GoogleFonts.poppins(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w500,
-                              color: const Color(0xFF1A1A1A),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _buildSimpleUploadButton(
-                            isUploaded: _sectRegistrationPath != null,
-                            imagePath: _sectRegistrationPath,
-                            onUpload: () =>
-                                _uploadAdditionalDocument('SECTRegistration'),
-                            onChange: () =>
-                                _uploadAdditionalDocument('SECTRegistration'),
-                            documentType: 'SECT Registration',
-                          ),
-                          const SizedBox(height: 32),
-                        ],
+                        // Business-related sections removed as all providers are Freelancers
 
                         // Next Button
-                        if (_isFreelancer)
-                          FutureBuilder<List<Map<String, dynamic>>>(
-                            future: Future.wait([
-                              if (_licenseFrontPath != null)
-                                _processDocumentWithType(
-                                    XFile(_licenseFrontPath!)),
-                            ]),
-                            builder: (context, snapshot) {
-                              final frontResult = snapshot.data?.firstOrNull;
-                              final frontValid =
-                                  frontResult?['isValid'] ?? false;
-                              final hasRequiredDocs =
-                                  _licenseFrontPath != null &&
-                                      _brgyClearancePath != null;
+                        // Continuous check for Freelancer (all providers)
+                        FutureBuilder<List<Map<String, dynamic>>>(
+                          future: Future.wait([
+                            if (_licenseFrontPath != null)
+                              _processDocumentWithType(
+                                  XFile(_licenseFrontPath!)),
+                          ]),
+                          builder: (context, snapshot) {
+                            final frontResult = snapshot.data?.firstOrNull;
+                            final frontValid = frontResult?['isValid'] ?? false;
+                            final hasRequiredDocs = _licenseFrontPath != null &&
+                                _brgyClearancePath != null;
 
-                              final bool canContinue =
-                                  hasRequiredDocs && frontValid;
+                            final bool canContinue =
+                                hasRequiredDocs && frontValid;
 
-                              return ElevatedButton(
-                                onPressed: canContinue
-                                    ? () {
-                                        final updatedUserData = {
-                                          ...widget.userData,
-                                          'idFrontPath': _licenseFrontPath,
-                                          'idBackPath': _licenseBackPath,
-                                          'brgyClearancePath':
-                                              _brgyClearancePath,
-                                          'proofOfWorkPaths': _proofOfWorkPaths,
-                                          'businessPermitPath':
-                                              null, // Not required for freelancers
-                                          'sectRegistrationPath':
-                                              null, // Not required for freelancers
-                                        };
+                            return ElevatedButton(
+                              onPressed: canContinue
+                                  ? () {
+                                      final updatedUserData = {
+                                        ...widget.userData,
+                                        'idFrontPath': _licenseFrontPath,
+                                        'idBackPath': _licenseBackPath,
+                                        'brgyClearancePath': _brgyClearancePath,
+                                        'proofOfWorkPaths': _proofOfWorkPaths,
+                                        'businessPermitPath':
+                                            null, // Not required
+                                        'sectRegistrationPath':
+                                            null, // Not required
+                                      };
 
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) =>
-                                                FaceScanScreen(
-                                              userData: updatedUserData,
-                                            ),
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) => FaceScanScreen(
+                                            userData: updatedUserData,
                                           ),
-                                        );
-                                      }
-                                    : null,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF003B73),
-                                  foregroundColor: Colors.white,
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 16),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  elevation: 0,
-                                  minimumSize: const Size(double.infinity, 56),
-                                ),
-                                child: Text(
-                                  'Continue',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              );
-                            },
-                          )
-                        else
-                          ElevatedButton(
-                            onPressed: (_businessPermitPath != null &&
-                                    _sectRegistrationPath != null)
-                                ? () {
-                                    final updatedUserData = {
-                                      ...widget.userData,
-                                      // For business, IDs are not required
-                                      'idFrontPath': null,
-                                      'idBackPath': null,
-                                      'brgyClearancePath': null,
-                                      'proofOfWorkPaths': [],
-                                      'businessPermitPath': _businessPermitPath,
-                                      'sectRegistrationPath':
-                                          _sectRegistrationPath,
-                                    };
-
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => FaceScanScreen(
-                                          userData: updatedUserData,
                                         ),
-                                      ),
-                                    );
-                                  }
-                                : null,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF003B73),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                      );
+                                    }
+                                  : null,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF003B73),
+                                foregroundColor: Colors.white,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 16),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                elevation: 0,
+                                minimumSize: const Size(double.infinity, 56),
                               ),
-                              elevation: 0,
-                              minimumSize: const Size(double.infinity, 56),
-                            ),
-                            child: Text(
-                              'Continue',
-                              style: GoogleFonts.poppins(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+                              child: Text(
+                                'Continue',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
+                        )
                       ],
                     ),
                   ),

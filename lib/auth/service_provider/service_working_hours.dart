@@ -26,7 +26,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
   bool _fromIsAm = true;
   bool _toIsAm = false;
   bool _fromFixIt = false;
-  
+
   // Days of the week
   final List<String> _daysOfWeek = [
     'Monday',
@@ -37,7 +37,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
     'Saturday',
     'Sunday'
   ];
-  
+
   // Selected working days
   final Set<String> _selectedDays = {
     'Monday',
@@ -97,7 +97,10 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                             });
                           },
                           scrollController: FixedExtentScrollController(
-                            initialItem: (selectedIsAm ? selectedHour : (selectedHour % 12)) - 1,
+                            initialItem: (selectedIsAm
+                                    ? selectedHour
+                                    : (selectedHour % 12)) -
+                                1,
                           ),
                           children: List<Widget>.generate(12, (index) {
                             return Center(
@@ -164,23 +167,28 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                               _fromHour = selectedHour;
                               _fromIsAm = selectedIsAm;
                               // Convert to 24-hour format for internal use
-                              _fromHour = selectedIsAm 
+                              _fromHour = selectedIsAm
                                   ? (selectedHour == 12 ? 0 : selectedHour)
-                                  : (selectedHour == 12 ? 12 : selectedHour + 12);
+                                  : (selectedHour == 12
+                                      ? 12
+                                      : selectedHour + 12);
                             } else {
                               _toHour = selectedHour;
                               _toIsAm = selectedIsAm;
                               // Convert to 24-hour format for internal use
-                              _toHour = selectedIsAm 
+                              _toHour = selectedIsAm
                                   ? (selectedHour == 12 ? 0 : selectedHour)
-                                  : (selectedHour == 12 ? 12 : selectedHour + 12);
+                                  : (selectedHour == 12
+                                      ? 12
+                                      : selectedHour + 12);
                             }
                           });
                           Navigator.pop(context);
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF003B73),
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 12),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -188,7 +196,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                         child: Text(
                           'Confirm',
                           style: GoogleFonts.poppins(
-                            fontSize: 16, 
+                            fontSize: 16,
                             fontWeight: FontWeight.w500,
                             color: Colors.white,
                           ),
@@ -230,13 +238,13 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
           children: [
             // Progress bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(
                 ServiceProviderRegistrationScreen.workingHours,
-                isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
               ),
             ),
-            
+
             Expanded(
               child: SingleChildScrollView(
                 child: Padding(
@@ -261,7 +269,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      
+
                       // Time Selection Section
                       Text(
                         'Working Hours',
@@ -272,15 +280,15 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Simple time range display with arrow
                       Container(
-                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 16, horizontal: 20),
                         decoration: BoxDecoration(
-                          color: Colors.grey[50],
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey[200]!)
-                        ),
+                            color: Colors.grey[50],
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey[200]!)),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
@@ -304,7 +312,8 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                             ),
                             // To time
                             GestureDetector(
-                              onTap: () => _showTimePickerDialog(context, false),
+                              onTap: () =>
+                                  _showTimePickerDialog(context, false),
                               child: Text(
                                 _formatTimeWithAmPm(_toHour, _toIsAm),
                                 style: GoogleFonts.poppins(
@@ -317,7 +326,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                           ],
                         ),
                       ),
-                      
+
                       // Set All Day button
                       Align(
                         alignment: Alignment.center,
@@ -345,7 +354,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                           ),
                         ),
                       ),
-                      
+
                       // Working Days Section
                       const SizedBox(height: 32),
                       Text(
@@ -396,7 +405,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                           );
                         }).toList(),
                       ),
-                      
+
                       // Order Preference Section
                       const SizedBox(height: 32),
                       Text(
@@ -409,7 +418,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                       ),
                       const SizedBox(height: 16),
                       _buildOrderPreferenceButton(
-                        'From SerBisU',   // Fix: Missing closing parenthesis
+                        'From SerBisU', // Fix: Missing closing parenthesis
                         _fromFixIt,
                         () => setState(() {
                           _fromFixIt = !_fromFixIt;
@@ -425,8 +434,10 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                                   'serviceInfo': {
                                     ...widget.userData['serviceInfo'] ?? {},
                                     'workingHours': {
-                                      'from': _formatTimeWithAmPm(_fromHour, _fromIsAm),
-                                      'to': _formatTimeWithAmPm(_toHour, _toIsAm),
+                                      'from': _formatTimeWithAmPm(
+                                          _fromHour, _fromIsAm),
+                                      'to':
+                                          _formatTimeWithAmPm(_toHour, _toIsAm),
                                     },
                                     'fromFixIt': _fromFixIt,
                                   },
@@ -435,13 +446,15 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                                     'workingDays': _selectedDays.toList(),
                                   },
                                   // Ensure verificationData is preserved
-                                  'verificationData': widget.userData['verificationData'] ?? {},
+                                  'verificationData':
+                                      widget.userData['verificationData'] ?? {},
                                 };
-                                
-                                                                Navigator.push(
+
+                                Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) => ServiceProviderBioScreen(
+                                    builder: (context) =>
+                                        ServiceProviderBioScreen(
                                       userData: userData,
                                     ),
                                   ),

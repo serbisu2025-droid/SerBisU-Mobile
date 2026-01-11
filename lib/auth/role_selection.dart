@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'service_provider/service_provider_selection.dart';
+import 'service_provider/location_screen.dart';
 import 'sign_in_screen.dart';
 import 'homeowner/homeowner_location.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -84,8 +84,15 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                               Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) =>
-                                      const ServiceProviderSelectionScreen(),
+                                  builder: (context) => LocationScreen(
+                                    userData: {
+                                      'personalInfo': {},
+                                      'serviceInfo': {
+                                        'serviceType': 'Service Provider',
+                                        'providerType': 'Freelancer',
+                                      },
+                                    },
+                                  ),
                                 ),
                               );
                             } else {

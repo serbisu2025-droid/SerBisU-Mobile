@@ -47,16 +47,19 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
 
   void _loadServices() {
     // Load services from userData
-    final List<dynamic> servicesRaw = List<dynamic>.from(widget.userData['services'] ?? []);
-    final String? primaryService = widget.userData['serviceInfo']?['serviceType'];
-    
+    final List<dynamic> servicesRaw =
+        List<dynamic>.from(widget.userData['services'] ?? []);
+    final String? primaryService =
+        widget.userData['serviceInfo']?['serviceType'];
+
     final Set<String> servicesSet = {
       ...servicesRaw.whereType<String>(),
-      if (primaryService != null && primaryService.trim().isNotEmpty) primaryService.trim(),
+      if (primaryService != null && primaryService.trim().isNotEmpty)
+        primaryService.trim(),
     };
-    
+
     _servicesOffered = servicesSet.toList()..sort();
-    
+
     // Initialize controllers for each service
     for (final service in _servicesOffered) {
       _serviceRateControllers[service] = TextEditingController();
@@ -89,13 +92,13 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
           children: [
             // Progress bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(
                 ServiceProviderRegistrationScreen.priceRate,
-                isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
               ),
             ),
-            
+
             Expanded(
               child: Form(
                 key: _formKey,
@@ -150,10 +153,12 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                   decoration: BoxDecoration(
                                     color: Colors.grey[50],
                                     borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: Colors.grey[200]!),
+                                    border:
+                                        Border.all(color: Colors.grey[200]!),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         service,
@@ -168,28 +173,37 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                         children: [
                                           Expanded(
                                             child: TextFormField(
-                                              controller: _serviceRateControllers[service],
-                                              keyboardType: TextInputType.number,
+                                              controller:
+                                                  _serviceRateControllers[
+                                                      service],
+                                              keyboardType:
+                                                  TextInputType.number,
                                               inputFormatters: [
-                                                FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
+                                                FilteringTextInputFormatter
+                                                    .allow(RegExp(
+                                                        r'^\d+\.?\d{0,2}')),
                                               ],
                                               decoration: InputDecoration(
                                                 labelText: 'Price (PHP)',
                                                 prefixText: 'P ',
                                                 border: OutlineInputBorder(
-                                                  borderRadius: BorderRadius.circular(8),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
                                                 ),
-                                                contentPadding: const EdgeInsets.symmetric(
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
                                                   horizontal: 12,
                                                   vertical: 12,
                                                 ),
                                               ),
                                               validator: (value) {
-                                                if (value == null || value.trim().isEmpty) {
+                                                if (value == null ||
+                                                    value.trim().isEmpty) {
                                                   return 'Enter price for $service';
                                                 }
                                                 try {
-                                                  final rate = double.parse(value);
+                                                  final rate =
+                                                      double.parse(value);
                                                   if (rate <= 0) {
                                                     return 'Must be > 0';
                                                   }
@@ -206,28 +220,38 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                           const SizedBox(width: 12),
                                           SizedBox(
                                             width: 120,
-                                            child: DropdownButtonFormField<String>(
-                                              value: _serviceRateTypeByService[service] ?? 'Per Hour',
+                                            child:
+                                                DropdownButtonFormField<String>(
+                                              value: _serviceRateTypeByService[
+                                                      service] ??
+                                                  'Per Hour',
                                               items: _rateTypes
-                                                  .map((type) => DropdownMenuItem<String>(
+                                                  .map((type) =>
+                                                      DropdownMenuItem<String>(
                                                         value: type,
                                                         child: Text(
                                                           type,
-                                                          style: GoogleFonts.poppins(fontSize: 14),
+                                                          style: GoogleFonts
+                                                              .poppins(
+                                                                  fontSize: 14),
                                                         ),
                                                       ))
                                                   .toList(),
                                               onChanged: (val) {
                                                 setState(() {
-                                                  _serviceRateTypeByService[service] = val ?? 'Per Hour';
+                                                  _serviceRateTypeByService[
+                                                          service] =
+                                                      val ?? 'Per Hour';
                                                 });
                                               },
                                               decoration: InputDecoration(
                                                 labelText: 'Rate Type',
                                                 border: OutlineInputBorder(
-                                                  borderRadius: BorderRadius.circular(8),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
                                                 ),
-                                                contentPadding: const EdgeInsets.symmetric(
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
                                                   horizontal: 8,
                                                   vertical: 4,
                                                 ),
@@ -257,53 +281,67 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                     Padding(
                       padding: const EdgeInsets.all(24.0),
                       child: ElevatedButton(
-                        onPressed: _servicesOffered.isNotEmpty ? () {
-                          if (_formKey.currentState!.validate()) {
-                            // Per-service pricing
-                            final Map<String, dynamic> servicePricing = {};
-                            for (final service in _servicesOffered) {
-                              final String raw = _serviceRateControllers[service]?.text.trim() ?? '';
-                              if (raw.isNotEmpty) {
-                                final double rate = double.parse(raw);
-                                servicePricing[service] = {
-                                  'baseRate': rate,
-                                  'rateType': _serviceRateTypeByService[service] ?? 'Per Hour',
-                                };
+                        onPressed: _servicesOffered.isNotEmpty
+                            ? () {
+                                if (_formKey.currentState!.validate()) {
+                                  // Per-service pricing
+                                  final Map<String, dynamic> servicePricing =
+                                      {};
+                                  for (final service in _servicesOffered) {
+                                    final String raw =
+                                        _serviceRateControllers[service]
+                                                ?.text
+                                                .trim() ??
+                                            '';
+                                    if (raw.isNotEmpty) {
+                                      final double rate = double.parse(raw);
+                                      servicePricing[service] = {
+                                        'baseRate': rate,
+                                        'rateType': _serviceRateTypeByService[
+                                                service] ??
+                                            'Per Hour',
+                                      };
+                                    }
+                                  }
+
+                                  final updatedUserData = {
+                                    ...widget.userData,
+                                    'servicePricing': servicePricing,
+                                    // Keep legacy priceRate for backward compatibility
+                                    'priceRate': {
+                                      'baseRate': servicePricing.isNotEmpty
+                                          ? servicePricing
+                                              .values.first['baseRate']
+                                          : 0.0,
+                                      'rateType': servicePricing.isNotEmpty
+                                          ? servicePricing
+                                              .values.first['rateType']
+                                          : 'Per Hour',
+                                    },
+                                    // Ensure verificationData is preserved
+                                    'verificationData':
+                                        widget.userData['verificationData'] ??
+                                            {},
+                                  };
+
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          DocumentUploadScreen(
+                                        userData: updatedUserData,
+                                      ),
+                                    ),
+                                  );
+                                }
                               }
-                            }
-                            
-                            final updatedUserData = {
-                              ...widget.userData,
-                              'servicePricing': servicePricing,
-                              // Keep legacy priceRate for backward compatibility
-                              'priceRate': {
-                                'baseRate': servicePricing.isNotEmpty 
-                                    ? servicePricing.values.first['baseRate'] 
-                                    : 0.0,
-                                'rateType': servicePricing.isNotEmpty 
-                                    ? servicePricing.values.first['rateType'] 
-                                    : 'Per Hour',
-                              },
-                              // Ensure verificationData is preserved
-                              'verificationData': widget.userData['verificationData'] ?? {},
-                            };
-                            
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => DocumentUploadScreen(
-                                  userData: updatedUserData,
-                                ),
-                              ),
-                            );
-                          }
-                        } : null,
+                            : null,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _servicesOffered.isNotEmpty 
-                              ? const Color(0xFF003B73) 
+                          backgroundColor: _servicesOffered.isNotEmpty
+                              ? const Color(0xFF003B73)
                               : Colors.grey[300],
-                          foregroundColor: _servicesOffered.isNotEmpty 
-                              ? Colors.white 
+                          foregroundColor: _servicesOffered.isNotEmpty
+                              ? Colors.white
                               : Colors.grey[600],
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
@@ -330,4 +368,4 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
       ),
     );
   }
-} 
+}
