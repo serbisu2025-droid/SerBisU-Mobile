@@ -1491,7 +1491,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
                         onChanged: _isUpdatingAvailability
                             ? null
                             : (_) => _toggleAvailability(),
-                        activeColor: Colors.green,
+                        activeThumbColor: Colors.green,
                         inactiveThumbColor: Colors.red[300],
                         inactiveTrackColor: Colors.red[100],
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,

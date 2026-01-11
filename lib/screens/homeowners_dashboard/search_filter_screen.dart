@@ -189,10 +189,22 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
               const SizedBox(height: 24),
               _buildSectionTitle('Availability'),
               const SizedBox(height: 12),
-              _buildRadioOption('Any', _selectedAvailability),
-              _buildRadioOption('Available Now', _selectedAvailability),
-              _buildRadioOption('Available Today', _selectedAvailability),
-              _buildRadioOption('Available This Week', _selectedAvailability),
+              RadioGroup<String>(
+                groupValue: _selectedAvailability,
+                onChanged: (value) {
+                  setState(() {
+                    _selectedAvailability = value!;
+                  });
+                },
+                child: Column(
+                  children: [
+                    _buildRadioOption('Any'),
+                    _buildRadioOption('Available Now'),
+                    _buildRadioOption('Available Today'),
+                    _buildRadioOption('Available This Week'),
+                  ],
+                ),
+              ),
               const SizedBox(height: 24),
               _buildSectionTitle('Rating'),
               const SizedBox(height: 12),
@@ -350,22 +362,18 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
     );
   }
 
-  Widget _buildRadioOption(String value, String groupValue) {
-    return RadioListTile<String>(
+  Widget _buildRadioOption(String value) {
+    return ListTile(
       title: Text(
         value,
         style: GoogleFonts.poppins(
           color: Colors.black87,
         ),
       ),
-      value: value,
-      groupValue: groupValue,
-      onChanged: (newValue) {
-        setState(() {
-          _selectedAvailability = newValue!;
-        });
-      },
-      activeColor: const Color(0xFF003B73),
+      leading: Radio<String>(
+        value: value,
+        activeColor: const Color(0xFF003B73),
+      ),
     );
   }
 }

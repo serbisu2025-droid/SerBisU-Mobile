@@ -346,14 +346,19 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
     final serviceInfo = widget.userData['serviceInfo'] ?? {};
     final locationInfo = widget.userData['location'] ?? {};
 
-    return WillPopScope(
-      onWillPop: () async {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
         // Prevent back button during submission
         if (_isSubmitting) {
-          return false;
+          return;
         }
         // Prevent going back to OTP screen - show confirmation dialog
-        return await _showExitConfirmationDialog();
+        final shouldPop = await _showExitConfirmationDialog();
+        if (shouldPop && context.mounted) {
+          Navigator.of(context).pop();
+        }
       },
       child: Scaffold(
         backgroundColor: const Color(0xFFF8F9FA),

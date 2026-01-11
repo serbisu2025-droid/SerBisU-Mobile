@@ -436,7 +436,7 @@ class _PricingScreenState extends State<PricingScreen> {
                                               width: 150,
                                               child: DropdownButtonFormField<
                                                   String>(
-                                                value:
+                                                initialValue:
                                                     _serviceRateTypeByService[
                                                             service] ??
                                                         _defaultRateType,

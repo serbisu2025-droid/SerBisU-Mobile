@@ -130,11 +130,12 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
             (widget.userData['proofOfWorkPaths'] as List<dynamic>)
                 .cast<String>();
         for (int i = 0; i < proofPaths.length; i++) {
+          final index = i; // Capture the loop variable
           uploadTasks.add(() async {
             final proofRef = FirebaseStorage.instance
                 .ref()
-                .child('skilled_workers/${user.uid}/proof_of_work_$i.jpg');
-            await proofRef.putFile(File(proofPaths[i]));
+                .child('skilled_workers/${user.uid}/proof_of_work_$index.jpg');
+            await proofRef.putFile(File(proofPaths[index]));
             final proofUrl = await proofRef.getDownloadURL();
             proofOfWorkUrls.add(proofUrl);
           }());
@@ -372,14 +373,24 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
     final locationInfo = widget.userData['location'] ?? {};
     final isFreelancer = serviceInfo['workerType'] == 'Freelancer';
 
-    return WillPopScope(
-      onWillPop: () async {
+    return PopScope(
+      canPop: true,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
         // Prevent back button during submission
         if (_isSubmitting) {
-          return false;
+          return;
         }
         // Prevent going back to OTP screen - show confirmation dialog
-        return await _showExitConfirmationDialog();
+        final shouldPop = await _showExitConfirmationDialog();
+        if (!shouldPop) {
+          // User cancelled, prevent navigation
+          return;
+        }
+        // User confirmed exit, allow navigation
+        if (context.mounted) {
+          Navigator.of(context).pop();
+        }
       },
       child: Scaffold(
         backgroundColor: const Color(0xFFF8F9FA),

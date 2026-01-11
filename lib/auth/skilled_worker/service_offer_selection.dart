@@ -428,7 +428,7 @@ class _ServiceOfferSelectionScreenState
           borderSide: const BorderSide(color: Color(0xFF003B73), width: 1.5),
         ),
       ),
-      value: selectedValue,
+      initialValue: selectedValue,
       items: items.map<DropdownMenuItem<String>>((String value) {
         return DropdownMenuItem<String>(
           value: value,

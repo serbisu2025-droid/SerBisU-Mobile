@@ -303,25 +303,37 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        ..._serviceAreaOptions.map((option) {
-                          return RadioListTile<String>(
-                            title: Text(
-                              option,
-                              style: GoogleFonts.poppins(
-                                fontSize: 16,
-                                color: Colors.black87,
-                              ),
-                            ),
-                            value: option,
-                            groupValue: _selectedRadius,
-                            activeColor: const Color(0xFF003B73),
-                            onChanged: (value) {
-                              setState(() {
-                                _selectedRadius = value;
-                              });
-                            },
-                          );
-                        }),
+                        RadioGroup<String>(
+                          groupValue: _selectedRadius,
+                          onChanged: (value) {
+                            setState(() {
+                              _selectedRadius = value;
+                            });
+                          },
+                          child: Column(
+                            children: _serviceAreaOptions.map((option) {
+                              return ListTile(
+                                title: Text(
+                                  option,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 16,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                                leading: Radio<String>(
+                                  value: option,
+                                  activeColor: const Color(0xFF003B73),
+                                ),
+                                contentPadding: EdgeInsets.zero,
+                                onTap: () {
+                                  setState(() {
+                                    _selectedRadius = option;
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          ),
+                        ),
                       ],
                     ),
                   ),

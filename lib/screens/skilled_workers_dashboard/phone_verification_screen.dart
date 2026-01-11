@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 class PhoneVerificationScreen extends StatefulWidget {
   final String newPhoneNumber;
   final VoidCallback onVerificationSuccess;
-  
+
   const PhoneVerificationScreen({
     super.key,
     required this.newPhoneNumber,
@@ -17,7 +17,8 @@ class PhoneVerificationScreen extends StatefulWidget {
   });
 
   @override
-  State<PhoneVerificationScreen> createState() => _PhoneVerificationScreenState();
+  State<PhoneVerificationScreen> createState() =>
+      _PhoneVerificationScreenState();
 }
 
 class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
@@ -28,7 +29,8 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   bool _sending = false;
   bool _otpSent = false;
   bool _isInitialLoad = true;
-  static const String _apiBase = 'https://us-central1-homemaster-7e7bc.cloudfunctions.net/api';
+  static const String _apiBase =
+      'https://us-central1-homemaster-7e7bc.cloudfunctions.net/api';
 
   @override
   void initState() {
@@ -53,13 +55,19 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
 
   void _startResendCountdown(int seconds) {
     _resendTimer?.cancel();
-    setState(() { _resendSeconds = seconds; });
+    setState(() {
+      _resendSeconds = seconds;
+    });
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (_resendSeconds <= 1) {
         t.cancel();
-        setState(() { _resendSeconds = 0; });
+        setState(() {
+          _resendSeconds = 0;
+        });
       } else {
-        setState(() { _resendSeconds -= 1; });
+        setState(() {
+          _resendSeconds -= 1;
+        });
       }
     });
   }
@@ -73,39 +81,40 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   Future<void> _requestOtp() async {
     // Prevent multiple simultaneous requests
     if (_sending) return;
-    
+
     try {
-      setState(() { 
-        _sending = true; 
+      setState(() {
+        _sending = true;
         _otpSent = false;
       });
-      
+
       final uri = Uri.parse('$_apiBase/otp/request');
-      final resp = await http.post(
-        uri, 
-        headers: { 'Content-Type': 'application/json' }, 
-        body: jsonEncode({ 
-          'phone': widget.newPhoneNumber, 
-          'validityMinutes': 5 
-        })
-      );
-      
+      final resp = await http.post(uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(
+              {'phone': widget.newPhoneNumber, 'validityMinutes': 5}));
+
       if (resp.statusCode == 200) {
         final responseData = jsonDecode(resp.body);
-        
+
         // Check if phone number is already in use
         if (responseData['error'] == 'Phone number already in use') {
-          setState(() { _otpSent = false; });
+          setState(() {
+            _otpSent = false;
+          });
           Fluttertoast.showToast(
-            msg: 'This phone number is already registered. Please use a different number.',
-            backgroundColor: Colors.red, 
+            msg:
+                'This phone number is already registered. Please use a different number.',
+            backgroundColor: Colors.red,
             textColor: Colors.white,
             toastLength: Toast.LENGTH_LONG,
           );
           return;
         }
-        
-        setState(() { _otpSent = true; });
+
+        setState(() {
+          _otpSent = true;
+        });
         _startResendCountdown(60);
         Fluttertoast.showToast(
           msg: 'OTP sent to ${widget.newPhoneNumber}',
@@ -113,22 +122,28 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           textColor: Colors.white,
         );
       } else {
-        setState(() { _otpSent = false; });
+        setState(() {
+          _otpSent = false;
+        });
         Fluttertoast.showToast(
-          msg: 'Failed to send OTP. Please try again.',
-          backgroundColor: Colors.red, 
-          textColor: Colors.white
-        );
+            msg: 'Failed to send OTP. Please try again.',
+            backgroundColor: Colors.red,
+            textColor: Colors.white);
       }
     } catch (e) {
-      setState(() { _otpSent = false; });
+      setState(() {
+        _otpSent = false;
+      });
       Fluttertoast.showToast(
-        msg: 'Network error. Please check your connection.',
-        backgroundColor: Colors.red, 
-        textColor: Colors.white
-      );
+          msg: 'Network error. Please check your connection.',
+          backgroundColor: Colors.red,
+          textColor: Colors.white);
     } finally {
-      if (mounted) setState(() { _sending = false; });
+      if (mounted) {
+        setState(() {
+          _sending = false;
+        });
+      }
     }
   }
 
@@ -136,49 +151,45 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     try {
       final code = _otpController.text.trim();
       final uri = Uri.parse('$_apiBase/otp/verify');
-      final resp = await http.post(
-        uri, 
-        headers: { 'Content-Type': 'application/json' }, 
-        body: jsonEncode({ 
-          'phone': widget.newPhoneNumber, 
-          'code': code 
-        })
-      );
-      
+      final resp = await http.post(uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'phone': widget.newPhoneNumber, 'code': code}));
+
       if (resp.statusCode == 200) {
         final responseData = jsonDecode(resp.body);
-        
+
         // Check if phone number is already in use during verification
         if (responseData['error'] == 'Phone number already in use') {
           Fluttertoast.showToast(
-            msg: 'This phone number is already registered. Please use a different number.',
-            backgroundColor: Colors.red, 
+            msg:
+                'This phone number is already registered. Please use a different number.',
+            backgroundColor: Colors.red,
             textColor: Colors.white,
             toastLength: Toast.LENGTH_LONG,
           );
           return;
         }
-        
+
         Fluttertoast.showToast(
           msg: 'Phone number verified successfully',
           backgroundColor: Colors.green,
           textColor: Colors.white,
         );
         widget.onVerificationSuccess();
-        Navigator.pop(context);
+        if (mounted) {
+          Navigator.pop(context);
+        }
       } else {
         Fluttertoast.showToast(
-          msg: 'Invalid OTP code. Please try again.',
-          backgroundColor: Colors.red, 
-          textColor: Colors.white
-        );
+            msg: 'Invalid OTP code. Please try again.',
+            backgroundColor: Colors.red,
+            textColor: Colors.white);
       }
     } catch (e) {
       Fluttertoast.showToast(
-        msg: 'Verification failed. Please try again.',
-        backgroundColor: Colors.red, 
-        textColor: Colors.white
-      );
+          msg: 'Verification failed. Please try again.',
+          backgroundColor: Colors.red,
+          textColor: Colors.white);
     }
   }
 
@@ -199,18 +210,20 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
               width: hasText ? 2 : 1,
             ),
             color: Colors.white,
-            boxShadow: hasText ? [
-              BoxShadow(
-                color: const Color(0xFF003B73).withValues(alpha: 0.2),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ] : null,
+            boxShadow: hasText
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
           child: Text(
-            text, 
+            text,
             style: GoogleFonts.poppins(
-              fontSize: 20, 
+              fontSize: 20,
               fontWeight: FontWeight.w600,
               color: hasText ? const Color(0xFF003B73) : Colors.black,
             ),
@@ -229,20 +242,17 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          'Verify Phone Number', 
-          style: GoogleFonts.poppins(
-            color: const Color(0xFF003B73), 
-            fontWeight: FontWeight.w600
-          )
-        ),
+        title: Text('Verify Phone Number',
+            style: GoogleFonts.poppins(
+                color: const Color(0xFF003B73), fontWeight: FontWeight.w600)),
         centerTitle: true,
       ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: SingleChildScrollView(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 20),
+            padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom + 20),
             child: Column(
               children: [
                 // Icon
@@ -260,20 +270,17 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                
+
                 Text(
-                  _otpSent ? 'We just sent an SMS' : 'Enter verification code',
-                  style: GoogleFonts.poppins(
-                    fontSize: 20, 
-                    fontWeight: FontWeight.w600
-                  )
-                ),
+                    _otpSent
+                        ? 'We just sent an SMS'
+                        : 'Enter verification code',
+                    style: GoogleFonts.poppins(
+                        fontSize: 20, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
-                Text(
-                  widget.newPhoneNumber, 
-                  style: GoogleFonts.poppins(color: Colors.grey[600])
-                ),
-                
+                Text(widget.newPhoneNumber,
+                    style: GoogleFonts.poppins(color: Colors.grey[600])),
+
                 if (_sending) ...[
                   const SizedBox(height: 8),
                   Row(
@@ -284,7 +291,8 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.grey[600]!),
+                          valueColor:
+                              AlwaysStoppedAnimation<Color>(Colors.grey[600]!),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -298,7 +306,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                     ],
                   ),
                 ],
-                
+
                 const SizedBox(height: 24),
                 GestureDetector(
                   onTap: () {
@@ -309,7 +317,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                   },
                   child: Row(children: boxes),
                 ),
-                
+
                 // Hidden text field for input
                 Opacity(
                   opacity: 0,
@@ -318,13 +326,13 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                     controller: _otpController,
                     keyboardType: TextInputType.number,
                     inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly, 
+                      FilteringTextInputFormatter.digitsOnly,
                       LengthLimitingTextInputFormatter(6)
                     ],
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
-                
+
                 const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
@@ -333,36 +341,36 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF003B73),
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    child: Text(
-                      'Verify Phone Number', 
-                      style: GoogleFonts.poppins(fontWeight: FontWeight.w600)
-                    ),
+                    child: Text('Verify Phone Number',
+                        style:
+                            GoogleFonts.poppins(fontWeight: FontWeight.w600)),
                   ),
                 ),
-                
+
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      "Didn't receive code? ", 
-                      style: GoogleFonts.poppins(color: const Color(0xFF666666))
-                    ),
+                    Text("Didn't receive code? ",
+                        style: GoogleFonts.poppins(
+                            color: const Color(0xFF666666))),
                     TextButton(
-                      onPressed: (_sending || _resendSeconds > 0) ? null : _requestOtp,
+                      onPressed:
+                          (_sending || _resendSeconds > 0) ? null : _requestOtp,
                       style: TextButton.styleFrom(
-                        foregroundColor: (_sending || _resendSeconds > 0) 
-                            ? Colors.grey 
+                        foregroundColor: (_sending || _resendSeconds > 0)
+                            ? Colors.grey
                             : const Color(0xFF003B73),
                       ),
                       child: Text(
-                        _sending 
-                            ? 'Sending...' 
-                            : _resendSeconds > 0 
-                                ? 'Resend in ${_formatSeconds(_resendSeconds)}' 
+                        _sending
+                            ? 'Sending...'
+                            : _resendSeconds > 0
+                                ? 'Resend in ${_formatSeconds(_resendSeconds)}'
                                 : 'Resend',
                         style: GoogleFonts.poppins(
                           fontWeight: FontWeight.w500,
@@ -371,7 +379,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                     )
                   ],
                 ),
-                
+
                 if (_otpSent && _resendSeconds == 0) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -382,7 +390,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                     ),
                   ),
                 ],
-                
+
                 const SizedBox(height: 8),
               ],
             ),

@@ -135,11 +135,9 @@ class PaymentService {
                     initialUrlRequest: URLRequest(
                       url: WebUri(checkoutUrl),
                     ),
-                    initialOptions: InAppWebViewGroupOptions(
-                      crossPlatform: InAppWebViewOptions(
-                        useShouldOverrideUrlLoading: true,
-                        mediaPlaybackRequiresUserGesture: false,
-                      ),
+                    initialSettings: InAppWebViewSettings(
+                      useShouldOverrideUrlLoading: true,
+                      mediaPlaybackRequiresUserGesture: false,
                     ),
                     onLoadStop: (controller, url) {
                       // Check for success or failure URL

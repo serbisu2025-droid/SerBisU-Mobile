@@ -651,8 +651,9 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
     if (type.contains('clean')) return UniconsLine.brush_alt;
     if (type.contains('paint')) return UniconsLine.paint_tool;
     if (type.contains('repair')) return UniconsLine.wrench;
-    if (type.contains('garden') || type.contains('lawn'))
+    if (type.contains('garden') || type.contains('lawn')) {
       return UniconsLine.trees;
+    }
     if (type.contains('pest')) return UniconsLine.bug;
     if (type.contains('lock')) return UniconsLine.lock;
     if (type.contains('roof')) return UniconsLine.home;

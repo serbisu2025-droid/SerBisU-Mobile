@@ -224,7 +224,7 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                             width: 120,
                                             child:
                                                 DropdownButtonFormField<String>(
-                                              value: _serviceRateTypeByService[
+                                              initialValue: _serviceRateTypeByService[
                                                       service] ??
                                                   'Per Hour',
                                               items: _rateTypes

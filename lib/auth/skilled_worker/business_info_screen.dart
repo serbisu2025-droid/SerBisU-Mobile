@@ -136,7 +136,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                 filled: true,
                 fillColor: Colors.white,
               ),
-              value: _selectedBusinessType,
+              initialValue: _selectedBusinessType,
               items: _businessTypes.map((type) {
                 return DropdownMenuItem(
                   value: type,

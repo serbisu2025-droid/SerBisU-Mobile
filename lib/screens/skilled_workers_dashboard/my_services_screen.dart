@@ -417,7 +417,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           borderSide: const BorderSide(color: Color(0xFF003B73), width: 1.5),
         ),
       ),
-      value: selectedValue != null && uniqueItems.contains(selectedValue)
+      initialValue: selectedValue != null && uniqueItems.contains(selectedValue)
           ? selectedValue
           : null,
       items: uniqueItems.map<DropdownMenuItem<String>>((String value) {

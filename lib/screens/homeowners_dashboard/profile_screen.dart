@@ -360,7 +360,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     title: 'Visit Our Website',
                     onTap: () async {
                       final Uri url = Uri.parse(
-                          'https://serbisu-playstore.web.app/'); //TODO: Change to the actual website
+                          'https://serbisu-playstore.web.app/'); 
                       if (await canLaunchUrl(url)) {
                         await launchUrl(url);
                       }
