@@ -37,11 +37,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   @override
   void initState() {
     super.initState();
-    // Initialize service type flag - check the workerType field
-    final workerType = widget.userData['serviceInfo']?['workerType'];
-    if (workerType == 'Freelancer') {
-      _isFreelancer = true;
-    }
+    // Every service provider is now a Freelancer
+    _isFreelancer = true;
   }
 
   Future<String> _extractTextFromImage(String imagePath) async {
@@ -847,7 +844,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       // Upload image to Firebase Storage
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final storageRef = FirebaseStorage.instance.ref().child(
-          'skilled_workers/${user.uid}/gallery/proof_of_work_$timestamp.jpg');
+          'skilled_worker/${user.uid}/gallery/proof_of_work_$timestamp.jpg');
 
       await storageRef.putFile(File(imagePath));
       final imageUrl = await storageRef.getDownloadURL();
@@ -859,7 +856,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
       // Add to Firestore gallery collection
       await FirebaseFirestore.instance
-          .collection('skilled_workers')
+          .collection('skilled_worker')
           .doc(user.uid)
           .collection('gallery')
           .add({
@@ -873,7 +870,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
       // Add to main document's gallery array for easy access
       await FirebaseFirestore.instance
-          .collection('skilled_workers')
+          .collection('skilled_worker')
           .doc(user.uid)
           .update({
         'gallery': FieldValue.arrayUnion([
@@ -932,8 +929,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   Widget build(BuildContext context) {
     // Debug: Print service type
     debugPrint('Full userData: ${widget.userData}');
-    final workerType = widget.userData['serviceInfo']?['workerType'];
-    debugPrint('Worker Type: $workerType');
+    final providerType = widget.userData['serviceInfo']?['providerType'];
+    debugPrint('Provider Type: $providerType');
     debugPrint('Is Freelancer (class): $_isFreelancer');
 
     return Scaffold(
@@ -946,7 +943,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Skilled Worker Setup',
+          'Service Provider Setup',
           style: GoogleFonts.poppins(
             color: const Color(0xFF003B73),
             fontWeight: FontWeight.w600,
@@ -965,7 +962,6 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                       horizontal: 24.0, vertical: 16.0),
                   child: RegistrationProgress.buildProgressIndicator(
                     SkilledWorkerRegistrationScreen.documentUpload,
-                    isFreelancer: _isFreelancer,
                   ),
                 ),
 
@@ -1085,85 +1081,39 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           const SizedBox(height: 32),
                         ],
 
-                        // Only show these sections for Business type (not Freelancer)
-                        if (!_isFreelancer) ...[
-                          // Business Permit Section
-                          Text(
-                            'Business Permit (required)',
-                            style: GoogleFonts.poppins(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w500,
-                              color: const Color(0xFF1A1A1A),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _buildSimpleUploadButton(
-                            isUploaded: _businessPermitPath != null,
-                            imagePath: _businessPermitPath,
-                            onUpload: () =>
-                                _uploadAdditionalDocument('BusinessPermit'),
-                            onChange: () =>
-                                _uploadAdditionalDocument('BusinessPermit'),
-                            documentType: 'Business Permit',
-                          ),
-                          const SizedBox(height: 32),
-
-                          // SECT Registration Section
-                          Text(
-                            'SEC Registration Certificate (required)',
-                            style: GoogleFonts.poppins(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w500,
-                              color: const Color(0xFF1A1A1A),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _buildSimpleUploadButton(
-                            isUploaded: _sectRegistrationPath != null,
-                            imagePath: _sectRegistrationPath,
-                            onUpload: () =>
-                                _uploadAdditionalDocument('SECTRegistration'),
-                            onChange: () =>
-                                _uploadAdditionalDocument('SECTRegistration'),
-                            documentType: 'SECT Registration',
-                          ),
-                          const SizedBox(height: 32),
-                        ],
+                        // Business-related sections removed as all providers are Freelancers
 
                         // Next Button
-                        if (_isFreelancer)
-                          FutureBuilder<List<Map<String, dynamic>>>(
-                            future: Future.wait([
-                              if (_licenseFrontPath != null)
-                                _processDocumentWithType(
-                                    XFile(_licenseFrontPath!)),
-                            ]),
-                            builder: (context, snapshot) {
-                              final frontResult = snapshot.data?.firstOrNull;
-                              final frontValid =
-                                  frontResult?['isValid'] ?? false;
-                              final hasRequiredDocs =
-                                  _licenseFrontPath != null &&
-                                      _brgyClearancePath != null;
+                        // Continuous check for Freelancer (all providers)
+                        FutureBuilder<List<Map<String, dynamic>>>(
+                          future: Future.wait([
+                            if (_licenseFrontPath != null)
+                              _processDocumentWithType(
+                                  XFile(_licenseFrontPath!)),
+                          ]),
+                          builder: (context, snapshot) {
+                            final frontResult = snapshot.data?.firstOrNull;
+                            final frontValid = frontResult?['isValid'] ?? false;
+                            final hasRequiredDocs = _licenseFrontPath != null &&
+                                _brgyClearancePath != null;
 
-                              final bool canContinue =
-                                  hasRequiredDocs && frontValid;
+                            final bool canContinue =
+                                hasRequiredDocs && frontValid;
 
-                              return ElevatedButton(
-                                onPressed: canContinue
-                                    ? () {
-                                        final updatedUserData = {
-                                          ...widget.userData,
-                                          'idFrontPath': _licenseFrontPath,
-                                          'idBackPath': _licenseBackPath,
-                                          'brgyClearancePath':
-                                              _brgyClearancePath,
-                                          'proofOfWorkPaths': _proofOfWorkPaths,
-                                          'businessPermitPath':
-                                              null, // Not required for freelancers
-                                          'sectRegistrationPath':
-                                              null, // Not required for freelancers
-                                        };
+                            return ElevatedButton(
+                              onPressed: canContinue
+                                  ? () {
+                                      final updatedUserData = {
+                                        ...widget.userData,
+                                        'idFrontPath': _licenseFrontPath,
+                                        'idBackPath': _licenseBackPath,
+                                        'brgyClearancePath': _brgyClearancePath,
+                                        'proofOfWorkPaths': _proofOfWorkPaths,
+                                        'businessPermitPath':
+                                            null, // Not required
+                                        'sectRegistrationPath':
+                                            null, // Not required
+                                      };
 
                                       Navigator.push(
                                         context,
@@ -1171,52 +1121,6 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                           builder: (context) => FaceScanScreen(
                                             userData: updatedUserData,
                                           ),
-                                        );
-                                      }
-                                    : null,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF003B73),
-                                  foregroundColor: Colors.white,
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 16),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  elevation: 0,
-                                  minimumSize: const Size(double.infinity, 56),
-                                ),
-                                child: Text(
-                                  'Continue',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              );
-                            },
-                          )
-                        else
-                          ElevatedButton(
-                            onPressed: (_businessPermitPath != null &&
-                                    _sectRegistrationPath != null)
-                                ? () {
-                                    final updatedUserData = {
-                                      ...widget.userData,
-                                      // For business, IDs are not required
-                                      'idFrontPath': null,
-                                      'idBackPath': null,
-                                      'brgyClearancePath': null,
-                                      'proofOfWorkPaths': [],
-                                      'businessPermitPath': _businessPermitPath,
-                                      'sectRegistrationPath':
-                                          _sectRegistrationPath,
-                                    };
-
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => FaceScanScreen(
-                                          userData: updatedUserData,
                                         ),
                                       );
                                     }
@@ -1784,4 +1688,3 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     super.dispose();
   }
 }
-

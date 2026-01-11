@@ -404,65 +404,66 @@ class _LocationScreenState extends State<LocationScreen> {
                           height: 52,
                           width: double.infinity,
                           child: ElevatedButton(
-                            onPressed: _isLocationSelected()
-                                ? () {
-                                    final updatedUserData = {
-                                      ...widget.userData,
-                                      'location': {
-                                        'lat': _selectedPosition!.latitude,
-                                        'lng': _selectedPosition!.longitude,
-                                        'address': _addressController.text,
-                                      },
-                                      // Also store as GeoPoint for consistency
-                                      'coordinates': GeoPoint(
-                                        _selectedPosition!.latitude,
-                                        _selectedPosition!.longitude,
-                                      ),
-                                      // Ensure verificationData is preserved
-                                      'verificationData':
-                                          widget.userData['verificationData'] ??
-                                              {},
-                                    };
-
-                                    // Check service type to determine next screen
-                                    final workerType = widget
-                                        .userData['serviceInfo']?['workerType'];
-
-                                    if (workerType == 'Freelancer') {
-                                      // Skip business info screen for freelancers
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              ServiceOfferSelectionScreen(
-                                            userData: updatedUserData,
-                                          ),
+                              onPressed: _isLocationSelected()
+                                  ? () {
+                                      final updatedUserData = {
+                                        ...widget.userData,
+                                        'location': {
+                                          'lat': _selectedPosition!.latitude,
+                                          'lng': _selectedPosition!.longitude,
+                                          'address': _addressController.text,
+                                        },
+                                        // Also store as GeoPoint for consistency
+                                        'coordinates': GeoPoint(
+                                          _selectedPosition!.latitude,
+                                          _selectedPosition!.longitude,
                                         ),
-                                      ),
-                                    );
-                                  }
-                                : null,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _isLocationSelected()
-                                  ? const Color(0xFF003B73)
-                                  : Colors.grey[300],
-                              foregroundColor: _isLocationSelected()
-                                  ? Colors.white
-                                  : Colors.grey[600],
-                              padding: const EdgeInsets.symmetric(vertical: 0),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                        // Ensure verificationData is preserved
+                                        'verificationData': widget
+                                                .userData['verificationData'] ??
+                                            {},
+                                      };
+
+                                      // Check service type to determine next screen
+                                      final workerType =
+                                          widget.userData['serviceInfo']
+                                              ?['workerType'];
+
+                                      if (workerType == 'Freelancer') {
+                                        // Skip business info screen for freelancers
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                ServiceOfferSelectionScreen(
+                                              userData: updatedUserData,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  : null,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _isLocationSelected()
+                                    ? const Color(0xFF003B73)
+                                    : Colors.grey[300],
+                                foregroundColor: _isLocationSelected()
+                                    ? Colors.white
+                                    : Colors.grey[600],
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 0),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                elevation: 0,
                               ),
-                              elevation: 0,
-                            ),
-                            child: Text(
-                              'Continue',
-                              style: GoogleFonts.poppins(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
+                              child: Text(
+                                'Continue',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              )),
                         ),
                       ],
                     ),
