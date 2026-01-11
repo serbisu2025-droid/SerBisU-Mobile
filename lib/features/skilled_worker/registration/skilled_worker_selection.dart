@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:serbisu/auth/skilled_worker/location_screen.dart';
 import 'package:serbisu/auth/skilled_worker/utils/registration_progress.dart';
-import '../role_selection.dart';
+import '../../common/role_selection/role_selection.dart';
 
 class SkilledWorkerSelectionScreen extends StatefulWidget {
   const SkilledWorkerSelectionScreen({super.key});

@@ -7,9 +7,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
-
+import '../../common/role_selection/role_selection.dart';
 import 'homeowner_registration.dart';
-import '../role_selection.dart';
 
 class HomeownerLocationScreen extends StatefulWidget {
   final String userEmail;

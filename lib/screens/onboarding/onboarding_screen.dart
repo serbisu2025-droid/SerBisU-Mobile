@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'size_config.dart';
 import 'onboarding_contents.dart';
-import '../../auth/sign_in_screen.dart';
+import '../../features/common/login/sign_in_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});

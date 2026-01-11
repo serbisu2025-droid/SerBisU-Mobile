@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'sign_in_screen.dart';
+import '../login/sign_in_screen.dart';
+import '../register/sign_up_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
