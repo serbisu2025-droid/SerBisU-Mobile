@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
-import 'package:get_x/get.dart' hide SlideAnimation, FadeInAnimation;
+import 'package:get/get.dart' hide SlideAnimation, FadeInAnimation;
 import 'provider_details_screen.dart';
 import 'service_details_screen.dart';
 import 'all_services_screen.dart';

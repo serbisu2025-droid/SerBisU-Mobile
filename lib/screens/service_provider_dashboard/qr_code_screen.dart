@@ -4,7 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:intl/intl.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class QRCodeScreen extends StatelessWidget {
   final Map<String, dynamic>? userData;

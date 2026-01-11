@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'size_config.dart';
 import 'onboarding_contents.dart';
 import '../../auth/sign_in_screen.dart';
+import 'package:get/get.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -115,11 +116,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           padding: const EdgeInsets.all(30),
                           child: ElevatedButton(
                             onPressed: () {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const SignInScreen()),
-                              );
+                              Get.off(() => const SignInScreen());
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF003B73),

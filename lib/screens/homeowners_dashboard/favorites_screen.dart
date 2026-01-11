@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 import 'provider_details_screen.dart';
 
 class FavoritesScreen extends StatefulWidget {
@@ -186,14 +186,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         };
 
         if (mounted) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => ProviderDetailsScreen(
-                provider: providerDetails,
-              ),
-            ),
-          );
+          Get.to(() => ProviderDetailsScreen(
+            provider: providerDetails,
+          ));
         }
       }
     } catch (e) {

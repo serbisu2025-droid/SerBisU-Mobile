@@ -7,7 +7,7 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'dart:math' as math;
 import 'package:image/image.dart' as img;
 import 'phone_verification_screen.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class FaceScanScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -329,14 +329,9 @@ class _FaceScanScreenState extends State<FaceScanScreen>
       'faceVerified': true,
     };
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => ServiceProviderPhoneScreen(
-          userData: updatedUserData,
-        ),
-      ),
-    );
+    Get.to(() => ServiceProviderPhoneScreen(
+      userData: updatedUserData,
+    ));
   }
 
   void _startLiveness() async {

@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:shimmer/shimmer.dart';
 import 'package:percent_indicator/percent_indicator.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class ReviewsScreen extends StatefulWidget {
   const ReviewsScreen({super.key});
@@ -14,10 +14,11 @@ class ReviewsScreen extends StatefulWidget {
   State<ReviewsScreen> createState() => _ReviewsScreenState();
 }
 
-class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProviderStateMixin {
+class _ReviewsScreenState extends State<ReviewsScreen>
+    with SingleTickerProviderStateMixin {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  
+
   bool _isLoading = true;
   List<Map<String, dynamic>> _reviews = [];
   Map<String, dynamic> _ratingStats = {
@@ -25,41 +26,39 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
     'total': 0,
     'distribution': [0, 0, 0, 0, 0], // 5 to 1 star counts
   };
-  
+
   late TabController _tabController;
-  
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _loadReviews();
   }
-  
+
   @override
   void dispose() {
     _tabController.dispose();
     super.dispose();
   }
-  
+
   Future<void> _loadReviews() async {
     setState(() => _isLoading = true);
-    
+
     try {
       final user = _auth.currentUser;
       if (user == null) return;
-      
+
       // Get provider data to have access to current rating stats
-      final providerDoc = await _firestore
-          .collection('service_providers')
-          .doc(user.uid)
-          .get();
-      
+      final providerDoc =
+          await _firestore.collection('service_providers').doc(user.uid).get();
+
       if (providerDoc.exists) {
         final providerData = providerDoc.data() ?? {};
-        
+
         // Calculate rating distribution
         final ratingDistribution = [0, 0, 0, 0, 0]; // 5 to 1 stars
-        
+
         // Get average rating
         double averageRating = 0.0;
         if (providerData.containsKey('rating')) {
@@ -72,7 +71,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
             averageRating = double.tryParse(rating) ?? 0.0;
           }
         }
-        
+
         // Get total ratings
         int totalRatings = 0;
         if (providerData.containsKey('totalRatings')) {
@@ -85,12 +84,12 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
             totalRatings = total.toInt();
           }
         }
-        
+
         // Log data for debugging
         debugPrint('Provider data loaded:');
         debugPrint('Average rating: $averageRating');
         debugPrint('Total ratings: $totalRatings');
-        
+
         // Query all bookings with ratings for this provider
         final querySnapshot = await _firestore
             .collection('bookings')
@@ -99,63 +98,71 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
             .orderBy('rating', descending: true)
             .orderBy('ratedAt', descending: true)
             .get();
-        
+
         debugPrint('Found ${querySnapshot.docs.length} reviews');
-        
+
         // If we have actual reviews, calculate the distribution
         if (querySnapshot.docs.isNotEmpty) {
           for (final doc in querySnapshot.docs) {
             final data = doc.data();
             final ratingValue = data['rating'] as num;
             final index = (ratingValue.round() - 1).clamp(0, 4);
-            ratingDistribution[4 - index] += 1; // Convert to index (5 stars = index 0)
-            
+            ratingDistribution[4 - index] +=
+                1; // Convert to index (5 stars = index 0)
+
             // Log each review rating for debugging
             debugPrint('Review rating: ${ratingValue.toString()}');
           }
         }
-        
+
         // Create a cache to avoid repeated homeowner lookups
         Map<String, Map<String, dynamic>> homeownerCache = {};
-        
+
         // Process each review
         final reviews = await Future.wait(querySnapshot.docs.map((doc) async {
           final data = doc.data();
-          
+
           // Log raw data for debugging
           debugPrint('Review data: ${data.toString()}');
-          
+
           // Get customer/homeowner name
-          String customerName = data['customerName'] ?? data['homeownerName'] ?? 'Homeowner';
+          String customerName =
+              data['customerName'] ?? data['homeownerName'] ?? 'Homeowner';
           String customerImage = '';
-          
+
           // Try to find customer image in the booking data
           final possibleImageFields = [
-            'customerImage', 'homeownerImage', 'customerProfileImage', 
-            'homeownerProfileImage', 'profileImage', 'photoURL'
+            'customerImage',
+            'homeownerImage',
+            'customerProfileImage',
+            'homeownerProfileImage',
+            'profileImage',
+            'photoURL'
           ];
-          
+
           for (final field in possibleImageFields) {
-            if (data.containsKey(field) && 
-                data[field] != null && 
+            if (data.containsKey(field) &&
+                data[field] != null &&
                 data[field].toString().isNotEmpty) {
               customerImage = data[field];
               break;
             }
           }
-          
+
           // Try to get homeowner details if we have an ID and don't have a name yet
-          final homeownerId = data['homeownerId'] ?? data['customerId'] ?? data['userId'];
-          
+          final homeownerId =
+              data['homeownerId'] ?? data['customerId'] ?? data['userId'];
+
           if (homeownerId != null) {
             // Check cache first to avoid duplicate lookups
             if (homeownerCache.containsKey(homeownerId)) {
               final cachedData = homeownerCache[homeownerId]!;
-              
-              if (customerName == 'Homeowner' && cachedData.containsKey('name')) {
+
+              if (customerName == 'Homeowner' &&
+                  cachedData.containsKey('name')) {
                 customerName = cachedData['name'];
               }
-              
+
               if (customerImage.isEmpty && cachedData.containsKey('image')) {
                 customerImage = cachedData['image'];
               }
@@ -166,26 +173,28 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
                     .collection('homeowners')
                     .doc(homeownerId)
                     .get();
-                
+
                 if (homeownerDoc.exists) {
                   final homeownerData = homeownerDoc.data() ?? {};
-                  
+
                   // Try to get name from personal info
                   if (homeownerData.containsKey('personalInfo')) {
-                    final personalInfo = homeownerData['personalInfo'] as Map<String, dynamic>?;
-                    
-                    if (personalInfo != null && personalInfo.containsKey('fullName')) {
+                    final personalInfo =
+                        homeownerData['personalInfo'] as Map<String, dynamic>?;
+
+                    if (personalInfo != null &&
+                        personalInfo.containsKey('fullName')) {
                       customerName = personalInfo['fullName'];
                     }
                   }
-                  
+
                   // Get profile image if available
                   if (homeownerData.containsKey('profileImage')) {
                     customerImage = homeownerData['profileImage'];
                   } else if (homeownerData.containsKey('profileImageUrl')) {
                     customerImage = homeownerData['profileImageUrl'];
                   }
-                  
+
                   // Add to cache
                   homeownerCache[homeownerId] = {
                     'name': customerName,
@@ -197,14 +206,14 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
               }
             }
           }
-          
+
           // Get timestamp with fallbacks
-          final timestamp = data['ratedAt'] ?? 
-                          data['updatedAt'] ?? 
-                          data['completedAt'] ?? 
-                          data['createdAt'] ?? 
-                          Timestamp.now();
-          
+          final timestamp = data['ratedAt'] ??
+              data['updatedAt'] ??
+              data['completedAt'] ??
+              data['createdAt'] ??
+              Timestamp.now();
+
           // Format the review data
           final reviewData = {
             'id': doc.id,
@@ -216,41 +225,45 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
             'date': timestamp,
             'bookingId': doc.id,
           };
-          
+
           // Log processed review data
           debugPrint('Processed review: ${reviewData.toString()}');
-          
+
           return reviewData;
         }));
-        
+
         // For distribution - if we don't have actual reviews but have totalRatings,
         // create placeholder distribution based on average rating
         if (querySnapshot.docs.isEmpty && totalRatings > 0) {
           // Estimate distribution based on average rating
           final mainCategory = (averageRating.round() - 1).clamp(0, 4);
-          final secondaryCategory = mainCategory > 0 ? mainCategory - 1 : mainCategory + 1;
-          
+          final secondaryCategory =
+              mainCategory > 0 ? mainCategory - 1 : mainCategory + 1;
+
           // Assign 60% to main category, 30% to secondary, 10% spread across others
           ratingDistribution[4 - mainCategory] = (totalRatings * 0.6).round();
-          ratingDistribution[4 - secondaryCategory.clamp(0, 4)] = (totalRatings * 0.3).round();
-          
+          ratingDistribution[4 - secondaryCategory.clamp(0, 4)] =
+              (totalRatings * 0.3).round();
+
           // Distribute remaining
-          int assigned = ratingDistribution.fold(0, (previousSum, ratingCount) => previousSum + ratingCount);
+          int assigned = ratingDistribution.fold(
+              0, (previousSum, ratingCount) => previousSum + ratingCount);
           int remaining = totalRatings - assigned;
           if (remaining > 0) {
             for (int i = 0; i < 5 && remaining > 0; i++) {
-              if (i != (4 - mainCategory) && i != (4 - secondaryCategory.clamp(0, 4))) {
+              if (i != (4 - mainCategory) &&
+                  i != (4 - secondaryCategory.clamp(0, 4))) {
                 ratingDistribution[i] += 1;
                 remaining--;
               }
             }
           }
         }
-        
+
         // Log final data
         debugPrint('Final rating distribution: $ratingDistribution');
         debugPrint('Number of reviews loaded: ${reviews.length}');
-        
+
         setState(() {
           _reviews = reviews;
           _ratingStats = {
@@ -269,7 +282,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
       setState(() => _isLoading = false);
     }
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -328,7 +341,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
             ),
     );
   }
-  
+
   Widget _buildLoadingState() {
     return Shimmer.fromColors(
       baseColor: Colors.grey[300]!,
@@ -357,8 +370,9 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
             ),
             const SizedBox(height: 24),
             // Review items shimmer
-            ...List.generate(3, (index) => 
-              Container(
+            ...List.generate(
+              3,
+              (index) => Container(
                 height: 120,
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
@@ -372,7 +386,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Widget _buildOverviewTab() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -382,11 +396,11 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
           // Rating summary card
           _buildRatingSummaryCard(),
           const SizedBox(height: 24),
-          
+
           // Rating distribution card
           _buildRatingDistributionCard(),
           const SizedBox(height: 24),
-          
+
           // Recent reviews
           if (_reviews.isNotEmpty) ...[
             Text(
@@ -399,7 +413,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
             ),
             const SizedBox(height: 16),
             ...List.generate(
-              _reviews.length > 3 ? 3 : _reviews.length, 
+              _reviews.length > 3 ? 3 : _reviews.length,
               (index) => _buildReviewCard(_reviews[index]),
             ),
             if (_reviews.length > 3)
@@ -424,7 +438,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Widget _buildAllReviewsTab() {
     return _reviews.isEmpty
         ? _buildNoReviewsMessage()
@@ -434,7 +448,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
             itemBuilder: (context, index) => _buildReviewCard(_reviews[index]),
           );
   }
-  
+
   Widget _buildRatingSummaryCard() {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -500,7 +514,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
                       Icons.star,
                       color: i < _ratingStats['average'].floor()
                           ? Colors.amber
-                          : i < _ratingStats['average'] 
+                          : i < _ratingStats['average']
                               ? Colors.amber
                               : Colors.grey[300],
                       size: 24,
@@ -515,12 +529,12 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Widget _buildRatingDescription(double rating) {
     String description;
     Color color;
     IconData icon;
-    
+
     if (rating >= 4.5) {
       description = 'Excellent';
       color = Colors.green;
@@ -542,7 +556,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
       color = Colors.red;
       icon = Icons.sentiment_very_dissatisfied;
     }
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
       decoration: BoxDecoration(
@@ -566,11 +580,12 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Widget _buildRatingDistributionCard() {
     final distribution = _ratingStats['distribution'] as List<int>;
-    final total = distribution.fold<int>(0, (previousSum, ratingCount) => previousSum + ratingCount);
-    
+    final total = distribution.fold<int>(
+        0, (previousSum, ratingCount) => previousSum + ratingCount);
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -600,7 +615,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
             final starCount = 5 - index;
             final count = distribution[index];
             final percent = total > 0 ? count / total : 0.0;
-            
+
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
@@ -649,11 +664,11 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Widget _buildReviewCard(Map<String, dynamic> review) {
     final Timestamp timestamp = review['date'] as Timestamp;
     final String timeAgo = timeago.format(timestamp.toDate());
-    
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
@@ -678,17 +693,17 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
               CircleAvatar(
                 radius: 20,
                 backgroundColor: Colors.grey[200],
-                backgroundImage: review['customerImage'] != null && 
-                                review['customerImage'].toString().isNotEmpty
+                backgroundImage: review['customerImage'] != null &&
+                        review['customerImage'].toString().isNotEmpty
                     ? NetworkImage(review['customerImage'])
                     : null,
-                child: review['customerImage'] == null || 
-                       review['customerImage'].toString().isEmpty
+                child: review['customerImage'] == null ||
+                        review['customerImage'].toString().isEmpty
                     ? Icon(Icons.person, color: Colors.grey[500])
                     : null,
               ),
               const SizedBox(width: 12),
-              
+
               // Customer name and timestamp
               Expanded(
                 child: Column(
@@ -713,11 +728,13 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
                   ],
                 ),
               ),
-              
+
               // Service type badge
-              if (review['jobType'] != null && review['jobType'].toString().isNotEmpty)
+              if (review['jobType'] != null &&
+                  review['jobType'].toString().isNotEmpty)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: const Color(0xFF003B73).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
@@ -734,15 +751,16 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
                 ),
             ],
           ),
-          
+
           // Rating stars
           const SizedBox(height: 12),
           Row(
             children: [
-              ...List.generate(5, (index) => 
-                Icon(
-                  index < (review['rating'] as num).round() 
-                      ? Icons.star 
+              ...List.generate(
+                5,
+                (index) => Icon(
+                  index < (review['rating'] as num).round()
+                      ? Icons.star
                       : Icons.star_border,
                   color: Colors.amber,
                   size: 18,
@@ -760,9 +778,9 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
               ),
             ],
           ),
-          
+
           // Review comment
-          if (review['comment'] != null && 
+          if (review['comment'] != null &&
               review['comment'].toString().trim().isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(
@@ -797,7 +815,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Widget _buildNoReviewsMessage() {
     return Center(
       child: Padding(
@@ -839,7 +857,8 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFF003B73),
                 side: const BorderSide(color: Color(0xFF003B73)),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -850,7 +869,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
       ),
     );
   }
-  
+
   Color _getStarColor(int stars) {
     switch (stars) {
       case 5:
@@ -867,7 +886,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
         return Colors.grey;
     }
   }
-  
+
   String _getRatingText(double rating) {
     if (rating >= 4.5) {
       return 'Excellent';
@@ -881,7 +900,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
       return 'Poor';
     }
   }
-  
+
   Color _getRatingColor(double rating) {
     if (rating >= 4.5) {
       return Colors.green;
@@ -895,4 +914,4 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
       return Colors.red;
     }
   }
-} 
+}

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:homemaster/routes/app_routes.dart';
+import 'package:homemaster/app/routes/app_routes.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'dart:io';
@@ -564,16 +564,11 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     setState(() => _isProcessing = true);
 
     try {
-      final result = await Navigator.push<(XFile, XFile?)?>(
-        context,
-        MaterialPageRoute(
-          builder: (context) => DocumentScannerScreen(
-            documentType: isLicense ? 'License' : 'Certification',
-            requiresBackScan: true,
-            onDocumentScanned: (front, back) => (front, back),
-          ),
-        ),
-      );
+      final result = await Get.to<(XFile, XFile?)?>(() => DocumentScannerScreen(
+        documentType: isLicense ? 'License' : 'Certification',
+        requiresBackScan: true,
+        onDocumentScanned: (front, back) => (front, back),
+      ));
 
       if (result != null) {
         final (frontFile, backFile) = result;

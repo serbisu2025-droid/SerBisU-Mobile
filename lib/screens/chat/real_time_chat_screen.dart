@@ -8,7 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 // Added for jsonEncode/Decode // Added for SharedPreferences
 
 class RealTimeChatScreen extends StatefulWidget {
@@ -38,12 +38,12 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
   final FirebaseStorage _storage = FirebaseStorage.instance;
   final ScrollController _scrollController = ScrollController();
   final ImagePicker _imagePicker = ImagePicker();
-  
+
   bool _isTyping = false;
   bool _isUploading = false;
   Timer? _typingTimer;
   StreamSubscription? _typingSubscription;
-  
+
   // Add variables to store booking information
   String? _bookingId;
   String? _serviceName;
@@ -54,18 +54,17 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
     _markMessagesAsRead();
     _listenForTypingIndicator();
     _loadBookingInfo();
-    
+
     // Add text change listener to detect typing
     _messageController.addListener(_onTextChanged);
   }
-
 
   @override
   void dispose() {
     _messageController.removeListener(_onTextChanged);
     _typingTimer?.cancel();
     _typingSubscription?.cancel();
-    
+
     // Clear typing status when leaving chat
     final currentUser = _auth.currentUser;
     if (currentUser != null) {
@@ -73,7 +72,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
         'typingUsers': FieldValue.arrayRemove([currentUser.uid])
       });
     }
-    
+
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -86,27 +85,26 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
           .collection('chat_rooms')
           .doc(widget.chatRoomId)
           .get();
-      
+
       if (chatRoomDoc.exists && mounted) {
         final data = chatRoomDoc.data() as Map<String, dynamic>;
         debugPrint('Chat room data: ${data.keys.join(', ')}');
         debugPrint('bookingId: ${data['bookingId']}');
         debugPrint('jobId: ${data['jobId']}');
         debugPrint('serviceName: ${data['serviceName']}');
-        
+
         String? bookingId = data['bookingId'];
         String? serviceName = data['serviceName'];
-        
+
         // If bookingId is not available or is the same as jobId, fetch from booking document
         if (bookingId == null || bookingId == data['jobId']) {
           final jobId = data['jobId'];
           if (jobId != null) {
-            debugPrint('Fetching reference number from booking document: $jobId');
-            final bookingDoc = await _firestore
-                .collection('bookings')
-                .doc(jobId)
-                .get();
-            
+            debugPrint(
+                'Fetching reference number from booking document: $jobId');
+            final bookingDoc =
+                await _firestore.collection('bookings').doc(jobId).get();
+
             if (bookingDoc.exists) {
               final bookingData = bookingDoc.data() as Map<String, dynamic>;
               bookingId = bookingData['referenceNumber'] ?? bookingId;
@@ -116,7 +114,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
             }
           }
         }
-        
+
         setState(() {
           _bookingId = bookingId;
           _serviceName = serviceName;
@@ -130,13 +128,13 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
   void _onTextChanged() {
     final currentUser = _auth.currentUser;
     if (currentUser == null || !mounted) return;
-    
+
     if (_messageController.text.trim().isNotEmpty) {
       // Update typing status in Firestore
       _firestore.collection('chat_rooms').doc(widget.chatRoomId).update({
         'typingUsers': FieldValue.arrayUnion([currentUser.uid])
       });
-      
+
       // Reset timer if typing
       _typingTimer?.cancel();
       _typingTimer = Timer(const Duration(seconds: 3), () {
@@ -159,7 +157,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
   void _listenForTypingIndicator() {
     final currentUser = _auth.currentUser;
     if (currentUser == null) return;
-    
+
     _typingSubscription = _firestore
         .collection('chat_rooms')
         .doc(widget.chatRoomId)
@@ -168,11 +166,11 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
       if (snapshot.exists && mounted) {
         final data = snapshot.data() as Map<String, dynamic>;
         final typingUsers = List<String>.from(data['typingUsers'] ?? []);
-        
+
         // Check if the other user is typing (exclude current user)
-        final isOtherUserTyping = typingUsers.contains(widget.otherUserId) && 
-                                 !typingUsers.contains(currentUser.uid);
-        
+        final isOtherUserTyping = typingUsers.contains(widget.otherUserId) &&
+            !typingUsers.contains(currentUser.uid);
+
         if (isOtherUserTyping != _isTyping) {
           setState(() {
             _isTyping = isOtherUserTyping;
@@ -200,11 +198,11 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
           .doc(widget.chatRoomId)
           .collection('messages')
           .get();
-      
+
       // Find unread messages from the other user and update them
       final batch = _firestore.batch();
       int updateCount = 0;
-      
+
       for (var doc in messagesSnapshot.docs) {
         final data = doc.data();
         // Only mark messages from the other user that are unread
@@ -212,14 +210,14 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
           batch.update(doc.reference, {'isRead': true});
           updateCount++;
         }
-        
+
         // Limit batch size to avoid hitting Firestore limits
         if (updateCount >= 500) {
           await batch.commit();
           updateCount = 0;
         }
       }
-      
+
       // Commit any remaining updates
       if (updateCount > 0) {
         await batch.commit();
@@ -227,14 +225,14 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
     } catch (e) {
       debugPrint('Error marking messages as read: $e');
     }
-    
+
     // Make sure the chat room has a typingUsers array field
     try {
       final chatRoomDoc = await _firestore
           .collection('chat_rooms')
           .doc(widget.chatRoomId)
           .get();
-      
+
       if (chatRoomDoc.exists) {
         final data = chatRoomDoc.data();
         if (data != null && !data.containsKey('typingUsers')) {
@@ -270,21 +268,18 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
         .doc(widget.chatRoomId)
         .collection('messages')
         .add({
-          'text': message,
-          'senderId': currentUser.uid,
-          'receiverId': widget.otherUserId,
-          'timestamp': FieldValue.serverTimestamp(),
-          'isRead': false,
-        });
+      'text': message,
+      'senderId': currentUser.uid,
+      'receiverId': widget.otherUserId,
+      'timestamp': FieldValue.serverTimestamp(),
+      'isRead': false,
+    });
 
     // Update chat room's last message
-    await _firestore
-        .collection('chat_rooms')
-        .doc(widget.chatRoomId)
-        .update({
-          'lastMessage': message,
-          'lastMessageTime': FieldValue.serverTimestamp(),
-        });
+    await _firestore.collection('chat_rooms').doc(widget.chatRoomId).update({
+      'lastMessage': message,
+      'lastMessageTime': FieldValue.serverTimestamp(),
+    });
   }
 
   Future<void> _pickAndUploadImage() async {
@@ -293,7 +288,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
         source: ImageSource.gallery,
         imageQuality: 70,
       );
-      
+
       if (image == null) return;
 
       setState(() => _isUploading = true);
@@ -303,7 +298,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
 
       final String fileName = const Uuid().v4();
       final Reference ref = _storage.ref().child('chat_images/$fileName.jpg');
-      
+
       await ref.putFile(File(image.path));
       final String imageUrl = await ref.getDownloadURL();
 
@@ -313,22 +308,19 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
           .doc(widget.chatRoomId)
           .collection('messages')
           .add({
-            'imageUrl': imageUrl,
-            'senderId': currentUser.uid,
-            'receiverId': widget.otherUserId,
-            'timestamp': FieldValue.serverTimestamp(),
-            'isRead': false,
-            'type': 'image',
-          });
+        'imageUrl': imageUrl,
+        'senderId': currentUser.uid,
+        'receiverId': widget.otherUserId,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': false,
+        'type': 'image',
+      });
 
       // Update chat room's last message
-      await _firestore
-          .collection('chat_rooms')
-          .doc(widget.chatRoomId)
-          .update({
-            'lastMessage': '📷 Image',
-            'lastMessageTime': FieldValue.serverTimestamp(),
-          });
+      await _firestore.collection('chat_rooms').doc(widget.chatRoomId).update({
+        'lastMessage': '📷 Image',
+        'lastMessageTime': FieldValue.serverTimestamp(),
+      });
 
       setState(() => _isUploading = false);
       if (mounted) {
@@ -346,9 +338,6 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
     }
   }
 
-  
-  
-
   @override
   Widget build(BuildContext context) {
     final currentUser = _auth.currentUser;
@@ -357,7 +346,6 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
         body: Center(child: Text('Please sign in to chat')),
       );
     }
-
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -373,10 +361,12 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
             CircleAvatar(
               radius: 18,
               backgroundColor: const Color(0xFF003B73).withValues(alpha: 0.1),
-              backgroundImage: widget.otherUserProfilePic != null && widget.otherUserProfilePic!.isNotEmpty
+              backgroundImage: widget.otherUserProfilePic != null &&
+                      widget.otherUserProfilePic!.isNotEmpty
                   ? NetworkImage(widget.otherUserProfilePic!)
                   : null,
-              child: (widget.otherUserProfilePic == null || widget.otherUserProfilePic!.isEmpty)
+              child: (widget.otherUserProfilePic == null ||
+                      widget.otherUserProfilePic!.isEmpty)
                   ? const Icon(
                       Icons.person,
                       color: Color(0xFF003B73),
@@ -402,13 +392,16 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                   ),
                   StreamBuilder<DocumentSnapshot>(
                     stream: _firestore
-                        .collection(currentUser.uid == widget.otherUserId ? 'homeowners' : 'service_providers')
+                        .collection(currentUser.uid == widget.otherUserId
+                            ? 'homeowners'
+                            : 'service_providers')
                         .doc(widget.otherUserId)
                         .snapshots(),
                     builder: (context, snapshot) {
                       bool isOnline = false;
                       if (snapshot.hasData && snapshot.data!.exists) {
-                        final userData = snapshot.data!.data() as Map<String, dynamic>;
+                        final userData =
+                            snapshot.data!.data() as Map<String, dynamic>;
                         isOnline = userData['isOnline'] ?? false;
                       }
                       return Text(
@@ -425,7 +418,6 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
             ),
           ],
         ),
-
       ),
       body: SafeArea(
         child: Column(
@@ -470,7 +462,8 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                            color:
+                                const Color(0xFF003B73).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Icon(
@@ -573,7 +566,8 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                           Container(
                             padding: const EdgeInsets.all(24),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                              color: const Color(0xFF003B73)
+                                  .withValues(alpha: 0.1),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -610,20 +604,26 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                     padding: const EdgeInsets.all(16),
                     itemCount: messages.length,
                     itemBuilder: (context, index) {
-                      final message = messages[index].data() as Map<String, dynamic>;
+                      final message =
+                          messages[index].data() as Map<String, dynamic>;
                       final messageId = messages[index].id;
                       final isMe = message['senderId'] == currentUser.uid;
                       final text = message['text'] as String?;
                       final imageUrl = message['imageUrl'] as String?;
-                      final timestamp = message['timestamp'] != null 
+                      final timestamp = message['timestamp'] != null
                           ? (message['timestamp'] as Timestamp).toDate()
                           : DateTime.now();
-                      
+
                       // Get previous and next message to group bubbles
-                      final isPreviousSameSender = index < messages.length - 1 &&
-                          (messages[index + 1].data() as Map<String, dynamic>)['senderId'] == message['senderId'];
+                      final isPreviousSameSender =
+                          index < messages.length - 1 &&
+                              (messages[index + 1].data()
+                                      as Map<String, dynamic>)['senderId'] ==
+                                  message['senderId'];
                       final isNextSameSender = index > 0 &&
-                          (messages[index - 1].data() as Map<String, dynamic>)['senderId'] == message['senderId'];
+                          (messages[index - 1].data()
+                                  as Map<String, dynamic>)['senderId'] ==
+                              message['senderId'];
 
                       return ChatMessage(
                         text: text,
@@ -631,7 +631,10 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                         isUser: isMe,
                         timestamp: timestamp,
                         profilePic: isMe ? null : widget.otherUserProfilePic,
-                        onLongPress: isMe ? () => _showDeleteDialog(context, messageId, imageUrl, null) : null,
+                        onLongPress: isMe
+                            ? () => _showDeleteDialog(
+                                context, messageId, imageUrl, null)
+                            : null,
                         isFirstInGroup: !isPreviousSameSender,
                         isLastInGroup: !isNextSameSender,
                       );
@@ -642,7 +645,8 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
             ),
             if (_isTyping)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 alignment: Alignment.centerLeft,
                 child: Row(
                   children: [
@@ -745,7 +749,8 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
   }
 
   // Add a method to show delete confirmation dialog
-  Future<void> _showDeleteDialog(BuildContext context, String messageId, String? imageUrl, String? audioUrl) async {
+  Future<void> _showDeleteDialog(BuildContext context, String messageId,
+      String? imageUrl, String? audioUrl) async {
     return showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -788,11 +793,12 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
   }
 
   // Add a method to delete messages and media
-  Future<void> _deleteMessage(String messageId, String? imageUrl, String? audioUrl) async {
+  Future<void> _deleteMessage(
+      String messageId, String? imageUrl, String? audioUrl) async {
     try {
       // Show a loading indicator
       setState(() => _isUploading = true);
-      
+
       // Delete from Firestore
       await _firestore
           .collection('chat_rooms')
@@ -800,7 +806,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
           .collection('messages')
           .doc(messageId)
           .delete();
-      
+
       // Delete image from Firebase Storage if exists
       if (imageUrl != null) {
         try {
@@ -810,13 +816,13 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
           // Continue even if image deletion fails
         }
       }
-      
+
       // Update lastMessage in chat room if this was the last message
       await _updateLastMessageAfterDelete();
-      
+
       // Hide loading indicator
       setState(() => _isUploading = false);
-      
+
       // Show success message
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -829,7 +835,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
     } catch (e) {
       // Hide loading indicator
       setState(() => _isUploading = false);
-      
+
       // Show error message
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -841,7 +847,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
       }
     }
   }
-  
+
   // Update last message in chat room after a message is deleted
   Future<void> _updateLastMessageAfterDelete() async {
     try {
@@ -853,38 +859,35 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
           .orderBy('timestamp', descending: true)
           .limit(1)
           .get();
-      
+
       // If there are no messages left
       if (messagesSnapshot.docs.isEmpty) {
         await _firestore
             .collection('chat_rooms')
             .doc(widget.chatRoomId)
             .update({
-              'lastMessage': 'No messages',
-              'lastMessageTime': FieldValue.serverTimestamp(),
-            });
+          'lastMessage': 'No messages',
+          'lastMessageTime': FieldValue.serverTimestamp(),
+        });
         return;
       }
-      
+
       // Get the most recent message data
       final lastMessage = messagesSnapshot.docs.first.data();
       String messageText = 'Message';
-      
+
       // Determine message type
       if (lastMessage['text'] != null) {
         messageText = lastMessage['text'];
       } else if (lastMessage['imageUrl'] != null) {
         messageText = '📷 Image';
       }
-      
+
       // Update the chat room with the new last message
-      await _firestore
-          .collection('chat_rooms')
-          .doc(widget.chatRoomId)
-          .update({
-            'lastMessage': messageText,
-            'lastMessageTime': lastMessage['timestamp'],
-          });
+      await _firestore.collection('chat_rooms').doc(widget.chatRoomId).update({
+        'lastMessage': messageText,
+        'lastMessageTime': lastMessage['timestamp'],
+      });
     } catch (e) {
       // Don't show error to user, this is a background operation
     }
@@ -918,7 +921,6 @@ class ChatMessage extends StatefulWidget {
 }
 
 class _ChatMessageState extends State<ChatMessage> {
-
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -935,9 +937,10 @@ class _ChatMessageState extends State<ChatMessage> {
           if (!widget.isUser && widget.isFirstInGroup) ...[
             CircleAvatar(
               backgroundColor: const Color(0xFF003B73).withValues(alpha: 0.1),
-              backgroundImage: widget.profilePic != null && widget.profilePic!.isNotEmpty
-                  ? NetworkImage(widget.profilePic!)
-                  : null,
+              backgroundImage:
+                  widget.profilePic != null && widget.profilePic!.isNotEmpty
+                      ? NetworkImage(widget.profilePic!)
+                      : null,
               radius: 12,
               child: (widget.profilePic == null || widget.profilePic!.isEmpty)
                   ? const Icon(
@@ -954,8 +957,9 @@ class _ChatMessageState extends State<ChatMessage> {
           ],
           Flexible(
             child: Column(
-              crossAxisAlignment:
-                  widget.isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              crossAxisAlignment: widget.isUser
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
               children: [
                 // Show timestamp for first message in group
                 if (widget.isFirstInGroup && !widget.isUser)
@@ -969,9 +973,9 @@ class _ChatMessageState extends State<ChatMessage> {
                       ),
                     ),
                   ),
-                
+
                 _buildMessageContent(),
-                
+
                 // Show timestamp for last message in group
                 if (widget.isLastInGroup && widget.isUser)
                   Padding(
@@ -992,44 +996,43 @@ class _ChatMessageState extends State<ChatMessage> {
               ],
             ),
           ),
-          if (widget.isUser)
-            const SizedBox(width: 8),
+          if (widget.isUser) const SizedBox(width: 8),
         ],
       ),
     );
   }
-  
+
   Widget _buildMessageContent() {
     // Define bubble border radius based on grouping
-    final BorderRadius borderRadius = widget.isUser 
-      ? BorderRadius.only(
-          topLeft: const Radius.circular(18),
-          topRight: Radius.circular(widget.isFirstInGroup ? 18 : 5),
-          bottomLeft: const Radius.circular(18),
-          bottomRight: Radius.circular(widget.isLastInGroup ? 18 : 5),
-        )
-      : BorderRadius.only(
-          topLeft: Radius.circular(widget.isFirstInGroup ? 18 : 5),
-          topRight: const Radius.circular(18),
-          bottomLeft: Radius.circular(widget.isLastInGroup ? 18 : 5),
-          bottomRight: const Radius.circular(18),
-        );
-    
+    final BorderRadius borderRadius = widget.isUser
+        ? BorderRadius.only(
+            topLeft: const Radius.circular(18),
+            topRight: Radius.circular(widget.isFirstInGroup ? 18 : 5),
+            bottomLeft: const Radius.circular(18),
+            bottomRight: Radius.circular(widget.isLastInGroup ? 18 : 5),
+          )
+        : BorderRadius.only(
+            topLeft: Radius.circular(widget.isFirstInGroup ? 18 : 5),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(widget.isLastInGroup ? 18 : 5),
+            bottomRight: const Radius.circular(18),
+          );
+
     // Set content based on message type
     Widget content;
-    
+
     if (widget.imageUrl != null) {
       content = _buildImageContent(borderRadius);
     } else {
       content = _buildTextContent(borderRadius);
     }
-    
+
     return content;
   }
-  
+
   Widget _buildTextContent(BorderRadius borderRadius) {
     final screenWidth = MediaQuery.of(context).size.width;
-    
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1037,9 +1040,7 @@ class _ChatMessageState extends State<ChatMessage> {
         borderRadius: borderRadius,
         child: Ink(
           decoration: BoxDecoration(
-            color: widget.isUser 
-                ? const Color(0xFF003B73) 
-                : Colors.grey[100],
+            color: widget.isUser ? const Color(0xFF003B73) : Colors.grey[100],
             borderRadius: borderRadius,
           ),
           child: Container(
@@ -1059,7 +1060,7 @@ class _ChatMessageState extends State<ChatMessage> {
       ),
     );
   }
-  
+
   Widget _buildImageContent(BorderRadius borderRadius) {
     return GestureDetector(
       onTap: () {
@@ -1100,7 +1101,7 @@ class _ChatMessageState extends State<ChatMessage> {
                 child: Center(
                   child: CircularProgressIndicator(
                     value: loadingProgress.expectedTotalBytes != null
-                        ? loadingProgress.cumulativeBytesLoaded / 
+                        ? loadingProgress.cumulativeBytesLoaded /
                             loadingProgress.expectedTotalBytes!
                         : null,
                     strokeWidth: 2,
@@ -1113,7 +1114,6 @@ class _ChatMessageState extends State<ChatMessage> {
       ),
     );
   }
-  
 
   String _formatTime(DateTime time) {
     return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';

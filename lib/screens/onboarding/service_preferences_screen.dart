@@ -4,13 +4,14 @@ import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../homeowners_dashboard/home_dashboard.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class ServicePreferencesScreen extends StatefulWidget {
   const ServicePreferencesScreen({super.key});
 
   @override
-  State<ServicePreferencesScreen> createState() => _ServicePreferencesScreenState();
+  State<ServicePreferencesScreen> createState() =>
+      _ServicePreferencesScreenState();
 }
 
 class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
@@ -179,7 +180,7 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
-              
+
               // Header
               Text(
                 'What services do you need?',
@@ -197,9 +198,9 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
                   color: const Color(0xFF666666),
                 ),
               ),
-              
+
               const SizedBox(height: 32),
-              
+
               // Categories section
               if (_availableCategories.isNotEmpty) ...[
                 Text(
@@ -214,7 +215,7 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
                 _buildCategoriesGrid(),
                 const SizedBox(height: 32),
               ],
-              
+
               // Services section
               if (_availableServices.isNotEmpty) ...[
                 Text(
@@ -230,9 +231,9 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
                   child: _buildServicesList(),
                 ),
               ],
-              
+
               const SizedBox(height: 20),
-              
+
               // Action buttons
               Row(
                 children: [
@@ -289,7 +290,7 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
                   ),
                 ],
               ),
-              
+
               const SizedBox(height: 20),
             ],
           ),
@@ -312,7 +313,7 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
       itemBuilder: (context, index) {
         final category = _availableCategories[index];
         final isSelected = _selectedCategories.contains(category['name']);
-        
+
         return Material(
           color: Colors.transparent,
           child: InkWell(
@@ -328,12 +329,12 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
             borderRadius: BorderRadius.circular(12),
             child: Container(
               decoration: BoxDecoration(
-                color: isSelected 
+                color: isSelected
                     ? _parseColor(category['color']).withValues(alpha: 0.1)
                     : Colors.white,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isSelected 
+                  color: isSelected
                       ? _parseColor(category['color'])
                       : const Color(0xFFE6F0F7),
                   width: isSelected ? 2 : 1,
@@ -345,7 +346,7 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: isSelected 
+                      color: isSelected
                           ? _parseColor(category['color'])
                           : const Color(0xFFE6F0F7),
                       borderRadius: BorderRadius.circular(8),
@@ -359,7 +360,7 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: isSelected 
+                        color: isSelected
                             ? _parseColor(category['color'])
                             : const Color(0xFF1A1A1A),
                       ),
@@ -389,7 +390,7 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
       itemBuilder: (context, index) {
         final service = _availableServices[index];
         final isSelected = _selectedServices.contains(service['name']);
-        
+
         return Material(
           color: Colors.transparent,
           child: InkWell(
@@ -407,12 +408,10 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isSelected 
-                    ? const Color(0xFFE6F0F7)
-                    : Colors.white,
+                color: isSelected ? const Color(0xFFE6F0F7) : Colors.white,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isSelected 
+                  color: isSelected
                       ? const Color(0xFF003B73)
                       : const Color(0xFFE6F0F7),
                   width: isSelected ? 2 : 1,
@@ -423,7 +422,7 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: isSelected 
+                      color: isSelected
                           ? const Color(0xFF003B73)
                           : _parseColor(service['iconBgColor'] ?? '#3b82f6'),
                       borderRadius: BorderRadius.circular(8),
@@ -580,8 +579,10 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
 
   Color _parseColor(String colorString) {
     try {
-      String hexColor = colorString.startsWith('#') ? colorString : '#$colorString';
-      return Color(int.parse(hexColor.replaceAll('#', ''), radix: 16) + 0xFF000000);
+      String hexColor =
+          colorString.startsWith('#') ? colorString : '#$colorString';
+      return Color(
+          int.parse(hexColor.replaceAll('#', ''), radix: 16) + 0xFF000000);
     } catch (e) {
       return const Color(0xFF3B82F6);
     }

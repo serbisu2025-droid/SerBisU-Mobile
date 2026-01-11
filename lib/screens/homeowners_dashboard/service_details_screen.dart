@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:unicons/unicons.dart';
-import 'package:get_x/get.dart';
-import '../../routes/app_routes.dart';
+import 'package:get/get.dart';
+import '../../app/routes/app_routes.dart';
 
 class ServiceDetailsScreen extends StatefulWidget {
   final String? serviceName;

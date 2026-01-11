@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'booking_address_screen.dart';
 import 'widgets/booking_timeline.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class BookingDateTimeScreen extends StatefulWidget {
   final Map<String, dynamic> provider;
@@ -24,9 +24,18 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
   String? _selectedService;
   final TextEditingController _notesController = TextEditingController();
   final List<String> _timeSlots = [
-    '9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM',
-    '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM',
-    '5:00 PM', '6:00 PM', '7:00 PM', '8:00 PM',
+    '9:00 AM',
+    '10:00 AM',
+    '11:00 AM',
+    '12:00 PM',
+    '1:00 PM',
+    '2:00 PM',
+    '3:00 PM',
+    '4:00 PM',
+    '5:00 PM',
+    '6:00 PM',
+    '7:00 PM',
+    '8:00 PM',
   ];
 
   List<String> _providerServices = [];
@@ -48,19 +57,27 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
 
   Future<void> _ensureServicePricing() async {
     try {
-      final hasPricing = widget.provider.containsKey('servicePricing') && widget.provider['servicePricing'] is Map<String, dynamic>;
+      final hasPricing = widget.provider.containsKey('servicePricing') &&
+          widget.provider['servicePricing'] is Map<String, dynamic>;
       final String? providerId = widget.provider['uid']?.toString();
       if (!hasPricing && providerId != null && providerId.isNotEmpty) {
-        final doc = await FirebaseFirestore.instance.collection('service_providers').doc(providerId).get();
+        final doc = await FirebaseFirestore.instance
+            .collection('service_providers')
+            .doc(providerId)
+            .get();
         if (doc.exists) {
           final data = doc.data() ?? {};
           // Merge back into provider map so subsequent logic can use it
           widget.provider['servicePricing'] = data['servicePricing'] ?? {};
-          widget.provider['priceRate'] = widget.provider['priceRate'] ?? data['priceRate'];
+          widget.provider['priceRate'] =
+              widget.provider['priceRate'] ?? data['priceRate'];
           // Also merge services for better selection
-          widget.provider['services'] = widget.provider['services'] ?? data['services'];
-          widget.provider['serviceInfo'] = widget.provider['serviceInfo'] ?? data['serviceInfo'];
-          widget.provider['serviceType'] = widget.provider['serviceType'] ?? data['serviceType'];
+          widget.provider['services'] =
+              widget.provider['services'] ?? data['services'];
+          widget.provider['serviceInfo'] =
+              widget.provider['serviceInfo'] ?? data['serviceInfo'];
+          widget.provider['serviceType'] =
+              widget.provider['serviceType'] ?? data['serviceType'];
         }
       }
     } catch (_) {}
@@ -77,7 +94,9 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
           double? base;
           if (baseAny is num) base = baseAny.toDouble();
           if (baseAny is String) base = double.tryParse(baseAny);
-          final String rateType = (entry['rateType'] as String?) ?? (widget.provider['priceRate']?['rateType'] as String? ?? 'Per Hour');
+          final String rateType = (entry['rateType'] as String?) ??
+              (widget.provider['priceRate']?['rateType'] as String? ??
+                  'Per Hour');
           if (base != null) {
             return {
               'baseRate': base,
@@ -107,8 +126,6 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
     return null;
   }
 
-
-
   Future<void> _loadProviderServices() async {
     final Set<String> names = {};
     final List<String> potentialIds = [];
@@ -132,7 +149,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
     } catch (_) {}
 
     // Add primary/fallback service type fields
-    final String? primaryA = widget.provider['serviceInfo']?['serviceType']?.toString();
+    final String? primaryA =
+        widget.provider['serviceInfo']?['serviceType']?.toString();
     final String? primaryB = widget.provider['serviceType']?.toString();
     for (final p in [primaryA, primaryB]) {
       if (p != null && p.isNotEmpty) names.add(p);
@@ -148,7 +166,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
             i,
             i + chunkSize > uniqueIds.length ? uniqueIds.length : i + chunkSize,
           );
-          final QuerySnapshot<Map<String, dynamic>> qs = await FirebaseFirestore.instance
+          final QuerySnapshot<Map<String, dynamic>> qs = await FirebaseFirestore
+              .instance
               .collection('services')
               .where(FieldPath.documentId, whereIn: chunk)
               .get();
@@ -176,7 +195,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
       }
     }
 
-    final List<String> result = names.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final List<String> result = names.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     setState(() {
       _providerServices = result;
       if (_providerServices.isNotEmpty) {
@@ -211,7 +231,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
           onPressed: () => Get.back(),
         ),
         title: Text(
-          _selectedService ?? (widget.provider['serviceType']?.toString() ?? 'Select Service'),
+          _selectedService ??
+              (widget.provider['serviceType']?.toString() ?? 'Select Service'),
           style: GoogleFonts.poppins(
             color: Colors.white,
             fontWeight: FontWeight.w600,
@@ -242,7 +263,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                         ),
                         if (_loadingServices) ...[
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 16.0),
                             child: LinearProgressIndicator(
                               minHeight: 2,
                               color: const Color(0xFF003B73),
@@ -262,7 +284,9 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                                   onTap: () {
                                     setState(() {
                                       _selectedService = svc;
-                                      _selectedPriceRate = _resolvePriceRateForService(_selectedService);
+                                      _selectedPriceRate =
+                                          _resolvePriceRateForService(
+                                              _selectedService);
                                     });
                                   },
                                   child: Container(
@@ -284,7 +308,9 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                                     child: Text(
                                       svc,
                                       style: GoogleFonts.poppins(
-                                        color: isSelected ? Colors.white : Colors.grey[800],
+                                        color: isSelected
+                                            ? Colors.white
+                                            : Colors.grey[800],
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
@@ -320,7 +346,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                           firstDay: DateTime.now(),
                           lastDay: DateTime.now().add(const Duration(days: 90)),
                           focusedDay: _selectedDate,
-                          selectedDayPredicate: (day) => isSameDay(_selectedDate, day),
+                          selectedDayPredicate: (day) =>
+                              isSameDay(_selectedDate, day),
                           calendarFormat: CalendarFormat.month,
                           headerStyle: HeaderStyle(
                             titleTextStyle: GoogleFonts.poppins(
@@ -335,7 +362,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                               shape: BoxShape.circle,
                             ),
                             todayDecoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                              color: const Color(0xFF003B73)
+                                  .withValues(alpha: 0.2),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -390,7 +418,9 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                                 child: Text(
                                   time,
                                   style: GoogleFonts.poppins(
-                                    color: isSelected ? Colors.white : Colors.grey[700],
+                                    color: isSelected
+                                        ? Colors.white
+                                        : Colors.grey[700],
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -422,7 +452,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                           controller: _notesController,
                           maxLines: 3,
                           decoration: InputDecoration(
-                            hintText: 'Add any special instructions or details...',
+                            hintText:
+                                'Add any special instructions or details...',
                             hintStyle: GoogleFonts.poppins(
                               fontSize: 14,
                               color: Colors.grey[400],
@@ -440,7 +471,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
               ),
             ],
           ),
-          
+
           // Sticky price bar with Next button
           Positioned(
             bottom: 20,
@@ -479,7 +510,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            _selectedPriceRate != null && _selectedPriceRate!['baseRate'] != null
+                            _selectedPriceRate != null &&
+                                    _selectedPriceRate!['baseRate'] != null
                                 ? 'P${(_selectedPriceRate!['baseRate'] as num).toStringAsFixed(2)}'
                                 : '—',
                             style: GoogleFonts.poppins(
@@ -490,7 +522,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            _selectedPriceRate != null && _selectedPriceRate!['rateType'] != null
+                            _selectedPriceRate != null &&
+                                    _selectedPriceRate!['rateType'] != null
                                 ? (_selectedPriceRate!['rateType'] as String)
                                 : '',
                             style: GoogleFonts.poppins(
@@ -505,7 +538,9 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                   SizedBox(
                     height: 44,
                     child: ElevatedButton(
-                      onPressed: _selectedTime == null || _selectedService == null || _selectedPriceRate == null
+                      onPressed: _selectedTime == null ||
+                              _selectedService == null ||
+                              _selectedPriceRate == null
                           ? null
                           : () {
                               final Map<String, dynamic> providerWithPrice = {
@@ -528,7 +563,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF003B73),
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 0),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 24, vertical: 0),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -551,4 +587,4 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
       ),
     );
   }
-} 
+}

@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:unicons/unicons.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 
 class ContactSupportScreen extends StatefulWidget {
@@ -20,10 +20,10 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
-  
+
   String _selectedCategory = 'General Inquiry';
   bool _isSubmitting = false;
-  
+
   final List<String> _categories = [
     'General Inquiry',
     'Technical Issue',
@@ -60,12 +60,13 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
             .collection('homeowners')
             .doc(user.uid)
             .get();
-        
+
         if (userDoc.exists) {
           final data = userDoc.data();
           if (data != null) {
             setState(() {
-              _nameController.text = '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}'.trim();
+              _nameController.text =
+                  '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}'.trim();
               _emailController.text = user.email ?? '';
               _phoneController.text = data['phoneNumber'] ?? '';
             });
@@ -316,7 +317,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                    borderSide:
+                        const BorderSide(color: Color(0xFF003B73), width: 2),
                   ),
                   filled: true,
                   fillColor: Colors.white,
@@ -350,7 +352,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                 maxLines: 6,
                 maxLength: 1000,
                 decoration: InputDecoration(
-                  hintText: 'Please describe your issue or question in detail...',
+                  hintText:
+                      'Please describe your issue or question in detail...',
                   hintStyle: GoogleFonts.poppins(color: Colors.grey[400]),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -362,7 +365,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                    borderSide:
+                        const BorderSide(color: Color(0xFF003B73), width: 2),
                   ),
                   filled: true,
                   fillColor: Colors.white,
@@ -428,7 +432,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF003B73), width: 2),
                         ),
                         filled: true,
                         fillColor: Colors.grey[50],
@@ -470,7 +475,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF003B73), width: 2),
                         ),
                         filled: true,
                         fillColor: Colors.grey[50],
@@ -480,7 +486,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         if (value == null || value.trim().isEmpty) {
                           return 'Please enter your email';
                         }
-                        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value.trim())) {
+                        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
+                            .hasMatch(value.trim())) {
                           return 'Please enter a valid email';
                         }
                         return null;
@@ -515,7 +522,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF003B73), width: 2),
                         ),
                         filled: true,
                         fillColor: Colors.grey[50],
@@ -548,7 +556,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                           height: 24,
                           width: 24,
                           child: CircularProgressIndicator(
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.white),
                             strokeWidth: 2.5,
                           ),
                         )
@@ -615,8 +624,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                Get.back(); // Close dialog
-                Get.back(); // Go back to profile
+                  Get.back(); // Close dialog
+                  Get.back(); // Go back to profile
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF003B73),

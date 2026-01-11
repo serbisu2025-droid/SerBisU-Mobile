@@ -3,12 +3,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:homemaster/routes/app_routes.dart';
+import 'package:homemaster/app/routes/app_routes.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class HomeownerLocationScreen extends StatefulWidget {
   final String userEmail;

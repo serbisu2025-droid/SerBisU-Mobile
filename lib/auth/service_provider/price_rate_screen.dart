@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'document_upload_screen.dart';
 import 'utils/registration_progress.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class PriceRateScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -289,14 +289,9 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                               'verificationData': widget.userData['verificationData'] ?? {},
                             };
                             
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => DocumentUploadScreen(
-                                  userData: updatedUserData,
-                                ),
-                              ),
-                            );
+                            Get.to(() => DocumentUploadScreen(
+                              userData: updatedUserData,
+                            ));
                           }
                         } : null,
                         style: ElevatedButton.styleFrom(

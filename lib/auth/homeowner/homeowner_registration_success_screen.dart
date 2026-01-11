@@ -9,7 +9,7 @@ import '../../screens/homeowners_dashboard/all_providers.dart';
 import '../../screens/homeowners_dashboard/search_screen.dart';
 import '../../screens/onboarding/service_preferences_screen.dart';
 import '../../screens/onboarding/app_tutorial_screen.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class HomeownerRegistrationSuccessScreen extends StatefulWidget {
   const HomeownerRegistrationSuccessScreen({super.key});
@@ -718,61 +718,31 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
   }
 
   void _navigateToDashboard() {
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (context) => const HomeDashboard(),
-      ),
-      (route) => false,
-    );
+    Get.offAll(() => const HomeDashboard());
   }
 
   void _navigateToSearch() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const SearchScreen(
-          allServices: [],
-          allServicesMap: {},
-          providers: [],
-        ),
-      ),
-    );
+    Get.to(() => const SearchScreen(
+      allServices: [],
+      allServicesMap: {},
+      providers: [],
+    ));
   }
 
   void _navigateToAllServices() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const AllServicesScreen(),
-      ),
-    );
+    Get.to(() => const AllServicesScreen());
   }
 
   void _navigateToAllProviders() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const AllProvidersScreen(),
-      ),
-    );
+    Get.to(() => const AllProvidersScreen());
   }
 
   void _navigateToPreferences() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const ServicePreferencesScreen(),
-      ),
-    );
+    Get.to(() => const ServicePreferencesScreen());
   }
 
   void _navigateToTutorial() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const AppTutorialScreen(),
-      ),
-    );
+    Get.to(() => const AppTutorialScreen());
   }
 
   void _showHelpDialog() {

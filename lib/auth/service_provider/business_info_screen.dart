@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'service_offer_selection.dart';
 import 'utils/registration_progress.dart';
+import 'package:get/get.dart';
 import 'widgets/registration_steps_widget.dart';
 
 class BusinessInfoScreen extends StatefulWidget {
@@ -61,14 +62,9 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
       Future.delayed(const Duration(milliseconds: 500), () {
         if (mounted) {
           setState(() => _isLoading = false);
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => ServiceOfferSelectionScreen(
-                userData: userData,
-              ),
-            ),
-          );
+          Get.to(() => ServiceOfferSelectionScreen(
+            userData: userData,
+          ));
         }
       });
     }

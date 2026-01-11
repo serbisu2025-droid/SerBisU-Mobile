@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'service_working_hours.dart';
 import 'utils/registration_progress.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class ServiceOfferSelectionScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -351,14 +351,9 @@ class _ServiceOfferSelectionScreenState
                                 'verificationData': widget.userData['verificationData'] ?? {},
                               };
                               
-                                                            Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ServiceWorkingHoursScreen(
-                                    userData: userData,
-                                  ),
-                                ),
-                              );
+                                                            Get.to(() => ServiceWorkingHoursScreen(
+                                userData: userData,
+                              ));
                             }
                           : null,
                       style: ElevatedButton.styleFrom(

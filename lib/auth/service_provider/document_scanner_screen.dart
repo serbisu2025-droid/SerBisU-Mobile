@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:get_x/get.dart';
-
+import 'package:get/get.dart';
 
 class DocumentScannerScreen extends StatefulWidget {
   final Function(XFile frontFile, XFile? backFile) onDocumentScanned;

@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class ServiceAreaScreen extends StatefulWidget {
   const ServiceAreaScreen({super.key});
@@ -15,13 +15,13 @@ class ServiceAreaScreen extends StatefulWidget {
 class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  
+
   bool _isLoading = true;
   bool _isSaving = false;
   Map<String, dynamic> _userData = {};
-  
+
   String? _selectedRadius;
-  
+
   // Service area options
   final List<String> _serviceAreaOptions = [
     'Within 5km',
@@ -31,7 +31,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
     'Within 30km',
     'Entire City'
   ];
-  
+
   @override
   void initState() {
     super.initState();
@@ -53,12 +53,13 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
           final data = doc.data() ?? {};
           setState(() {
             _userData = data;
-            
+
             // Load service area
-            if (data['serviceInfo'] != null && data['serviceInfo']['serviceArea'] != null) {
+            if (data['serviceInfo'] != null &&
+                data['serviceInfo']['serviceArea'] != null) {
               _selectedRadius = data['serviceInfo']['serviceArea'];
             }
-            
+
             _isLoading = false;
           });
         }
@@ -193,7 +194,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                     color: Colors.grey[200],
                   ),
                   const SizedBox(height: 24),
-                  
+
                   // Service Radius Section Skeleton
                   Container(
                     width: 130,
@@ -223,8 +224,9 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                           color: Colors.grey[200],
                         ),
                         const SizedBox(height: 16),
-                        ...List.generate(6, (index) => 
-                          Container(
+                        ...List.generate(
+                          6,
+                          (index) => Container(
                             margin: const EdgeInsets.symmetric(vertical: 12),
                             child: Row(
                               children: [
@@ -249,9 +251,9 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                       ],
                     ),
                   ),
-                  
+
                   const Spacer(),
-                  
+
                   // Save Button
                   Container(
                     width: double.infinity,
@@ -277,7 +279,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  
+
                   // Service Radius
                   _buildSectionHeader('Service Area'),
                   Container(
@@ -326,9 +328,9 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                       ],
                     ),
                   ),
-                  
+
                   const Spacer(),
-                  
+
                   // Save Button
                   SizedBox(
                     width: double.infinity,
@@ -349,7 +351,8 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                               width: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(Colors.white),
                               ),
                             )
                           : Text(
@@ -366,4 +369,4 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
             ),
     );
   }
-} 
+}

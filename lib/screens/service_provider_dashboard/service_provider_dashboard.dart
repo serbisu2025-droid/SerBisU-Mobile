@@ -17,7 +17,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 import '../../services/notification_service.dart';
 import '../../utils/ui_mode_service.dart';

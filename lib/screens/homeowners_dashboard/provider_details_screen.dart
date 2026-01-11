@@ -5,8 +5,8 @@ import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:timeago/timeago.dart' as timeago;
-import 'package:get_x/get.dart';
-import '../../routes/app_routes.dart';
+import 'package:get/get.dart';
+import '../../app/routes/app_routes.dart';
 import 'favorite_button.dart';
 
 class ProviderDetailsScreen extends StatefulWidget {

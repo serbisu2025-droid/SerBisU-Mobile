@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'homeowner/homeowner_location.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:get_x/get.dart';
-import '../routes/app_routes.dart';
+import 'package:get/get.dart';
+import '../app/routes/app_routes.dart';
 
 class RoleSelectionScreen extends StatefulWidget {
   const RoleSelectionScreen({super.key});
@@ -83,7 +83,8 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                               final user = FirebaseAuth.instance.currentUser;
                               final email = user?.email ?? '';
 
-                              Get.off(() => HomeownerLocationScreen(userEmail: email));
+                              Get.off(() =>
+                                  HomeownerLocationScreen(userEmail: email));
                             }
                           }
                         : null,

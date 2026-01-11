@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class TermsOfServiceScreen extends StatelessWidget {
   const TermsOfServiceScreen({super.key});
@@ -73,9 +73,12 @@ class TermsOfServiceScreen extends StatelessWidget {
             _buildParagraph(
               'As a service provider, you agree to:',
             ),
-            _buildBulletPoint('Provide accurate and complete information about your services'),
-            _buildBulletPoint('Fulfill scheduled services in a professional and timely manner'),
-            _buildBulletPoint('Maintain appropriate licensing and insurance as required by local regulations'),
+            _buildBulletPoint(
+                'Provide accurate and complete information about your services'),
+            _buildBulletPoint(
+                'Fulfill scheduled services in a professional and timely manner'),
+            _buildBulletPoint(
+                'Maintain appropriate licensing and insurance as required by local regulations'),
             _buildBulletPoint('Communicate promptly with customers'),
             _buildBulletPoint('Set fair and transparent pricing'),
             _buildBulletPoint('Maintain a professional standard of conduct'),
@@ -84,10 +87,13 @@ class TermsOfServiceScreen extends StatelessWidget {
             _buildParagraph(
               'As a customer, you agree to:',
             ),
-            _buildBulletPoint('Provide accurate information when scheduling services'),
-            _buildBulletPoint('Be present at the scheduled time or provide appropriate access'),
+            _buildBulletPoint(
+                'Provide accurate information when scheduling services'),
+            _buildBulletPoint(
+                'Be present at the scheduled time or provide appropriate access'),
             _buildBulletPoint('Pay for services as agreed'),
-            _buildBulletPoint('Communicate respectfully with service providers'),
+            _buildBulletPoint(
+                'Communicate respectfully with service providers'),
             _buildBulletPoint('Provide honest and fair reviews'),
             const SizedBox(height: 16),
             _buildSectionTitle('Payments and Fees'),
@@ -195,4 +201,4 @@ class TermsOfServiceScreen extends StatelessWidget {
       ),
     );
   }
-} 
+}

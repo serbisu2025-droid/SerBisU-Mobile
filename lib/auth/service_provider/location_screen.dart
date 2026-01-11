@@ -8,7 +8,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:homemaster/auth/service_provider/utils/registration_progress.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 import 'business_info_screen.dart';
 import 'service_offer_selection.dart'; // Add this import for freelancers to skip business info
@@ -433,24 +433,14 @@ class _LocationScreenState extends State<LocationScreen> {
                                     
                                     if (providerType == 'Freelancer') {
                                       // Skip business info screen for freelancers
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => ServiceOfferSelectionScreen(
-                                            userData: updatedUserData,
-                                          ),
-                                        ),
-                                      );
+                                      Get.to(() => ServiceOfferSelectionScreen(
+                                        userData: updatedUserData,
+                                      ));
                                     } else {
                                       // Default path for Business type
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => BusinessInfoScreen(
-                                            userData: updatedUserData,
-                                          ),
-                                        ),
-                                      );
+                                      Get.to(() => BusinessInfoScreen(
+                                        userData: updatedUserData,
+                                      ));
                                     }
                                   }
                                 : null,

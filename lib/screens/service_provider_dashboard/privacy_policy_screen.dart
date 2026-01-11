@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key});
@@ -60,20 +60,28 @@ class PrivacyPolicyScreen extends StatelessWidget {
             _buildParagraph(
               'We collect information that you provide directly to us, such as when you create an account, update your profile, use interactive features, make a booking, or contact us.',
             ),
-            _buildBulletPoint('Personal Information: Name, email address, phone number, profile photo'),
-            _buildBulletPoint('Business Information: Business name, description, address'),
-            _buildBulletPoint('Service Details: Service types, descriptions, pricing'),
-            _buildBulletPoint('Location Data: Service areas, current location (with your permission)'),
-            _buildBulletPoint('Payment Information: Payment methods, transaction history'),
+            _buildBulletPoint(
+                'Personal Information: Name, email address, phone number, profile photo'),
+            _buildBulletPoint(
+                'Business Information: Business name, description, address'),
+            _buildBulletPoint(
+                'Service Details: Service types, descriptions, pricing'),
+            _buildBulletPoint(
+                'Location Data: Service areas, current location (with your permission)'),
+            _buildBulletPoint(
+                'Payment Information: Payment methods, transaction history'),
             const SizedBox(height: 16),
             _buildSectionTitle('How We Use Your Information'),
             _buildParagraph(
               'We use the information we collect to provide, maintain, and improve our services, including:',
             ),
-            _buildBulletPoint('Facilitating bookings between service providers and clients'),
+            _buildBulletPoint(
+                'Facilitating bookings between service providers and clients'),
             _buildBulletPoint('Processing payments'),
-            _buildBulletPoint('Communicating with you about services, updates, and promotions'),
-            _buildBulletPoint('Monitoring and analyzing usage and trends to improve your experience'),
+            _buildBulletPoint(
+                'Communicating with you about services, updates, and promotions'),
+            _buildBulletPoint(
+                'Monitoring and analyzing usage and trends to improve your experience'),
             _buildBulletPoint('Personalizing content and recommendations'),
             const SizedBox(height: 16),
             _buildSectionTitle('Information Sharing'),
@@ -81,7 +89,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
               'We may share your information with:',
             ),
             _buildBulletPoint('Other users as needed to facilitate bookings'),
-            _buildBulletPoint('Service providers who perform services on our behalf'),
+            _buildBulletPoint(
+                'Service providers who perform services on our behalf'),
             _buildBulletPoint('Third-party payment processors'),
             _buildBulletPoint('As required by law or to protect our rights'),
             const SizedBox(height: 16),
@@ -177,4 +186,4 @@ class PrivacyPolicyScreen extends StatelessWidget {
       ),
     );
   }
-} 
+}

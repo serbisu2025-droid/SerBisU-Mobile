@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:homemaster/routes/app_routes.dart';
+import 'package:homemaster/app/routes/app_routes.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../../services/auth_service.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});

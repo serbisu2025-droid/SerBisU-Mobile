@@ -9,7 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 import 'verification_details_screen.dart';
 
@@ -145,14 +145,9 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
       
       // Navigate to verification details screen
       if (mounted) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => VerificationDetailsScreen(
-              verificationData: transformedData,
-            ),
-          ),
-        );
+        Get.to(() => VerificationDetailsScreen(
+          verificationData: transformedData,
+        ));
       }
     } catch (e) {
       debugPrint('Error processing QR code: $e');

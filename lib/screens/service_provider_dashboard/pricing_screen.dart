@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class PricingScreen extends StatefulWidget {
   const PricingScreen({super.key});
@@ -18,7 +18,7 @@ class _PricingScreenState extends State<PricingScreen> {
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  
+
   bool _isLoading = true;
   bool _isSaving = false;
 
@@ -49,7 +49,7 @@ class _PricingScreenState extends State<PricingScreen> {
     }
     super.dispose();
   }
-  
+
   Future<void> _loadUserData() async {
     setState(() => _isLoading = true);
 
@@ -65,23 +65,27 @@ class _PricingScreenState extends State<PricingScreen> {
           final data = doc.data() ?? {};
           setState(() {
             // Load offered services
-            final List<dynamic> servicesRaw = List<dynamic>.from(data['services'] ?? const []);
+            final List<dynamic> servicesRaw =
+                List<dynamic>.from(data['services'] ?? const []);
             final String? primaryService = data['serviceInfo']?['serviceType'];
             final Set<String> servicesSet = {
               ...servicesRaw.whereType<String>(),
-              if (primaryService != null && primaryService.trim().isNotEmpty) primaryService.trim(),
+              if (primaryService != null && primaryService.trim().isNotEmpty)
+                primaryService.trim(),
             };
             _servicesOffered = servicesSet.toList()..sort();
 
             // Load per-service pricing and seed controllers
-            Map<String, dynamic> servicePricing = Map<String, dynamic>.from(data['servicePricing'] ?? {});
-            
+            Map<String, dynamic> servicePricing =
+                Map<String, dynamic>.from(data['servicePricing'] ?? {});
+
             // If no servicePricing data, try to convert from legacy priceRate format
             if (servicePricing.isEmpty && data['priceRate'] != null) {
               final priceRate = data['priceRate'] as Map<String, dynamic>?;
               if (priceRate != null && priceRate.isNotEmpty) {
                 // Convert legacy priceRate to servicePricing format for the first service
-                final firstService = _servicesOffered.isNotEmpty ? _servicesOffered.first : null;
+                final firstService =
+                    _servicesOffered.isNotEmpty ? _servicesOffered.first : null;
                 if (firstService != null) {
                   servicePricing[firstService] = {
                     'baseRate': priceRate['baseRate'] ?? 0.0,
@@ -90,7 +94,7 @@ class _PricingScreenState extends State<PricingScreen> {
                 }
               }
             }
-            
+
             for (final service in _servicesOffered) {
               // Controller
               final ctrl = TextEditingController();
@@ -109,9 +113,10 @@ class _PricingScreenState extends State<PricingScreen> {
               }
               // Defaults if not provided
               _serviceRateControllers[service] = ctrl;
-              _serviceRateTypeByService.putIfAbsent(service, () => _defaultRateType);
+              _serviceRateTypeByService.putIfAbsent(
+                  service, () => _defaultRateType);
             }
-            
+
             _isLoading = false;
           });
         }
@@ -133,7 +138,7 @@ class _PricingScreenState extends State<PricingScreen> {
       }
     }
   }
-  
+
   Future<void> _saveChanges() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -170,7 +175,7 @@ class _PricingScreenState extends State<PricingScreen> {
         'servicePricing': servicePricing,
         'updatedAt': FieldValue.serverTimestamp(),
       };
-      
+
       // Also update legacy priceRate with the first service's data for backward compatibility
       if (servicePricing.isNotEmpty) {
         final firstService = servicePricing.keys.first;
@@ -180,8 +185,11 @@ class _PricingScreenState extends State<PricingScreen> {
           'rateType': firstServiceData['rateType'],
         };
       }
-      
-      await _firestore.collection('service_providers').doc(user.uid).update(updateData);
+
+      await _firestore
+          .collection('service_providers')
+          .doc(user.uid)
+          .update(updateData);
 
       if (mounted) {
         Fluttertoast.showToast(
@@ -269,7 +277,7 @@ class _PricingScreenState extends State<PricingScreen> {
                     color: Colors.grey[200],
                   ),
                   const SizedBox(height: 24),
-                  
+
                   // Per-service skeleton
                   Container(
                     width: 180,
@@ -368,7 +376,8 @@ class _PricingScreenState extends State<PricingScreen> {
                                   return Container(
                                     margin: const EdgeInsets.only(bottom: 16),
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           service,
@@ -382,28 +391,39 @@ class _PricingScreenState extends State<PricingScreen> {
                                           children: [
                                             Expanded(
                                               child: TextFormField(
-                                                controller: _serviceRateControllers[service],
-                                                keyboardType: TextInputType.number,
+                                                controller:
+                                                    _serviceRateControllers[
+                                                        service],
+                                                keyboardType:
+                                                    TextInputType.number,
                                                 inputFormatters: [
-                                                  FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
+                                                  FilteringTextInputFormatter
+                                                      .allow(RegExp(
+                                                          r'^\d+\.?\d{0,2}')),
                                                 ],
                                                 decoration: InputDecoration(
                                                   labelText: 'Price (PHP)',
                                                   prefixText: 'P ',
                                                   border: OutlineInputBorder(
-                                                    borderRadius: BorderRadius.circular(12),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            12),
                                                   ),
-                                                  contentPadding: const EdgeInsets.symmetric(
+                                                  contentPadding:
+                                                      const EdgeInsets
+                                                          .symmetric(
                                                     horizontal: 16,
                                                     vertical: 14,
                                                   ),
                                                 ),
                                                 validator: (value) {
-                                                  if (value == null || value.trim().isEmpty) {
+                                                  if (value == null ||
+                                                      value.trim().isEmpty) {
                                                     return 'Enter price';
                                                   }
                                                   try {
-                                                    final rate = double.parse(value);
+                                                    final rate =
+                                                        double.parse(value);
                                                     if (rate <= 0) {
                                                       return 'Must be > 0';
                                                     }
@@ -417,25 +437,37 @@ class _PricingScreenState extends State<PricingScreen> {
                                             const SizedBox(width: 12),
                                             SizedBox(
                                               width: 150,
-                                              child: DropdownButtonFormField<String>(
-                                                value: _serviceRateTypeByService[service] ?? _defaultRateType,
+                                              child: DropdownButtonFormField<
+                                                  String>(
+                                                value:
+                                                    _serviceRateTypeByService[
+                                                            service] ??
+                                                        _defaultRateType,
                                                 items: _rateTypes
-                                                    .map((type) => DropdownMenuItem<String>(
+                                                    .map((type) =>
+                                                        DropdownMenuItem<
+                                                            String>(
                                                           value: type,
                                                           child: Text(type),
                                                         ))
                                                     .toList(),
                                                 onChanged: (val) {
                                                   setState(() {
-                                                    _serviceRateTypeByService[service] = val ?? _defaultRateType;
+                                                    _serviceRateTypeByService[
+                                                            service] =
+                                                        val ?? _defaultRateType;
                                                   });
                                                 },
                                                 decoration: InputDecoration(
                                                   labelText: 'Rate Type',
                                                   border: OutlineInputBorder(
-                                                    borderRadius: BorderRadius.circular(12),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            12),
                                                   ),
-                                                  contentPadding: const EdgeInsets.symmetric(
+                                                  contentPadding:
+                                                      const EdgeInsets
+                                                          .symmetric(
                                                     horizontal: 12,
                                                     vertical: 4,
                                                   ),
@@ -450,9 +482,9 @@ class _PricingScreenState extends State<PricingScreen> {
                                 }).toList(),
                               ),
                       ),
-                      
+
                       const SizedBox(height: 24),
-                      
+
                       // Save Button
                       SizedBox(
                         width: double.infinity,
@@ -473,7 +505,8 @@ class _PricingScreenState extends State<PricingScreen> {
                                   width: 20,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.white),
                                   ),
                                 )
                               : Text(
@@ -492,4 +525,4 @@ class _PricingScreenState extends State<PricingScreen> {
             ),
     );
   }
-} 
+}

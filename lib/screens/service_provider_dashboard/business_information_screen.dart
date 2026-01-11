@@ -4,13 +4,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class BusinessInformationScreen extends StatefulWidget {
   const BusinessInformationScreen({super.key});
 
   @override
-  State<BusinessInformationScreen> createState() => _BusinessInformationScreenState();
+  State<BusinessInformationScreen> createState() =>
+      _BusinessInformationScreenState();
 }
 
 class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
@@ -19,7 +20,8 @@ class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
   bool _isSaving = false;
 
   final TextEditingController _businessNameController = TextEditingController();
-  final TextEditingController _businessPhoneController = TextEditingController();
+  final TextEditingController _businessPhoneController =
+      TextEditingController();
   String? _selectedBusinessType;
 
   final List<String> _businessTypes = [
@@ -57,10 +59,11 @@ class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
           final data = doc.data();
           if (data != null) {
             final businessInfo = data['businessInfo'] ?? {};
-            
+
             setState(() {
               _businessNameController.text = businessInfo['businessName'] ?? '';
-              _businessPhoneController.text = businessInfo['businessPhone'] ?? '';
+              _businessPhoneController.text =
+                  businessInfo['businessPhone'] ?? '';
               _selectedBusinessType = businessInfo['businessType'];
               _isLoading = false;
             });
@@ -204,10 +207,11 @@ class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
                     margin: const EdgeInsets.only(bottom: 16),
                   ),
                   const SizedBox(height: 24),
-                  
+
                   // Form fields skeletons
-                  ...List.generate(3, (index) => 
-                    Column(
+                  ...List.generate(
+                    3,
+                    (index) => Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
@@ -229,9 +233,9 @@ class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
                       ],
                     ),
                   ),
-                  
+
                   const SizedBox(height: 16),
-                  
+
                   // Button skeleton
                   Container(
                     width: double.infinity,
@@ -262,14 +266,16 @@ class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
                     _buildTextField(
                       'Business Name',
                       _businessNameController,
-                      validator: (value) =>
-                          value?.isEmpty ?? true ? 'Business name is required' : null,
+                      validator: (value) => value?.isEmpty ?? true
+                          ? 'Business name is required'
+                          : null,
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       decoration: InputDecoration(
                         labelText: 'Business Type',
-                        labelStyle: GoogleFonts.poppins(color: Colors.grey[700]),
+                        labelStyle:
+                            GoogleFonts.poppins(color: Colors.grey[700]),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -279,8 +285,8 @@ class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide:
-                              const BorderSide(color: Color(0xFF003B73), width: 1.5),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF003B73), width: 1.5),
                         ),
                       ),
                       value: _selectedBusinessType,
@@ -298,15 +304,17 @@ class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
                           _selectedBusinessType = value;
                         });
                       },
-                      validator: (value) =>
-                          value == null ? 'Please select a business type' : null,
+                      validator: (value) => value == null
+                          ? 'Please select a business type'
+                          : null,
                     ),
                     const SizedBox(height: 16),
                     _buildTextField(
                       'Business Phone',
                       _businessPhoneController,
-                      validator: (value) =>
-                          value?.isEmpty ?? true ? 'Business phone is required' : null,
+                      validator: (value) => value?.isEmpty ?? true
+                          ? 'Business phone is required'
+                          : null,
                     ),
                     const SizedBox(height: 32),
                     SizedBox(
@@ -350,4 +358,4 @@ class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
             ),
     );
   }
-} 
+}

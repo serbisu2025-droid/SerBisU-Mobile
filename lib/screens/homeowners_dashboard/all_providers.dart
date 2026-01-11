@@ -8,7 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'provider_details_screen.dart';
 import 'favorite_button.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class AllProvidersScreen extends StatefulWidget {
   const AllProvidersScreen({super.key});
@@ -32,7 +32,8 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
   final TextEditingController _searchController = TextEditingController();
 
   // Distance calculation methods
-  double _distanceKm(double fromLat, double fromLng, double toLat, double toLng) {
+  double _distanceKm(
+      double fromLat, double fromLng, double toLat, double toLng) {
     return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
   }
 
@@ -55,13 +56,13 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
             .collection('homeowners')
             .doc(user.uid)
             .get();
-        
+
         if (doc.exists) {
           final data = doc.data()!;
           return _extractHomeownerCoordinates(data);
         }
       }
-      
+
       return null;
     } catch (e) {
       debugPrint('Error getting homeowner location: $e');
@@ -80,13 +81,13 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
           'lng': coords.longitude,
         };
       }
-      
+
       // Try location field
       final loc = data['location'];
       if (loc is Map) {
         final lat = loc['latitude'] ?? loc['lat'];
         final lng = loc['longitude'] ?? loc['lng'] ?? loc['long'];
-        
+
         if (lat is num && lng is num) {
           return {
             'lat': lat.toDouble(),
@@ -103,7 +104,7 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
           }
         }
       }
-      
+
       return null;
     } catch (e) {
       debugPrint('Error extracting homeowner coordinates: $e');
@@ -122,32 +123,32 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
           'lng': coords.longitude,
         };
       }
-      
+
       // 2) Try location field (most common for service providers)
       final loc = data['location'];
       if (loc is Map) {
         // Check for lat/lng format (service provider format)
         final lat = loc['lat'];
         final lng = loc['lng'];
-        
+
         if (lat is num && lng is num) {
           return {
             'lat': lat.toDouble(),
             'lng': lng.toDouble(),
           };
         }
-        
+
         // Check for latitude/longitude format
         final latitude = loc['latitude'];
         final longitude = loc['longitude'] ?? loc['long'];
-        
+
         if (latitude is num && longitude is num) {
           return {
             'lat': latitude.toDouble(),
             'lng': longitude.toDouble(),
           };
         }
-        
+
         // Check for nested coordinates
         final nestedCoords = loc['coordinates'];
         if (nestedCoords is GeoPoint) {
@@ -157,7 +158,7 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
           };
         }
       }
-      
+
       // 3) Try serviceInfo.coordinates
       final serviceInfo = data['serviceInfo'];
       if (serviceInfo is Map) {
@@ -168,12 +169,12 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
             'lng': siCoords.longitude,
           };
         }
-        
+
         final siLoc = serviceInfo['location'];
         if (siLoc is Map) {
           final lat = siLoc['lat'] ?? siLoc['latitude'];
           final lng = siLoc['lng'] ?? siLoc['longitude'] ?? siLoc['long'];
-          
+
           if (lat is num && lng is num) {
             return {
               'lat': lat.toDouble(),
@@ -182,7 +183,7 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
           }
         }
       }
-      
+
       // 4) Try businessInfo.coordinates
       final businessInfo = data['businessInfo'];
       if (businessInfo is Map) {
@@ -193,12 +194,12 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
             'lng': biCoords.longitude,
           };
         }
-        
+
         final biLoc = businessInfo['location'];
         if (biLoc is Map) {
           final lat = biLoc['lat'] ?? biLoc['latitude'];
           final lng = biLoc['lng'] ?? biLoc['longitude'] ?? biLoc['long'];
-          
+
           if (lat is num && lng is num) {
             return {
               'lat': lat.toDouble(),
@@ -207,7 +208,7 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
           }
         }
       }
-      
+
       // 5) Try serviceArea.center
       final serviceArea = data['serviceArea'];
       if (serviceArea is Map) {
@@ -219,12 +220,14 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
           };
         }
       }
-      
+
       // 6) Try locationInfo field (legacy format)
       final locationInfo = data['locationInfo'];
       if (locationInfo is Map) {
         final lat = locationInfo['lat'] ?? locationInfo['latitude'];
-        final lng = locationInfo['lng'] ?? locationInfo['longitude'] ?? locationInfo['long'];
+        final lng = locationInfo['lng'] ??
+            locationInfo['longitude'] ??
+            locationInfo['long'];
         if (lat is num && lng is num) {
           return {
             'lat': lat.toDouble(),
@@ -232,7 +235,7 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
           };
         }
       }
-      
+
       return null;
     } catch (e) {
       debugPrint('Error extracting provider coordinates: $e');
@@ -259,7 +262,8 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
         return null;
       }
 
-      final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      final position = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high);
       return position;
     } catch (e) {
       debugPrint('Error getting current position: $e');
@@ -317,7 +321,7 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
     try {
       // Get homeowner's current location for distance calculation
       final homeownerLocation = await _getHomeownerLocation();
-      
+
       // Fetch only verified providers, ordered by name for alphabetical sorting
       final snapshot = await FirebaseFirestore.instance
           .collection('service_providers')
@@ -327,28 +331,27 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
 
       if (mounted) {
         final List<Map<String, dynamic>> providers = [];
-        
+
         for (final doc in snapshot.docs) {
           final data = doc.data();
-          
+
           // Filter by availability - if isAvailable is not set, consider it available
           final isAvailable = data['isAvailable'] ?? true;
           if (!isAvailable) continue;
-          
+
           // Calculate distance if homeowner location is available
           double? distanceKm;
           if (homeownerLocation != null) {
             final providerCoords = _extractProviderCoordinates(data);
             if (providerCoords != null) {
               distanceKm = _distanceKm(
-                homeownerLocation['lat']!,
-                homeownerLocation['lng']!,
-                providerCoords['lat']!,
-                providerCoords['lng']!
-              );
+                  homeownerLocation['lat']!,
+                  homeownerLocation['lng']!,
+                  providerCoords['lat']!,
+                  providerCoords['lng']!);
             }
           }
-          
+
           providers.add({
             'id': doc.id,
             'name': data['personalInfo']?['fullName'] ?? 'Unknown',
@@ -358,7 +361,9 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
             'experience': data['serviceInfo']?['experience'] ?? '0-1 years',
             'businessName': data['businessInfo']?['businessName'] ?? '',
             'isVerified': true,
-            'address': data['personalInfo']?['address'] ?? data['location']?['address'] ?? '',
+            'address': data['personalInfo']?['address'] ??
+                data['location']?['address'] ??
+                '',
             'distanceKm': distanceKm,
           });
         }
@@ -380,7 +385,8 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
           _filteredProviders = List.from(_providers);
           // Ensure "All" is always first, then sort the rest
           final sortedServiceTypes = serviceTypes.toList()..sort();
-          _filterOptions = ['All'] + sortedServiceTypes.where((type) => type != 'All').toList();
+          _filterOptions = ['All'] +
+              sortedServiceTypes.where((type) => type != 'All').toList();
           _isLoading = false;
         });
       }
@@ -635,11 +641,15 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
                             selectedColor: const Color(0xFF003B73),
                             checkmarkColor: Colors.white,
                             labelStyle: GoogleFonts.poppins(
-                              color: isSelected ? Colors.white : Colors.grey[700],
-                              fontWeight: isSelected ? FontWeight.w500 : FontWeight.normal,
+                              color:
+                                  isSelected ? Colors.white : Colors.grey[700],
+                              fontWeight: isSelected
+                                  ? FontWeight.w500
+                                  : FontWeight.normal,
                               fontSize: 12,
                             ),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
                           );
                         }).toList(),
                       ),
@@ -870,7 +880,8 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
                                     child: Image.network(
                                       provider['profileImage'],
                                       fit: BoxFit.cover,
-                                      errorBuilder: (context, error, stackTrace) {
+                                      errorBuilder:
+                                          (context, error, stackTrace) {
                                         return Center(
                                           child: Icon(
                                             UniconsLine.user,
@@ -943,7 +954,8 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
                                     ),
                                   ],
                                 ),
-                              if (provider['distanceKm'] != null) const SizedBox(height: 4),
+                              if (provider['distanceKm'] != null)
+                                const SizedBox(height: 4),
                               // Address display
                               Row(
                                 children: [
@@ -998,7 +1010,8 @@ class _AllProvidersScreenState extends State<AllProvidersScreen>
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
                                 minimumSize: const Size(0, 40),
                               ),
                               child: Text(

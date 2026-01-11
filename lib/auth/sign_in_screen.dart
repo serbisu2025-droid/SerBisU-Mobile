@@ -9,8 +9,8 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
-import 'package:get_x/get.dart';
-import '../routes/app_routes.dart';
+import 'package:get/get.dart';
+import '../app/routes/app_routes.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -696,7 +696,7 @@ class _SignInScreenState extends State<SignInScreen> {
       } else if (e.toString().contains('sign_in_failed')) {
         errorTitle = 'Sign In Failed';
         errorMessage =
-            'Google sign-in failed. Please try again or use email/password sign-in.';
+            'Google sign-in failed. Please try again or use email/password sign-in. ${e.toString()}';
       }
 
       showDialog(

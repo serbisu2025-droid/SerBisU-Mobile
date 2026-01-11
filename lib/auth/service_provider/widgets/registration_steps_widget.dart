@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/registration_progress.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 /// A reusable widget for service provider registration steps
-/// 
+///
 /// This widget provides a consistent layout for all registration steps,
 /// including the progress bar, title, description, and content.
 class RegistrationStepsWidget extends StatelessWidget {
@@ -54,10 +54,11 @@ class RegistrationStepsWidget extends StatelessWidget {
           children: [
             // Progress bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(currentScreen),
             ),
-            
+
             // Main content
             Expanded(
               child: SingleChildScrollView(
@@ -84,10 +85,10 @@ class RegistrationStepsWidget extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      
+
                       // Content
                       content,
-                      
+
                       // Extra space at bottom
                       const SizedBox(height: 40),
                     ],
@@ -113,7 +114,8 @@ class RegistrationStepsWidget extends StatelessWidget {
         child: ElevatedButton(
           onPressed: canContinue && !isLoading ? onContinue : null,
           style: ElevatedButton.styleFrom(
-            backgroundColor: canContinue ? const Color(0xFF003B73) : Colors.grey[300],
+            backgroundColor:
+                canContinue ? const Color(0xFF003B73) : Colors.grey[300],
             foregroundColor: canContinue ? Colors.white : Colors.grey[600],
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(
@@ -141,4 +143,4 @@ class RegistrationStepsWidget extends StatelessWidget {
       ),
     );
   }
-} 
+}

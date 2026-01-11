@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class SPBookingHistoryScreen extends StatefulWidget {
   const SPBookingHistoryScreen({super.key});
@@ -19,38 +19,41 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   bool _isLoading = true;
   List<Map<String, dynamic>> _completedBookings = [];
-  final formatter = NumberFormat.currency(locale: 'en_PH', symbol: 'P', decimalDigits: 2);
-  
+  final formatter =
+      NumberFormat.currency(locale: 'en_PH', symbol: 'P', decimalDigits: 2);
+
   @override
   void initState() {
     super.initState();
     _loadCompletedBookings();
   }
-  
+
   Future<void> _loadCompletedBookings() async {
     setState(() {
       _isLoading = true;
     });
-    
+
     try {
       final currentUser = _auth.currentUser;
       if (currentUser == null) {
         throw Exception('No authenticated user found');
       }
-      
+
       final bookingsSnapshot = await _firestore
           .collection('bookings')
           .where('providerId', isEqualTo: currentUser.uid)
           .where('status', isEqualTo: 'Completed')
           .orderBy('completedAt', descending: true)
           .get();
-      
+
       final bookings = bookingsSnapshot.docs.map((doc) {
         final data = doc.data();
         // Format price properly
-        String priceStr = data['price']?.toString().replaceAll('₱', '').replaceAll('P', '') ?? '0.00';
+        String priceStr =
+            data['price']?.toString().replaceAll('₱', '').replaceAll('P', '') ??
+                '0.00';
         double price = double.tryParse(priceStr) ?? 0.0;
-        
+
         return {
           'id': doc.id,
           'customerName': data['customerName'] ?? 'Customer',
@@ -65,7 +68,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
           'rating': data['rating'],
         };
       }).toList();
-      
+
       setState(() {
         _completedBookings = bookings;
         _isLoading = false;
@@ -76,7 +79,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
       });
     }
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -115,7 +118,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
               : _buildBookingList(),
     );
   }
-  
+
   Widget _buildLoadingState() {
     return Padding(
       padding: const EdgeInsets.all(16.0),
@@ -140,7 +143,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
       ),
     );
   }
-  
+
   Widget _buildEmptyState() {
     return Center(
       child: Container(
@@ -196,7 +199,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
       ),
     );
   }
-  
+
   Widget _buildBookingList() {
     return RefreshIndicator(
       onRefresh: _loadCompletedBookings,
@@ -211,7 +214,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
       ),
     );
   }
-  
+
   Widget _buildBookingCard(Map<String, dynamic> booking) {
     // Format the completion date
     String formattedDate = 'Completed';
@@ -219,7 +222,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
       final completedAt = (booking['completedAt'] as Timestamp).toDate();
       formattedDate = DateFormat('MMM d, y').format(completedAt);
     }
-    
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -307,11 +310,11 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
       ),
     );
   }
-  
+
   void _showBookingDetails(Map<String, dynamic> booking) {
     // Format price
     String formattedPrice = formatter.format(booking['price']);
-    
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -362,7 +365,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
                       Icons.confirmation_number_outlined,
                     ),
                     const SizedBox(height: 16),
-                    
+
                     // Customer info
                     _buildDetailItem(
                       'Customer',
@@ -370,7 +373,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
                       Icons.person_outline,
                     ),
                     const SizedBox(height: 16),
-                    
+
                     // Service type
                     _buildDetailItem(
                       'Service Type',
@@ -378,7 +381,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
                       Icons.home_repair_service_outlined,
                     ),
                     const SizedBox(height: 16),
-                    
+
                     // Date
                     _buildDetailItem(
                       'Service Date',
@@ -386,7 +389,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
                       Icons.event_outlined,
                     ),
                     const SizedBox(height: 16),
-                    
+
                     // Service address
                     _buildDetailItem(
                       'Service Address',
@@ -394,14 +397,14 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
                       Icons.location_on_outlined,
                     ),
                     const SizedBox(height: 16),
-                    
+
                     // Price
                     _buildDetailItem(
                       'Price',
                       formattedPrice,
                       Icons.payments_outlined,
                     ),
-                    
+
                     // Rating row if available
                     if (booking['rating'] != null) ...[
                       const SizedBox(height: 24),
@@ -481,7 +484,7 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
       ),
     );
   }
-  
+
   Widget _buildDetailItem(String label, String value, IconData icon) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -525,4 +528,4 @@ class _SPBookingHistoryScreenState extends State<SPBookingHistoryScreen> {
       ],
     );
   }
-} 
+}

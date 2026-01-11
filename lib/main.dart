@@ -2,7 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:homemaster/routes/app_pages.dart';
+import 'package:homemaster/app/routes/app_pages.dart';
 import 'firebase_options.dart';
 import 'package:homemaster/services/notification_service.dart';
 import 'package:homemaster/services/connectivity_service.dart';

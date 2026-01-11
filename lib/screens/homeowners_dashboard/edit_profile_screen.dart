@@ -8,7 +8,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:io';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
-import 'package:get_x/get.dart';
+import 'package:get/get.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -192,7 +192,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
           'updatedAt': FieldValue.serverTimestamp(),
           if (imageUrl != null) 'profileImageUrl': imageUrl,
         });
-        
+
         // Log the profile update event
         try {
           await FirebaseFirestore.instance.collection('logs').add({
@@ -206,7 +206,8 @@ class _EditProfileScreenState extends State<EditProfileScreen>
             'timestamp': FieldValue.serverTimestamp(),
             'details': {
               'email': user.email,
-              'displayName': '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
+              'displayName':
+                  '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
               'userType': 'Homeowner',
               'deviceInfo': 'Mobile Device',
               'fieldsUpdated': {
@@ -302,7 +303,8 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                                    color: const Color(0xFF003B73)
+                                        .withValues(alpha: 0.1),
                                     width: 2,
                                   ),
                                 ),
@@ -312,9 +314,11 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                                   backgroundImage: _imageFile != null
                                       ? FileImage(_imageFile!)
                                       : _profileImageUrl.isNotEmpty
-                                          ? NetworkImage(_profileImageUrl) as ImageProvider
+                                          ? NetworkImage(_profileImageUrl)
+                                              as ImageProvider
                                           : null,
-                                  child: (_imageFile == null && _profileImageUrl.isEmpty)
+                                  child: (_imageFile == null &&
+                                          _profileImageUrl.isEmpty)
                                       ? Icon(
                                           UniconsLine.user,
                                           size: 50,
@@ -331,7 +335,8 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF003B73),
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.white, width: 2),
+                                    border: Border.all(
+                                        color: Colors.white, width: 2),
                                   ),
                                   child: const Icon(
                                     UniconsLine.camera,
@@ -386,21 +391,25 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                                   if (value == null || value.isEmpty) {
                                     return 'Please enter your mobile number';
                                   }
-                                  
+
                                   // Check for Philippine mobile number format
                                   // Accept both +639XXXXXXXXX (12 chars) and 09XXXXXXXXX (11 chars)
                                   bool isValidPhFormat = false;
-                                  
-                                  if (value.startsWith('+63') && value.length == 12) {
-                                    isValidPhFormat = RegExp(r'^\+63[0-9]{9}$').hasMatch(value);
-                                  } else if (value.startsWith('09') && value.length == 11) {
-                                    isValidPhFormat = RegExp(r'^09[0-9]{9}$').hasMatch(value);
+
+                                  if (value.startsWith('+63') &&
+                                      value.length == 12) {
+                                    isValidPhFormat = RegExp(r'^\+63[0-9]{9}$')
+                                        .hasMatch(value);
+                                  } else if (value.startsWith('09') &&
+                                      value.length == 11) {
+                                    isValidPhFormat =
+                                        RegExp(r'^09[0-9]{9}$').hasMatch(value);
                                   }
-                                  
+
                                   if (!isValidPhFormat) {
                                     return 'Please enter a valid Philippine mobile number\n(09XXXXXXXXX or +639XXXXXXXXX)';
                                   }
-                                  
+
                                   return null;
                                 },
                               ),
@@ -550,7 +559,8 @@ class _EditProfileScreenState extends State<EditProfileScreen>
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Colors.red, width: 1),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       ),
     );
   }
