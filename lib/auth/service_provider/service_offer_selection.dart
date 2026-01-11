@@ -24,10 +24,10 @@ class _ServiceOfferSelectionScreenState
   final Set<String> _selectedServices = {};
   String? _selectedExperience;
   String? _selectedArea;
-  
+
   // Service categories - will be dynamically loaded from Firestore
   Map<String, List<String>> _serviceCategories = {};
-  
+
   // Flag to track if we're loading service categories
   bool _loadingCategories = true;
 
@@ -36,47 +36,47 @@ class _ServiceOfferSelectionScreenState
     super.initState();
     _loadServiceCategories();
   }
-  
+
   // Load service categories from Firestore
   Future<void> _loadServiceCategories() async {
     try {
       // First try to load from cache for immediate display
       await _loadCachedServiceCategories();
-      
+
       // Then fetch from Firestore
       final snapshot = await FirebaseFirestore.instance
           .collection('services')
           .where('active', isEqualTo: true)
           .get();
-      
+
       if (snapshot.docs.isNotEmpty) {
         // Group services by category
         final Map<String, List<String>> categories = {};
-        
+
         for (var doc in snapshot.docs) {
           final data = doc.data();
           final category = data['category'] ?? 'Other services';
           final name = data['name'] ?? '';
-          
+
           if (name.isNotEmpty) {
             // Add to categories
             if (!categories.containsKey(category)) {
               categories[category] = [];
             }
-            
+
             if (!categories[category]!.contains(name)) {
               categories[category]!.add(name);
             }
           }
         }
-        
+
         // Only update if we got categories from Firestore
         if (categories.isNotEmpty && mounted) {
           setState(() {
             _serviceCategories = categories;
             _loadingCategories = false;
           });
-          
+
           // Cache the categories
           _cacheServiceCategories(categories);
         }
@@ -91,23 +91,23 @@ class _ServiceOfferSelectionScreenState
       }
     }
   }
-  
+
   // Load cached service categories
   Future<void> _loadCachedServiceCategories() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final categoriesString = prefs.getString('service_categories');
-      
+
       if (categoriesString != null) {
         final Map<String, dynamic> decoded = jsonDecode(categoriesString);
         final Map<String, List<String>> result = {};
-        
+
         decoded.forEach((key, value) {
           if (value is List) {
             result[key] = List<String>.from(value);
           }
         });
-        
+
         if (result.isNotEmpty && mounted) {
           setState(() {
             _serviceCategories = result;
@@ -120,19 +120,21 @@ class _ServiceOfferSelectionScreenState
       debugPrint('Error loading cached service categories: $e');
     }
   }
-  
+
   // Cache service categories
-  Future<void> _cacheServiceCategories(Map<String, List<String>> categories) async {
+  Future<void> _cacheServiceCategories(
+      Map<String, List<String>> categories) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      
+
       // Convert to a format that can be stored in shared preferences
       final Map<String, dynamic> serializableCategories = {};
       categories.forEach((key, value) {
         serializableCategories[key] = value;
       });
-      
-      await prefs.setString('service_categories', jsonEncode(serializableCategories));
+
+      await prefs.setString(
+          'service_categories', jsonEncode(serializableCategories));
       debugPrint('Cached service categories');
     } catch (e) {
       debugPrint('Error caching service categories: $e');
@@ -164,13 +166,13 @@ class _ServiceOfferSelectionScreenState
           children: [
             // Progress bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(
                 ServiceProviderRegistrationScreen.offerSelection,
-                isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
               ),
             ),
-            
+
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
@@ -248,7 +250,8 @@ class _ServiceOfferSelectionScreenState
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 8.0),
                                       child: Text(
                                         entry.key,
                                         style: GoogleFonts.poppins(
@@ -262,7 +265,8 @@ class _ServiceOfferSelectionScreenState
                                       spacing: 8,
                                       runSpacing: 8,
                                       children: entry.value.map((service) {
-                                        final isSelected = _selectedServices.contains(service);
+                                        final isSelected =
+                                            _selectedServices.contains(service);
                                         return FilterChip(
                                           selected: isSelected,
                                           label: Text(service),
@@ -271,15 +275,19 @@ class _ServiceOfferSelectionScreenState
                                               if (selected) {
                                                 _selectedServices.add(service);
                                               } else {
-                                                _selectedServices.remove(service);
+                                                _selectedServices
+                                                    .remove(service);
                                               }
                                             });
                                           },
                                           backgroundColor: Colors.grey[100],
-                                          selectedColor: const Color(0xFF003B73),
+                                          selectedColor:
+                                              const Color(0xFF003B73),
                                           checkmarkColor: Colors.white,
                                           labelStyle: GoogleFonts.poppins(
-                                            color: isSelected ? Colors.white : Colors.black87,
+                                            color: isSelected
+                                                ? Colors.white
+                                                : Colors.black87,
                                             fontSize: 14,
                                           ),
                                           padding: const EdgeInsets.symmetric(
@@ -338,22 +346,27 @@ class _ServiceOfferSelectionScreenState
                           ? () {
                               // Get data from previous screens (assuming it was passed to this screen)
                               final userData = {
-                                ...widget.userData, // Pass data from previous screen
+                                ...widget
+                                    .userData, // Pass data from previous screen
                                 'serviceInfo': {
                                   ...widget.userData['serviceInfo'] ?? {},
                                   'experience': _selectedExperience,
                                   'serviceArea': _selectedArea,
-                                  'serviceType': _selectedServices.isNotEmpty ? _selectedServices.first : '',
+                                  'serviceType': _selectedServices.isNotEmpty
+                                      ? _selectedServices.first
+                                      : '',
                                 },
                                 'services': _selectedServices.toList(),
                                 // Ensure verificationData is preserved
-                                'verificationData': widget.userData['verificationData'] ?? {},
+                                'verificationData':
+                                    widget.userData['verificationData'] ?? {},
                               };
-                              
-                                                            Navigator.push(
+
+                              Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => ServiceWorkingHoursScreen(
+                                  builder: (context) =>
+                                      ServiceWorkingHoursScreen(
                                     userData: userData,
                                   ),
                                 ),

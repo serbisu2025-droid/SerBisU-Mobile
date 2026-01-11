@@ -20,10 +20,10 @@ class SkillsSelectionScreen extends StatefulWidget {
 
 class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
   final Set<String> _selectedSkills = {};
-  
+
   // Skills based on service type - will be dynamically loaded from Firestore
   Map<String, List<String>> _serviceTypeSkills = {};
-  
+
   // Flag to track if we're loading skills
   bool _loadingSkills = true;
 
@@ -32,40 +32,42 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
     super.initState();
     _loadServiceSkills();
   }
-  
+
   // Load service skills from Firestore
   Future<void> _loadServiceSkills() async {
     try {
       // First try to load from cache for immediate display
       await _loadCachedServiceSkills();
-      
+
       // Then fetch from Firestore
       final snapshot = await FirebaseFirestore.instance
           .collection('services')
           .where('active', isEqualTo: true)
           .get();
-      
+
       if (snapshot.docs.isNotEmpty) {
         // Create skills mapping
         final Map<String, List<String>> skills = {};
-        
+
         for (var doc in snapshot.docs) {
           final data = doc.data();
           final name = data['name'] ?? '';
           final serviceSkills = data['skills'] ?? [];
-          
-          if (name.isNotEmpty && serviceSkills is List && serviceSkills.isNotEmpty) {
+
+          if (name.isNotEmpty &&
+              serviceSkills is List &&
+              serviceSkills.isNotEmpty) {
             skills[name] = List<String>.from(serviceSkills);
           }
         }
-        
+
         // Only update if we got skills from Firestore
         if (skills.isNotEmpty && mounted) {
           setState(() {
             _serviceTypeSkills = skills;
             _loadingSkills = false;
           });
-          
+
           // Cache the skills
           _cacheServiceSkills(skills);
         }
@@ -80,23 +82,23 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
       }
     }
   }
-  
+
   // Load cached service skills
   Future<void> _loadCachedServiceSkills() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final skillsString = prefs.getString('service_skills');
-      
+
       if (skillsString != null) {
         final Map<String, dynamic> decoded = jsonDecode(skillsString);
         final Map<String, List<String>> result = {};
-        
+
         decoded.forEach((key, value) {
           if (value is List) {
             result[key] = List<String>.from(value);
           }
         });
-        
+
         if (result.isNotEmpty && mounted) {
           setState(() {
             _serviceTypeSkills = result;
@@ -109,18 +111,18 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
       debugPrint('Error loading cached service skills: $e');
     }
   }
-  
+
   // Cache service skills
   Future<void> _cacheServiceSkills(Map<String, List<String>> skills) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      
+
       // Convert to a format that can be stored in shared preferences
       final Map<String, dynamic> serializableSkills = {};
       skills.forEach((key, value) {
         serializableSkills[key] = value;
       });
-      
+
       await prefs.setString('service_skills', jsonEncode(serializableSkills));
       debugPrint('Cached service skills');
     } catch (e) {
@@ -156,13 +158,13 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
           children: [
             // Progress bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(
                 ServiceProviderRegistrationScreen.skills,
-                isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
               ),
             ),
-            
+
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,36 +250,39 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
                                   ),
                                 )
                               : Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: availableSkills.map((skill) {
-                          final isSelected = _selectedSkills.contains(skill);
-                          return FilterChip(
-                            selected: isSelected,
-                            label: Text(skill),
-                            onSelected: (selected) {
-                              setState(() {
-                                if (selected) {
-                                  _selectedSkills.add(skill);
-                                } else {
-                                  _selectedSkills.remove(skill);
-                                }
-                              });
-                            },
-                            backgroundColor: Colors.grey[100],
-                            selectedColor: const Color(0xFF003B73),
-                            checkmarkColor: Colors.white,
-                            labelStyle: GoogleFonts.poppins(
-                              color: isSelected ? Colors.white : Colors.black87,
-                              fontSize: 14,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                          );
-                        }).toList(),
-                      ),
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: availableSkills.map((skill) {
+                                    final isSelected =
+                                        _selectedSkills.contains(skill);
+                                    return FilterChip(
+                                      selected: isSelected,
+                                      label: Text(skill),
+                                      onSelected: (selected) {
+                                        setState(() {
+                                          if (selected) {
+                                            _selectedSkills.add(skill);
+                                          } else {
+                                            _selectedSkills.remove(skill);
+                                          }
+                                        });
+                                      },
+                                      backgroundColor: Colors.grey[100],
+                                      selectedColor: const Color(0xFF003B73),
+                                      checkmarkColor: Colors.white,
+                                      labelStyle: GoogleFonts.poppins(
+                                        color: isSelected
+                                            ? Colors.white
+                                            : Colors.black87,
+                                        fontSize: 14,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
                     ),
                   ),
                 ],
@@ -293,10 +298,11 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
                           ...widget.userData,
                           'skills': _selectedSkills.toList(),
                           // Ensure verificationData is preserved
-                          'verificationData': widget.userData['verificationData'] ?? {},
+                          'verificationData':
+                              widget.userData['verificationData'] ?? {},
                         };
-                        
-                                                Navigator.push(
+
+                        Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => PriceRateScreen(
@@ -329,4 +335,4 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
       ),
     );
   }
-} 
+}

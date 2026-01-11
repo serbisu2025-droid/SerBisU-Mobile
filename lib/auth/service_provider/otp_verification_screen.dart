@@ -13,7 +13,8 @@ class ServiceProviderOtpScreen extends StatefulWidget {
   const ServiceProviderOtpScreen({super.key, required this.userData});
 
   @override
-  State<ServiceProviderOtpScreen> createState() => _ServiceProviderOtpScreenState();
+  State<ServiceProviderOtpScreen> createState() =>
+      _ServiceProviderOtpScreenState();
 }
 
 class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
@@ -24,7 +25,8 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
   bool _sending = false;
   bool _otpSent = false;
   bool _isInitialLoad = true;
-  static const String _apiBase = 'https://us-central1-homemaster-7e7bc.cloudfunctions.net/api';
+  static const String _apiBase =
+      'https://us-central1-homemaster-7e7bc.cloudfunctions.net/api';
 
   @override
   void initState() {
@@ -49,13 +51,19 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
 
   void _startResendCountdown(int seconds) {
     _resendTimer?.cancel();
-    setState(() { _resendSeconds = seconds; });
+    setState(() {
+      _resendSeconds = seconds;
+    });
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (_resendSeconds <= 1) {
         t.cancel();
-        setState(() { _resendSeconds = 0; });
+        setState(() {
+          _resendSeconds = 0;
+        });
       } else {
-        setState(() { _resendSeconds -= 1; });
+        setState(() {
+          _resendSeconds -= 1;
+        });
       }
     });
   }
@@ -69,23 +77,24 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
   Future<void> _requestOtp() async {
     // Prevent multiple simultaneous requests
     if (_sending) return;
-    
+
     try {
-      setState(() { 
-        _sending = true; 
+      setState(() {
+        _sending = true;
         _otpSent = false;
       });
-      
-      final phone = (widget.userData['personalInfo']?['phoneNumber'] ?? '').toString();
+
+      final phone =
+          (widget.userData['personalInfo']?['phoneNumber'] ?? '').toString();
       final uri = Uri.parse('$_apiBase/otp/request');
-      final resp = await http.post(
-        uri, 
-        headers: { 'Content-Type': 'application/json' }, 
-        body: jsonEncode({ 'phone': phone, 'validityMinutes': 5 })
-      );
-      
+      final resp = await http.post(uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'phone': phone, 'validityMinutes': 5}));
+
       if (resp.statusCode == 200) {
-        setState(() { _otpSent = true; });
+        setState(() {
+          _otpSent = true;
+        });
         _startResendCountdown(60);
         Fluttertoast.showToast(
           msg: 'OTP sent to $phone',
@@ -93,31 +102,39 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
           textColor: Colors.white,
         );
       } else {
-        setState(() { _otpSent = false; });
+        setState(() {
+          _otpSent = false;
+        });
         Fluttertoast.showToast(
-          msg: 'Failed to send OTP. Please try again.',
-          backgroundColor: Colors.red, 
-          textColor: Colors.white
-        );
+            msg: 'Failed to send OTP. Please try again.',
+            backgroundColor: Colors.red,
+            textColor: Colors.white);
       }
     } catch (e) {
-      setState(() { _otpSent = false; });
+      setState(() {
+        _otpSent = false;
+      });
       Fluttertoast.showToast(
-        msg: 'Network error. Please check your connection.',
-        backgroundColor: Colors.red, 
-        textColor: Colors.white
-      );
+          msg: 'Network error. Please check your connection.',
+          backgroundColor: Colors.red,
+          textColor: Colors.white);
     } finally {
-      if (mounted) setState(() { _sending = false; });
+      if (mounted)
+        setState(() {
+          _sending = false;
+        });
     }
   }
 
   Future<void> _verify() async {
     try {
-      final phone = (widget.userData['personalInfo']?['phoneNumber'] ?? '').toString();
+      final phone =
+          (widget.userData['personalInfo']?['phoneNumber'] ?? '').toString();
       final code = _otpController.text.trim();
       final uri = Uri.parse('$_apiBase/otp/verify');
-      final resp = await http.post(uri, headers: { 'Content-Type': 'application/json' }, body: jsonEncode({ 'phone': phone, 'code': code }));
+      final resp = await http.post(uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'phone': phone, 'code': code}));
       if (resp.statusCode == 200) {
         Fluttertoast.showToast(msg: 'Phone verified');
         Navigator.pushReplacement(
@@ -125,22 +142,30 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
           context,
           MaterialPageRoute(
             builder: (context) => RegistrationSummaryScreen(
-              userData: { ...widget.userData, 'otpVerified': true },
-              documentId: widget.userData['personalInfo']?['licenseNumber'] ?? 'DOC_${DateTime.now().millisecondsSinceEpoch}',
+              userData: {...widget.userData, 'otpVerified': true},
+              documentId: widget.userData['personalInfo']?['licenseNumber'] ??
+                  'DOC_${DateTime.now().millisecondsSinceEpoch}',
             ),
           ),
         );
       } else {
-        Fluttertoast.showToast(msg: 'Wrong code', backgroundColor: Colors.red, textColor: Colors.white);
+        Fluttertoast.showToast(
+            msg: 'Wrong code',
+            backgroundColor: Colors.red,
+            textColor: Colors.white);
       }
     } catch (_) {
-      Fluttertoast.showToast(msg: 'Verification failed', backgroundColor: Colors.red, textColor: Colors.white);
+      Fluttertoast.showToast(
+          msg: 'Verification failed',
+          backgroundColor: Colors.red,
+          textColor: Colors.white);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final phone = (widget.userData['personalInfo']?['phoneNumber'] ?? '').toString();
+    final phone =
+        (widget.userData['personalInfo']?['phoneNumber'] ?? '').toString();
     final boxes = List<Widget>.generate(6, (i) {
       final text = i < _otpController.text.length ? _otpController.text[i] : '';
       final hasText = text.isNotEmpty;
@@ -156,18 +181,20 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
               width: hasText ? 2 : 1,
             ),
             color: Colors.white,
-            boxShadow: hasText ? [
-              BoxShadow(
-                color: const Color(0xFF003B73).withValues(alpha: 0.2),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ] : null,
+            boxShadow: hasText
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
           child: Text(
-            text, 
+            text,
             style: GoogleFonts.poppins(
-              fontSize: 20, 
+              fontSize: 20,
               fontWeight: FontWeight.w600,
               color: hasText ? const Color(0xFF003B73) : Colors.black,
             ),
@@ -186,27 +213,32 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Service Provider Setup', style: GoogleFonts.poppins(color: const Color(0xFF003B73), fontWeight: FontWeight.w600)),
+        title: Text('Service Provider Setup',
+            style: GoogleFonts.poppins(
+                color: const Color(0xFF003B73), fontWeight: FontWeight.w600)),
         centerTitle: true,
       ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: SingleChildScrollView(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 20),
+            padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom + 20),
             child: Column(
               children: [
                 RegistrationProgress.buildProgressIndicator(
                   ServiceProviderRegistrationScreen.otp,
-                  isFreelancer: widget.userData['serviceInfo']?['providerType'] == 'Freelancer',
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _otpSent ? 'We just sent an SMS' : 'Enter verification code',
-                  style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.w600)
-                ),
+                    _otpSent
+                        ? 'We just sent an SMS'
+                        : 'Enter verification code',
+                    style: GoogleFonts.poppins(
+                        fontSize: 20, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
-                Text(phone, style: GoogleFonts.poppins(color: Colors.grey[600])),
+                Text(phone,
+                    style: GoogleFonts.poppins(color: Colors.grey[600])),
                 if (_sending) ...[
                   const SizedBox(height: 8),
                   Row(
@@ -217,7 +249,8 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.grey[600]!),
+                          valueColor:
+                              AlwaysStoppedAnimation<Color>(Colors.grey[600]!),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -247,7 +280,10 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
                     focusNode: _focusNode,
                     controller: _otpController,
                     keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6)
+                    ],
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
@@ -259,32 +295,35 @@ class _ServiceProviderOtpScreenState extends State<ServiceProviderOtpScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF003B73),
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    child: Text('Verify', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                    child: Text('Verify',
+                        style:
+                            GoogleFonts.poppins(fontWeight: FontWeight.w600)),
                   ),
                 ),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      "Didn't receive code? ", 
-                      style: GoogleFonts.poppins(color: const Color(0xFF666666))
-                    ),
+                    Text("Didn't receive code? ",
+                        style: GoogleFonts.poppins(
+                            color: const Color(0xFF666666))),
                     TextButton(
-                      onPressed: (_sending || _resendSeconds > 0) ? null : _requestOtp,
+                      onPressed:
+                          (_sending || _resendSeconds > 0) ? null : _requestOtp,
                       style: TextButton.styleFrom(
-                        foregroundColor: (_sending || _resendSeconds > 0) 
-                            ? Colors.grey 
+                        foregroundColor: (_sending || _resendSeconds > 0)
+                            ? Colors.grey
                             : const Color(0xFF003B73),
                       ),
                       child: Text(
-                        _sending 
-                            ? 'Sending...' 
-                            : _resendSeconds > 0 
-                                ? 'Resend in ${_formatSeconds(_resendSeconds)}' 
+                        _sending
+                            ? 'Sending...'
+                            : _resendSeconds > 0
+                                ? 'Resend in ${_formatSeconds(_resendSeconds)}'
                                 : 'Resend',
                         style: GoogleFonts.poppins(
                           fontWeight: FontWeight.w500,

@@ -9,7 +9,6 @@ import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:serbisu/auth/service_provider/utils/registration_progress.dart';
 
-import 'business_info_screen.dart';
 import 'service_offer_selection.dart'; // Add this import for freelancers to skip business info
 // Import the service selection screen
 
@@ -221,8 +220,6 @@ class _LocationScreenState extends State<LocationScreen> {
                 const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
             child: RegistrationProgress.buildProgressIndicator(
               ServiceProviderRegistrationScreen.location,
-              isFreelancer: widget.userData['serviceInfo']?['providerType'] ==
-                  'Freelancer',
             ),
           ),
 
@@ -425,34 +422,16 @@ class _LocationScreenState extends State<LocationScreen> {
                                               {},
                                     };
 
-                                    // Check service type to determine next screen
-                                    final providerType =
-                                        widget.userData['serviceInfo']
-                                            ?['providerType'];
-
-                                    if (providerType == 'Freelancer') {
-                                      // Skip business info screen for freelancers
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              ServiceOfferSelectionScreen(
-                                            userData: updatedUserData,
-                                          ),
+                                    // Always navigate to ServiceOfferSelectionScreen as Business selection is removed
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            ServiceOfferSelectionScreen(
+                                          userData: updatedUserData,
                                         ),
-                                      );
-                                    } else {
-                                      // Default path for Business type
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              BusinessInfoScreen(
-                                            userData: updatedUserData,
-                                          ),
-                                        ),
-                                      );
-                                    }
+                                      ),
+                                    );
                                   }
                                 : null,
                             style: ElevatedButton.styleFrom(

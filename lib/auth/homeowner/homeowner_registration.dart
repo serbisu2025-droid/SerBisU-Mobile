@@ -900,10 +900,11 @@ class _HomeownerRegistrationScreenState
       });
       _showSnack('Network error. Please check your connection.', isError: true);
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _otpSending = false;
         });
+      }
     }
   }
 
