@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'registration_success_screen.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:io';
+
+import 'package:serbisu/auth/skilled_worker/registration_success_screen.dart';
 
 class RegistrationSummaryScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -34,9 +35,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         throw Exception('User not authenticated');
       }
 
-      // Determine if this is a freelancer
-      final isFreelancer =
-          widget.userData['serviceInfo']?['workerType'] == 'Freelancer';
+      // As Business selection is removed, every worker is treated as a Freelancer
+      const isFreelancer = true;
 
       // SMS notification will be sent from the success screen
 
@@ -57,7 +57,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         uploadTasks.add(() async {
           final frontRef = FirebaseStorage.instance
               .ref()
-              .child('skilled_workers/${user.uid}/id_front.jpg');
+              .child('skilled_worker/${user.uid}/id_front.jpg');
           await frontRef.putFile(File(widget.userData['idFrontPath']));
           idFrontUrl = await frontRef.getDownloadURL();
         }());
@@ -68,44 +68,20 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         uploadTasks.add(() async {
           final backRef = FirebaseStorage.instance
               .ref()
-              .child('skilled_workers/${user.uid}/id_back.jpg');
+              .child('skilled_worker/${user.uid}/id_back.jpg');
           await backRef.putFile(File(widget.userData['idBackPath']));
           idBackUrl = await backRef.getDownloadURL();
         }());
       }
 
-      // Business Permit upload
-      if (widget.userData['businessPermitPath'] != null) {
-        uploadTasks.add(() async {
-          final file = File(widget.userData['businessPermitPath']);
-          final fileName = file.path.split('/').last;
-          final isPdf = fileName.toLowerCase().endsWith('.pdf');
-          final permitRef = FirebaseStorage.instance.ref().child(
-              'skilled_workers/${user.uid}/business_permit${isPdf ? '.pdf' : '.jpg'}');
-          await permitRef.putFile(file);
-          businessPermitUrl = await permitRef.getDownloadURL();
-        }());
-      }
-
-      // SECT Registration upload
-      if (widget.userData['sectRegistrationPath'] != null) {
-        uploadTasks.add(() async {
-          final file = File(widget.userData['sectRegistrationPath']);
-          final fileName = file.path.split('/').last;
-          final isPdf = fileName.toLowerCase().endsWith('.pdf');
-          final sectRef = FirebaseStorage.instance.ref().child(
-              'skilled_workers/${user.uid}/sect_registration${isPdf ? '.pdf' : '.jpg'}');
-          await sectRef.putFile(file);
-          sectRegistrationUrl = await sectRef.getDownloadURL();
-        }());
-      }
+      // Business Permit and SECT Registration uploads removed as Business selection is removed
 
       // Face Scan upload
       if (widget.userData['faceScanPath'] != null) {
         uploadTasks.add(() async {
           final faceScanRef = FirebaseStorage.instance
               .ref()
-              .child('skilled_workers/${user.uid}/face_scan.jpg');
+              .child('skilled_worker/${user.uid}/face_scan.jpg');
           await faceScanRef.putFile(File(widget.userData['faceScanPath']));
           faceScanUrl = await faceScanRef.getDownloadURL();
         }());
@@ -118,7 +94,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
           final fileName = file.path.split('/').last;
           final isPdf = fileName.toLowerCase().endsWith('.pdf');
           final brgyRef = FirebaseStorage.instance.ref().child(
-              'skilled_workers/${user.uid}/brgy_clearance${isPdf ? '.pdf' : '.jpg'}');
+              'skilled_worker/${user.uid}/brgy_clearance${isPdf ? '.pdf' : '.jpg'}');
           await brgyRef.putFile(file);
           brgyClearanceUrl = await brgyRef.getDownloadURL();
         }());
@@ -130,12 +106,11 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
             (widget.userData['proofOfWorkPaths'] as List<dynamic>)
                 .cast<String>();
         for (int i = 0; i < proofPaths.length; i++) {
-          final index = i; // Capture the loop variable
           uploadTasks.add(() async {
             final proofRef = FirebaseStorage.instance
                 .ref()
-                .child('skilled_workers/${user.uid}/proof_of_work_$index.jpg');
-            await proofRef.putFile(File(proofPaths[index]));
+                .child('skilled_worker/${user.uid}/proof_of_work_$i.jpg');
+            await proofRef.putFile(File(proofPaths[i]));
             final proofUrl = await proofRef.getDownloadURL();
             proofOfWorkUrls.add(proofUrl);
           }());
@@ -230,14 +205,14 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
 
       // Create Firestore document
       await FirebaseFirestore.instance
-          .collection('skilled_workers')
+          .collection('skilled_worker')
           .doc(user.uid)
           .set(documentData);
 
       // For freelancers, add Proof of Work images to gallery
       if (isFreelancer && proofOfWorkUrls.isNotEmpty) {
         final galleryRef = FirebaseFirestore.instance
-            .collection('skilled_workers')
+            .collection('skilled_worker')
             .doc(user.uid)
             .collection('gallery');
 
@@ -261,7 +236,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
             .toList();
 
         await FirebaseFirestore.instance
-            .collection('skilled_workers')
+            .collection('skilled_worker')
             .doc(user.uid)
             .update({
           'gallery': galleryItems,
@@ -368,13 +343,11 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
   @override
   Widget build(BuildContext context) {
     final personalInfo = widget.userData['personalInfo'] ?? {};
-    final businessInfo = widget.userData['businessInfo'] ?? {};
     final serviceInfo = widget.userData['serviceInfo'] ?? {};
     final locationInfo = widget.userData['location'] ?? {};
-    final isFreelancer = serviceInfo['workerType'] == 'Freelancer';
 
     return PopScope(
-      canPop: true,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         // Prevent back button during submission
@@ -383,12 +356,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         }
         // Prevent going back to OTP screen - show confirmation dialog
         final shouldPop = await _showExitConfirmationDialog();
-        if (!shouldPop) {
-          // User cancelled, prevent navigation
-          return;
-        }
-        // User confirmed exit, allow navigation
-        if (context.mounted) {
+        if (shouldPop && context.mounted) {
           Navigator.of(context).pop();
         }
       },
@@ -475,34 +443,11 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Worker Type
-                    _buildSectionCard(
-                      title: 'Worker Type',
-                      icon: Icons.work,
-                      children: [
-                        _buildInfoRow(
-                            'Type', isFreelancer ? 'Freelancer' : 'Business'),
-                      ],
-                    ),
+                    // Worker Type removed as only Freelancer is available
 
                     const SizedBox(height: 16),
 
-                    // Business Information Section (only if not freelancer)
-                    if (!isFreelancer)
-                      _buildSectionCard(
-                        title: 'Business Information',
-                        icon: Icons.business,
-                        children: [
-                          _buildInfoRow('Business Name',
-                              businessInfo['businessName'] ?? 'Not provided'),
-                          _buildInfoRow('Business Type',
-                              businessInfo['businessType'] ?? 'Not provided'),
-                          _buildInfoRow('Business Phone',
-                              businessInfo['businessPhone'] ?? 'Not provided'),
-                        ],
-                      ),
-
-                    if (!isFreelancer) const SizedBox(height: 16),
+                    // Business Information Section removed
 
                     // Service Information Section
                     _buildSectionCard(
@@ -691,44 +636,25 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                       children: [
                         _buildInfoRow('ID Verification', 'Completed',
                             isVerified: true),
-                        if (isFreelancer) ...[
-                          _buildInfoRow(
-                              'Barangay Clearance',
-                              widget.userData['brgyClearancePath'] != null
-                                  ? 'Uploaded'
-                                  : 'Not provided',
-                              isVerified:
-                                  widget.userData['brgyClearancePath'] != null),
-                          _buildInfoRow(
-                              'Proof of Work',
-                              widget.userData['proofOfWorkPaths'] != null &&
-                                      (widget.userData['proofOfWorkPaths']
-                                              as List)
-                                          .isNotEmpty
-                                  ? 'Uploaded (${(widget.userData['proofOfWorkPaths'] as List).length} images)'
-                                  : 'Not provided (optional)',
-                              isVerified: widget.userData['proofOfWorkPaths'] !=
-                                      null &&
-                                  (widget.userData['proofOfWorkPaths'] as List)
-                                      .isNotEmpty),
-                        ] else ...[
-                          _buildInfoRow(
-                              'Business Permit',
-                              widget.userData['businessPermitPath'] != null
-                                  ? 'Uploaded'
-                                  : 'Not provided',
-                              isVerified:
-                                  widget.userData['businessPermitPath'] !=
-                                      null),
-                          _buildInfoRow(
-                              'SECT Registration',
-                              widget.userData['sectRegistrationPath'] != null
-                                  ? 'Uploaded'
-                                  : 'Not provided',
-                              isVerified:
-                                  widget.userData['sectRegistrationPath'] !=
-                                      null),
-                        ],
+                        _buildInfoRow(
+                            'Barangay Clearance',
+                            widget.userData['brgyClearancePath'] != null
+                                ? 'Uploaded'
+                                : 'Not provided',
+                            isVerified:
+                                widget.userData['brgyClearancePath'] != null),
+                        _buildInfoRow(
+                            'Proof of Work',
+                            widget.userData['proofOfWorkPaths'] != null &&
+                                    (widget.userData['proofOfWorkPaths']
+                                            as List)
+                                        .isNotEmpty
+                                ? 'Uploaded (${(widget.userData['proofOfWorkPaths'] as List).length} images)'
+                                : 'Not provided (optional)',
+                            isVerified: widget.userData['proofOfWorkPaths'] !=
+                                    null &&
+                                (widget.userData['proofOfWorkPaths'] as List)
+                                    .isNotEmpty),
                         _buildInfoRow(
                             'Face Scan',
                             widget.userData['faceScanPath'] != null
@@ -778,7 +704,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'By accepting, you agree to our terms of service, privacy policy, and Skilled Worker guidelines. You confirm that all information provided is accurate and complete.',
+                            'By accepting, you agree to our terms of service, privacy policy, and skilled worker guidelines. You confirm that all information provided is accurate and complete.',
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               color: Colors.grey[700],

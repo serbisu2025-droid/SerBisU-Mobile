@@ -929,8 +929,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   Widget build(BuildContext context) {
     // Debug: Print service type
     debugPrint('Full userData: ${widget.userData}');
-    final providerType = widget.userData['serviceInfo']?['providerType'];
-    debugPrint('Provider Type: $providerType');
+    final workerType = widget.userData['serviceInfo']?['workerType'];
+    debugPrint('Worker Type: $workerType');
     debugPrint('Is Freelancer (class): $_isFreelancer');
 
     return Scaffold(
@@ -1081,10 +1081,10 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           const SizedBox(height: 32),
                         ],
 
-                        // Business-related sections removed as all providers are Freelancers
+                        // Business-related sections removed as all workers are Freelancers
 
                         // Next Button
-                        // Continuous check for Freelancer (all providers)
+                        // Continuous check for Freelancer (all workers)
                         FutureBuilder<List<Map<String, dynamic>>>(
                           future: Future.wait([
                             if (_licenseFrontPath != null)
