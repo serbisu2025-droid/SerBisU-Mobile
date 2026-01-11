@@ -75,7 +75,7 @@ class AuthService {
       /*
       try {
         final options = {
-          "partner": "homemaster",
+     
           "appKey": "flutter_app",
           "appName": "Fix Up",
           "country": "us",
