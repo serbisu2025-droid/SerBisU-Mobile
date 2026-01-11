@@ -699,7 +699,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'By accepting, you agree to our terms of service, privacy policy, and service provider guidelines. You confirm that all information provided is accurate and complete.',
+                            'By accepting, you agree to our terms of service, privacy policy, and skilled worker guidelines. You confirm that all information provided is accurate and complete.',
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               color: Colors.grey[700],

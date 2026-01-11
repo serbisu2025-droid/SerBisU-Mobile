@@ -37,7 +37,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   @override
   void initState() {
     super.initState();
-    // Every service provider is now a Freelancer
+    // Every skilled worker is now a Freelancer
     _isFreelancer = true;
   }
 
@@ -943,7 +943,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Service Provider Setup',
+          'skilled worker Setup',
           style: GoogleFonts.poppins(
             color: const Color(0xFF003B73),
             fontWeight: FontWeight.w600,

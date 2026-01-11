@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// A utility class to manage and display the registration progress for service providers
+/// A utility class to manage and display the registration progress for skilled workers
 class RegistrationProgress {
   // Define steps for registration
   static const List<String> registrationSteps = [
@@ -115,7 +115,7 @@ class RegistrationProgress {
   }
 }
 
-/// Enum representing the different screens in the service provider registration flow
+/// Enum representing the different screens in the skilled worker registration flow
 enum SkilledWorkerRegistrationScreen {
   location,
   offerSelection,
