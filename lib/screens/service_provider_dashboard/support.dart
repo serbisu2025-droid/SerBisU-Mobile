@@ -18,10 +18,10 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
-  
+
   String _selectedCategory = 'General Inquiry';
   bool _isSubmitting = false;
-  
+
   final List<String> _categories = [
     'General Inquiry',
     'Technical Issue',
@@ -55,17 +55,18 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
         final userDoc = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(user.uid)
             .get();
-        
-         if (userDoc.exists) {
+
+        if (userDoc.exists) {
           final data = userDoc.data();
           if (data != null) {
             setState(() {
               _nameController.text = data['personalInfo']?['fullName'] ?? '';
               _emailController.text = user.email ?? '';
-              _phoneController.text = data['personalInfo']?['phoneNumber'] ?? '';
+              _phoneController.text =
+                  data['personalInfo']?['phoneNumber'] ?? '';
             });
           }
         }
@@ -314,7 +315,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                    borderSide:
+                        const BorderSide(color: Color(0xFF003B73), width: 2),
                   ),
                   filled: true,
                   fillColor: Colors.white,
@@ -348,7 +350,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                 maxLines: 6,
                 maxLength: 1000,
                 decoration: InputDecoration(
-                  hintText: 'Please describe your issue or question in detail...',
+                  hintText:
+                      'Please describe your issue or question in detail...',
                   hintStyle: GoogleFonts.poppins(color: Colors.grey[400]),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -360,7 +363,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                    borderSide:
+                        const BorderSide(color: Color(0xFF003B73), width: 2),
                   ),
                   filled: true,
                   fillColor: Colors.white,
@@ -426,7 +430,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF003B73), width: 2),
                         ),
                         filled: true,
                         fillColor: Colors.grey[50],
@@ -468,7 +473,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF003B73), width: 2),
                         ),
                         filled: true,
                         fillColor: Colors.grey[50],
@@ -478,7 +484,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         if (value == null || value.trim().isEmpty) {
                           return 'Please enter your email';
                         }
-                        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value.trim())) {
+                        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
+                            .hasMatch(value.trim())) {
                           return 'Please enter a valid email';
                         }
                         return null;
@@ -513,7 +520,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF003B73), width: 2),
                         ),
                         filled: true,
                         fillColor: Colors.grey[50],
@@ -546,7 +554,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                           height: 24,
                           width: 24,
                           child: CircularProgressIndicator(
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.white),
                             strokeWidth: 2.5,
                           ),
                         )

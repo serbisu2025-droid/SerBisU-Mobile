@@ -35,9 +35,11 @@ class AuthService {
       final userId = _auth.currentUser!.uid;
 
       // Check if user is a service provider
-      final spDoc =
-          await _firestore.collection('service_providers').doc(userId).get();
-
+      final spDoc = await _firestore
+          .collection('service_providers')
+          .doc(userId)
+          .get();
+      
       if (spDoc.exists) {
         return 'service_provider';
       }
@@ -288,46 +290,42 @@ class AuthService {
   // Sign in with Google
   Future<UserCredential> signInWithGoogle() async {
     try {
-      if (kIsWeb) {
-        GoogleAuthProvider googleAuthProvider = GoogleAuthProvider();
-        final result =
-            await FirebaseAuth.instance.signInWithPopup(googleAuthProvider);
-        return result;
-      } else {
-        // Begin Google sign-in process
-        final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-        if (googleUser == null) throw Exception('Google sign in aborted');
-
-        // Get Google authentication details
-        final GoogleSignInAuthentication googleAuth =
-            await googleUser.authentication;
-
-        // Create credential
-        final credential = GoogleAuthProvider.credential(
-          accessToken: googleAuth.accessToken,
-          idToken: googleAuth.idToken,
-        );
-
-        // Sign in with Firebase
-        final result = await _auth.signInWithCredential(credential);
-
-        // Get additional user information from Google
-        final userDetails = {
-          'loginMethod': 'Google',
-          'email': result.user?.email,
-          'displayName': result.user?.displayName,
-          'photoURL': result.user?.photoURL,
-          'googleId': googleUser.id,
-          'googleEmail': googleUser.email,
-          'googleDisplayName': googleUser.displayName,
-          'googlePhotoUrl': googleUser.photoUrl,
-        };
-
-        // Log successful login with enhanced details
-        _logActivity('User login with Google', 'INFO', userDetails);
-
-        return result;
-      }
+      // Begin Google sign-in process
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      if (googleUser == null) throw Exception('Google sign in aborted');
+      
+      // Get Google authentication details
+      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      
+      // Create credential
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      
+      // Sign in with Firebase
+      final result = await _auth.signInWithCredential(credential);
+      
+      // Get additional user information from Google
+      final userDetails = {
+        'loginMethod': 'Google',
+        'email': result.user?.email,
+        'displayName': result.user?.displayName,
+        'photoURL': result.user?.photoURL,
+        'googleId': googleUser.id,
+        'googleEmail': googleUser.email,
+        'googleDisplayName': googleUser.displayName,
+        'googlePhotoUrl': googleUser.photoUrl,
+      };
+      
+      // Log successful login with enhanced details
+      _logActivity(
+        'User login with Google',
+        'INFO',
+        userDetails
+      );
+      
+      return result;
     } catch (e) {
       // Log failed login attempt with error details
       final errorDetails = {

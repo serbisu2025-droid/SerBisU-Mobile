@@ -39,18 +39,18 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
     // Try loading services from initial data as well
     _loadProviderServicesFromCurrentData();
   }
-  
+
   // Refresh provider data to get the latest information
   Future<void> _refreshProviderData() async {
     if (_refreshingProvider) return;
-    
+
     setState(() => _refreshingProvider = true);
-    
+
     try {
       final providerId = widget.provider['uid'];
       if (providerId != null) {
         final doc = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(providerId)
             .get();
         // Block viewing unverified providers directly via deep links
@@ -59,21 +59,27 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
           if (mounted) Navigator.pop(context);
           return;
         }
-            
+
         if (doc.exists && mounted) {
           final freshData = doc.data()!;
           // Update the provider data with the latest information
           setState(() {
             _providerData = Map<String, dynamic>.from(widget.provider);
             // Update specific fields that might have changed
-            _providerData['serviceType'] = freshData['serviceType'] ?? freshData['serviceInfo']?['serviceType'] ?? _providerData['serviceType'];
-            _providerData['skills'] = freshData['skills'] ?? _providerData['skills'];
-            _providerData['services'] = freshData['services'] ?? _providerData['services'];
+            _providerData['serviceType'] = freshData['serviceType'] ??
+                freshData['serviceInfo']?['serviceType'] ??
+                _providerData['serviceType'];
+            _providerData['skills'] =
+                freshData['skills'] ?? _providerData['skills'];
+            _providerData['services'] =
+                freshData['services'] ?? _providerData['services'];
             // Ensure servicePricing is updated so price range reflects latest
-            _providerData['servicePricing'] = freshData['servicePricing'] ?? _providerData['servicePricing'];
+            _providerData['servicePricing'] =
+                freshData['servicePricing'] ?? _providerData['servicePricing'];
             // Update gallery data
-            _providerData['gallery'] = freshData['gallery'] ?? _providerData['gallery'];
-            
+            _providerData['gallery'] =
+                freshData['gallery'] ?? _providerData['gallery'];
+
             // Update nested serviceInfo if it exists
             if (freshData['serviceInfo'] != null) {
               _providerData['serviceInfo'] = freshData['serviceInfo'];
@@ -83,8 +89,10 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
               _providerData['priceRate'] = freshData['priceRate'];
             }
           });
-          debugPrint('Provider data refreshed with latest service type: ${_providerData['serviceType']}');
-          debugPrint('Gallery data refreshed: ${_providerData['gallery']?.length ?? 0} items');
+          debugPrint(
+              'Provider data refreshed with latest service type: ${_providerData['serviceType']}');
+          debugPrint(
+              'Gallery data refreshed: ${_providerData['gallery']?.length ?? 0} items');
           // Reload services based on refreshed data
           await _loadProviderServicesFromCurrentData();
         }
@@ -104,23 +112,26 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
       final providerId = widget.provider['uid'];
       if (providerId != null) {
         final snapshot = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(providerId)
             .collection('gallery')
             .orderBy('timestamp', descending: true)
             .get();
-            
-        final List<Map<String, dynamic>> galleryItems = snapshot.docs.map((doc) => {
-          'imageUrl': doc.data()['imageUrl'] as String,
-          'caption': doc.data()['caption'] as String? ?? '',
-          'timestamp': doc.data()['timestamp'] as Timestamp?,
-        }).toList();
-        
+
+        final List<Map<String, dynamic>> galleryItems = snapshot.docs
+            .map((doc) => {
+                  'imageUrl': doc.data()['imageUrl'] as String,
+                  'caption': doc.data()['caption'] as String? ?? '',
+                  'timestamp': doc.data()['timestamp'] as Timestamp?,
+                })
+            .toList();
+
         if (mounted && galleryItems.isNotEmpty) {
           setState(() {
             _providerData['gallery'] = galleryItems;
           });
-          debugPrint('Gallery loaded from subcollection: ${galleryItems.length} items');
+          debugPrint(
+              'Gallery loaded from subcollection: ${galleryItems.length} items');
         }
       }
     } catch (e) {
@@ -132,7 +143,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
   Future<void> _loadProviderServicesFromCurrentData() async {
     try {
       final dynamic servicesField = _providerData['services'];
-      final String? primaryType = _providerData['serviceType'] ?? _providerData['serviceInfo']?['serviceType'];
+      final String? primaryType = _providerData['serviceType'] ??
+          _providerData['serviceInfo']?['serviceType'];
 
       // If provider explicitly lists service IDs
       if (servicesField is List && servicesField.isNotEmpty) {
@@ -156,7 +168,10 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         // Fetch by IDs
         for (final id in ids) {
           try {
-            final doc = await FirebaseFirestore.instance.collection('services').doc(id).get();
+            final doc = await FirebaseFirestore.instance
+                .collection('services')
+                .doc(id)
+                .get();
             if (doc.exists) {
               final data = doc.data() ?? {};
               results.add({
@@ -241,9 +256,6 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
     }
   }
 
-
-
-
   Future<void> _loadReviews() async {
     setState(() => _isLoading = true);
     try {
@@ -255,45 +267,59 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
           .orderBy('rating', descending: true)
           .limit(10)
           .get();
-      
-      debugPrint('Found ${querySnapshot.docs.length} reviews for this provider');
-      
+
+      debugPrint(
+          'Found ${querySnapshot.docs.length} reviews for this provider');
+
       // Create a cache to avoid repeating fetches for the same homeowner
       Map<String, Map<String, dynamic>> homeownerCache = {};
-      
+
       final reviews = await Future.wait(querySnapshot.docs.map((doc) async {
         final data = doc.data();
         debugPrint('Booking data: $data');
-        
+
         // First try to get homeowner name directly from the booking if it exists
-        String homeownerName = data['customerName'] ?? data['homeownerName'] ?? '';
-        
+        String homeownerName =
+            data['customerName'] ?? data['homeownerName'] ?? '';
+
         // Check multiple possible image fields in the booking data
         String homeownerImage = '';
         // Try all possible image field names
         final possibleImageFields = [
-          'customerImage', 'homeownerImage', 'customerProfileImage', 
-          'homeownerProfileImage', 'customerAvatar', 'homeownerAvatar',
-          'customerPhotoURL', 'homeownerPhotoURL', 'customerPhoto', 'homeownerPhoto',
-          'profileImageUrl', 'profileImageURL', 'profileImage', 'photoURL'
+          'customerImage',
+          'homeownerImage',
+          'customerProfileImage',
+          'homeownerProfileImage',
+          'customerAvatar',
+          'homeownerAvatar',
+          'customerPhotoURL',
+          'homeownerPhotoURL',
+          'customerPhoto',
+          'homeownerPhoto',
+          'profileImageUrl',
+          'profileImageURL',
+          'profileImage',
+          'photoURL'
         ];
-        
+
         for (final field in possibleImageFields) {
-          if (data.containsKey(field) && 
-              data[field] != null && 
+          if (data.containsKey(field) &&
+              data[field] != null &&
               data[field].toString().trim().isNotEmpty) {
             homeownerImage = data[field];
-            debugPrint('Found image in booking data field $field: $homeownerImage');
+            debugPrint(
+                'Found image in booking data field $field: $homeownerImage');
             break;
           }
         }
-        
+
         // Try different ID fields that might exist
-        final homeownerId = data['homeownerId'] ?? data['customerId'] ?? data['userId'];
-        
+        final homeownerId =
+            data['homeownerId'] ?? data['customerId'] ?? data['userId'];
+
         debugPrint('Initial homeowner name: $homeownerName, ID: $homeownerId');
-        
-        // Try to get homeowner info if we have an ID 
+
+        // Try to get homeowner info if we have an ID
         if (homeownerId != null) {
           // Check cache first
           if (homeownerCache.containsKey(homeownerId)) {
@@ -309,16 +335,18 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                   .collection('homeowners')
                   .doc(homeownerId)
                   .get();
-                  
+
               if (homeownerDoc.exists) {
                 final homeownerData = homeownerDoc.data() ?? {};
-                
+
                 // First try to get name from personalInfo
                 if (homeownerData.containsKey('personalInfo')) {
-                  final personalInfo = homeownerData['personalInfo'] as Map<String, dynamic>?;
-                  
+                  final personalInfo =
+                      homeownerData['personalInfo'] as Map<String, dynamic>?;
+
                   if (personalInfo != null) {
-                    if (personalInfo.containsKey('fullName') && personalInfo['fullName'] != null) {
+                    if (personalInfo.containsKey('fullName') &&
+                        personalInfo['fullName'] != null) {
                       homeownerName = personalInfo['fullName'];
                       debugPrint('Found name in personalInfo: $homeownerName');
                     } else if (personalInfo.containsKey('firstName')) {
@@ -327,17 +355,20 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                       if (personalInfo.containsKey('lastName')) {
                         homeownerName += ' ${personalInfo['lastName']}';
                       }
-                      debugPrint('Built name from personalInfo parts: $homeownerName');
+                      debugPrint(
+                          'Built name from personalInfo parts: $homeownerName');
                     }
                   }
                 }
-                
+
                 // If we still don't have a name, try direct fields
                 if (homeownerName.isEmpty) {
-                  if (homeownerData.containsKey('fullName') && homeownerData['fullName'] != null) {
+                  if (homeownerData.containsKey('fullName') &&
+                      homeownerData['fullName'] != null) {
                     homeownerName = homeownerData['fullName'];
                     debugPrint('Using fullName directly: $homeownerName');
-                  } else if (homeownerData.containsKey('name') && homeownerData['name'] != null) {
+                  } else if (homeownerData.containsKey('name') &&
+                      homeownerData['name'] != null) {
                     homeownerName = homeownerData['name'];
                     debugPrint('Using name field: $homeownerName');
                   } else if (homeownerData.containsKey('firstName')) {
@@ -349,50 +380,54 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                     debugPrint('Built name from direct parts: $homeownerName');
                   }
                 }
-                
+
                 // Get profile image
-                if (homeownerData.containsKey('profileImageUrl') && 
-                    homeownerData['profileImageUrl'] != null && 
+                if (homeownerData.containsKey('profileImageUrl') &&
+                    homeownerData['profileImageUrl'] != null &&
                     homeownerData['profileImageUrl'].toString().isNotEmpty) {
                   homeownerImage = homeownerData['profileImageUrl'];
-                  debugPrint('Found homeowner profileImageUrl: $homeownerImage');
-                } else if (homeownerData.containsKey('profileImage') && 
-                            homeownerData['profileImage'] != null && 
-                            homeownerData['profileImage'].toString().isNotEmpty) {
+                  debugPrint(
+                      'Found homeowner profileImageUrl: $homeownerImage');
+                } else if (homeownerData.containsKey('profileImage') &&
+                    homeownerData['profileImage'] != null &&
+                    homeownerData['profileImage'].toString().isNotEmpty) {
                   homeownerImage = homeownerData['profileImage'];
                   debugPrint('Found homeowner profile image: $homeownerImage');
-                } else if (homeownerData.containsKey('avatar') && 
-                              homeownerData['avatar'] != null) {
+                } else if (homeownerData.containsKey('avatar') &&
+                    homeownerData['avatar'] != null) {
                   homeownerImage = homeownerData['avatar'];
                   debugPrint('Found homeowner avatar: $homeownerImage');
-                } else if (homeownerData.containsKey('photoURL') && 
-                              homeownerData['photoURL'] != null) {
+                } else if (homeownerData.containsKey('photoURL') &&
+                    homeownerData['photoURL'] != null) {
                   homeownerImage = homeownerData['photoURL'];
                   debugPrint('Found homeowner photoURL: $homeownerImage');
                 }
-                
+
                 // Add to cache
                 homeownerCache[homeownerId] = {
                   'name': homeownerName,
                   'image': homeownerImage,
                 };
               } else {
-                debugPrint('Homeowner document not found, trying users collection');
-                
+                debugPrint(
+                    'Homeowner document not found, trying users collection');
+
                 // Try users collection as fallback
                 final userDoc = await FirebaseFirestore.instance
                     .collection('users')
                     .doc(homeownerId)
                     .get();
-                    
+
                 if (userDoc.exists) {
                   final userData = userDoc.data() ?? {};
-                  
+
                   // Try to get name
-                  if (userData.containsKey('fullName') && userData['fullName'] != null) {
+                  if (userData.containsKey('fullName') &&
+                      userData['fullName'] != null) {
                     homeownerName = userData['fullName'];
                     debugPrint('Using user fullName: $homeownerName');
-                  } else if (userData.containsKey('name') && userData['name'] != null) {
+                  } else if (userData.containsKey('name') &&
+                      userData['name'] != null) {
                     homeownerName = userData['name'];
                     debugPrint('Using user name: $homeownerName');
                   } else if (userData.containsKey('firstName')) {
@@ -403,28 +438,28 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                     }
                     debugPrint('Built name from user parts: $homeownerName');
                   }
-                  
+
                   // Get profile image
-                  if (userData.containsKey('profileImageUrl') && 
-                      userData['profileImageUrl'] != null && 
+                  if (userData.containsKey('profileImageUrl') &&
+                      userData['profileImageUrl'] != null &&
                       userData['profileImageUrl'].toString().isNotEmpty) {
                     homeownerImage = userData['profileImageUrl'];
                     debugPrint('Found user profileImageUrl: $homeownerImage');
-                  } else if (userData.containsKey('profileImage') && 
-                              userData['profileImage'] != null && 
-                              userData['profileImage'].toString().isNotEmpty) {
+                  } else if (userData.containsKey('profileImage') &&
+                      userData['profileImage'] != null &&
+                      userData['profileImage'].toString().isNotEmpty) {
                     homeownerImage = userData['profileImage'];
                     debugPrint('Found user profile image: $homeownerImage');
-                  } else if (userData.containsKey('avatar') && 
-                                userData['avatar'] != null) {
+                  } else if (userData.containsKey('avatar') &&
+                      userData['avatar'] != null) {
                     homeownerImage = userData['avatar'];
                     debugPrint('Found user avatar: $homeownerImage');
-                  } else if (userData.containsKey('photoURL') && 
-                                userData['photoURL'] != null) {
+                  } else if (userData.containsKey('photoURL') &&
+                      userData['photoURL'] != null) {
                     homeownerImage = userData['photoURL'];
                     debugPrint('Found user photoURL: $homeownerImage');
                   }
-                  
+
                   // Add to cache
                   homeownerCache[homeownerId] = {
                     'name': homeownerName,
@@ -432,7 +467,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                   };
                 } else {
                   debugPrint('User document also not found');
-                  
+
                   // Add placeholder to cache to avoid repeated lookups
                   homeownerCache[homeownerId] = {
                     'name': '',
@@ -445,18 +480,19 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
             }
           }
         }
-        
+
         // If we still don't have a homeowner name, use a default
         if (homeownerName.trim().isEmpty) {
           homeownerName = 'Homeowner';
         }
-        
+
         // Validate the image URL
         if (!_isValidImageUrl(homeownerImage)) {
-          debugPrint('Invalid homeowner image URL: $homeownerImage - clearing it');
+          debugPrint(
+              'Invalid homeowner image URL: $homeownerImage - clearing it');
           homeownerImage = '';
         }
-        
+
         return {
           'id': doc.id,
           'rating': data['rating'] ?? 0.0,
@@ -467,16 +503,17 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
           'timestamp': data['ratedAt'] ?? data['updatedAt'] ?? Timestamp.now(),
         };
       }).toList());
-      
+
       if (mounted) {
         setState(() {
           _reviews = reviews;
           _isLoading = false;
         });
-        
+
         // Debug print the loaded reviews
         for (var review in _reviews) {
-          debugPrint('Review - Name: ${review['homeownerName']}, Rating: ${review['rating']}');
+          debugPrint(
+              'Review - Name: ${review['homeownerName']}, Rating: ${review['rating']}');
         }
       }
     } catch (e) {
@@ -486,7 +523,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
       }
     }
   }
-  
+
   @override
   Widget build(BuildContext context) {
     final rating = _providerData['rating'] ?? widget.provider['rating'] ?? 0.0;
@@ -495,7 +532,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         .toString()
         .replaceAll(' years', '')
         .replaceAll('-1', '');
-    
+
     // Default to '0' if experience is empty
 
     return Scaffold(
@@ -538,7 +575,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                         shape: BoxShape.circle,
                       ),
                       child: IconButton(
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF003B73), size: 20),
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                            color: Color(0xFF003B73), size: 20),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ),
@@ -548,9 +586,9 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                     ),
                   ],
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // Provider profile section
                 Row(
                   children: [
@@ -571,10 +609,19 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                           child: CircleAvatar(
                             radius: 40,
                             backgroundColor: Colors.grey[200],
-                            backgroundImage: (widget.provider['profileImage'] as String?) != null && (widget.provider['profileImage'] as String).isNotEmpty
-                                ? NetworkImage(widget.provider['profileImage'] as String)
+                            backgroundImage: (widget.provider['profileImage']
+                                            as String?) !=
+                                        null &&
+                                    (widget.provider['profileImage'] as String)
+                                        .isNotEmpty
+                                ? NetworkImage(
+                                    widget.provider['profileImage'] as String)
                                 : null,
-                            child: !((widget.provider['profileImage'] as String?) != null && (widget.provider['profileImage'] as String).isNotEmpty)
+                            child: !((widget.provider['profileImage']
+                                            as String?) !=
+                                        null &&
+                                    (widget.provider['profileImage'] as String)
+                                        .isNotEmpty)
                                 ? Icon(
                                     UniconsLine.user,
                                     size: 30,
@@ -583,7 +630,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                                 : null,
                           ),
                         ),
-                        
+
                         // Simple verification badge
                         if (widget.provider['isVerified'] == true)
                           Positioned(
@@ -594,7 +641,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                               decoration: BoxDecoration(
                                 color: const Color(0xFF34A853),
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
+                                border:
+                                    Border.all(color: Colors.white, width: 2),
                                 boxShadow: [
                                   BoxShadow(
                                     color: Colors.black.withValues(alpha: 0.1),
@@ -612,9 +660,9 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                           ),
                       ],
                     ),
-                    
+
                     const SizedBox(width: 16),
-                    
+
                     // Provider info
                     Expanded(
                       child: Column(
@@ -630,9 +678,9 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            widget.provider['serviceInfo']?['providerType'] ?? 
-                            widget.provider['providerType'] ?? 
-                            'Service Provider',
+                            widget.provider['serviceInfo']?['providerType'] ??
+                                widget.provider['providerType'] ??
+                                'Service Provider',
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               color: Colors.white.withValues(alpha: 0.9),
@@ -673,7 +721,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
               ],
             ),
           ),
-          
+
           // Content sections
           Expanded(
             child: SingleChildScrollView(
@@ -682,18 +730,19 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                 children: [
                   // Service section
                   _buildServiceSection(),
-                  
+
                   const SizedBox(height: 16),
-                  
+
                   // Address section
                   _buildAddressSection(),
-                  
+
                   const SizedBox(height: 20),
-                  
+
                   // Additional info sections
                   _buildAdditionalInfoSections(),
-                  
-                  const SizedBox(height: 100), // Extra space for sticky price card
+
+                  const SizedBox(
+                      height: 100), // Extra space for sticky price card
                 ],
               ),
             ),
@@ -708,7 +757,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
   // Sticky price card that follows when scrolling
   Widget _buildStickyPriceCard() {
     Map<String, dynamic> extractServicePricingMap() {
-      final dynamic sp = _providerData['servicePricing'] ?? widget.provider['servicePricing'];
+      final dynamic sp =
+          _providerData['servicePricing'] ?? widget.provider['servicePricing'];
       if (sp is Map<String, dynamic>) return sp;
       return {};
     }
@@ -758,7 +808,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         return '${fmt(minP)} - ${fmt(maxP)}';
       }
       // Fallback to priceRate
-      final dynamic pr = _providerData['priceRate'] ?? widget.provider['priceRate'];
+      final dynamic pr =
+          _providerData['priceRate'] ?? widget.provider['priceRate'];
       if (pr is Map<String, dynamic>) {
         final dynamic br = pr['baseRate'];
         if (br is num) return fmt(br.toDouble());
@@ -848,7 +899,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF003B73),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -872,11 +924,11 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
   Widget _buildServiceSection() {
     // Get all services from the provider data
     List<String> allServices = [];
-    
+
     // Helper function to extract services from different data sources
     void extractServices(dynamic data) {
       if (data == null) return;
-      
+
       // Check for services array
       if (data['services'] != null && data['services'] is List) {
         final servicesList = data['services'] as List;
@@ -886,7 +938,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
           }
         }
       }
-      
+
       // Check for serviceType as fallback
       if (data['serviceType'] != null && data['serviceType'] is String) {
         final serviceType = data['serviceType'] as String;
@@ -895,19 +947,18 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         }
       }
     }
-    
+
     // Extract from _providerData
     extractServices(_providerData);
-    
+
     // Extract from widget.provider
     extractServices(widget.provider);
-    
+
     // Remove duplicates and create display text
     allServices = allServices.toSet().toList();
-    final String serviceDisplayText = allServices.isEmpty 
-        ? 'No services available' 
-        : allServices.join(', ');
-    
+    final String serviceDisplayText =
+        allServices.isEmpty ? 'No services available' : allServices.join(', ');
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -956,19 +1007,24 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
     );
   }
 
-
   // Address section
   Widget _buildAddressSection() {
     // Get address from multiple possible sources with proper type checking
     String address = 'No address provided';
-    
+
     // Helper function to safely extract string from dynamic value
     String? safeStringExtract(dynamic value) {
       if (value == null) return null;
       if (value is String) return value;
       if (value is Map<String, dynamic>) {
         // Try common address field names
-        for (String field in ['address', 'fullAddress', 'location', 'street', 'city']) {
+        for (String field in [
+          'address',
+          'fullAddress',
+          'location',
+          'street',
+          'city'
+        ]) {
           if (value[field] != null && value[field] is String) {
             return value[field] as String;
           }
@@ -976,10 +1032,11 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
       }
       return value.toString();
     }
-    
+
     // Check _providerData personalInfo.address (based on Firebase console structure)
     if (_providerData['personalInfo'] != null) {
-      final personalInfo = _providerData['personalInfo'] as Map<String, dynamic>?;
+      final personalInfo =
+          _providerData['personalInfo'] as Map<String, dynamic>?;
       if (personalInfo?['address'] != null) {
         final extracted = safeStringExtract(personalInfo!['address']);
         if (extracted != null && extracted.isNotEmpty) {
@@ -987,10 +1044,12 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         }
       }
     }
-    
+
     // Check widget.provider personalInfo.address
-    if (address == 'No address provided' && widget.provider['personalInfo'] != null) {
-      final personalInfo = widget.provider['personalInfo'] as Map<String, dynamic>?;
+    if (address == 'No address provided' &&
+        widget.provider['personalInfo'] != null) {
+      final personalInfo =
+          widget.provider['personalInfo'] as Map<String, dynamic>?;
       if (personalInfo?['address'] != null) {
         final extracted = safeStringExtract(personalInfo!['address']);
         if (extracted != null && extracted.isNotEmpty) {
@@ -998,7 +1057,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         }
       }
     }
-    
+
     // Check _providerData direct address fields
     if (address == 'No address provided' && _providerData['address'] != null) {
       final extracted = safeStringExtract(_providerData['address']);
@@ -1006,17 +1065,19 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         address = extracted;
       }
     }
-    
+
     // Check widget.provider direct address fields
-    if (address == 'No address provided' && widget.provider['address'] != null) {
+    if (address == 'No address provided' &&
+        widget.provider['address'] != null) {
       final extracted = safeStringExtract(widget.provider['address']);
       if (extracted != null && extracted.isNotEmpty) {
         address = extracted;
       }
     }
-    
+
     // Check _providerData serviceInfo
-    if (address == 'No address provided' && _providerData['serviceInfo'] != null) {
+    if (address == 'No address provided' &&
+        _providerData['serviceInfo'] != null) {
       final serviceInfo = _providerData['serviceInfo'] as Map<String, dynamic>?;
       if (serviceInfo?['address'] != null) {
         final extracted = safeStringExtract(serviceInfo!['address']);
@@ -1025,10 +1086,12 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         }
       }
     }
-    
+
     // Check widget.provider serviceInfo
-    if (address == 'No address provided' && widget.provider['serviceInfo'] != null) {
-      final serviceInfo = widget.provider['serviceInfo'] as Map<String, dynamic>?;
+    if (address == 'No address provided' &&
+        widget.provider['serviceInfo'] != null) {
+      final serviceInfo =
+          widget.provider['serviceInfo'] as Map<String, dynamic>?;
       if (serviceInfo?['address'] != null) {
         final extracted = safeStringExtract(serviceInfo!['address']);
         if (extracted != null && extracted.isNotEmpty) {
@@ -1036,15 +1099,16 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         }
       }
     }
-    
+
     // Check widget.provider location
-    if (address == 'No address provided' && widget.provider['location'] != null) {
+    if (address == 'No address provided' &&
+        widget.provider['location'] != null) {
       final extracted = safeStringExtract(widget.provider['location']);
       if (extracted != null && extracted.isNotEmpty) {
         address = extracted;
       }
     }
-    
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1085,7 +1149,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                     color: const Color(0xFF003B73).withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.location_on, color: Color(0xFF003B73), size: 16),
+                  child: const Icon(Icons.location_on,
+                      color: Color(0xFF003B73), size: 16),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1106,21 +1171,20 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
     );
   }
 
-
   // Additional info sections (Skills, Gallery, Reviews)
   Widget _buildAdditionalInfoSections() {
     return Column(
       children: [
         // Skills section
         _buildSkillsSection(),
-        
+
         const SizedBox(height: 16),
-        
+
         // Gallery section
         _buildGallerySection(),
-        
+
         const SizedBox(height: 16),
-        
+
         // Reviews section
         _buildReviewsSection(),
       ],
@@ -1154,7 +1218,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          if (_providerData['skills'] != null && (_providerData['skills'] as List).isNotEmpty)
+          if (_providerData['skills'] != null &&
+              (_providerData['skills'] as List).isNotEmpty)
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -1179,7 +1244,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
   Widget _buildGallerySection() {
     // Get gallery data from multiple possible sources
     List<dynamic> gallery = [];
-    
+
     // Try to get gallery from _providerData first (most recent)
     if (_providerData['gallery'] != null) {
       final dynamic galleryData = _providerData['gallery'];
@@ -1187,7 +1252,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         gallery = galleryData;
       }
     }
-    
+
     // Fallback to widget.provider if _providerData doesn't have gallery
     if (gallery.isEmpty && widget.provider['gallery'] != null) {
       final dynamic galleryData = widget.provider['gallery'];
@@ -1195,12 +1260,12 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         gallery = galleryData;
       }
     }
-    
+
     // If still no gallery data, try loading from subcollection
     if (gallery.isEmpty) {
       _loadGalleryFromSubcollection();
     }
-    
+
     // Normalize gallery items to ensure consistent structure
     final List<Map<String, dynamic>> normalizedGallery = [];
     for (final item in gallery) {
@@ -1208,12 +1273,15 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         // Handle different possible structures
         final Map<String, dynamic> normalizedItem = {
           'imageUrl': item['imageUrl'] ?? item['url'] ?? '',
-          'caption': item['caption'] ?? item['description'] ?? item['title'] ?? '',
-          'timestamp': item['timestamp'] ?? item['uploadedAt'] ?? item['createdAt'],
+          'caption':
+              item['caption'] ?? item['description'] ?? item['title'] ?? '',
+          'timestamp':
+              item['timestamp'] ?? item['uploadedAt'] ?? item['createdAt'],
         };
-        
+
         // Only add if we have a valid imageUrl
-        if (normalizedItem['imageUrl'] != null && normalizedItem['imageUrl'].toString().isNotEmpty) {
+        if (normalizedItem['imageUrl'] != null &&
+            normalizedItem['imageUrl'].toString().isNotEmpty) {
           normalizedGallery.add(normalizedItem);
         }
       } else if (item is String) {
@@ -1225,7 +1293,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
         });
       }
     }
-    
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -1269,7 +1337,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
               const Spacer(),
               if (normalizedGallery.isNotEmpty)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: const Color(0xFF003B73).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
@@ -1380,8 +1449,10 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                                 color: Colors.grey[200],
                                 child: Center(
                                   child: CircularProgressIndicator(
-                                    value: loadingProgress.expectedTotalBytes != null
-                                        ? loadingProgress.cumulativeBytesLoaded /
+                                    value: loadingProgress.expectedTotalBytes !=
+                                            null
+                                        ? loadingProgress
+                                                .cumulativeBytesLoaded /
                                             loadingProgress.expectedTotalBytes!
                                         : null,
                                     valueColor: AlwaysStoppedAnimation<Color>(
@@ -1396,7 +1467,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(Icons.broken_image, color: Colors.grey[400], size: 32),
+                                    Icon(Icons.broken_image,
+                                        color: Colors.grey[400], size: 32),
                                     const SizedBox(height: 8),
                                     Text(
                                       'Failed to load',
@@ -1410,7 +1482,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                               );
                             },
                           ),
-                          if (item['caption'] != null && item['caption'].isNotEmpty)
+                          if (item['caption'] != null &&
+                              item['caption'].isNotEmpty)
                             Positioned(
                               bottom: 0,
                               left: 0,
@@ -1509,7 +1582,10 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                     Icon(Icons.star, color: Colors.amber[600], size: 14),
                     const SizedBox(width: 4),
                     Text(
-                      (_providerData['rating'] ?? widget.provider['rating'] ?? 0.0).toStringAsFixed(1),
+                      (_providerData['rating'] ??
+                              widget.provider['rating'] ??
+                              0.0)
+                          .toStringAsFixed(1),
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -1522,8 +1598,11 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          _isLoading ? _buildReviewsShimmer() :
-          _reviews.isEmpty ? _buildNoReviewsMessage() : _buildReviewsList(),
+          _isLoading
+              ? _buildReviewsShimmer()
+              : _reviews.isEmpty
+                  ? _buildNoReviewsMessage()
+                  : _buildReviewsList(),
         ],
       ),
     );
@@ -1551,9 +1630,6 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
       ),
     );
   }
-  
-
-
 
   // Build the reviews list
   Widget _buildReviewsList() {
@@ -1561,15 +1637,16 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
       children: _reviews.map((review) => _buildReviewCard(review)).toList(),
     );
   }
-  
+
   // Build a single review card
   Widget _buildReviewCard(Map<String, dynamic> review) {
     final Timestamp timestamp = review['timestamp'] as Timestamp;
     final String timeAgo = timeago.format(timestamp.toDate());
-    
+
     // Debug print to verify data
-    debugPrint('Building review card with homeowner name: ${review['homeownerName']}');
-    
+    debugPrint(
+        'Building review card with homeowner name: ${review['homeownerName']}');
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
@@ -1586,7 +1663,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
               // Homeowner avatar
               _buildHomeownerAvatar(review['homeownerImage'], 40),
               const SizedBox(width: 12),
-              
+
               // Homeowner name and timestamp
               Expanded(
                 child: Column(
@@ -1610,12 +1687,13 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                   ],
                 ),
               ),
-              
+
               // Service type badge - smaller with overflow protection
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 80),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                   decoration: BoxDecoration(
                     color: const Color(0xFF003B73).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(4),
@@ -1633,7 +1711,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
               ),
             ],
           ),
-          
+
           // Rating stars
           const SizedBox(height: 12),
           Row(
@@ -1643,8 +1721,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                 children: [
                   for (int i = 1; i <= 5; i++)
                     Icon(
-                      i <= (review['rating'] as num).round() 
-                          ? Icons.star 
+                      i <= (review['rating'] as num).round()
+                          ? Icons.star
                           : Icons.star_border,
                       color: Colors.amber,
                       size: 16,
@@ -1666,7 +1744,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
               ),
             ],
           ),
-          
+
           // Review comment
           if (review['comment'] != null && review['comment'].isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -1691,7 +1769,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
       ),
     );
   }
-  
+
   // No reviews message
   Widget _buildNoReviewsMessage() {
     return Container(
@@ -1733,15 +1811,16 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
       ),
     );
   }
-  
+
   // Loading shimmer for reviews
   Widget _buildReviewsShimmer() {
     return Shimmer.fromColors(
       baseColor: Colors.grey[300]!,
       highlightColor: Colors.grey[100]!,
       child: Column(
-        children: List.generate(2, (index) => 
-          Container(
+        children: List.generate(
+          2,
+          (index) => Container(
             margin: const EdgeInsets.only(bottom: 16),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -1786,8 +1865,9 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                 const SizedBox(height: 12),
                 // Stars placeholder
                 Row(
-                  children: List.generate(5, (index) => 
-                    Container(
+                  children: List.generate(
+                    5,
+                    (index) => Container(
                       width: 16,
                       height: 16,
                       margin: const EdgeInsets.only(right: 2),
@@ -1815,7 +1895,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
       ),
     );
   }
-  
+
   // Color based on rating
   Color _getRatingColor(double rating) {
     if (rating >= 4.5) return Colors.green;
@@ -1824,7 +1904,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
     if (rating >= 1.5) return Colors.orange;
     return Colors.red;
   }
-  
+
   // Rating text helper
   String _getRatingText(double rating) {
     if (rating >= 5) return 'Excellent!';
@@ -1841,34 +1921,42 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
     if (url == null || url.trim().isEmpty) {
       return false;
     }
-    
+
     // Basic URL validation
     final urlPattern = RegExp(
       r'^(http|https):\/\/([\w-]+\.)+[\w-]+(\/[\w- .\/?%&=]*)?$',
       caseSensitive: false,
     );
-    
+
     if (!urlPattern.hasMatch(url)) {
       debugPrint('Invalid URL format: $url');
       return false;
     }
-    
+
     // Check for common image extensions
-    final imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
-    final hasImageExtension = imageExtensions.any((ext) => 
-      url.toLowerCase().endsWith(ext) || url.toLowerCase().contains('$ext?'));
-    
+    final imageExtensions = [
+      '.jpg',
+      '.jpeg',
+      '.png',
+      '.gif',
+      '.webp',
+      '.bmp',
+      '.svg'
+    ];
+    final hasImageExtension = imageExtensions.any((ext) =>
+        url.toLowerCase().endsWith(ext) || url.toLowerCase().contains('$ext?'));
+
     // Also allow URLs that might be cloud storage links without extensions
-    final isCloudStorageLink = url.contains('firebasestorage.googleapis.com') || 
-                               url.contains('storage.googleapis.com') ||
-                               url.contains('cloudinary.com') ||
-                               url.contains('amazonaws.com');
-    
+    final isCloudStorageLink = url.contains('firebasestorage.googleapis.com') ||
+        url.contains('storage.googleapis.com') ||
+        url.contains('cloudinary.com') ||
+        url.contains('amazonaws.com');
+
     if (!hasImageExtension && !isCloudStorageLink) {
       debugPrint('URL does not appear to be an image: $url');
       return false;
     }
-    
+
     return true;
   }
 
@@ -1912,8 +2000,8 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
                             ? loadingProgress.cumulativeBytesLoaded /
                                 loadingProgress.expectedTotalBytes!
                             : null,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                            Colors.grey[400]!),
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(Colors.grey[400]!),
                       ),
                     ),
                   );
@@ -1923,7 +2011,7 @@ class _ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
       ),
     );
   }
-  
+
   // Build a fallback avatar when no image is available
   Widget _buildAvatarFallback(double size) {
     return Container(
@@ -1986,4 +2074,4 @@ class _FullScreenImageView extends StatelessWidget {
           : null,
     );
   }
-} 
+}

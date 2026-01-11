@@ -478,10 +478,10 @@ app.post("/create-sms-campaign", async (req, res) => {
             }
             break;
 
-          case 'service_providers':
+          case 'skilled_worker':
             try {
               const providersSnapshot = await admin.firestore()
-                .collection('service_providers')
+                .collection('skilled_worker')
                 .where('active', '==', true)
                 .get();
               users = providersSnapshot.docs.map(doc => doc.data().phone).filter(phone => phone && phone.trim());
@@ -502,7 +502,7 @@ app.post("/create-sms-campaign", async (req, res) => {
                 .get();
 
               const activeProviders = await admin.firestore()
-                .collection('service_providers')
+                .collection('skilled_worker')
                 .where('lastActive', '>=', admin.firestore.Timestamp.fromDate(thirtyDaysAgo))
                 .get();
 
@@ -1017,7 +1017,7 @@ exports.sendPushNotification = onDocumentCreated('notifications/{notificationId}
     } else {
       // If not a homeowner, check if user is a service provider
       const serviceProviderSnapshot = await admin.firestore()
-        .collection('service_providers')
+        .collection('skilled_worker')
         .doc(notificationData.userId)
         .get();
 
@@ -1121,7 +1121,7 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
     let providerName = 'the service provider';
     if (providerId && (afterData.status === 'declined' || afterData.status === 'Declined')) {
       try {
-        const providerDoc = await admin.firestore().collection('service_providers').doc(providerId).get();
+        const providerDoc = await admin.firestore().collection('skilled_worker').doc(providerId).get();
         if (providerDoc.exists) {
           const pData = providerDoc.data();
           if (pData.personalInfo && pData.personalInfo.fullName) {
@@ -1203,7 +1203,7 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
     });
 
     // Get user's FCM token
-    const userCollection = recipientType === 'homeowner' ? 'homeowners' : 'service_providers';
+    const userCollection = recipientType === 'homeowner' ? 'homeowners' : 'skilled_worker';
     const userDoc = await admin.firestore().collection(userCollection).doc(recipientId).get();
 
     if (userDoc.exists) {
@@ -1351,7 +1351,7 @@ exports.sendNewBookingNotification = onDocumentCreated('bookings/{bookingId}', a
     }
 
     const providerSnapshot = await admin.firestore()
-      .collection('service_providers')
+      .collection('skilled_worker')
       .doc(providerId)
       .get();
 

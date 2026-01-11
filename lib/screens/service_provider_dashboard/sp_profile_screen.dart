@@ -64,7 +64,7 @@ class _SPProfileScreenState extends State<SPProfileScreen>
       if (user != null) {
         // Set email from auth
         setState(() => _email = user.email ?? '');
-
+        
         final doc = await _firestore
             .collection('service_providers')
             .doc(user.uid)

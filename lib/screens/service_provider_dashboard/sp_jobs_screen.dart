@@ -66,7 +66,7 @@ class _SPJobsScreenState extends State<SPJobsScreen>
     if (currentUser == null) return;
 
     FirebaseFirestore.instance
-        .collection('service_providers')
+        .collection('skilled_worker')
         .doc(currentUser.uid)
         .snapshots()
         .listen((providerSnap) {
@@ -456,7 +456,7 @@ class _SPJobsScreenState extends State<SPJobsScreen>
           final currentUser = FirebaseAuth.instance.currentUser;
           if (currentUser != null) {
             final providerDoc = await FirebaseFirestore.instance
-                .collection('service_providers')
+                .collection('skilled_worker')
                 .doc(currentUser.uid)
                 .get();
 

@@ -51,7 +51,7 @@ Creates and sends SMS campaigns to selected recipient groups.
 {
   "title": "Campaign Title",
   "message": "SMS message content (max 160 chars)",
-  "recipientGroups": ["homeowners", "service_providers", "active_users"],
+  "recipientGroups": ["homeowners", "skilled_worker", "active_users"],
   "customRecipients": ["+639123456789", "+639876543210"],
   "scheduledFor": "2024-01-15T10:00:00Z" // Optional
 }
@@ -73,7 +73,7 @@ Direct SMS sending endpoint (used internally by campaigns).
 ## Recipient Groups
 
 - **homeowners**: All active homeowners
-- **service_providers**: All active service providers  
+- **skilled_worker**: All active service providers  
 - **active_users**: Users active in the last 30 days
 
 ## Phone Number Format

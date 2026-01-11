@@ -14,15 +14,17 @@ class HomeownerRegistrationSuccessScreen extends StatefulWidget {
   const HomeownerRegistrationSuccessScreen({super.key});
 
   @override
-  State<HomeownerRegistrationSuccessScreen> createState() => _HomeownerRegistrationSuccessScreenState();
+  State<HomeownerRegistrationSuccessScreen> createState() =>
+      _HomeownerRegistrationSuccessScreenState();
 }
 
-class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrationSuccessScreen>
+class _HomeownerRegistrationSuccessScreenState
+    extends State<HomeownerRegistrationSuccessScreen>
     with TickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
-  
+
   // User data
   String _userName = '';
   List<Map<String, dynamic>> _recommendedServices = [];
@@ -75,7 +77,8 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
           final data = userData.data();
           if (data != null) {
             setState(() {
-              _userName = '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}';
+              _userName =
+                  '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}';
             });
           }
         }
@@ -108,7 +111,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
 
       // Load nearby providers
       final providersSnapshot = await FirebaseFirestore.instance
-          .collection('service_providers')
+          .collection('skilled_worker')
           .where('status', isEqualTo: 'verified')
           .orderBy('rating', descending: true)
           .limit(4)
@@ -157,7 +160,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
             child: Column(
               children: [
                 const SizedBox(height: 40),
-                
+
                 // Success animation
                 AnimatedBuilder(
                   animation: _scaleAnimation,
@@ -172,7 +175,8 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                              color: const Color(0xFF003B73)
+                                  .withValues(alpha: 0.2),
                               blurRadius: 20,
                               spreadRadius: 5,
                             ),
@@ -187,9 +191,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 40),
-                
+
                 // Welcome message
                 AnimatedBuilder(
                   animation: _fadeAnimation,
@@ -209,7 +213,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            _userName.isNotEmpty 
+                            _userName.isNotEmpty
                                 ? 'Hi $_userName, your account is ready!'
                                 : 'Your account is ready!',
                             style: GoogleFonts.poppins(
@@ -223,9 +227,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 32),
-                
+
                 // Quick start section
                 AnimatedBuilder(
                   animation: _fadeAnimation,
@@ -238,7 +242,8 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                         decoration: BoxDecoration(
                           color: const Color(0xFFF5F9FC),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE6F0F7), width: 1),
+                          border: Border.all(
+                              color: const Color(0xFFE6F0F7), width: 1),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,9 +281,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 // Quick actions
                 AnimatedBuilder(
                   animation: _fadeAnimation,
@@ -329,9 +334,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 // Recommended services
                 if (!_isLoading && _recommendedServices.isNotEmpty)
                   AnimatedBuilder(
@@ -367,9 +372,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                       );
                     },
                   ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 // Top providers
                 if (!_isLoading && _nearbyProviders.isNotEmpty)
                   AnimatedBuilder(
@@ -405,9 +410,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                       );
                     },
                   ),
-                
+
                 const SizedBox(height: 32),
-                
+
                 // Main action button
                 AnimatedBuilder(
                   animation: _fadeAnimation,
@@ -440,9 +445,9 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // Help and tutorial buttons
                 AnimatedBuilder(
                   animation: _fadeAnimation,
@@ -488,7 +493,7 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
                     );
                   },
                 ),
-                
+
                 const SizedBox(height: 40),
               ],
             ),
@@ -645,25 +650,25 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
               color: const Color(0xFFE6F0F7),
               shape: BoxShape.circle,
             ),
-                                              child: provider['profileImage'].isNotEmpty
-                                      ? ClipOval(
-                                          child: Image.network(
-                                            provider['profileImage'],
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (context, error, stackTrace) {
-                                              return const Icon(
-                                                Icons.person,
-                                                color: Color(0xFF003B73),
-                                                size: 20,
-                                              );
-                                            },
-                                          ),
-                                        )
-                                      : const Icon(
-                                          Icons.person,
-                                          color: Color(0xFF003B73),
-                                          size: 20,
-                                        ),
+            child: provider['profileImage'].isNotEmpty
+                ? ClipOval(
+                    child: Image.network(
+                      provider['profileImage'],
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Icon(
+                          Icons.person,
+                          color: Color(0xFF003B73),
+                          size: 20,
+                        );
+                      },
+                    ),
+                  )
+                : const Icon(
+                    Icons.person,
+                    color: Color(0xFF003B73),
+                    size: 20,
+                  ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -888,8 +893,10 @@ class _HomeownerRegistrationSuccessScreenState extends State<HomeownerRegistrati
 
   Color _parseColor(String colorString) {
     try {
-      String hexColor = colorString.startsWith('#') ? colorString : '#$colorString';
-      return Color(int.parse(hexColor.replaceAll('#', ''), radix: 16) + 0xFF000000);
+      String hexColor =
+          colorString.startsWith('#') ? colorString : '#$colorString';
+      return Color(
+          int.parse(hexColor.replaceAll('#', ''), radix: 16) + 0xFF000000);
     } catch (e) {
       return const Color(0xFF3B82F6);
     }

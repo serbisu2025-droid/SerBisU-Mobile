@@ -19,41 +19,41 @@ class _MessagesScreenState extends State<MessagesScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final CacheService _cacheService = CacheService();
-  
+
   // Define color scheme variables based on primary color
   final Color primaryColor = const Color(0xFF003B73);
   final Color secondaryColor = const Color(0xFF0074B7);
   final Color accentColor = const Color(0xFFBFD7ED);
   final Color lightBgColor = const Color(0xFFF5F9FF);
-  
+
   // Additional colors for richer design
-  final Color successColor = const Color(0xFF2E8B57);  // Sea green
-  final Color warningColor = const Color(0xFFE6A817);  // Amber/Gold
+  final Color successColor = const Color(0xFF2E8B57); // Sea green
+  final Color warningColor = const Color(0xFFE6A817); // Amber/Gold
   final Color lightAccentColor = const Color(0xFFE1EBF2);
-  final Color highlightColor = const Color(0xFF60A3D9);  // Sky blue
-  
+  final Color highlightColor = const Color(0xFF60A3D9); // Sky blue
+
   // Flag to track if we're loading data
   bool _isLoading = true;
-  
+
   // Timer for real-time updates
   Timer? _updateTimer;
-  
+
   @override
   void initState() {
     super.initState();
     _checkForUnreadMessages();
     _loadChatRoomsWithCache();
-    
+
     // Start timer for real-time updates
     _startUpdateTimer();
   }
-  
+
   // Load chat rooms with cache support
   Future<void> _loadChatRoomsWithCache() async {
     try {
       final userId = _auth.currentUser?.uid;
       if (userId == null) return;
-      
+
       // Try to load from cache first
       final cachedChatRooms = await _cacheService.getCachedChatRooms();
       if (cachedChatRooms != null && cachedChatRooms.isNotEmpty) {
@@ -65,20 +65,20 @@ class _MessagesScreenState extends State<MessagesScreen> {
         }
         debugPrint('Loaded ${cachedChatRooms.length} chat rooms from cache');
       }
-      
+
       // Then load fresh data from Firestore
       final snapshot = await _firestore
           .collection('chat_rooms')
           .where('customerId', isEqualTo: userId)
           .orderBy('lastMessageTime', descending: true)
           .get();
-      
+
       // Cache the new data
       if (snapshot.docs.isNotEmpty) {
         await _cacheService.cacheChatRooms(snapshot.docs);
         debugPrint('Cached ${snapshot.docs.length} chat rooms');
       }
-      
+
       // Update UI with fresh data
       if (mounted) {
         setState(() {
@@ -95,27 +95,28 @@ class _MessagesScreenState extends State<MessagesScreen> {
       }
     }
   }
-  
+
   void _checkForUnreadMessages() {
     try {
       final currentUser = _auth.currentUser;
       if (currentUser == null) return;
-      
+
       _firestore
           .collection('chat_rooms')
           .where('customerId', isEqualTo: currentUser.uid)
           .limit(1)
           .get()
           .then((snapshot) {
-            if (snapshot.docs.isNotEmpty) {
-              final data = snapshot.docs.first.data();
-              debugPrint('Chat room fields: ${data.keys.join(', ')}');
-              debugPrint('Has unread field? ${data.containsKey('unreadCustomerMessages')}');
-              if (data.containsKey('unreadCustomerMessages')) {
-                debugPrint('Unread value: ${data['unreadCustomerMessages']}');
-              }
-            }
-          });
+        if (snapshot.docs.isNotEmpty) {
+          final data = snapshot.docs.first.data();
+          debugPrint('Chat room fields: ${data.keys.join(', ')}');
+          debugPrint(
+              'Has unread field? ${data.containsKey('unreadCustomerMessages')}');
+          if (data.containsKey('unreadCustomerMessages')) {
+            debugPrint('Unread value: ${data['unreadCustomerMessages']}');
+          }
+        }
+      });
     } catch (e) {
       debugPrint('Error checking for unread messages: $e');
     }
@@ -188,7 +189,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
               ),
             ),
           ),
-          
+
           // Recent contacts section
           Padding(
             padding: const EdgeInsets.only(left: 16, top: 16, bottom: 8),
@@ -218,13 +219,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
             ),
           ),
           _buildRecentContactsStream(),
-          
+
           // Divider
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Divider(color: Colors.grey[200], height: 1),
           ),
-          
+
           // All conversations header with delete hint
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -249,7 +250,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       builder: (context, snapshot) {
                         final count = snapshot.data?.docs.length ?? 0;
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             // ignore: deprecated_member_use
                             color: secondaryColor.withValues(alpha: 0.1),
@@ -296,11 +298,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
               ],
             ),
           ),
-          
+
           // Messages list
           Expanded(
-            child: _isLoading 
-                ? _buildLoadingShimmer() 
+            child: _isLoading
+                ? _buildLoadingShimmer()
                 : StreamBuilder<QuerySnapshot>(
                     stream: _firestore
                         .collection('chat_rooms')
@@ -311,43 +313,46 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       if (snapshot.hasError) {
                         return Center(child: Text('Error: ${snapshot.error}'));
                       }
-          
-                      if (snapshot.connectionState == ConnectionState.waiting && _isLoading) {
+
+                      if (snapshot.connectionState == ConnectionState.waiting &&
+                          _isLoading) {
                         return _buildLoadingShimmer();
                       }
-          
+
                       final chatRooms = snapshot.data?.docs ?? [];
-          
+
                       if (chatRooms.isEmpty) {
                         return _buildEmptyState();
                       }
-          
+
                       return RefreshIndicator(
                         onRefresh: () async {
                           // Force refresh and update cache
                           setState(() {
                             _isLoading = true;
                           });
-                          
+
                           // Get fresh data
                           final freshSnapshot = await _firestore
                               .collection('chat_rooms')
                               .where('customerId', isEqualTo: currentUser.uid)
                               .orderBy('lastMessageTime', descending: true)
                               .get();
-                              
+
                           // Update cache
                           if (freshSnapshot.docs.isNotEmpty) {
-                            await _cacheService.cacheChatRooms(freshSnapshot.docs);
+                            await _cacheService
+                                .cacheChatRooms(freshSnapshot.docs);
                           }
-                          
+
                           setState(() {
                             _isLoading = false;
                           });
                         },
                         color: primaryColor,
                         child: ListView.builder(
-                          itemCount: chatRooms.length + 1, // +1 for the bottom spacing
+                          itemCount:
+                              chatRooms.length + 1, // +1 for the bottom spacing
                           padding: const EdgeInsets.all(16),
                           physics: const AlwaysScrollableScrollPhysics(),
                           itemBuilder: (context, index) {
@@ -355,43 +360,63 @@ class _MessagesScreenState extends State<MessagesScreen> {
                             if (index == chatRooms.length) {
                               return const SizedBox(height: 100);
                             }
-                            
-                            final chatRoom = chatRooms[index].data() as Map<String, dynamic>;
+
+                            final chatRoom =
+                                chatRooms[index].data() as Map<String, dynamic>;
                             final jobId = chatRoom['jobId'];
                             final providerId = chatRoom['providerId'];
-                            final lastMessage = chatRoom['lastMessage'] ?? 'No messages yet';
-                            final lastMessageTime = chatRoom['lastMessageTime'] != null 
-                                ? (chatRoom['lastMessageTime'] as Timestamp).toDate()
-                                : DateTime.now();
-                            final hasUnread = chatRoom['unreadCustomerMessages'] != null && 
-                                (chatRoom['unreadCustomerMessages'] as num) > 0;
-                            
+                            final lastMessage =
+                                chatRoom['lastMessage'] ?? 'No messages yet';
+                            final lastMessageTime =
+                                chatRoom['lastMessageTime'] != null
+                                    ? (chatRoom['lastMessageTime'] as Timestamp)
+                                        .toDate()
+                                    : DateTime.now();
+                            final hasUnread =
+                                chatRoom['unreadCustomerMessages'] != null &&
+                                    (chatRoom['unreadCustomerMessages']
+                                            as num) >
+                                        0;
+
                             return FutureBuilder<DocumentSnapshot>(
-                              future: _firestore.collection('service_providers').doc(providerId).get(),
+                              future: _firestore
+                                  .collection('skilled_worker')
+                                  .doc(providerId)
+                                  .get(),
                               builder: (context, providerSnapshot) {
                                 String providerName = 'Loading...';
                                 String? profilePic;
                                 bool isOnline = false;
                                 DateTime? lastSeen;
-                                
-                                if (providerSnapshot.hasData && providerSnapshot.data!.exists) {
-                                  final providerData = providerSnapshot.data!.data() as Map<String, dynamic>;
-                                  final personalInfo = providerData['personalInfo'] as Map<String, dynamic>?;
-                                  providerName = personalInfo?['fullName'] ?? chatRoom['providerName'] ?? 'Unknown Provider';
-                                  
+
+                                if (providerSnapshot.hasData &&
+                                    providerSnapshot.data!.exists) {
+                                  final providerData = providerSnapshot.data!
+                                      .data() as Map<String, dynamic>;
+                                  final personalInfo =
+                                      providerData['personalInfo']
+                                          as Map<String, dynamic>?;
+                                  providerName = personalInfo?['fullName'] ??
+                                      chatRoom['providerName'] ??
+                                      'Unknown Provider';
+
                                   // Get profile image from the provider data
-                                  profilePic = providerData['profileImage'] ?? chatRoom['providerProfilePic'];
-                                  
+                                  profilePic = providerData['profileImage'] ??
+                                      chatRoom['providerProfilePic'];
+
                                   // Get online status and last seen
                                   isOnline = providerData['isOnline'] ?? false;
                                   if (providerData['lastSeen'] != null) {
-                                    lastSeen = (providerData['lastSeen'] as Timestamp).toDate();
+                                    lastSeen =
+                                        (providerData['lastSeen'] as Timestamp)
+                                            .toDate();
                                   }
                                 } else if (providerSnapshot.hasError) {
-                                  providerName = chatRoom['providerName'] ?? 'Unknown Provider';
+                                  providerName = chatRoom['providerName'] ??
+                                      'Unknown Provider';
                                   profilePic = chatRoom['providerProfilePic'];
                                 }
-          
+
                                 return Dismissible(
                                   key: Key(chatRooms[index].id),
                                   direction: DismissDirection.endToStart,
@@ -403,7 +428,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                       borderRadius: BorderRadius.circular(16),
                                     ),
                                     child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         const Icon(
                                           Icons.delete_forever,
@@ -429,7 +455,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                       builder: (BuildContext dialogContext) {
                                         return AlertDialog(
                                           shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(16),
+                                            borderRadius:
+                                                BorderRadius.circular(16),
                                           ),
                                           title: Text(
                                             'Delete Conversation',
@@ -447,9 +474,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                           ),
                                           actions: [
                                             TextButton(
-                                              onPressed: () => Navigator.of(dialogContext).pop(false),
+                                              onPressed: () =>
+                                                  Navigator.of(dialogContext)
+                                                      .pop(false),
                                               style: TextButton.styleFrom(
-                                                foregroundColor: Colors.grey[700],
+                                                foregroundColor:
+                                                    Colors.grey[700],
                                               ),
                                               child: Text(
                                                 'Cancel',
@@ -459,9 +489,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                               ),
                                             ),
                                             TextButton(
-                                              onPressed: () => Navigator.of(dialogContext).pop(true),
+                                              onPressed: () =>
+                                                  Navigator.of(dialogContext)
+                                                      .pop(true),
                                               style: TextButton.styleFrom(
-                                                foregroundColor: Colors.red[700],
+                                                foregroundColor:
+                                                    Colors.red[700],
                                               ),
                                               child: Text(
                                                 'Delete',
@@ -525,7 +558,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
         }
 
         final chatRooms = snapshot.data?.docs ?? [];
-        
+
         if (chatRooms.isEmpty) {
           return SizedBox(
             height: 80,
@@ -552,32 +585,41 @@ class _MessagesScreenState extends State<MessagesScreen> {
               final chatRoom = chatRooms[index].data() as Map<String, dynamic>;
               final providerId = chatRoom['providerId'];
               final providerName = chatRoom['providerName'] ?? 'Unknown';
-              final hasUnread = chatRoom['unreadCustomerMessages'] != null && 
+              final hasUnread = chatRoom['unreadCustomerMessages'] != null &&
                   (chatRoom['unreadCustomerMessages'] as num) > 0;
               final profilePic = chatRoom['providerProfilePic'];
               final chatRoomId = chatRooms[index].id;
               final jobId = chatRoom['jobId'];
 
               return FutureBuilder<DocumentSnapshot>(
-                future: _firestore.collection('service_providers').doc(providerId).get(),
+                future: _firestore
+                    .collection('skilled_worker')
+                    .doc(providerId)
+                    .get(),
                 builder: (context, providerSnapshot) {
                   String finalProviderName = providerName;
                   String? finalProfilePic = profilePic;
                   bool isOnline = false;
                   DateTime? lastSeen;
-                  
-                  if (providerSnapshot.hasData && providerSnapshot.data!.exists) {
-                    final providerData = providerSnapshot.data!.data() as Map<String, dynamic>;
-                    final personalInfo = providerData['personalInfo'] as Map<String, dynamic>?;
-                    finalProviderName = personalInfo?['fullName'] ?? providerName;
-                    
+
+                  if (providerSnapshot.hasData &&
+                      providerSnapshot.data!.exists) {
+                    final providerData =
+                        providerSnapshot.data!.data() as Map<String, dynamic>;
+                    final personalInfo =
+                        providerData['personalInfo'] as Map<String, dynamic>?;
+                    finalProviderName =
+                        personalInfo?['fullName'] ?? providerName;
+
                     // Get the most up-to-date profile image
-                    finalProfilePic = providerData['profileImage'] ?? profilePic;
-                    
+                    finalProfilePic =
+                        providerData['profileImage'] ?? profilePic;
+
                     // Get online status and last seen
                     isOnline = providerData['isOnline'] ?? false;
                     if (providerData['lastSeen'] != null) {
-                      lastSeen = (providerData['lastSeen'] as Timestamp).toDate();
+                      lastSeen =
+                          (providerData['lastSeen'] as Timestamp).toDate();
                     }
                   }
 
@@ -589,7 +631,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                             .doc(chatRoomId)
                             .update({'unreadCustomerMessages': 0});
                       }
-                      
+
                       Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -604,8 +646,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       );
                     },
                     child: _buildContactAvatar(
-                      name: finalProviderName, 
-                      imageUrl: finalProfilePic, 
+                      name: finalProviderName,
+                      imageUrl: finalProfilePic,
                       hasUnread: hasUnread,
                       isOnline: isOnline,
                       lastSeen: lastSeen,
@@ -634,8 +676,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 
   Widget _buildContactAvatar({
-    required String name, 
-    String? imageUrl, 
+    required String name,
+    String? imageUrl,
     bool hasUnread = false,
     bool isOnline = false,
     DateTime? lastSeen,
@@ -650,16 +692,16 @@ class _MessagesScreenState extends State<MessagesScreen> {
       const Color(0xFFB8F2E6),
       const Color(0xFFFFD4CA),
     ];
-    
+
     final avatarColor = avatarColors[index % avatarColors.length];
-    
+
     // Get just the first name to avoid overflow
     final displayName = name.split(' ').first;
-    
+
     return Tooltip(
-      message: !isOnline && lastSeen != null 
+      message: !isOnline && lastSeen != null
           ? _formatOfflineDuration(lastSeen)
-          : isOnline 
+          : isOnline
               ? 'Online'
               : 'Status unknown',
       child: Container(
@@ -668,102 +710,107 @@ class _MessagesScreenState extends State<MessagesScreen> {
         margin: const EdgeInsets.only(right: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min, // Prevent overflow
-          mainAxisAlignment: MainAxisAlignment.center, // Center content vertically
+          mainAxisAlignment:
+              MainAxisAlignment.center, // Center content vertically
           children: [
-          Stack(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.transparent,
-                    width: 0,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+            Stack(
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.transparent,
+                      width: 0,
                     ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(30),
-                  child: imageUrl != null && imageUrl.isNotEmpty
-                    ? Image.network(
-                        imageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => CircleAvatar(
-                          backgroundColor: avatarColor,
-                          child: Text(
-                            displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-                            style: TextStyle(
-                              color: primaryColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 24,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(30),
+                    child: imageUrl != null && imageUrl.isNotEmpty
+                        ? Image.network(
+                            imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => CircleAvatar(
+                              backgroundColor: avatarColor,
+                              child: Text(
+                                displayName.isNotEmpty
+                                    ? displayName[0].toUpperCase()
+                                    : '?',
+                                style: TextStyle(
+                                  color: primaryColor,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 24,
+                                ),
+                              ),
+                            ),
+                          )
+                        : CircleAvatar(
+                            backgroundColor: avatarColor,
+                            child: Text(
+                              displayName.isNotEmpty
+                                  ? displayName[0].toUpperCase()
+                                  : '?',
+                              style: TextStyle(
+                                color: primaryColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 24,
+                              ),
                             ),
                           ),
-                        ),
-                      )
-                    : CircleAvatar(
-                        backgroundColor: avatarColor,
-                        child: Text(
-                          displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-                          style: TextStyle(
-                            color: primaryColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 24,
-                          ),
-                        ),
-                      ),
-                ),
-              ),
-              // Unread bubble removed
-              // Online/Offline status dot
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 16,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: isOnline ? Colors.green : Colors.grey[400],
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4), // Reduced height
-          SizedBox(
-            height: 20, // Fixed height for text container
-            child: Text(
-              displayName,
-              style: GoogleFonts.poppins(
-                fontSize: 12,
-                fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w500,
-                color: primaryColor,
-              ),
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
+                // Unread bubble removed
+                // Online/Offline status dot
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: isOnline ? Colors.green : Colors.grey[400],
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 4), // Reduced height
+            SizedBox(
+              height: 20, // Fixed height for text container
+              child: Text(
+                displayName,
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w500,
+                  color: primaryColor,
+                ),
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
     );
   }
-  
+
   Widget _buildMessageCard({
     required BuildContext context,
     required String chatRoomId,
     required String providerName,
     required String jobId,
     required String providerId,
-    required String lastMessage, 
+    required String lastMessage,
     required DateTime lastMessageTime,
     String? profilePic,
     bool hasUnread = false,
@@ -780,9 +827,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
       const Color(0xFFB8F2E6),
       const Color(0xFFFFD4CA),
     ];
-    
+
     final avatarColor = avatarColors[index % avatarColors.length];
-    
+
     return GestureDetector(
       onTap: () {
         // When opening the chat, mark unread as read
@@ -793,7 +840,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
               .update({'unreadCustomerMessages': 0});
           debugPrint('Resetting unread counter for chat: $chatRoomId');
         }
-        
+
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -830,7 +877,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            _buildProfileImage(profilePic, avatarColor, name: providerName, isOnline: isOnline),
+            _buildProfileImage(profilePic, avatarColor,
+                name: providerName, isOnline: isOnline),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -843,7 +891,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         child: Text(
                           providerName,
                           style: GoogleFonts.poppins(
-                            fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w500,
+                            fontWeight:
+                                hasUnread ? FontWeight.w700 : FontWeight.w500,
                             fontSize: 16,
                             color: primaryColor,
                           ),
@@ -886,7 +935,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           style: GoogleFonts.poppins(
                             color: Colors.grey[700],
                             fontSize: 14,
-                            fontWeight: hasUnread ? FontWeight.w700 : FontWeight.normal,
+                            fontWeight:
+                                hasUnread ? FontWeight.w700 : FontWeight.normal,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -903,8 +953,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
       ),
     );
   }
-  
-  Widget _buildProfileImage(String? profilePic, Color avatarColor, {required String name, bool isOnline = false}) {
+
+  Widget _buildProfileImage(String? profilePic, Color avatarColor,
+      {required String name, bool isOnline = false}) {
     return Stack(
       children: [
         Container(
@@ -969,14 +1020,16 @@ class _MessagesScreenState extends State<MessagesScreen> {
       ],
     );
   }
-  
+
   Widget _buildEmptyState() {
     return Center(
-      child: SingleChildScrollView( // Wrap in SingleChildScrollView to handle potential overflow
+      child: SingleChildScrollView(
+        // Wrap in SingleChildScrollView to handle potential overflow
         padding: const EdgeInsets.all(24),
         child: Container(
           padding: const EdgeInsets.all(24),
-          constraints: const BoxConstraints(maxWidth: 320), // Add max width constraint
+          constraints:
+              const BoxConstraints(maxWidth: 320), // Add max width constraint
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
@@ -989,7 +1042,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
             ],
           ),
           child: Column(
-            mainAxisSize: MainAxisSize.min, // Ensure column takes minimum space needed
+            mainAxisSize:
+                MainAxisSize.min, // Ensure column takes minimum space needed
             children: [
               Container(
                 padding: const EdgeInsets.all(20), // Slightly smaller padding
@@ -1029,7 +1083,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       ),
     );
   }
-  
+
   Widget _buildLoadingShimmer() {
     return Center(
       child: CircularProgressIndicator(
@@ -1059,7 +1113,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   // Calculate offline duration for service providers
   String _formatOfflineDuration(DateTime? lastSeen) {
     if (lastSeen == null) return 'Unknown';
-    
+
     final now = DateTime.now();
     final difference = now.difference(lastSeen);
 
@@ -1084,9 +1138,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
       }
     });
   }
-  
+
   // Show delete confirmation dialog
-  void _showDeleteDialog(BuildContext context, String chatRoomId, String providerName) {
+  void _showDeleteDialog(
+      BuildContext context, String chatRoomId, String providerName) {
     showDialog(
       context: context,
       builder: (BuildContext dialogContext) {
@@ -1158,7 +1213,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       },
     );
   }
-  
+
   // Delete conversation and associated messages
   Future<void> _deleteConversation(String chatRoomId) async {
     try {
@@ -1169,26 +1224,26 @@ class _MessagesScreenState extends State<MessagesScreen> {
         backgroundColor: const Color(0xFF003B73),
         textColor: Colors.white,
       );
-      
+
       // First, delete all messages in the chat room
       final messagesSnapshot = await _firestore
           .collection('chat_rooms')
           .doc(chatRoomId)
           .collection('messages')
           .get();
-          
+
       // Use a batch to delete all messages
       final batch = _firestore.batch();
       for (var doc in messagesSnapshot.docs) {
         batch.delete(doc.reference);
       }
-      
+
       // Also delete the chat room document itself
       batch.delete(_firestore.collection('chat_rooms').doc(chatRoomId));
-      
+
       // Commit the batch
       await batch.commit();
-      
+
       // Since we've deleted the chat room from Firestore, we should also clear the cache
       // to ensure it reloads fresh data next time
       try {
@@ -1200,7 +1255,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
         debugPrint('Error clearing cache after deletion: $e');
         // Continue with the process even if cache update fails
       }
-      
+
       Fluttertoast.showToast(
         msg: 'Conversation deleted successfully',
         toastLength: Toast.LENGTH_SHORT,
@@ -1210,7 +1265,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       );
     } catch (e) {
       debugPrint('Error deleting conversation: $e');
-      
+
       Fluttertoast.showToast(
         msg: 'Failed to delete conversation: ${e.toString()}',
         toastLength: Toast.LENGTH_SHORT,

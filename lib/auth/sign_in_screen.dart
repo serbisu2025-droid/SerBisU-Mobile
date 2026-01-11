@@ -58,14 +58,14 @@ class _SignInScreenState extends State<SignInScreen> {
       } else {
         // Check if user is a service provider
         final serviceProviderDoc = await FirebaseFirestore.instance
-            .collection('service_providers')
+            .collection('skilled_worker')
             .doc(userId)
             .get();
 
         if (serviceProviderDoc.exists) {
           // Update service provider's online status
           await FirebaseFirestore.instance
-              .collection('service_providers')
+              .collection('skilled_worker')
               .doc(userId)
               .update({
             'isOnline': true,
@@ -290,13 +290,13 @@ class _SignInScreenState extends State<SignInScreen> {
             } else {
               // Check if user is a service provider
               final serviceProviderDoc = await FirebaseFirestore.instance
-                  .collection('service_providers')
+                  .collection('skilled_worker')
                   .doc(user.uid)
                   .get();
 
               if (serviceProviderDoc.exists) {
                 await FirebaseFirestore.instance
-                    .collection('service_providers')
+                    .collection('skilled_worker')
                     .doc(user.uid)
                     .update({
                   'isOnline': false,
@@ -330,13 +330,13 @@ class _SignInScreenState extends State<SignInScreen> {
             } else {
               // Check if user is a service provider
               final serviceProviderDoc = await FirebaseFirestore.instance
-                  .collection('service_providers')
+                  .collection('skilled_worker')
                   .doc(user.uid)
                   .get();
 
               if (serviceProviderDoc.exists) {
                 await FirebaseFirestore.instance
-                    .collection('service_providers')
+                    .collection('skilled_worker')
                     .doc(user.uid)
                     .update({
                   'isOnline': true,
@@ -444,7 +444,7 @@ class _SignInScreenState extends State<SignInScreen> {
         try {
           // First check if user is a service provider
           final serviceProviderDoc = await FirebaseFirestore.instance
-              .collection('service_providers')
+              .collection('skilled_worker')
               .doc(user.uid)
               .get();
 
@@ -645,7 +645,7 @@ class _SignInScreenState extends State<SignInScreen> {
         try {
           // First check if user is a service provider
           final serviceProviderDoc = await FirebaseFirestore.instance
-              .collection('service_providers')
+              .collection('skilled_worker')
               .doc(user.uid)
               .get();
 
@@ -725,12 +725,7 @@ class _SignInScreenState extends State<SignInScreen> {
         errorMessage = 'Please check your internet connection and try again.';
       } else if (e.toString().contains('sign_in_failed')) {
         errorTitle = 'Sign In Failed';
-        errorMessage =
-            'Google sign-in failed. Please try again or use email/password sign-in.';
-      } else {
-        errorTitle = 'Error';
-        errorMessage = e.toString();
-        debugPrint(e.toString());
+        errorMessage = 'Google sign-in failed. Please try again or use email/password sign-in.';
       }
 
       showDialog(
