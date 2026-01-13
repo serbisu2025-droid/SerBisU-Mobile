@@ -7,8 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:convert';
 import 'dart:async';
-import '../../utils/page_transitions.dart';
-import '../../widgets/animated_bottom_nav.dart';
+import '../../core/utils/page_transitions.dart';
+import '../../core/widgets/animated_bottom_nav.dart';
 import '../chat/chat_screen.dart';
 import 'notifications_screen.dart';
 import 'schedule_screen.dart';
@@ -25,7 +25,7 @@ import 'search_screen.dart';
 import 'favorite_button.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'edit_profile_screen.dart';
-import '../../services/cache_service.dart';
+import '../../core/services/cache_service.dart';
 
 class HomeDashboard extends StatefulWidget {
   final int initialIndex;

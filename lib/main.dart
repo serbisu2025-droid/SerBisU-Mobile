@@ -4,9 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:serbisu/features/common/splash/splash_view.dart';
 import 'firebase_options.dart';
-import 'package:serbisu/services/notification_service.dart';
-import 'package:serbisu/services/connectivity_service.dart';
-import 'package:serbisu/utils/ui_mode_service.dart';
+import 'package:serbisu/core/services/notification_service.dart';
+import 'package:serbisu/core/services/connectivity_service.dart';
+import 'package:serbisu/core/utils/ui_mode_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

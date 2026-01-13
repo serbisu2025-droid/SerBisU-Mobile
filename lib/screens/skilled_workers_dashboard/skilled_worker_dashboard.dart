@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../widgets/skilled_worker_nav_bar.dart';
+import '../../core/widgets/skilled_worker_nav_bar.dart';
 import 'sw_jobs_screen.dart';
 import 'sw_messages_screen.dart';
 import 'sw_profile_screen.dart';
@@ -17,9 +17,8 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:fluttertoast/fluttertoast.dart';
-
-import '../../services/notification_service.dart';
-import '../../utils/ui_mode_service.dart';
+import '../../core/services/notification_service.dart';
+import '../../core/utils/ui_mode_service.dart';
 import '../../features/skilled_worker/registration/views/skilled_worker_selection.dart';
 import 'tips_screen.dart';
 

@@ -19,7 +19,7 @@ import 'booking_history_screen.dart';
 import '../../core/services/auth_service.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
-import '../../utils/back_button_handler.dart';
+import '../../core/utils/back_button_handler.dart';
 
 class SWProfileScreen extends StatefulWidget {
   const SWProfileScreen({super.key});

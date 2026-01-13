@@ -1,6 +1,6 @@
 import 'dart:math' show pi, sin;
 import 'package:flutter/material.dart';
-import '../../services/gemini_service.dart';
+import '../../core/services/gemini_service.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';

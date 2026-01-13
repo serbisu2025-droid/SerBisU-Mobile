@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../chat/real_time_chat_screen.dart';
-import '../../services/cache_service.dart';
+import '../../core/services/cache_service.dart';
 
 class SWMessagesScreen extends StatefulWidget {
   const SWMessagesScreen({super.key});
