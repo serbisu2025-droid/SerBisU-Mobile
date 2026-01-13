@@ -8,7 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../screens/skilled_workers_dashboard/skilled_worker_dashboard.dart';
 import 'package:sign_in_button/sign_in_button.dart';
 import '../forgot_password/forgot_password_screen.dart';
-import '../../../services/auth_service.dart';
+import '../../../core/services/auth_service.dart';
 import 'package:unicons/unicons.dart';
 import 'dart:io';
 import 'dart:convert';

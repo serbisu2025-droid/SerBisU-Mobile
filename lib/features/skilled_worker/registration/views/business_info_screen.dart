@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'service_offer_selection.dart';
-import 'utils/registration_progress.dart';
-import 'widgets/registration_steps_widget.dart';
+import '../utils/registration_progress.dart';
+import '../widgets/registration_steps_widget.dart';
 
 class BusinessInfoScreen extends StatefulWidget {
   final Map<String, dynamic> userData;

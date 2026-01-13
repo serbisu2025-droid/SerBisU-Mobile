@@ -34,7 +34,7 @@ import 'package:serbisu/screens/skilled_workers_dashboard/privacy_policy_screen.
 import 'package:serbisu/screens/skilled_workers_dashboard/terms_of_service_screen.dart';
 import 'package:serbisu/screens/skilled_workers_dashboard/support.dart'
     as sw_support;
-import 'package:serbisu/features/skilled_worker/registration/skilled_worker_selection.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/skilled_worker_selection.dart';
 import 'package:serbisu/screens/onboarding/service_preferences_screen.dart';
 import 'package:serbisu/screens/chat/chat_screen.dart';
 import 'app_routes.dart';

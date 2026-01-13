@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../skilled_worker/registration/skilled_worker_selection.dart';
+import '../../skilled_worker/registration/views/skilled_worker_selection.dart';
 import '../login/sign_in_screen.dart';
 import '../../homeowner/registration/homeowner_location.dart';
 import 'package:firebase_auth/firebase_auth.dart';

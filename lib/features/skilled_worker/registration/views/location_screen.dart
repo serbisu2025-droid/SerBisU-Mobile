@@ -7,7 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:serbisu/auth/skilled_worker/utils/registration_progress.dart';
+import '../utils/registration_progress.dart';
 
 import 'service_offer_selection.dart'; // Add this import for freelancers to skip business info
 // Import the service selection screen

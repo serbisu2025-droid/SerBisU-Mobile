@@ -1,0 +1,98 @@
+lib/
+│
+├── main.dart
+├── app/
+│   ├── app.dart
+│   ├── app_pages.dart
+│   ├── app_routes.dart
+│   └── app_bindings.dart
+│
+├── core/
+│   ├── constants/
+│   │   ├── app_colors.dart
+│   │   ├── app_strings.dart
+│   │   └── app_sizes.dart
+│   │
+│   ├── theme/
+│   │   └── app_theme.dart
+│   │
+│   ├── services/
+│   │   ├── firebase_service.dart
+│   │   ├── auth_service.dart
+│   │   └── storage_service.dart
+│   │
+│   └── utils/
+│       ├── validators.dart
+│       └── helpers.dart
+│
+├── data/
+│   ├── models/
+│   │   ├── user_model.dart
+│   │   ├── service_model.dart
+│   │   └── booking_model.dart
+│   │
+│   ├── providers/
+│   │   ├── auth_provider.dart
+│   │   └── service_provider.dart
+│   │
+│   └── repositories/
+│       ├── auth_repository.dart
+│       └── service_repository.dart
+│
+├── features/
+│   ├── common/
+│   │   ├── splash/
+│   │   │   ├── splash_view.dart
+│   │   │   ├── splash_controller.dart
+│   │   │   └── splash_binding.dart
+│   │   │
+│   │   ├── onboarding/
+│   │   │   ├── onboarding_view.dart
+│   │   │   ├── onboarding_controller.dart
+│   │   │   └── onboarding_binding.dart
+│   │   │
+│   │   └── auth/
+│   │       ├── login/
+│   │       │   ├── login_view.dart
+│   │       │   ├── login_controller.dart
+│   │       │   └── login_binding.dart
+│   │       │
+│   │       └── register/
+│   │           ├── register_view.dart
+│   │           ├── register_controller.dart
+│   │           └── register_binding.dart
+│   │
+│   ├── homeowner/
+│   │   ├── home/
+│   │   │   ├── home_view.dart
+│   │   │   ├── home_controller.dart
+│   │   │   └── home_binding.dart
+│   │   │
+│   │   ├── booking/
+│   │   │   ├── booking_view.dart
+│   │   │   ├── booking_controller.dart
+│   │   │   └── booking_binding.dart
+│   │
+│   └── provider/
+│       ├── dashboard/
+│       │   ├── dashboard_view.dart
+│       │   ├── dashboard_controller.dart
+│       │   └── dashboard_binding.dart
+│       │
+│       ├── services/
+│       │   ├── services_view.dart
+│       │   ├── services_controller.dart
+│       │   └── services_binding.dart
+│
+├── shared/
+│   ├── widgets/
+│   │   ├── primary_button.dart
+│   │   ├── app_text_field.dart
+│   │   └── loading_overlay.dart
+│   │
+│   └── dialogs/
+│       └── confirmation_dialog.dart
+│
+└── routes/
+    └── middleware/
+        └── auth_middleware.dart

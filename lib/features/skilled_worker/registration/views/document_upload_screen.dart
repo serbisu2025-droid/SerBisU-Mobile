@@ -9,7 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'document_scanner_screen.dart';
-import 'utils/registration_progress.dart';
+import '../utils/registration_progress.dart';
 import 'face_scan_screen.dart';
 
 class DocumentUploadScreen extends StatefulWidget {

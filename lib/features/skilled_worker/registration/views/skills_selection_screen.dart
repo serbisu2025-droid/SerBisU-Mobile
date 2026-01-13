@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'price_rate_screen.dart';
-import 'utils/registration_progress.dart';
+import '../utils/registration_progress.dart';
 
 class SkillsSelectionScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
