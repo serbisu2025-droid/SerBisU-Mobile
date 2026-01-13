@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../onboarding/onboarding_screen.dart';
-import '../../services/auth_service.dart';
+import '../../core/services/auth_service.dart';
 import '../homeowners_dashboard/home_dashboard.dart';
 import '../skilled_workers_dashboard/skilled_worker_dashboard.dart';
 

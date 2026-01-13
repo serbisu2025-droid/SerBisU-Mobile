@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../utils/registration_progress.dart';
+import 'package:serbisu/features/skilled_worker/registration/utils/registration_progress.dart';
 
 /// A reusable widget for Skilled Worker registration steps
 ///

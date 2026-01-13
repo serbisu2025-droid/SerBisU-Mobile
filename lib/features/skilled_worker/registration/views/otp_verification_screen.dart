@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import '../utils/registration_progress.dart';
 import 'registration_summary_screen.dart';
-import 'utils/registration_progress.dart';
 
 class SkilledWorkerOtpScreen extends StatefulWidget {
   final Map<String, dynamic> userData;

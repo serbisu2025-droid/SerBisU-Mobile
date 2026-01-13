@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'skilled_worker_bio_screen.dart';
-import 'utils/registration_progress.dart';
+import '../utils/registration_progress.dart';
 
 class ServiceWorkingHoursScreen extends StatefulWidget {
   final Map<String, dynamic> userData;

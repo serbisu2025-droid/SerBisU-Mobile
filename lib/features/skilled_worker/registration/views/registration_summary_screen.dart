@@ -4,8 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:io';
-
-import 'package:serbisu/auth/skilled_worker/registration_success_screen.dart';
+import 'registration_success_screen.dart';
 
 class RegistrationSummaryScreen extends StatefulWidget {
   final Map<String, dynamic> userData;

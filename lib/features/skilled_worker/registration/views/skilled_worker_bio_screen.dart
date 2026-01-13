@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'skills_selection_screen.dart';
-import 'utils/registration_progress.dart';
+import '../utils/registration_progress.dart';
 
 class SkilledWorkerBioScreen extends StatefulWidget {
   final Map<String, dynamic> userData;

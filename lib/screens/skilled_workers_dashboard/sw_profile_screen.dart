@@ -16,7 +16,7 @@ import 'terms_of_service_screen.dart';
 import 'gallery_screen.dart';
 import 'reviews_screen.dart';
 import 'booking_history_screen.dart';
-import '../../services/auth_service.dart';
+import '../../core/services/auth_service.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import '../../utils/back_button_handler.dart';
