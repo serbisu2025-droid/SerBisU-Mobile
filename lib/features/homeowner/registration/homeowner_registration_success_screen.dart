@@ -7,8 +7,8 @@ import '../../../screens/homeowners_dashboard/home_dashboard.dart';
 import '../../../screens/homeowners_dashboard/all_services_screen.dart';
 import '../../../screens/homeowners_dashboard/all_workers.dart';
 import '../../../screens/homeowners_dashboard/search_screen.dart';
-import '../../../screens/onboarding/service_preferences_screen.dart';
-import '../../../screens/onboarding/app_tutorial_screen.dart';
+import 'onboarding/views/service_preferences_view.dart';
+import 'onboarding/views/app_tutorial_view.dart';
 
 class HomeownerRegistrationSuccessScreen extends StatefulWidget {
   const HomeownerRegistrationSuccessScreen({super.key});

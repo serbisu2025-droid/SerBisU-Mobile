@@ -1,9 +1,10 @@
 import 'package:get/get.dart';
+import 'package:serbisu/features/common/onboarding/views/onboarding_view.dart';
+import 'package:serbisu/features/common/splash/splash_view.dart';
+import 'package:serbisu/features/homeowner/registration/onboarding/views/app_tutorial_view.dart';
+import 'package:serbisu/features/homeowner/registration/onboarding/views/service_preferences_view.dart';
 import 'package:serbisu/screens/homeowners_dashboard/home_dashboard.dart';
-import 'package:serbisu/screens/onboarding/app_tutorial_screen.dart';
-import 'package:serbisu/screens/onboarding/onboarding_screen.dart';
 import 'package:serbisu/screens/skilled_workers_dashboard/skilled_worker_dashboard.dart';
-import 'package:serbisu/screens/splash/splash_screen.dart';
 import 'package:serbisu/screens/homeowners_dashboard/worker_details_screen.dart';
 import 'package:serbisu/features/common/login/sign_in_screen.dart';
 import 'package:serbisu/features/common/register/sign_up_screen.dart';
@@ -35,7 +36,6 @@ import 'package:serbisu/screens/skilled_workers_dashboard/terms_of_service_scree
 import 'package:serbisu/screens/skilled_workers_dashboard/support.dart'
     as sw_support;
 import 'package:serbisu/features/skilled_worker/registration/views/skilled_worker_selection.dart';
-import 'package:serbisu/screens/onboarding/service_preferences_screen.dart';
 import 'package:serbisu/screens/chat/chat_screen.dart';
 import 'app_routes.dart';
 
