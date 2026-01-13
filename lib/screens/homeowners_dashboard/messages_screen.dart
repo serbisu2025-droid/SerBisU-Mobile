@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:async';
 import '../chat/real_time_chat_screen.dart';
-import '../../services/cache_service.dart';
+import '../../core/services/cache_service.dart';
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});

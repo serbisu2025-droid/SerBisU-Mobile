@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
-import '../onboarding/onboarding_screen.dart';
-import '../../core/services/auth_service.dart';
-import '../homeowners_dashboard/home_dashboard.dart';
-import '../skilled_workers_dashboard/skilled_worker_dashboard.dart';
+import 'package:serbisu/features/common/onboarding/views/onboarding_view.dart';
+import 'package:serbisu/core/services/auth_service.dart';
+import '../../../screens/homeowners_dashboard/home_dashboard.dart';
+import '../../../screens/skilled_workers_dashboard/skilled_worker_dashboard.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
