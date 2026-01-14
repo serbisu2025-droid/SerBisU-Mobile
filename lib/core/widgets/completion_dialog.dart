@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../screens/homeowners_dashboard/home_dashboard.dart';
+import 'package:serbisu/features/homeowner/dashboard/views/dashboard_view.dart';
 
 class CompletionDialog extends StatelessWidget {
   final String title;

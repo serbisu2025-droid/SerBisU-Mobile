@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../../../../../screens/homeowners_dashboard/home_dashboard.dart';
+import 'package:serbisu/features/homeowner/dashboard/views/dashboard_view.dart';
 
 class ServicePreferencesScreen extends StatefulWidget {
   const ServicePreferencesScreen({super.key});

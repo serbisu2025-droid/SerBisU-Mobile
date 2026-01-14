@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:unicons/unicons.dart';
-import '../../../../../screens/homeowners_dashboard/home_dashboard.dart';
+import 'package:serbisu/features/homeowner/dashboard/views/dashboard_view.dart';
 
 class AppTutorialScreen extends StatefulWidget {
   const AppTutorialScreen({super.key});
