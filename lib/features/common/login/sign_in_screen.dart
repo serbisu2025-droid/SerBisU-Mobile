@@ -5,7 +5,7 @@ import '../role_selection/role_selection.dart';
 import '../register/sign_up_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../../screens/skilled_workers_dashboard/skilled_worker_dashboard.dart';
+import 'package:serbisu/features/skilled_worker/dashboard/views/dashboard_view.dart';
 import 'package:sign_in_button/sign_in_button.dart';
 import '../forgot_password/forgot_password_screen.dart';
 import '../../../core/services/auth_service.dart';

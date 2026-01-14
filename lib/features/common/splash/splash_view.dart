@@ -3,7 +3,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:serbisu/features/common/onboarding/views/onboarding_view.dart';
 import 'package:serbisu/core/services/auth_service.dart';
 import 'package:serbisu/features/homeowner/dashboard/views/dashboard_view.dart';
-import '../../../screens/skilled_workers_dashboard/skilled_worker_dashboard.dart';
+import 'package:serbisu/features/skilled_worker/dashboard/views/dashboard_view.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});

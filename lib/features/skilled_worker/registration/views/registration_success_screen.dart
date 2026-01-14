@@ -4,7 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import '../../../../screens/skilled_workers_dashboard/skilled_worker_dashboard.dart';
+import 'package:serbisu/features/skilled_worker/dashboard/views/dashboard_view.dart';
 
 class RegistrationSuccessScreen extends StatefulWidget {
   const RegistrationSuccessScreen({super.key});
