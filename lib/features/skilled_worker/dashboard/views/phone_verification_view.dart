@@ -30,7 +30,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   bool _otpSent = false;
   bool _isInitialLoad = true;
   static const String _apiBase =
-      'https://us-central1-homemaster-7e7bc.cloudfunctions.net/api';
+      'https://us-central1-serbisu-d3fef.cloudfunctions.net/api';
 
   @override
   void initState() {

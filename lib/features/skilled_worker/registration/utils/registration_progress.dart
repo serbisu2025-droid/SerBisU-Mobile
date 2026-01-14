@@ -43,8 +43,10 @@ class RegistrationProgress {
       case SkilledWorkerRegistrationScreen.summary:
         // Summary is not shown in the progress steps
         return 9;
-      default:
-        return 0;
+      case SkilledWorkerRegistrationScreen.businessInfo:
+        return 9;
+      case SkilledWorkerRegistrationScreen.serviceType:
+        return 9;
     }
   }
 
@@ -128,7 +130,6 @@ enum SkilledWorkerRegistrationScreen {
   phone,
   otp,
   summary,
-  // Kept for compatibility but unused
+  businessInfo,
   serviceType,
-  businessInfo
 }

@@ -179,7 +179,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           'serviceInfo': completeWorkerData['serviceInfo'] ?? {},
           'skills': List<String>.from(completeWorkerData['skills'] ?? []),
           'experience':
-              completeWorkerData['serviceInfo']?['experience'] ?? '0-1 years',
+              completeWorkerData['serviceInfo']?['experience'] ?? 'Beginner',
           'priceRate': completeWorkerData['priceRate'],
           'location': completeWorkerData['location'] ?? {},
           'businessInfo': completeWorkerData['businessInfo'] ?? {},

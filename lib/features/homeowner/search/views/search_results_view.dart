@@ -736,7 +736,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           'rating': data['rating'] ?? 4.5,
           'price': data['priceRate']?['baseRate']?.toString() ?? '0',
           'priceType': data['priceRate']?['rateType'] ?? 'Per Hour',
-          'experience': data['serviceInfo']?['experience'] ?? '0-1 years',
+          'experience': data['serviceInfo']?['experience'] ?? 'Beginner',
           'serviceType': serviceType,
           'services': data['services'] ?? [],
           'skills': data['skills'] ?? [],

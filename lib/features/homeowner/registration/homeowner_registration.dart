@@ -54,12 +54,11 @@ class _HomeownerRegistrationScreenState
 // toggles resend label and could be used for UX cues
   bool _otpVerified = false;
   bool _otpSent = false;
-  bool _isInitialOtpLoad = true;
-  bool _isValidatingPhone = false;
+  final bool _isValidatingPhone = false;
   int _resendSeconds = 0;
   Timer? _resendTimer;
   static const String _apiBase =
-      'https://us-central1-homemaster-7e7bc.cloudfunctions.net/api';
+      'https://us-central1-serbisu-d3fef.cloudfunctions.net/api';
 
   Future<void> _notifyHomeownerSms() async {
     try {
@@ -70,7 +69,8 @@ class _HomeownerRegistrationScreenState
           ? '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'
               .trim()
           : 'Homeowner';
-      final String message = 'Hi $name, thank you for registering with SerBisU! We\'re excited to help you find trusted Skilled Workers.'; // Fix: Missing closing parenthesis
+      final String message =
+          'Hi $name, thank you for registering with SerBisU! We\'re excited to help you find trusted Skilled Workers.'; // Fix: Missing closing parenthesis
       final uri = Uri.parse('$_apiBase/send-sms');
       await http.post(
         uri,
@@ -984,34 +984,17 @@ class _HomeownerRegistrationScreenState
   }
 
   Future<void> _handleContinue() async {
-    // If just finished phone step, validate phone number first
+    // If just finished phone step, bypass OTP verification
     if (_currentStepIndex == 4) {
       final phone = _mobileNumberController.text.trim();
       if (phone.length == 11 && RegExp(r'^09[0-9]{9}$').hasMatch(phone)) {
         setState(() {
-          _isValidatingPhone = true;
+          _otpVerified = true;
+          _isLoading = true;
         });
 
-        final isAvailable = await _isPhoneNumberAvailable(phone);
-        setState(() {
-          _isValidatingPhone = false;
-        });
-
-        if (!isAvailable) {
-          _showSnack(
-              'This phone number is already registered. Please use a different number.',
-              isError: true);
-          return;
-        }
-
-        setState(() {
-          _currentStepIndex = 5;
-        });
-        // Only send OTP on initial load of OTP step
-        if (_isInitialOtpLoad) {
-          await _requestOtp();
-          _isInitialOtpLoad = false;
-        }
+        // Skip OTP and complete registration
+        _completeRegistration();
       } else {
         _showSnack('Please enter a valid phone number first', isError: true);
       }

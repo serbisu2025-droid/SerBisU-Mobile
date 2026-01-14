@@ -99,7 +99,7 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
     // Apply experience filter
     if (_selectedExperience.isNotEmpty) {
       filteredWorkers = filteredWorkers.where((worker) {
-        final experience = worker['experience'] ?? '0-1 years';
+        final experience = worker['experience'] ?? 'Beginner';
         return _selectedExperience.contains(experience);
       }).toList();
     }
@@ -280,10 +280,9 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  '0-1 years',
-                  '1-3 years',
-                  '3-5 years',
-                  '5+ years',
+                  'Beginner',
+                  'Intermediate',
+                  'Expert',
                 ].map((level) {
                   return _buildFilterChip(level, _selectedExperience);
                 }).toList(),

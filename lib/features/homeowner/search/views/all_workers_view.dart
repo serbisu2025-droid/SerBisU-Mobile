@@ -357,7 +357,7 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
             'serviceType': data['serviceInfo']?['serviceType'] ?? 'Unknown',
             'profileImage': data['profileImage'] ?? '',
             'rating': data['rating'] ?? 4.0,
-            'experience': data['serviceInfo']?['experience'] ?? '0-1 years',
+            'experience': data['serviceInfo']?['experience'] ?? 'Beginner',
             'businessName': data['businessInfo']?['businessName'] ?? '',
             'isVerified': true,
             'address': data['personalInfo']?['address'] ??

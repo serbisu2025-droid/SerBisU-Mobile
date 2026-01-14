@@ -1232,8 +1232,7 @@ class Worker extends State<HomeContent> {
         // Create a properly structured worker object
         final workerDetails = {
           'uid': workerId,
-          'name':
-              completeWorkerData['personalInfo']?['fullName'] ?? 'Unknown',
+          'name': completeWorkerData['personalInfo']?['fullName'] ?? 'Unknown',
           'serviceType':
               completeWorkerData['serviceInfo']?['serviceType'] ?? 'Unknown',
           'profileImage': completeWorkerData['profileImage'] ?? '',
@@ -1241,7 +1240,7 @@ class Worker extends State<HomeContent> {
           'serviceInfo': completeWorkerData['serviceInfo'] ?? {},
           'skills': List<String>.from(completeWorkerData['skills'] ?? []),
           'experience':
-              completeWorkerData['serviceInfo']?['experience'] ?? '0-1 years',
+              completeWorkerData['serviceInfo']?['experience'] ?? 'Beginner',
           'priceRate': completeWorkerData['priceRate'],
           'location': completeWorkerData['location'] ?? {},
           'personalInfo': completeWorkerData['personalInfo'] ?? {},
@@ -2725,35 +2724,32 @@ class Worker extends State<HomeContent> {
                                                     'serviceInfo'] ??
                                                 {},
                                             'skills': List<String>.from(
-                                                completeWorkerData[
-                                                        'skills'] ??
+                                                completeWorkerData['skills'] ??
                                                     []),
                                             'experience': completeWorkerData[
                                                         'serviceInfo']
                                                     ?['experience'] ??
-                                                '0-1 years',
-                                            'priceRate': completeWorkerData[
-                                                'priceRate'],
+                                                'Beginner',
+                                            'priceRate':
+                                                completeWorkerData['priceRate'],
                                             'location': completeWorkerData[
                                                     'location'] ??
                                                 {},
-                                            'personalInfo':
-                                                completeWorkerData[
-                                                        'personalInfo'] ??
-                                                    {},
-                                            'businessInfo':
-                                                completeWorkerData[
-                                                        'businessInfo'] ??
-                                                    {},
-                                            'orders': completeWorkerData[
-                                                    'orders'] ??
-                                                0,
-                                            'gallery': completeWorkerData[
-                                                    'gallery'] ??
-                                                [],
-                                            'isVerified': completeWorkerData[
-                                                    'status'] ==
-                                                'verified',
+                                            'personalInfo': completeWorkerData[
+                                                    'personalInfo'] ??
+                                                {},
+                                            'businessInfo': completeWorkerData[
+                                                    'businessInfo'] ??
+                                                {},
+                                            'orders':
+                                                completeWorkerData['orders'] ??
+                                                    0,
+                                            'gallery':
+                                                completeWorkerData['gallery'] ??
+                                                    [],
+                                            'isVerified':
+                                                completeWorkerData['status'] ==
+                                                    'verified',
                                           };
 
                                           Navigator.push(
@@ -3055,35 +3051,32 @@ class Worker extends State<HomeContent> {
                                                     'serviceInfo'] ??
                                                 {},
                                             'skills': List<String>.from(
-                                                completeWorkerData[
-                                                        'skills'] ??
+                                                completeWorkerData['skills'] ??
                                                     []),
                                             'experience': completeWorkerData[
                                                         'serviceInfo']
                                                     ?['experience'] ??
-                                                '0-1 years',
-                                            'priceRate': completeWorkerData[
-                                                'priceRate'],
+                                                'Beginner',
+                                            'priceRate':
+                                                completeWorkerData['priceRate'],
                                             'location': completeWorkerData[
                                                     'location'] ??
                                                 {},
-                                            'personalInfo':
-                                                completeWorkerData[
-                                                        'personalInfo'] ??
-                                                    {},
-                                            'businessInfo':
-                                                completeWorkerData[
-                                                        'businessInfo'] ??
-                                                    {},
-                                            'orders': completeWorkerData[
-                                                    'orders'] ??
-                                                0,
-                                            'gallery': completeWorkerData[
-                                                    'gallery'] ??
-                                                [],
-                                            'isVerified': completeWorkerData[
-                                                    'status'] ==
-                                                'verified',
+                                            'personalInfo': completeWorkerData[
+                                                    'personalInfo'] ??
+                                                {},
+                                            'businessInfo': completeWorkerData[
+                                                    'businessInfo'] ??
+                                                {},
+                                            'orders':
+                                                completeWorkerData['orders'] ??
+                                                    0,
+                                            'gallery':
+                                                completeWorkerData['gallery'] ??
+                                                    [],
+                                            'isVerified':
+                                                completeWorkerData['status'] ==
+                                                    'verified',
                                           };
 
                                           Navigator.push(

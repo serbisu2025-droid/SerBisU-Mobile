@@ -638,7 +638,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                         data['serviceInfo'] ?? workerDetails['serviceInfo'],
                     'skills': List<String>.from(data['skills'] ?? const []),
                     'experience':
-                        data['serviceInfo']?['experience'] ?? '0-1 years',
+                        data['serviceInfo']?['experience'] ?? 'Beginner',
                     'priceRate':
                         _getPriceRateForService(data, widget.serviceName) ??
                             data['priceRate'],

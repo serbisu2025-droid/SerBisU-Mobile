@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/core/services/notification_service.dart';
+import 'package:serbisu/core/utils/ui_mode_service.dart';
+import 'package:serbisu/features/skilled_worker/dashboard/views/tips_view.dart';
 import 'package:serbisu/features/skilled_worker/registration/views/location_screen.dart';
 import 'package:serbisu/core/widgets/skilled_worker_nav_bar.dart';
 import 'package:serbisu/features/skilled_worker/jobs/views/sw_jobs_view.dart';
@@ -18,9 +21,6 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:serbisu/core/services/notification_service.dart';
-import 'package:serbisu/core/utils/ui_mode_service.dart';
-import 'tips_view.dart';
 
 class SkilledWorkerDashboard extends StatefulWidget {
   const SkilledWorkerDashboard({super.key});
