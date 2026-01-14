@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/location_screen.dart';
 import '../../core/widgets/skilled_worker_nav_bar.dart';
 import 'sw_jobs_screen.dart';
 import 'sw_messages_screen.dart';
@@ -19,7 +20,6 @@ import 'dart:convert';
 import 'package:fluttertoast/fluttertoast.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/utils/ui_mode_service.dart';
-import '../../features/skilled_worker/registration/views/skilled_worker_selection.dart';
 import 'tips_screen.dart';
 
 class SkilledWorkerDashboard extends StatefulWidget {
@@ -761,7 +761,17 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
     } catch (_) {}
     if (!mounted) return;
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SkilledWorkerSelectionScreen()),
+      MaterialPageRoute(
+        builder: (_) => LocationScreen(
+          userData: {
+            'personalInfo': {},
+            'serviceInfo': {
+              'serviceType': 'Skilled Worker',
+              'workerType': 'Freelancer',
+            },
+          },
+        ),
+      ),
     );
   }
 

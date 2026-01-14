@@ -6,8 +6,8 @@ import 'package:unicons/unicons.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'worker_details_screen.dart';
-import 'favorite_button.dart';
+import 'worker_details_view.dart';
+import 'package:serbisu/features/homeowner/favorites/widget/favorite_button.dart';
 
 class AllWorkersScreen extends StatefulWidget {
   const AllWorkersScreen({super.key});

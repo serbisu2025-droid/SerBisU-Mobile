@@ -9,8 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
-
-import 'verification_details_screen.dart';
+import 'verification_details_view.dart';
 
 class ScanVerificationScreen extends StatefulWidget {
   const ScanVerificationScreen({super.key});

@@ -7,9 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
-import 'worker_details_screen.dart';
-import 'service_details_screen.dart';
-import 'all_services_screen.dart';
+import 'worker_details_view.dart';
+import 'service_details_view.dart';
+import 'all_services_view.dart';
 
 class SearchResultsScreen extends StatefulWidget {
   final String searchQuery;

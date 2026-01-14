@@ -10,8 +10,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
-import 'booking_summary_screen.dart';
-import 'widgets/booking_timeline.dart';
+import 'booking_summary_view.dart';
+import '../widgets/booking_timeline.dart';
 
 class BookingAddressScreen extends StatefulWidget {
   final Map<String, dynamic> worker;

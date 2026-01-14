@@ -10,9 +10,9 @@ import 'package:google_static_maps_controller/google_static_maps_controller.dart
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:math';
 import 'dart:typed_data';
-import 'widgets/booking_timeline.dart';
-import 'booking_address_screen.dart';
-import 'booking_confirmation_screen.dart';
+import '../widgets/booking_timeline.dart';
+import 'booking_address_view.dart';
+import 'booking_confirmation_view.dart';
 import 'package:lottie/lottie.dart';
 
 class BookingSummaryScreen extends StatefulWidget {

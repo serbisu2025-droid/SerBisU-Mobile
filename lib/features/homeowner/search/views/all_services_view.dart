@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
-import 'service_details_screen.dart';
+import 'service_details_view.dart';
 
 class AllServicesScreen extends StatefulWidget {
   final String? selectedCategory;

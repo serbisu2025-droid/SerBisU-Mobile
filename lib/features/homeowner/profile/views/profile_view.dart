@@ -3,14 +3,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../features/common/login/sign_in_screen.dart';
-import 'edit_profile_screen.dart';
+import 'package:serbisu/features/common/login/sign_in_screen.dart';
+import 'package:serbisu/features/homeowner/profile/views/edit_profile_view.dart';
 import 'package:unicons/unicons.dart';
 import 'package:shimmer/shimmer.dart';
-import 'scan_verification_screen.dart';
-import 'favorites_screen.dart';
-import 'booking_history_screen.dart'; // Added for AppLifecycleObserver
-import 'contact_support_screen.dart';
+import 'package:serbisu/features/homeowner/support/views/scan_verification_view.dart';
+import 'package:serbisu/features/homeowner/favorites/views/favorites_view.dart';
+import 'package:serbisu/features/homeowner/booking/views/booking_history_view.dart'; // Added for AppLifecycleObserver
+import 'package:serbisu/features/homeowner/support/views/contact_support_view.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});

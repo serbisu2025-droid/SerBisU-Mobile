@@ -5,8 +5,8 @@ import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:timeago/timeago.dart' as timeago;
-import 'booking_date_time_screen.dart';
-import 'favorite_button.dart';
+import 'package:serbisu/features/homeowner/booking/views/booking_date_time_view.dart';
+import 'package:serbisu/features/homeowner/favorites/widget/favorite_button.dart';
 
 class WorkerDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> worker;

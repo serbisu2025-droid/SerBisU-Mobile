@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:table_calendar/table_calendar.dart';
-import 'booking_address_screen.dart';
-import 'widgets/booking_timeline.dart';
+import 'booking_address_view.dart';
+import '../widgets/booking_timeline.dart';
 
 class BookingDateTimeScreen extends StatefulWidget {
   final Map<String, dynamic> worker;

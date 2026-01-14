@@ -3,10 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../../../screens/homeowners_dashboard/home_dashboard.dart';
-import '../../../screens/homeowners_dashboard/all_services_screen.dart';
-import '../../../screens/homeowners_dashboard/all_workers.dart';
-import '../../../screens/homeowners_dashboard/search_screen.dart';
+import 'package:serbisu/features/homeowner/dashboard/views/dashboard_view.dart';
+import '../search/views/all_services_view.dart';
+import '../search/views/all_workers_view.dart';
+import '../search/views/search_view.dart';
 import 'onboarding/views/service_preferences_view.dart';
 import 'onboarding/views/app_tutorial_view.dart';
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
-import 'home_dashboard.dart';
+import '../../dashboard/views/dashboard_view.dart';
 
 class BookingConfirmationScreen extends StatefulWidget {
   final String serviceNumber;
