@@ -217,7 +217,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                               height: 180,
                                               scaleToDevicePixelRatio: true,
                                               googleApiKey:
-                                                  "AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g",
+                                                  "AIzaSyDenm1BTRnKlWiFIHG3HkxVLdP0j4p08w8",
                                               markers: [
                                                 smap.Marker(
                                                   color: Colors.blue,

@@ -39,8 +39,7 @@ class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
       if (!doc.exists) return;
 
       final data = doc.data()!;
-      final dynamic phoneDyn = data['personalInfo']?['phoneNumber'] ??
-          data['businessInfo']?['businessPhone'];
+      final dynamic phoneDyn = data['personalInfo']?['phoneNumber'];
       final String? phone = phoneDyn?.toString();
 
       if (phone == null || phone.trim().isEmpty) return;
@@ -50,7 +49,7 @@ class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
       final String message =
           'Hi $name, your SerBisU Skilled Worker registration was submitted successfully. Please wait while we verify your account.'; // Fix: Missing closing parenthesis
       final uri = Uri.parse(
-          'https://us-central1-homemaster-7e7bc.cloudfunctions.net/api/send-sms');
+          'https://us-central1-serbisu-d3fef.cloudfunctions.net/api/send-sms');
 
       await http.post(
         uri,

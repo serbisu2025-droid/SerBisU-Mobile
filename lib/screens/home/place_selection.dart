@@ -20,10 +20,7 @@ class PlacesSearchScreenState extends State<PlacesSearchScreen> {
   final Set<Marker> _markers = {}; // ✅ Stores dynamically added markers
 
   static const String _firebaseApiUrl =
-      "https://us-central1-homemaster-7e7bc.cloudfunctions.net/api/places";
-
-  static const String _googleMapsApiKey =
-      "AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g"; // Secure this key
+      "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/places";
 
   /// 🔍 Search Places using Firebase Function
   void _searchPlaces(String query) {
@@ -61,37 +58,43 @@ class PlacesSearchScreenState extends State<PlacesSearchScreen> {
     }
 
     final url = Uri.parse(
-        "https://maps.googleapis.com/maps/api/place/details/json?place_id=$placeId&key=$_googleMapsApiKey");
+        "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/place-details?place_id=$placeId");
 
     try {
       final response = await http.get(url);
+
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        final location = data['result']?['geometry']?['location'];
 
-        if (location != null) {
-          final double lat = location['lat'];
-          final double lng = location['lng'];
+        if (data['success'] == true && data['result'] != null) {
+          final location = data['result']?['geometry']?['location'];
 
-          setState(() {
-            _selectedLocation = LatLng(lat, lng);
-            _places = []; // Clear search results after selection
-            _controller.clear();
+          if (location != null) {
+            final double lat = location['lat'];
+            final double lng = location['lng'];
 
-            // ✅ Update marker dynamically
-            _markers.clear(); // Clear existing markers
-            _markers.add(
-              Marker(
-                markerId: const MarkerId("selected_place"),
-                position: _selectedLocation,
-                infoWindow: InfoWindow(
-                    title: data['result']?['name'] ?? "Selected Place"),
-              ),
-            );
-          });
+            setState(() {
+              _selectedLocation = LatLng(lat, lng);
+              _places = []; // Clear search results after selection
+              _controller.clear();
 
-          _mapController?.animateCamera(CameraUpdate.newLatLngZoom(
-              _selectedLocation, 15)); // Zoom into the selected location
+              // ✅ Update marker dynamically
+              _markers.clear(); // Clear existing markers
+              _markers.add(
+                Marker(
+                  markerId: const MarkerId("selected_place"),
+                  position: _selectedLocation,
+                  infoWindow: InfoWindow(
+                      title: data['result']?['name'] ?? "Selected Place"),
+                ),
+              );
+            });
+
+            _mapController?.animateCamera(CameraUpdate.newLatLngZoom(
+                _selectedLocation, 15)); // Zoom into the selected location
+          }
+        } else {
+          debugPrint("Failed to fetch place details: ${data['error']}");
         }
       } else {
         debugPrint("Failed to fetch place details: ${response.statusCode}");

@@ -54,7 +54,7 @@
             android:value="2" />
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g"/>
+            android:value="AIzaSyDenm1BTRnKlWiFIHG3HkxVLdP0j4p08w8"/>
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-2543658898600266~7360445845"/>

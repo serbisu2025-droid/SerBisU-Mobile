@@ -112,9 +112,9 @@ class _LocationScreenState extends State<LocationScreen> {
 
     // Debounce user input to prevent excessive API calls
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 500), () async {
+    _debounce = Timer(const Duration(milliseconds: 300), () async {
       final url = Uri.parse(
-          "https://us-central1-homemaster-7e7bc.cloudfunctions.net/api/places?input=$query");
+          "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/places?input=$query");
 
       try {
         final response = await http.get(url);
@@ -136,29 +136,33 @@ class _LocationScreenState extends State<LocationScreen> {
 
   /// 📍 Select a place and update the address field
   void _selectPlace(String placeId, String description) async {
-    // Set the address field with the selected description
+    // Set the address field with  void _selectPlace(String placeId, String description) async {
     _addressController.text = description;
 
     final url = Uri.parse(
-        "https://maps.googleapis.com/maps/api/place/details/json?place_id=$placeId&key=AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g");
+        "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/place-details?place_id=$placeId");
 
     try {
       final response = await http.get(url);
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        final location = data['result']?['geometry']?['location'];
 
-        if (location != null) {
-          final double lat = location['lat'];
-          final double lng = location['lng'];
+        if (data['success'] == true && data['result'] != null) {
+          final location = data['result']?['geometry']?['location'];
 
-          setState(() {
-            _selectedPosition = LatLng(lat, lng);
-            _places = []; // Clear search results after selection
-          });
+          if (location != null) {
+            final double lat = location['lat'];
+            final double lng = location['lng'];
 
-          mapController?.animateCamera(CameraUpdate.newLatLngZoom(
-              _selectedPosition!, 15)); // Zoom into the selected location
+            setState(() {
+              _selectedPosition = LatLng(lat, lng);
+              _places = [];
+            });
+            mapController?.animateCamera(CameraUpdate.newLatLngZoom(
+                _selectedPosition!, 15)); // Zoom into the selected location
+          }
+        } else {
+          debugPrint("Failed to fetch place details: ${data['error']}");
         }
       } else {
         debugPrint("Failed to fetch place details: ${response.statusCode}");
@@ -220,8 +224,6 @@ class _LocationScreenState extends State<LocationScreen> {
                 const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
             child: RegistrationProgress.buildProgressIndicator(
               SkilledWorkerRegistrationScreen.location,
-              isFreelancer:
-                  widget.userData['serviceInfo']?['workerType'] == 'Freelancer',
             ),
           ),
 
@@ -424,23 +426,15 @@ class _LocationScreenState extends State<LocationScreen> {
                                             {},
                                       };
 
-                                      // Check service type to determine next screen
-                                      final workerType =
-                                          widget.userData['serviceInfo']
-                                              ?['workerType'];
-
-                                      if (workerType == 'Freelancer') {
-                                        // Skip business info screen for freelancers
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) =>
-                                                ServiceOfferSelectionScreen(
-                                              userData: updatedUserData,
-                                            ),
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              ServiceOfferSelectionScreen(
+                                            userData: updatedUserData,
                                           ),
-                                        );
-                                      }
+                                        ),
+                                      );
                                     }
                                   : null,
                               style: ElevatedButton.styleFrom(

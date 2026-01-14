@@ -236,9 +236,9 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     }
 
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 500), () async {
+    _debounce = Timer(const Duration(milliseconds: 300), () async {
       final url = Uri.parse(
-          "https://us-central1-homemaster-7e7bc.cloudfunctions.net/api/places?input=$query");
+          "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/places?input=$query");
 
       try {
         final response = await http.get(url);
@@ -260,22 +260,27 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     _addressController.text = description;
 
     final url = Uri.parse(
-        "https://maps.googleapis.com/maps/api/place/details/json?place_id=$placeId&key=AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g");
+        "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/place-details?place_id=$placeId");
 
     try {
       final response = await http.get(url);
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        final location = data['result']?['geometry']?['location'];
 
-        if (location != null) {
-          final double lat = location['lat'];
-          final double lng = location['lng'];
+        if (data['success'] == true && data['result'] != null) {
+          final location = data['result']?['geometry']?['location'];
 
-          setState(() {
-            _selectedLocation = LatLng(lat, lng);
-            _places = [];
-          });
+          if (location != null) {
+            final double lat = location['lat'];
+            final double lng = location['lng'];
+
+            setState(() {
+              _selectedLocation = LatLng(lat, lng);
+              _places = [];
+            });
+          }
+        } else {
+          debugPrint("Failed to fetch place details: ${data['error']}");
         }
       } else {
         debugPrint("Failed to fetch place details: ${response.statusCode}");

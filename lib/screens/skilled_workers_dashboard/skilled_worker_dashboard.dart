@@ -20,7 +20,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 
 import '../../services/notification_service.dart';
 import '../../utils/ui_mode_service.dart';
-import '../../auth/skilled_worker/skilled_worker_selection.dart';
+import '../../auth/skilled_worker/location_screen.dart';
 import 'tips_screen.dart';
 
 class SkilledWorkerDashboard extends StatefulWidget {
@@ -762,7 +762,17 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
     } catch (_) {}
     if (!mounted) return;
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SkilledWorkerSelectionScreen()),
+      MaterialPageRoute(
+        builder: (_) => LocationScreen(
+          userData: {
+            'personalInfo': {},
+            'serviceInfo': {
+              'serviceType': 'Skilled Worker',
+              'workerType': 'Freelancer',
+            },
+          },
+        ),
+      ),
     );
   }
 
