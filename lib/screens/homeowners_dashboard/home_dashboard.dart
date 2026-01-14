@@ -1241,7 +1241,7 @@ class Worker extends State<HomeContent> {
           'serviceInfo': completeWorkerData['serviceInfo'] ?? {},
           'skills': List<String>.from(completeWorkerData['skills'] ?? []),
           'experience':
-              completeWorkerData['serviceInfo']?['experience'] ?? '0-1 years',
+              completeWorkerData['serviceInfo']?['experience'] ?? 'Beginner',
           'priceRate': completeWorkerData['priceRate'],
           'location': completeWorkerData['location'] ?? {},
           'personalInfo': completeWorkerData['personalInfo'] ?? {},
@@ -2730,7 +2730,7 @@ class Worker extends State<HomeContent> {
                                             'experience': completeWorkerData[
                                                         'serviceInfo']
                                                     ?['experience'] ??
-                                                '0-1 years',
+                                                'Beginner',
                                             'priceRate':
                                                 completeWorkerData['priceRate'],
                                             'location': completeWorkerData[
@@ -3057,7 +3057,7 @@ class Worker extends State<HomeContent> {
                                             'experience': completeWorkerData[
                                                         'serviceInfo']
                                                     ?['experience'] ??
-                                                '0-1 years',
+                                                'Beginner',
                                             'priceRate':
                                                 completeWorkerData['priceRate'],
                                             'location': completeWorkerData[

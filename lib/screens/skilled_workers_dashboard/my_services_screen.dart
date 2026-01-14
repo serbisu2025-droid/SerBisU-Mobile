@@ -708,13 +708,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
                               _selectedExperience = value;
                             });
                           },
-                          [
-                            '0-1 years',
-                            '1-3 years',
-                            '3-5 years',
-                            '5-10 years',
-                            '10+ years'
-                          ],
+                          ['Beginner', 'Intermediate', 'Expert'],
                         ),
                         const SizedBox(height: 16),
                         _buildDropdown(

@@ -317,7 +317,7 @@ Let me know how I can assist you with your home service needs! 🏠✨
               String? name;
               String? serviceType;
               double rating = 0.0;
-              String experience = '0-1 years';
+              String experience = 'Beginner';
               List<dynamic> skills = [];
               Map<String, dynamic> location = {};
               bool isVerified = false;
@@ -350,7 +350,7 @@ Let me know how I can assist you with your home service needs! 🏠✨
               experience = data['experience'] ??
                   data['serviceInfo']?['experience'] ??
                   data['workExperience'] ??
-                  '0-1 years';
+                  'Beginner';
 
               // Try different skills field paths
               skills = data['skills'] ??
@@ -406,7 +406,7 @@ Let me know how I can assist you with your home service needs! 🏠✨
             'name': 'John Smith',
             'serviceType': 'Plumber',
             'rating': 4.8,
-            'experience': '5-10 years',
+            'experience': 'Expert',
             'skills': ['Pipe Repair', 'Installation', 'Emergency Services'],
             'location': {'city': 'Sample City', 'state': 'Sample State'},
             'isVerified': true,
@@ -416,7 +416,7 @@ Let me know how I can assist you with your home service needs! 🏠✨
             'name': 'Mike Johnson',
             'serviceType': 'Electrician',
             'rating': 4.9,
-            'experience': '3-5 years',
+            'experience': 'Intermediate',
             'skills': ['Wiring', 'Installation', 'Safety Inspection'],
             'location': {'city': 'Sample City', 'state': 'Sample State'},
             'isVerified': true,
@@ -1177,22 +1177,17 @@ Keep the response focused on finding the best $service Worker using our platform
       case 'Electric':
       case 'Plumber':
         return [
-          '3-5 years',
-          '5-10 years',
-          '10+ years'
+          'Intermediate',
+          'Expert'
         ]; // Critical services need more experience
       case 'Cleaning':
       case 'Laundry':
-        return [
-          '0-1 years',
-          '1-3 years',
-          '3-5 years'
-        ]; // Less critical services
+        return ['Beginner', 'Intermediate', 'Expert']; // Less critical services
       default:
         return [
-          '1-3 years',
-          '3-5 years',
-          '5+ years'
+          'Beginner',
+          'Intermediate',
+          'Expert'
         ]; // Default experience levels
     }
   }
@@ -1477,7 +1472,7 @@ Keep the response focused on finding the best $service Worker using our platform
               'name': worker['name'] ?? 'Unknown',
               'businessName': worker['businessName'] ?? 'Unknown',
               'rating': worker['rating'] ?? 0.0,
-              'experience': worker['experience'] ?? '0-1 years',
+              'experience': worker['experience'] ?? 'Beginner',
               'price': worker['price'] ?? '0',
               'priceType': worker['priceType'] ?? 'Per Hour',
               'orders': worker['orders'] ?? 0,
@@ -1821,8 +1816,8 @@ What would you recommend as the best option considering:
           }
 
           // If ratings are equal, sort by experience
-          final expA = a['experience']?.toString() ?? '0-1 years';
-          final expB = b['experience']?.toString() ?? '0-1 years';
+          final expA = a['experience']?.toString() ?? 'Beginner';
+          final expB = b['experience']?.toString() ?? 'Beginner';
           return _compareExperience(expA, expB);
         });
       }
@@ -1835,16 +1830,15 @@ What would you recommend as the best option considering:
 
   // Helper method to compare experience levels
   int _compareExperience(String expA, String expB) {
-    // Extract years from experience strings
-    getYears(String exp) {
-      if (exp.contains('10+')) return 10;
-      if (exp.contains('5-10')) return 7;
-      if (exp.contains('3-5')) return 4;
-      if (exp.contains('1-3')) return 2;
-      return 0;
+    // Map experience levels to numeric values
+    getLevel(String exp) {
+      if (exp.contains('Expert')) return 3;
+      if (exp.contains('Intermediate')) return 2;
+      if (exp.contains('Beginner')) return 1;
+      return 0; // Default for unknown levels
     }
 
-    return getYears(expB).compareTo(getYears(expA)); // Higher experience first
+    return getLevel(expB).compareTo(getLevel(expA)); // Higher experience first
   }
 
   // Enhanced method to get service information with workers
@@ -1896,7 +1890,7 @@ Would you like me to help you find alternative services or provide more informat
       final workersInfo = workers.take(5).map((worker) {
         final name = worker['name'] ?? 'Unknown Worker';
         final rating = worker['rating'] ?? 0.0;
-        final experience = worker['experience'] ?? '0-1 years';
+        final experience = worker['experience'] ?? 'Beginner';
         final skills = worker['skills'] as List? ?? [];
         final isVerified = worker['isVerified'] ?? false;
         final location = worker['location'] ?? {};
