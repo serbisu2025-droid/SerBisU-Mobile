@@ -1,9 +1,9 @@
 // Firebase configuration
 const firebaseConfig = {
   apiKey: "AIzaSyDZUFpQQ1T-fzT32lJ_YsArB2UToprbuqE",
-  authDomain: "homemaster-7e7bc.firebaseapp.com",
-  projectId: "homemaster-7e7bc",
-  storageBucket: "homemaster-7e7bc.firebasestorage.app",
+  authDomain: "serbisu-d3fef.firebaseapp.com",
+  projectId: "serbisu-d3fef",
+  storageBucket: "serbisu-d3fef.firebasestorage.app",
   messagingSenderId: "910083285969",
   appId: "1:910083285969:web:a5113acf40f291a684b6f0",
   measurementId: "G-2QYQMFJW72"

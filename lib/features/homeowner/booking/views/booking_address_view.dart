@@ -112,9 +112,9 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
     }
 
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 500), () async {
+    _debounce = Timer(const Duration(milliseconds: 300), () async {
       final url = Uri.parse(
-          "https://us-central1-homemaster-7e7bc.cloudfunctions.net/api/places?input=$query");
+          "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/places?input=$query");
 
       try {
         final response = await http.get(url);
@@ -135,25 +135,30 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
     _addressController.text = description;
 
     final url = Uri.parse(
-        "https://maps.googleapis.com/maps/api/place/details/json?place_id=$placeId&key=AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g");
+        "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/place-details?place_id=$placeId");
 
     try {
       final response = await http.get(url);
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        final location = data['result']?['geometry']?['location'];
 
-        if (location != null) {
-          final double lat = location['lat'];
-          final double lng = location['lng'];
+        if (data['success'] == true && data['result'] != null) {
+          final location = data['result']?['geometry']?['location'];
 
-          setState(() {
-            _selectedPosition = LatLng(lat, lng);
-            _places = [];
-          });
+          if (location != null) {
+            final double lat = location['lat'];
+            final double lng = location['lng'];
 
-          mapController?.animateCamera(
-              CameraUpdate.newLatLngZoom(_selectedPosition!, 15));
+            setState(() {
+              _selectedPosition = LatLng(lat, lng);
+              _places = [];
+            });
+
+            mapController?.animateCamera(
+                CameraUpdate.newLatLngZoom(_selectedPosition!, 15));
+          }
+        } else {
+          debugPrint("Failed to fetch place details: ${data['error']}");
         }
       }
     } catch (e) {
@@ -814,14 +819,15 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                           desiredAccuracy:
                                               LocationAccuracy.high);
 
-                                  // Get address from coordinates
+                                  // Get address from coordinates using Cloud Function
                                   final url = Uri.parse(
-                                      "https://maps.googleapis.com/maps/api/geocode/json?latlng=${position.latitude},${position.longitude}&key=AIzaSyCtyhwMzSaAIfsN7FcIPr0wrqSU0uQjK8g");
+                                      "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/reverse-geocode?lat=${position.latitude}&lng=${position.longitude}");
 
                                   final response = await http.get(url);
                                   if (response.statusCode == 200) {
                                     final data = json.decode(response.body);
-                                    if (data['results'] != null &&
+                                    if (data['success'] == true &&
+                                        data['results'] != null &&
                                         data['results'].isNotEmpty) {
                                       final address = data['results'][0]
                                           ['formatted_address'];

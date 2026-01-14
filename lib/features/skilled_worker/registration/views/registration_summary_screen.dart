@@ -40,11 +40,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
       // SMS notification will be sent from the success screen
 
       // Upload all documents in parallel for faster submission
-      String? idFrontUrl,
-          idBackUrl,
-          businessPermitUrl,
-          sectRegistrationUrl,
-          faceScanUrl;
+      String? idFrontUrl, idBackUrl, faceScanUrl;
       String? brgyClearanceUrl;
       List<String> proofOfWorkUrls = [];
 
@@ -72,8 +68,6 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
           idBackUrl = await backRef.getDownloadURL();
         }());
       }
-
-      // Business Permit and SECT Registration uploads removed as Business selection is removed
 
       // Face Scan upload
       if (widget.userData['faceScanPath'] != null) {
@@ -127,20 +121,11 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
             widget.userData['personalInfo']?['address'],
         'idFrontUrl': idFrontUrl,
         'idBackUrl': idBackUrl,
-        'businessPermitUrl': businessPermitUrl,
-        'sectRegistrationUrl': sectRegistrationUrl,
         'faceScanUrl': faceScanUrl,
         'brgyClearanceUrl': brgyClearanceUrl,
         'proofOfWorkUrls': proofOfWorkUrls,
         'submittedAt': FieldValue.serverTimestamp(),
         // Store original file names
-        'businessPermitFileName': widget.userData['businessPermitPath'] != null
-            ? File(widget.userData['businessPermitPath']).path.split('/').last
-            : null,
-        'sectRegistrationFileName': widget.userData['sectRegistrationPath'] !=
-                null
-            ? File(widget.userData['sectRegistrationPath']).path.split('/').last
-            : null,
         'brgyClearanceFileName': widget.userData['brgyClearancePath'] != null
             ? File(widget.userData['brgyClearancePath']).path.split('/').last
             : null,
@@ -162,7 +147,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
               widget.userData['personalInfo']?['address'],
           'age': age, // Add calculated age
         },
-        'businessInfo': widget.userData['businessInfo'] ?? {},
+
         'serviceInfo': widget.userData['serviceInfo'] ?? {},
         'services': widget.userData['services'] ?? [],
         'serviceAreas': widget.userData['serviceAreas'] ?? [],
@@ -180,21 +165,12 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'profileImage': '', // Default empty - will show default icon
         'idFrontUrl': idFrontUrl,
         'idBackUrl': idBackUrl,
-        'businessPermitUrl': businessPermitUrl,
-        'sectRegistrationUrl': sectRegistrationUrl,
         'faceScanUrl': faceScanUrl,
         'brgyClearanceUrl': brgyClearanceUrl,
         'proofOfWorkUrls': proofOfWorkUrls,
         'verificationData': verificationData,
         'age': age, // Add age at top level for easy access
         // Store original file names at top level for easy access
-        'businessPermitFileName': widget.userData['businessPermitPath'] != null
-            ? File(widget.userData['businessPermitPath']).path.split('/').last
-            : null,
-        'sectRegistrationFileName': widget.userData['sectRegistrationPath'] !=
-                null
-            ? File(widget.userData['sectRegistrationPath']).path.split('/').last
-            : null,
         'brgyClearanceFileName': widget.userData['brgyClearancePath'] != null
             ? File(widget.userData['brgyClearancePath']).path.split('/').last
             : null,
@@ -448,6 +424,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
 
                     // Business Information Section removed
 
+                    const SizedBox(height: 16),
+
                     // Service Information Section
                     _buildSectionCard(
                       title: 'Service Information',
@@ -559,7 +537,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                                     ?['to'] ??
                                 'Not provided'),
                         _buildInfoRow(
-                            'Accept SerBisU Orders', // Fix: Missing closing parenthesis
+                            'Accept SerBisU Orders',
                             widget.userData['serviceInfo']?['fromFixIt'] == true
                                 ? 'Yes'
                                 : 'No'),
