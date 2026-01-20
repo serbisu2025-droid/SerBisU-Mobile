@@ -54,7 +54,8 @@ class _HomeownerRegistrationScreenState
 // toggles resend label and could be used for UX cues
   bool _otpVerified = false;
   bool _otpSent = false;
-  final bool _isValidatingPhone = false;
+  bool _isInitialOtpLoad = true;
+  bool _isValidatingPhone = false;
   int _resendSeconds = 0;
   Timer? _resendTimer;
   static const String _apiBase =
@@ -984,17 +985,37 @@ class _HomeownerRegistrationScreenState
   }
 
   Future<void> _handleContinue() async {
-    // If just finished phone step, bypass OTP verification
+    // If just finished phone step, initiate OTP
     if (_currentStepIndex == 4) {
       final phone = _mobileNumberController.text.trim();
       if (phone.length == 11 && RegExp(r'^09[0-9]{9}$').hasMatch(phone)) {
         setState(() {
-          _otpVerified = true;
-          _isLoading = true;
+          _isValidatingPhone = true;
         });
 
-        // Skip OTP and complete registration
-        _completeRegistration();
+        // Check availability
+        final isAvailable = await _isPhoneNumberAvailable(phone);
+
+        setState(() {
+          _isValidatingPhone = false;
+        });
+
+        if (!isAvailable) {
+          _showSnack(
+              'This phone number is already registered. Please use a different number.',
+              isError: true);
+          return;
+        }
+
+        setState(() {
+          _currentStepIndex = 5;
+        });
+
+        // Only send OTP on initial load of OTP step
+        if (_isInitialOtpLoad) {
+          await _requestOtp();
+          _isInitialOtpLoad = false;
+        }
       } else {
         _showSnack('Please enter a valid phone number first', isError: true);
       }

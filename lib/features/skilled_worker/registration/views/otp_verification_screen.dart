@@ -84,7 +84,7 @@ class _SkilledWorkerOtpScreenState extends State<SkilledWorkerOtpScreen> {
       });
 
       final phone =
-          (widget.userData['personalInfo']?['phoneNumber'] ?? '').toString();
+          (widget.userData['personalInfo']?['mobileNumber'] ?? '').toString();
       final uri = Uri.parse('$_apiBase/otp/request');
       final resp = await http.post(uri,
           headers: {'Content-Type': 'application/json'},
@@ -129,7 +129,7 @@ class _SkilledWorkerOtpScreenState extends State<SkilledWorkerOtpScreen> {
   Future<void> _verify() async {
     try {
       final phone =
-          (widget.userData['personalInfo']?['phoneNumber'] ?? '').toString();
+          (widget.userData['personalInfo']?['mobileNumber'] ?? '').toString();
       final code = _otpController.text.trim();
       final uri = Uri.parse('$_apiBase/otp/verify');
       final resp = await http.post(uri,
@@ -165,7 +165,7 @@ class _SkilledWorkerOtpScreenState extends State<SkilledWorkerOtpScreen> {
   @override
   Widget build(BuildContext context) {
     final phone =
-        (widget.userData['personalInfo']?['phoneNumber'] ?? '').toString();
+        (widget.userData['personalInfo']?['mobileNumber'] ?? '').toString();
     final boxes = List<Widget>.generate(6, (i) {
       final text = i < _otpController.text.length ? _otpController.text[i] : '';
       final hasText = text.isNotEmpty;

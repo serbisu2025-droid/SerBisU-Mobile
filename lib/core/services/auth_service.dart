@@ -291,19 +291,20 @@ class AuthService {
       // Begin Google sign-in process
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
       if (googleUser == null) throw Exception('Google sign in aborted');
-      
+
       // Get Google authentication details
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-      
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
+
       // Create credential
       final credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
       );
-      
+
       // Sign in with Firebase
       final result = await _auth.signInWithCredential(credential);
-      
+
       // Get additional user information from Google
       final userDetails = {
         'loginMethod': 'Google',
@@ -315,14 +316,10 @@ class AuthService {
         'googleDisplayName': googleUser.displayName,
         'googlePhotoUrl': googleUser.photoUrl,
       };
-      
+
       // Log successful login with enhanced details
-      _logActivity(
-        'User login with Google',
-        'INFO',
-        userDetails
-      );
-      
+      _logActivity('User login with Google', 'INFO', userDetails);
+
       return result;
     } catch (e) {
       // Log failed login attempt with error details

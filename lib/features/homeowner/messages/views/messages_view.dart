@@ -602,8 +602,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   bool isOnline = false;
                   DateTime? lastSeen;
 
-                  if (workerSnapshot.hasData &&
-                      workerSnapshot.data!.exists) {
+                  if (workerSnapshot.hasData && workerSnapshot.data!.exists) {
                     final workerData =
                         workerSnapshot.data!.data() as Map<String, dynamic>;
                     final personalInfo =
@@ -611,14 +610,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     finalWorkerName = personalInfo?['fullName'] ?? workerName;
 
                     // Get the most up-to-date profile image
-                    finalProfilePic =
-                        workerData['profileImage'] ?? profilePic;
+                    finalProfilePic = workerData['profileImage'] ?? profilePic;
 
                     // Get online status and last seen
                     isOnline = workerData['isOnline'] ?? false;
                     if (workerData['lastSeen'] != null) {
-                      lastSeen =
-                          (workerData['lastSeen'] as Timestamp).toDate();
+                      lastSeen = (workerData['lastSeen'] as Timestamp).toDate();
                     }
                   }
 

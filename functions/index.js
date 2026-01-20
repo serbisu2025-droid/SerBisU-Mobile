@@ -63,7 +63,7 @@ function getApiKeys() {
     // Fallback for local development
     return {
       googlePlaces: "AIzaSyDenm1BTRnKlWiFIHG3HkxVLdP0j4p08w8",
-      semaphore: ""
+      semaphore: "19d2c681c1cde2ba78bb39a8174e444a"
     };
   } catch (error) {
     console.error('Error getting API keys:', error);

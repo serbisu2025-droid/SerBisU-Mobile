@@ -8,7 +8,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
-
 class WorkerDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> worker;
 

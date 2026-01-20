@@ -52,7 +52,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         uploadTasks.add(() async {
           final frontRef = FirebaseStorage.instance
               .ref()
-              .child('skilled_worker/${user.uid}/id_front.jpg');
+              .child('skilled_workers/${user.uid}/id_front.jpg');
           await frontRef.putFile(File(widget.userData['idFrontPath']));
           idFrontUrl = await frontRef.getDownloadURL();
         }());
@@ -63,7 +63,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         uploadTasks.add(() async {
           final backRef = FirebaseStorage.instance
               .ref()
-              .child('skilled_worker/${user.uid}/id_back.jpg');
+              .child('skilled_workers/${user.uid}/id_back.jpg');
           await backRef.putFile(File(widget.userData['idBackPath']));
           idBackUrl = await backRef.getDownloadURL();
         }());
@@ -74,7 +74,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         uploadTasks.add(() async {
           final faceScanRef = FirebaseStorage.instance
               .ref()
-              .child('skilled_worker/${user.uid}/face_scan.jpg');
+              .child('skilled_workers/${user.uid}/face_scan.jpg');
           await faceScanRef.putFile(File(widget.userData['faceScanPath']));
           faceScanUrl = await faceScanRef.getDownloadURL();
         }());
@@ -87,7 +87,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
           final fileName = file.path.split('/').last;
           final isPdf = fileName.toLowerCase().endsWith('.pdf');
           final brgyRef = FirebaseStorage.instance.ref().child(
-              'skilled_worker/${user.uid}/brgy_clearance${isPdf ? '.pdf' : '.jpg'}');
+              'skilled_workers/${user.uid}/brgy_clearance${isPdf ? '.pdf' : '.jpg'}');
           await brgyRef.putFile(file);
           brgyClearanceUrl = await brgyRef.getDownloadURL();
         }());
@@ -102,7 +102,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
           uploadTasks.add(() async {
             final proofRef = FirebaseStorage.instance
                 .ref()
-                .child('skilled_worker/${user.uid}/proof_of_work_$i.jpg');
+                .child('skilled_workers/${user.uid}/proof_of_work_$i.jpg');
             await proofRef.putFile(File(proofPaths[i]));
             final proofUrl = await proofRef.getDownloadURL();
             proofOfWorkUrls.add(proofUrl);
@@ -180,14 +180,14 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
 
       // Create Firestore document
       await FirebaseFirestore.instance
-          .collection('skilled_worker')
+          .collection('skilled_workers')
           .doc(user.uid)
           .set(documentData);
 
       // For freelancers, add Proof of Work images to gallery
       if (isFreelancer && proofOfWorkUrls.isNotEmpty) {
         final galleryRef = FirebaseFirestore.instance
-            .collection('skilled_worker')
+            .collection('skilled_workers')
             .doc(user.uid)
             .collection('gallery');
 
@@ -211,7 +211,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
             .toList();
 
         await FirebaseFirestore.instance
-            .collection('skilled_worker')
+            .collection('skilled_workers')
             .doc(user.uid)
             .update({
           'gallery': galleryItems,

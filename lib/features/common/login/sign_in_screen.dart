@@ -725,7 +725,8 @@ class _SignInScreenState extends State<SignInScreen> {
         errorMessage = 'Please check your internet connection and try again.';
       } else if (e.toString().contains('sign_in_failed')) {
         errorTitle = 'Sign In Failed';
-        errorMessage = 'Google sign-in failed. Please try again or use email/password sign-in.';
+        errorMessage =
+            'Google sign-in failed. Please try again or use email/password sign-in.';
       }
 
       showDialog(
