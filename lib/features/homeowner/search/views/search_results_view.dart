@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:serbisu/features/homeowner/search/views/all_services_view.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
@@ -9,7 +10,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
 import 'worker_details_view.dart';
 import 'service_details_view.dart';
-import 'all_services_view.dart';
 
 class SearchResultsScreen extends StatefulWidget {
   final String searchQuery;
