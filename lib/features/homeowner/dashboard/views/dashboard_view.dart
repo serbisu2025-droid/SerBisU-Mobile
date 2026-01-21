@@ -1,5 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/features/common/chat/ai_chat/ai_chat_view.dart';
+import 'package:serbisu/features/homeowner/booking/views/schedule_view.dart';
+import 'package:serbisu/features/homeowner/favorites/widget/favorite_button.dart';
+import 'package:serbisu/features/homeowner/messages/views/messages_view.dart';
+import 'package:serbisu/features/homeowner/notifications/views/notifications_view.dart';
+import 'package:serbisu/features/homeowner/profile/views/edit_profile_view.dart';
+import 'package:serbisu/features/homeowner/search/views/all_services_view.dart';
+import 'package:serbisu/features/homeowner/search/views/search_view.dart';
 import 'package:unicons/unicons.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:shimmer/shimmer.dart';
@@ -9,22 +17,14 @@ import 'dart:convert';
 import 'dart:async';
 import 'package:serbisu/core/utils/page_transitions.dart';
 import 'package:serbisu/core/widgets/animated_bottom_nav.dart';
-import 'package:serbisu/features/common/chat/ai_chat/ai_chat_view.dart';
-import 'package:serbisu/features/homeowner/notifications/views/notifications_view.dart';
-import 'package:serbisu/features/homeowner/booking/views/schedule_view.dart';
 import 'package:serbisu/features/homeowner/profile/views/profile_view.dart';
 import 'package:serbisu/features/homeowner/search/views/all_workers_view.dart';
-import 'package:serbisu/features/homeowner/search/views/all_services_view.dart';
-import 'package:serbisu/features/homeowner/messages/views/messages_view.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:serbisu/features/homeowner/search/views/worker_details_view.dart';
 import 'package:serbisu/features/homeowner/search/views/service_details_view.dart';
-import 'package:serbisu/features/homeowner/search/views/search_view.dart';
-import 'package:serbisu/features/homeowner/favorites/widget/favorite_button.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:serbisu/features/homeowner/profile/views/edit_profile_view.dart';
 import 'package:serbisu/core/services/cache_service.dart';
 
 class HomeDashboard extends StatefulWidget {
