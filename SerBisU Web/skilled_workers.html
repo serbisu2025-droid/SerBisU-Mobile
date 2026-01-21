@@ -1,0 +1,2817 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skilled Workers - SerBisU Admin Portal</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="admin-styles.css">
+    <link rel="stylesheet" href="navbar-styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .providers-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .providers-header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            color: #212529;
+            position: relative;
+            padding-bottom: 10px;
+        }
+
+        .providers-header h1::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 60px;
+            height: 4px;
+            background: linear-gradient(to right, #003B73, #0074D9);
+            border-radius: 2px;
+        }
+
+        .provider-actions {
+            display: flex;
+            gap: 15px;
+        }
+
+        .refresh-btn,
+        .export-btn {
+            border: none;
+            border-radius: 10px;
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .refresh-btn {
+            background: linear-gradient(135deg, #0074D9 0%, #004e92 100%);
+            color: white;
+        }
+
+        .refresh-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 16px rgba(0, 116, 217, 0.2);
+        }
+
+        .export-btn {
+            background: linear-gradient(135deg, #20c997 0%, #0cb27b 100%);
+            color: white;
+        }
+
+        .export-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 16px rgba(32, 201, 151, 0.2);
+        }
+
+        .filter-btn {
+            background-color: var(--white);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s;
+        }
+
+        .filter-btn:hover {
+            background-color: #f8f9fa;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+        }
+
+        .provider-filters {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            background: white;
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .dropdown-filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .dropdown-filter-group label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #4b5563;
+            margin-left: 2px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dropdown-filter-group label i {
+            color: var(--primary);
+            font-size: 12px;
+        }
+
+        .filter-select {
+            padding: 12px 16px;
+            border-radius: 12px;
+            border: 1.5px solid #e5e7eb;
+            background-color: #f9fafb;
+            color: #1f2937;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            outline: none;
+            transition: all 0.3s;
+            min-width: 200px;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%236b7280' class='bi bi-chevron-down' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            background-size: 14px;
+            padding-right: 40px;
+        }
+
+        .filter-select:hover {
+            border-color: var(--primary);
+            background-color: white;
+            box-shadow: 0 4px 10px rgba(0, 59, 115, 0.08);
+        }
+
+        .filter-select:focus {
+            border-color: var(--primary);
+            background-color: white;
+            box-shadow: 0 0 0 4px rgba(0, 116, 217, 0.1);
+        }
+
+        .provider-filter {
+            display: none;
+            /* Hide the old filter items */
+        }
+
+        .provider-search {
+            flex: 1;
+            margin-right: 20px;
+            max-width: 350px;
+        }
+
+        .provider-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-right: 12px;
+        }
+
+        .default-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin-right: 12px;
+            background-color: #e9ecef;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #6c757d;
+        }
+
+        .provider-info {
+            display: flex;
+            align-items: center;
+        }
+
+        .provider-name {
+            font-weight: 500;
+        }
+
+        .service-type {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .service-badge {
+            background-color: rgba(0, 116, 183, 0.1);
+            color: var(--secondary);
+            padding: 6px 12px;
+            border-radius: 50px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0, 116, 183, 0.1);
+            transition: all 0.3s;
+        }
+
+        .service-badge:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 116, 183, 0.15);
+        }
+
+        .rating {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background-color: rgba(255, 180, 0, 0.1);
+            padding: 6px 12px;
+            border-radius: 50px;
+            transition: all 0.3s;
+        }
+
+        .rating:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(255, 180, 0, 0.15);
+        }
+
+        .stars {
+            color: #FFB400;
+            display: flex;
+            align-items: center;
+        }
+
+        .verification-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 50px;
+            transition: all 0.3s;
+        }
+
+        .verification-status.verified {
+            background-color: rgba(40, 167, 69, 0.1);
+            color: #28a745;
+        }
+
+        .verification-status.unverified {
+            background-color: rgba(255, 193, 7, 0.1);
+            color: #ffc107;
+        }
+
+        .verification-status:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .verified {
+            color: var(--success);
+        }
+
+        .unverified {
+            color: var(--warning);
+        }
+
+        .action-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--text-light);
+            font-size: 16px;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 2px;
+            transition: all 0.3s;
+        }
+
+        .action-btn:hover {
+            background-color: rgba(0, 59, 115, 0.1);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        .action-btn.view:hover {
+            background-color: rgba(13, 110, 253, 0.1);
+            color: #0d6efd;
+        }
+
+        .action-btn.edit:hover {
+            background-color: rgba(0, 207, 232, 0.1);
+            color: var(--info);
+        }
+
+        .action-btn.delete:hover {
+            background-color: rgba(234, 84, 85, 0.1);
+            color: var(--danger);
+        }
+
+        .location-preview {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Document verification styles */
+        .document-verification {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e9ecef;
+        }
+
+        .document-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .document-item {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .document-item h5 {
+            margin: 0;
+            font-size: 14px;
+            color: #495057;
+        }
+
+        .document-preview {
+            width: 100%;
+            height: 120px;
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+            border: 1px solid #dee2e6;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .document-preview:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .document-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .view-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            padding: 6px;
+            font-size: 12px;
+            text-align: center;
+            transform: translateY(100%);
+            transition: transform 0.2s;
+        }
+
+        .document-preview:hover .view-overlay {
+            transform: translateY(0);
+        }
+
+        .document-missing {
+            width: 100%;
+            height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border: 1px dashed #ced4da;
+            color: #6c757d;
+            font-size: 13px;
+        }
+
+        .verification-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 20px;
+            padding: 16px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            align-items: center;
+        }
+
+        .verification-status-message {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+        }
+
+        .verification-status-message.success {
+            color: #28a745;
+        }
+
+        .verification-status-message.pending {
+            color: #ffc107;
+        }
+
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background-color: #218838;
+        }
+
+        /* Enhanced styles for table */
+        .table-responsive {
+            overflow-x: auto;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            border-radius: 12px;
+            margin-top: 10px;
+            background-color: white;
+        }
+
+        table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: 100%;
+            margin-bottom: 0;
+        }
+
+        th {
+            background-color: #f8f9fa;
+            padding: 16px;
+            font-weight: 600;
+            font-size: 13px;
+            color: #495057;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        th:first-child {
+            border-top-left-radius: 12px;
+        }
+
+        th:last-child {
+            border-top-right-radius: 12px;
+        }
+
+        td {
+            padding: 16px;
+            vertical-align: middle;
+            border-bottom: 1px solid #f1f5f9;
+            color: #495057;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        tbody tr {
+            transition: all 0.2s ease;
+        }
+
+        tbody tr:hover {
+            background-color: #f8f9fa;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        tbody tr:last-child td:first-child {
+            border-bottom-left-radius: 12px;
+        }
+
+        tbody tr:last-child td:last-child {
+            border-bottom-right-radius: 12px;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-top: 1px solid #f1f5f9;
+            border-radius: 0 0 12px 12px;
+        }
+
+        .pagination-info {
+            color: #6c757d;
+            font-size: 14px;
+            font-weight: 500;
+            background-color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .pagination-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .pagination-btn {
+            min-width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #e9ecef;
+            background-color: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            font-weight: 500;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03);
+        }
+
+        .pagination-btn.active {
+            background-color: var(--primary);
+            color: white;
+            border-color: var(--primary);
+            box-shadow: 0 4px 12px rgba(0, 59, 115, 0.2);
+        }
+
+        .pagination-btn:hover:not(.active) {
+            background-color: #f1f5f9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Status badges */
+        .status {
+            padding: 6px 12px;
+            border-radius: 50px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .status::before {
+            content: '';
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .status.active {
+            background-color: rgba(40, 167, 69, 0.1);
+            color: #28a745;
+        }
+
+        .status.active::before {
+            background-color: #28a745;
+            box-shadow: 0 0 0 2px rgba(40, 167, 69, 0.2);
+        }
+
+        .status.inactive {
+            background-color: rgba(108, 117, 125, 0.1);
+            color: #6c757d;
+        }
+
+        .status.inactive::before {
+            background-color: #6c757d;
+            box-shadow: 0 0 0 2px rgba(108, 117, 125, 0.2);
+        }
+
+        .status.idle {
+            background-color: rgba(255, 193, 7, 0.1);
+            color: #ffc107;
+        }
+
+        .status.idle::before {
+            background-color: #ffc107;
+            box-shadow: 0 0 0 2px rgba(255, 193, 7, 0.2);
+        }
+
+        .status.offline {
+            background-color: rgba(108, 117, 125, 0.1);
+            color: #6c757d;
+        }
+
+        .status.offline::before {
+            background-color: #6c757d;
+            box-shadow: 0 0 0 2px rgba(108, 117, 125, 0.2);
+        }
+
+        .status.pending {
+            background-color: rgba(255, 193, 7, 0.1);
+            color: #ffc107;
+        }
+
+        .status.pending::before {
+            background-color: #ffc107;
+            box-shadow: 0 0 0 2px rgba(255, 193, 7, 0.2);
+        }
+
+        .status.verified {
+            background-color: rgba(0, 207, 232, 0.1);
+            color: #00cfe8;
+        }
+
+        .status.verified::before {
+            background-color: #00cfe8;
+            box-shadow: 0 0 0 2px rgba(0, 207, 232, 0.2);
+        }
+
+        .status.rejected {
+            background-color: rgba(234, 84, 85, 0.1);
+            color: #ea5455;
+        }
+
+        .status.rejected::before {
+            background-color: #ea5455;
+            box-shadow: 0 0 0 2px rgba(234, 84, 85, 0.2);
+        }
+
+        .status.freelancer {
+            background-color: rgba(0, 123, 255, 0.1);
+            color: #007bff;
+        }
+
+        .status.freelancer::before {
+            background-color: #007bff;
+            box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.2);
+        }
+
+        .status.business {
+            background-color: rgba(40, 167, 69, 0.1);
+            color: #28a745;
+        }
+
+        .status.business::before {
+            background-color: #28a745;
+            box-shadow: 0 0 0 2px rgba(40, 167, 69, 0.2);
+        }
+
+        /* Enhanced stat cards */
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background-color: white;
+            border-radius: 16px;
+            padding: 24px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(to right, #4facfe 0%, #00f2fe 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+
+        .stat-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 20px;
+            font-size: 22px;
+            color: white;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-icon.blue {
+            background: linear-gradient(135deg, #0074D9 0%, #004e92 100%);
+        }
+
+        .stat-icon.teal {
+            background: linear-gradient(135deg, #20c997 0%, #0cb27b 100%);
+        }
+
+        .stat-icon.purple {
+            background: linear-gradient(135deg, #8e44ad 0%, #6f42c1 100%);
+        }
+
+        .stat-icon.orange {
+            background: linear-gradient(135deg, #fd7e14 0%, #e67e22 100%);
+        }
+
+        .stat-info {
+            flex: 1;
+        }
+
+        .stat-info h3 {
+            font-size: 14px;
+            color: #6c757d;
+            margin: 0 0 10px 0;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-number {
+            font-size: 28px;
+            font-weight: 700;
+            color: #212529;
+            margin: 0 0 8px 0;
+            line-height: 1;
+        }
+
+        .stat-change {
+            font-size: 13px;
+            font-weight: 500;
+            color: #28a745;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px;
+            border-radius: 20px;
+            background-color: rgba(40, 167, 69, 0.1);
+            width: fit-content;
+        }
+
+        .stat-change i {
+            font-size: 11px;
+        }
+
+        .stat-change.negative {
+            color: #dc3545;
+            background-color: rgba(220, 53, 69, 0.1);
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .providers-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 16px;
+            }
+
+            .provider-actions {
+                width: 100%;
+                flex-wrap: wrap;
+            }
+
+            .provider-search {
+                width: 100%;
+                max-width: none;
+                margin-right: 0;
+            }
+
+            .stats-container {
+                grid-template-columns: 1fr;
+            }
+
+            th,
+            td {
+                padding: 10px;
+            }
+
+            .action-btn {
+                padding: 3px;
+            }
+        }
+
+        /* Provider modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            overflow-y: auto;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 700px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 30px;
+            position: relative;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            margin: 20px;
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 24px;
+            cursor: pointer;
+            color: #6c757d;
+            transition: color 0.3s;
+        }
+
+        .close-modal:hover {
+            color: #343a40;
+        }
+
+        .provider-detail-card {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .provider-header {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 20px 0;
+            border-bottom: 1px solid #e9ecef;
+            margin-bottom: 20px;
+        }
+
+        .provider-avatar-large {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            overflow: hidden;
+        }
+
+        .provider-avatar-large img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .default-avatar-large {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background-color: #e9ecef;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #6c757d;
+            font-size: 30px;
+        }
+
+        .provider-header-info {
+            flex: 1;
+        }
+
+        .provider-header-info h3 {
+            margin: 0 0 10px 0;
+            font-size: 22px;
+            color: #212529;
+        }
+
+        .provider-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .verified-badge,
+        .unverified-badge {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 50px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .verified-badge {
+            background-color: rgba(40, 167, 69, 0.1);
+            color: #28a745;
+        }
+
+        .unverified-badge {
+            background-color: rgba(255, 193, 7, 0.1);
+            color: #ffc107;
+        }
+
+        .provider-stats {
+            display: flex;
+            gap: 30px;
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            justify-content: space-around;
+        }
+
+        .stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 600;
+            color: #212529;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: #6c757d;
+        }
+
+        .detail-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 16px 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .detail-section:last-of-type {
+            border-bottom: none;
+        }
+
+        .detail-section h4 {
+            margin: 0 0 8px 0;
+            font-size: 16px;
+            color: #495057;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .detail-section p {
+            margin: 0;
+            color: #6c757d;
+            line-height: 1.6;
+            padding: 8px 12px;
+            background-color: #f8f9fa;
+            border-radius: 6px;
+            border-left: 3px solid #003B73;
+        }
+
+        .provider-actions-footer {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e9ecef;
+            justify-content: flex-end;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: none;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-light);
+        }
+
+        .btn-danger {
+            background-color: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+
+        /* Responsive adjustments for modal */
+        @media (max-width: 576px) {
+            .modal-content {
+                padding: 20px 15px;
+            }
+
+            .provider-header {
+                flex-direction: column;
+                align-items: center;
+                text-align: center;
+            }
+
+            .provider-badges {
+                justify-content: center;
+            }
+
+            .provider-stats {
+                justify-content: center;
+            }
+
+            .provider-actions-footer {
+                flex-direction: column;
+            }
+        }
+
+        .refresh-btn {
+            background-color: #0d6efd;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 15px;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .refresh-btn:hover {
+            background-color: #0b5ed7;
+        }
+
+        .export-btn {
+            background-color: #198754;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 15px;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .export-btn:hover {
+            background-color: #157347;
+        }
+
+        /* Loading overlay and notifications */
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.35);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            backdrop-filter: blur(2px);
+        }
+
+        .loading-card {
+            background: #fff;
+            padding: 16px 20px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid #e5e7eb;
+            min-width: 260px;
+        }
+
+        .loading-spinner {
+            width: 28px;
+            height: 28px;
+            border: 3px solid #e5e7eb;
+            border-top: 3px solid #003B73;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .notification-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 10000;
+            max-width: 420px;
+        }
+
+        .notification {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            margin-bottom: 10px;
+            overflow: hidden;
+            border-left: 4px solid #3b82f6;
+        }
+
+        .notification.success {
+            border-left-color: #10b981;
+        }
+
+        .notification.error {
+            border-left-color: #ef4444;
+        }
+
+        .notification-content {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+        }
+
+        .notification-close {
+            background: none;
+            border: none;
+            color: #9ca3af;
+            cursor: pointer;
+            padding: 5px;
+            font-size: 14px;
+        }
+    </style>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-storage-compat.js"></script>
+    <script src="firebase-config.js"></script>
+</head>
+
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>SerBisU</h2>
+            <p>Admin Portal</p>
+        </div>
+        <nav class="sidebar-nav">
+            <ul>
+                <li><a href="dashboard.html"><i class="fas fa-home"></i> Dashboard</a></li>
+                <li><a href="users.html"><i class="fas fa-users"></i> Homeowners</a></li>
+                <li class="active"><a href="skilled_workers.html"><i class="fas fa-toolbox"></i> Skilled Workers</a>
+                </li>
+                <li><a href="logs.html"><i class="fas fa-clipboard-list"></i> Logs</a></li>
+                <li><a href="analytics.html"><i class="fas fa-chart-line"></i> Analytics</a></li>
+                <li><a href="sms_announcements.html"><i class="fas fa-sms"></i> SMS Announcements</a></li>
+                <li><a href="support_requests.html"><i class="fas fa-headset"></i> Support Requests</a></li>
+                <li><a href="settings.html"><i class="fas fa-cog"></i> Settings</a></li>
+            </ul>
+        </nav>
+        <div class="sidebar-footer">
+            <p>© 2024 SerBisU</p>
+        </div>
+    </div>
+    <!-- Loading Overlay -->
+    <div id="globalLoading" class="loading-overlay">
+        <div class="loading-card">
+            <div class="loading-spinner"></div>
+            <div id="loadingMessage" style="font-weight:600;color:#1f2937;">Loading...</div>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <header class="top-bar">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search...">
+            </div>
+            <div class="user-profile">
+                <div class="notifications">
+                    <i class="fas fa-bell"></i>
+                    <span class="badge">3</span>
+                </div>
+                <div class="profile">
+                    <div class="default-avatar">
+                        <i class="fas fa-user-shield"></i>
+                    </div>
+                    <span>Admin</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+            </div>
+        </header>
+
+        <div class="dashboard">
+            <div class="providers-header">
+                <h1>Service Providers</h1>
+                <div class="provider-actions">
+                    <button class="refresh-btn" id="refreshBtn">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                    <button class="export-btn" id="exportBtn">
+                        <i class="fas fa-download"></i> Export
+                    </button>
+                </div>
+            </div>
+
+            <div class="provider-filters" id="providersFilterContainer">
+                <div class="dropdown-filter-group">
+                    <label><i class="fas fa-layer-group"></i> Category</label>
+                    <select id="categoryFilter" class="filter-select" onchange="updateFilters()">
+                        <option value="all">All Categories</option>
+                    </select>
+                </div>
+
+                <div class="dropdown-filter-group">
+                    <label><i class="fas fa-tools"></i> Service</label>
+                    <select id="serviceFilter" class="filter-select" onchange="updateFilters()">
+                        <option value="all">All Services</option>
+                    </select>
+                </div>
+
+                <div class="dropdown-filter-group">
+                    <label><i class="fas fa-check-circle"></i> Verification Status</label>
+                    <select id="verificationFilter" class="filter-select" onchange="updateFilters()">
+                        <option value="all">All Statuses</option>
+                        <option value="verified">Verified</option>
+                        <option value="pending">Pending/Unverified</option>
+                    </select>
+                </div>
+
+                <div class="dropdown-filter-group">
+                    <label><i class="fas fa-signal"></i> Availability</label>
+                    <select id="availabilityFilter" class="filter-select" onchange="updateFilters()">
+                        <option value="all">All Availability</option>
+                        <option value="active">Active</option>
+                        <option value="offline">Offline</option>
+                        <option value="inactive">Inactive</option>
+                    </select>
+                </div>
+
+                <button class="export-btn" id="clearFiltersBtn"
+                    style="background: #f3f4f6; color: #374151; box-shadow: none; border: 1.5px solid #e5e7eb; padding: 10px 15px;"
+                    onclick="resetFilters()">
+                    <i class="fas fa-undo"></i> Reset
+                </button>
+            </div>
+
+            <div class="stats-container">
+                <div class="stat-card">
+                    <div class="stat-icon blue">
+                        <i class="fas fa-toolbox"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Total Providers</h3>
+                        <p class="stat-number" id="totalProvidersCount">0</p>
+                        <p class="stat-change"><i class="fas fa-arrow-up"></i> <span id="providerGrowth">0%</span> this
+                            month</p>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon teal">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Verified Providers</h3>
+                        <p class="stat-number" id="verifiedProvidersCount">0</p>
+                        <p class="stat-change"><i class="fas fa-arrow-up"></i> <span id="verifiedGrowth">0%</span> this
+                            month</p>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon purple">
+                        <i class="fas fa-star"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Avg. Rating</h3>
+                        <p class="stat-number">4.7</p>
+                        <p class="stat-change"><i class="fas fa-arrow-up"></i> 0.2 this month</p>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon orange">
+                        <i class="fas fa-tasks"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Active Jobs</h3>
+                        <p class="stat-number">94</p>
+                        <p class="stat-change"><i class="fas fa-arrow-down"></i> 3% this month</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-card">
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Provider</th>
+                                <th>Age</th>
+                                <th>Phone</th>
+                                <th>Provider Type</th>
+                                <th>Service Type</th>
+                                <th>Location</th>
+                                <th>Rating</th>
+                                <th>Jobs Completed</th>
+                                <th>Verification</th>
+                                <th>Activity</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="providersTableBody">
+                            <!-- Service providers will be dynamically loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pagination">
+                    <div class="pagination-info">
+                        Showing 1 to 5 of 187 entries
+                    </div>
+                    <div class="pagination-buttons">
+                        <button class="pagination-btn">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <button class="pagination-btn active">1</button>
+                        <button class="pagination-btn">2</button>
+                        <button class="pagination-btn">3</button>
+                        <button class="pagination-btn">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Provider details modal -->
+    <div class="modal" id="providerDetailsModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeProviderModal()">&times;</span>
+            <h2 id="providerModalTitle">Provider Details</h2>
+            <div class="provider-details-content" id="providerDetailsContent">
+                <!-- Provider details will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variable to store all providers
+        let allProviders = [];
+        let filteredProviders = [];
+        let availableServices = [];
+        let serviceCategories = [];
+
+        // Helper: send SMS to a single phone number via Cloud Function
+        async function sendProviderSms(phone, message, title = 'Provider Notification') {
+            try {
+                if (!phone || !phone.toString().trim()) return;
+                await fetch('https://us-central1-homemaster-7e7bc.cloudfunctions.net/api/send-sms', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: message,
+                        recipients: [phone],
+                        campaignTitle: title,
+                        draw: 1
+                    })
+                });
+            } catch (e) {
+                console.error('Failed to send SMS:', e);
+            }
+        }
+
+        // Notifications and Loading helpers
+        function showNotification(message, type = 'info') {
+            let container = document.querySelector('.notification-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.className = 'notification-container';
+                document.body.appendChild(container);
+            }
+            const n = document.createElement('div');
+            n.className = `notification ${type}`;
+            n.innerHTML = `
+                <div class="notification-content">
+                    <i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i>
+                    <span>${message}</span>
+                    <button class="notification-close"><i class="fas fa-times"></i></button>
+                </div>`;
+            container.appendChild(n);
+            n.querySelector('.notification-close').addEventListener('click', () => { n.remove(); });
+            setTimeout(() => { if (n.parentNode) { n.remove(); } }, 5000);
+        }
+
+        function showLoading(msg) {
+            const overlay = document.getElementById('globalLoading');
+            const label = document.getElementById('loadingMessage');
+            if (label && msg) label.textContent = msg;
+            if (overlay) overlay.style.display = 'flex';
+        }
+        function hideLoading() {
+            const overlay = document.getElementById('globalLoading');
+            if (overlay) overlay.style.display = 'none';
+        }
+
+        // Function to fetch services from Firestore
+        async function fetchServices() {
+            try {
+                console.log('Fetching services...');
+                const db = firebase.firestore();
+                const snapshot = await db.collection('services')
+                    .where('active', '==', true)
+                    .orderBy('name')
+                    .get();
+
+                const services = [];
+                const categories = new Set();
+
+                snapshot.forEach(doc => {
+                    const service = doc.data();
+                    services.push({
+                        id: doc.id,
+                        name: service.name,
+                        category: service.category,
+                        icon: service.icon,
+                        iconBgColor: service.iconBgColor
+                    });
+                    categories.add(service.category);
+                });
+
+                availableServices = services;
+                serviceCategories = Array.from(categories);
+
+                console.log(`Fetched ${services.length} services across ${categories.size} categories`);
+                return { services, categories: Array.from(categories) };
+            } catch (error) {
+                console.error('Error fetching services:', error);
+                return { services: [], categories: [] };
+            }
+        }
+
+        // Function to fetch skilled workers from Firestore
+        async function fetchServiceProviders() {
+            try {
+                console.log('Fetching skilled workers...');
+                showLoading('Loading skilled workers...');
+
+                // Get reference to Firestore
+                const db = firebase.firestore();
+
+                // Query the skilled_workers collection
+                const snapshot = await db.collection('skilled_workers').get();
+
+                // Process the data
+                const providers = snapshot.docs.map(doc => {
+                    const data = doc.data();
+
+                    // Debug logging for each document
+                    console.log(`=== Document ${doc.id} Debug ===`);
+                    console.log('Raw Firestore data:', data);
+                    console.log('Verification data:', data.verificationData);
+                    console.log('=== End Document Debug ===');
+
+                    // Extract needed data and format it
+                    // Determine activity status based on lastSeen first, then isOnline
+                    let activityStatus = 'inactive';
+                    const now = new Date();
+                    const lastSeen = data.lastSeen ? data.lastSeen.toDate() : null;
+
+                    if (lastSeen) {
+                        // Calculate time since last seen
+                        const minutesSinceLastSeen = Math.floor((now - lastSeen) / (1000 * 60));
+                        const daysSinceLastSeen = Math.floor((now - lastSeen) / (1000 * 60 * 60 * 24));
+
+                        if (daysSinceLastSeen >= 7) {
+                            // More than 7 days = inactive (regardless of isOnline flag)
+                            activityStatus = 'inactive';
+                        } else if (minutesSinceLastSeen <= 5) {
+                            // Seen within last 5 minutes = active (regardless of isOnline flag)
+                            activityStatus = 'active';
+                        } else if (data.isOnline === true) {
+                            // Less than 7 days and isOnline flag is true = active
+                            activityStatus = 'active';
+                        } else {
+                            // Less than 7 days but not recently seen and not online = active (replaces idle)
+                            activityStatus = 'active';
+                        }
+                    } else {
+                        // No lastSeen data - check isOnline flag
+                        if (data.isOnline === true) {
+                            activityStatus = 'active';
+                        } else {
+                            activityStatus = 'offline';
+                        }
+                    }
+
+                    return {
+                        id: doc.id,
+                        fullName: data.personalInfo?.fullName || 'Unknown',
+                        age: data.age || data.personalInfo?.age || 'N/A',
+                        phoneNumber: data.personalInfo?.mobileNumber || data.personalInfo?.phoneNumber || data.phone || data.phoneNumber || data.mobileNumber || (data.contact && data.contact.phone) || '',
+                        serviceType: data.serviceInfo?.serviceType || 'General',
+                        services: data.services || [],
+                        providerType: data.serviceInfo?.providerType || 'Freelancer',
+                        profileImage: data.profileImage || null,
+                        location: data.location?.address || data.personalInfo?.address || 'Unknown',
+                        rating: data.rating || 0,
+                        jobsCompleted: data.orders || 0,
+                        isVerified: data.status === 'verified',
+                        status: data.status || 'pending',
+                        activityStatus: activityStatus,
+                        isOnline: data.isOnline || false,
+                        lastSeen: lastSeen,
+                        rejectionReason: data.rejectionReason || '',
+                        bio: data.serviceInfo?.bio || '',
+                        experience: data.serviceInfo?.experience || '',
+                        serviceAreas: data.serviceAreas?.join(', ') || 'Not specified',
+                        workingHours: {
+                            from: data.serviceInfo?.workingHours?.from || '',
+                            to: data.serviceInfo?.workingHours?.to || ''
+                        },
+                        activeJobs: data.activeJobs || 0,
+
+                        // Verification documents
+                        verificationData: data.verificationData || {},
+                        idFrontUrl: data.idFrontUrl || null,
+                        idBackUrl: data.idBackUrl || null,
+                        businessPermitUrl: data.businessPermitUrl || null,
+                        sectRegistrationUrl: data.sectRegistrationUrl || null,
+                        faceScanUrl: data.faceScanUrl || null,
+                        brgyClearanceUrl: data.brgyClearanceUrl || null,
+                        proofOfWorkUrls: data.proofOfWorkUrls || [],
+                        businessInfo: data.businessInfo || {},
+                        providerType: data.serviceInfo?.providerType || 'Freelancer',
+                        // File names for display
+                        businessPermitFileName: data.businessPermitFileName || null,
+                        sectRegistrationFileName: data.sectRegistrationFileName || null,
+                        brgyClearanceFileName: data.brgyClearanceFileName || null
+                    };
+                });
+
+                console.log(`Fetched ${providers.length} skilled workers`);
+                return providers;
+            } catch (error) {
+                console.error('Error fetching skilled workers:', error);
+                throw error;
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // Function to render skilled workers
+        async function renderServiceProviders() {
+            try {
+                const tableBody = document.getElementById('providersTableBody');
+
+                if (!allProviders.length) {
+                    console.log('No providers loaded yet, fetching...');
+                    try {
+                        allProviders = await fetchServiceProviders();
+                        console.log('Fetched providers:', allProviders);
+                    } catch (fetchError) {
+                        console.error('Error fetching providers:', fetchError);
+                        tableBody.innerHTML = `
+                            <tr>
+                                <td colspan="10" style="text-align: center; color: red; padding: 20px;">
+                                    Error loading providers: ${fetchError.message}
+                                </td>
+                            </tr>
+                        `;
+                        return;
+                    }
+                }
+
+                // Apply the current filters
+                applyAllFilters();
+
+                // Update stats
+                updateStats();
+
+                // Clear existing content
+                tableBody.innerHTML = '';
+
+                if (filteredProviders.length === 0) {
+                    tableBody.innerHTML = `
+                        <tr>
+                            <td colspan="10" style="text-align: center; padding: 20px;">
+                                No providers found matching the selected filter
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                // Add providers to table
+                filteredProviders.forEach(provider => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>
+                            <div class="provider-info">
+                                ${provider.profileImage ?
+                            `<img src="${provider.profileImage}" alt="${provider.fullName}" class="provider-avatar" onerror="this.parentNode.replaceChild(createDefaultAvatar(), this)">` :
+                            `<div class="default-avatar"><i class="fas fa-user"></i></div>`
+                        }
+                                <span class="provider-name">${provider.fullName}</span>
+                            </div>
+                        </td>
+                        <td>${provider.age || 'N/A'}</td>
+                        <td>${provider.phoneNumber || 'N/A'}</td>
+                        <td>
+                            <span class="status ${provider.providerType.toLowerCase()}">${provider.providerType}</span>
+                        </td>
+                        <td>
+                            <div class="service-type">
+                                ${provider.services && provider.services.length > 0 ?
+                            `<span class="service-badge" title="${provider.services.join(', ')}">
+                                     ${provider.services.length > 1 ?
+                                `${provider.services[0]} +${provider.services.length - 1}` :
+                                provider.services[0]}
+                                   </span>` :
+                            `<span class="service-badge">${provider.serviceType}</span>`
+                        }
+                            </div>
+                        </td>
+                        <td>
+                            <div class="location-preview">
+                                <i class="fas fa-map-marker-alt"></i>
+                                <span>${provider.location}</span>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="rating">
+                                <div class="stars">
+                                    ${getStarRating(provider.rating)}
+                                </div>
+                                <span>${provider.rating.toFixed(1)}</span>
+                            </div>
+                        </td>
+                        <td>${provider.jobsCompleted}</td>
+                        <td>
+                                            <div class="verification-status ${provider.isVerified ? 'verified' : 'unverified'}">
+                                                <i class="fas fa-${provider.isVerified ? 'check' : 'times'}-circle"></i>
+                                <span>${provider.isVerified ? 'Verified' : 'Unverified'}</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="status ${provider.activityStatus}">
+                                ${provider.activityStatus === 'active' ? 'Active' :
+                            provider.activityStatus === 'offline' ? 'Offline' : 'Inactive'}
+                            </span>
+                            ${provider.lastSeen ?
+                            `<div style="font-size:11px; color:#6c757d; margin-top:4px;">
+                                 Last seen: ${formatLastSeen(provider.lastSeen)}
+                               </div>` : ''}
+                        </td>
+                        <td>
+                            <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 200px;">
+                                <div style="display: flex; gap: 4px;">
+                                    <button class="action-btn view" title="View Details" onclick="viewProvider('${provider.id}')">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="action-btn delete" title="Delete Provider" onclick="deleteProviderConfirm('${provider.id}')">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </div>
+                                
+                                <div style="display: flex; flex-direction: column; gap: 4px; width: 100%;">
+                                    <select id="statusSelect_${provider.id}" style="padding: 4px 8px; border: 1px solid #dee2e6; border-radius: 4px; font-size: 12px; background: white; width: 100%;">
+                                        <option value="verified" ${provider.status.toLowerCase() === 'verified' ? 'selected' : ''}>✓ Verified</option>
+                                        <option value="rejected" ${provider.status.toLowerCase() === 'rejected' ? 'selected' : ''}>✗ Rejected</option>
+                                    </select>
+                                    
+                                    <div id="reasonGroup_${provider.id}" style="display: none; width: 100%;">
+                                        <textarea id="reasonInput_${provider.id}" placeholder="Rejection reason (optional)" style="width: 100%; padding: 4px 8px; border: 1px solid #dee2e6; border-radius: 4px; font-size: 11px; resize: vertical; min-height: 40px;">${provider.status.toLowerCase() === 'rejected' ? (provider.rejectionReason || '') : ''}</textarea>
+                                    </div>
+                                    
+                                    <button class="btn btn-primary" id="applyStatusBtn_${provider.id}" style="padding: 4px 8px; font-size: 11px; border-radius: 4px; width: 100%;">
+                                        <i class="fas fa-check"></i> Apply
+                                    </button>
+                                </div>
+                            </div>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+
+                // Update pagination info
+                updatePagination();
+
+                // Set up verification controls for all rows
+                setupVerificationControls();
+            } catch (error) {
+                console.error('Error rendering skilled workers:', error);
+                alert('Failed to load skilled workers: ' + error.message);
+            }
+        }
+
+        // Function to update stats
+        function updateStats() {
+            document.getElementById('totalProvidersCount').textContent = allProviders.length;
+            const verifiedCount = allProviders.filter(p => p.isVerified).length;
+            document.getElementById('verifiedProvidersCount').textContent = verifiedCount;
+
+            // Calculate average rating from all providers
+            const totalRating = allProviders.reduce((sum, provider) => sum + provider.rating, 0);
+            const averageRating = allProviders.length > 0 ? (totalRating / allProviders.length).toFixed(1) : '0.0';
+            document.querySelector('.stat-card:nth-child(3) .stat-number').textContent = averageRating;
+
+            // Calculate total active jobs from all providers
+            const totalActiveJobs = allProviders.reduce((sum, provider) => sum + (provider.activeJobs || 0), 0);
+            document.querySelector('.stat-card:nth-child(4) .stat-number').textContent = totalActiveJobs;
+
+            // Calculate percentages for growth indicators (mock data for now)
+            document.getElementById('providerGrowth').textContent = '8%';
+            document.getElementById('verifiedGrowth').textContent = '12%';
+        }
+
+        // Function to update pagination
+        function updatePagination() {
+            document.querySelector('.pagination-info').textContent =
+                `Showing 1 to ${filteredProviders.length} of ${allProviders.length} entries`;
+        }
+
+        // Function to set up verification controls for table rows
+        function setupVerificationControls() {
+            filteredProviders.forEach(provider => {
+                const statusSelect = document.getElementById(`statusSelect_${provider.id}`);
+                const reasonGroup = document.getElementById(`reasonGroup_${provider.id}`);
+                const reasonInput = document.getElementById(`reasonInput_${provider.id}`);
+                const applyBtn = document.getElementById(`applyStatusBtn_${provider.id}`);
+
+                if (statusSelect) {
+                    statusSelect.addEventListener('change', () => {
+                        // Show/hide reason group based on selection
+                        if (reasonGroup) {
+                            if (statusSelect.value === 'rejected') {
+                                reasonGroup.style.display = 'block';
+                            } else {
+                                reasonGroup.style.display = 'none';
+                            }
+                        }
+
+                        // Update button state
+                        if (applyBtn) {
+                            applyBtn.style.opacity = statusSelect.value !== provider.status ? '1' : '0.6';
+                        }
+                    });
+                }
+
+                if (applyBtn) {
+                    applyBtn.addEventListener('click', async () => {
+                        try {
+                            const newStatus = statusSelect ? statusSelect.value : 'verified';
+                            const reason = reasonInput ? reasonInput.value.trim() : '';
+                            const update = { status: newStatus, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+
+                            if (newStatus === 'verified') {
+                                update.rejectionReason = null;
+                                update.verifiedAt = firebase.firestore.FieldValue.serverTimestamp();
+                                update.verifiedBy = 'admin';
+                            } else {
+                                update.rejectionReason = reason || '';
+                                update.reapplyAt = firebase.firestore.FieldValue.serverTimestamp();
+                                update.rejectedAt = firebase.firestore.FieldValue.serverTimestamp();
+                                update.rejectedBy = 'admin';
+                            }
+
+                            await firebase.firestore().collection('skilled_workers').doc(provider.id).update(update);
+
+                            // Update local array
+                            const idx = allProviders.findIndex(p => p.id === provider.id);
+                            if (idx !== -1) {
+                                allProviders[idx].status = newStatus;
+                                allProviders[idx].isVerified = newStatus === 'verified';
+                                allProviders[idx].rejectionReason = newStatus === 'rejected' ? (reason || '') : '';
+                            }
+
+                            // Notify provider via SMS
+                            try {
+                                const phone = provider.phoneNumber || '';
+                                if (newStatus === 'verified') {
+                                    await sendProviderSms(phone, `Hi ${provider.fullName}, your SerBisU provider account has been verified. You can now receive jobs.`, 'Account Verified');
+                                } else {
+                                    await sendProviderSms(phone, `Hi ${provider.fullName}, your SerBisU provider application was rejected${reason ? `: ${reason}` : ''}. You may update your details and reapply. Check your SerBisU App`, 'Account Rejected');
+                                }
+                            } catch (e) {
+                                console.error('SMS notify failed:', e);
+                            }
+
+                            // Re-render table
+                            applyAllFilters();
+                            renderServiceProviders();
+
+                            showNotification(newStatus === 'verified' ? 'Provider verified successfully.' : 'Provider rejected. Reason saved.', 'success');
+                        } catch (e) {
+                            console.error('Apply status failed', e);
+                            showNotification('Failed to apply status: ' + e.message, 'error');
+                        }
+                    });
+                }
+            });
+        }
+
+        // Global filter state
+        let activeFilters = {
+            category: 'all',
+            service: 'all',
+            status: 'all',
+            availability: 'all'
+        };
+
+        // Function to create dynamic dropdown options
+        function createDynamicFilters() {
+            const categorySelect = document.getElementById('categoryFilter');
+            const serviceSelect = document.getElementById('serviceFilter');
+
+            if (!categorySelect || !serviceSelect) return;
+
+            // Clear existing options except "All"
+            categorySelect.innerHTML = '<option value="all">All Categories</option>';
+            serviceSelect.innerHTML = '<option value="all">All Services</option>';
+
+            // Add category options
+            serviceCategories.sort().forEach(category => {
+                const option = document.createElement('option');
+                option.value = category;
+                option.textContent = category;
+                categorySelect.appendChild(option);
+            });
+
+            // Add service options
+            availableServices.sort((a, b) => a.name.localeCompare(b.name)).forEach(service => {
+                const option = document.createElement('option');
+                option.value = service.name;
+                option.textContent = service.name;
+                serviceSelect.appendChild(option);
+            });
+        }
+
+        // Function called when any dropdown changes
+        function updateFilters() {
+            activeFilters.category = document.getElementById('categoryFilter').value;
+            activeFilters.service = document.getElementById('serviceFilter').value;
+            activeFilters.status = document.getElementById('verificationFilter').value;
+            activeFilters.availability = document.getElementById('availabilityFilter').value;
+
+            applyAllFilters();
+            renderServiceProviders();
+
+            // Log filter action
+            try {
+                logActivity('admin', 'Service providers filtered', 'INFO', 'User', 'Admin Portal', activeFilters);
+            } catch (error) {
+                console.error('Error logging filter action:', error);
+            }
+        }
+
+        // Function to reset all filters
+        function resetFilters() {
+            document.getElementById('categoryFilter').value = 'all';
+            document.getElementById('serviceFilter').value = 'all';
+            document.getElementById('verificationFilter').value = 'all';
+            document.getElementById('availabilityFilter').value = 'all';
+
+            const searchInput = document.querySelector('.search-box input');
+            if (searchInput) searchInput.value = '';
+
+            updateFilters();
+        }
+
+        // Function to apply current active filters to the providers list
+        function applyAllFilters() {
+            filteredProviders = allProviders.filter(provider => {
+                // Category Filter
+                const matchesCategory = activeFilters.category === 'all' || (provider.services && Array.isArray(provider.services) && provider.services.some(service => {
+                    const serviceObj = availableServices.find(s => s.name === service);
+                    return serviceObj && serviceObj.category === activeFilters.category;
+                }));
+
+                // Service Filter
+                const matchesService = activeFilters.service === 'all' || (provider.services && Array.isArray(provider.services) && provider.services.includes(activeFilters.service)) || provider.serviceType === activeFilters.service;
+
+                // Status Filter
+                const matchesStatus = activeFilters.status === 'all' ||
+                    (activeFilters.status === 'verified' && provider.isVerified) ||
+                    (activeFilters.status === 'pending' && !provider.isVerified);
+
+                // Availability Filter
+                const matchesAvailability = activeFilters.availability === 'all' || provider.activityStatus === activeFilters.availability;
+
+                return matchesCategory && matchesService && matchesStatus && matchesAvailability;
+            });
+        }
+
+        // Legacy support for single-type filtering if needed
+        function filterProviders(type) {
+            if (type === 'all') {
+                resetFilters();
+            } else if (type === 'verified' || type === 'pending') {
+                document.getElementById('verificationFilter').value = type;
+                updateFilters();
+            } else if (type === 'offline' || type === 'inactive') {
+                document.getElementById('availabilityFilter').value = type;
+                updateFilters();
+            }
+        }
+
+        function applyFilter(type) {
+            // This is now handled by applyAllFilters
+            // We'll keep it as a wrapper for renderServiceProviders compatibility
+            applyAllFilters();
+        }
+
+        // Search function
+        function searchProviders() {
+            const searchInput = document.querySelector('.search-box input').value.toLowerCase();
+            if (searchInput) {
+                filteredProviders = allProviders.filter(p =>
+                    p.fullName.toLowerCase().includes(searchInput) ||
+                    p.serviceType.toLowerCase().includes(searchInput) ||
+                    p.location.toLowerCase().includes(searchInput)
+                );
+
+                // Update UI to show we're in search mode
+                const filters = document.querySelectorAll('.provider-filter');
+                filters.forEach(filter => filter.classList.remove('active'));
+
+                // Log search action safely
+                try {
+                    logActivity('admin', 'Searched for skilled workers', 'INFO', 'User', 'Admin Portal', {
+                        searchTerm: searchInput
+                    });
+                } catch (error) {
+                    console.error('Error logging search action:', error);
+                }
+            } else {
+                // If search is cleared, go back to current filters
+                applyAllFilters();
+            }
+            renderServiceProviders();
+        }
+
+        // Initialize the page
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Check authentication first
+            firebase.auth().onAuthStateChanged(async function (user) {
+                if (!user) {
+                    window.location.href = 'login.html';
+                    return;
+                }
+
+                try {
+                    // Show loading indicator
+                    const tableBody = document.getElementById('providersTableBody');
+                    tableBody.innerHTML = `
+                        <tr>
+                            <td colspan="10" style="text-align: center; padding: 30px;">
+                                <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                                    <div style="width: 40px; height: 40px; border: 3px solid #f3f3f3; border-top: 3px solid #003B73; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+                                    <div>Loading skilled workers...</div>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+
+                    // Add animation style
+                    const style = document.createElement('style');
+                    style.textContent = `
+                    @keyframes spin {
+                        0% { transform: rotate(0deg); }
+                        100% { transform: rotate(360deg); }
+                    }
+                `;
+                    document.head.appendChild(style);
+
+                    // Log that the admin accessed the skilled workers page
+                    try {
+                        logActivity('admin', 'Service Providers page accessed', 'INFO', 'System', 'Admin Portal');
+                    } catch (error) {
+                        console.error('Error logging page access:', error);
+                    }
+
+                    // Setup search functionality
+                    const searchInput = document.querySelector('.search-box input');
+                    if (searchInput) {
+                        searchInput.addEventListener('input', searchProviders);
+                    }
+
+
+                    // Fetch services first
+                    console.log('Fetching services data...');
+                    await fetchServices();
+
+                    // Create dynamic filters based on services
+                    createDynamicFilters();
+
+                    // Fetch data first
+                    console.log('Fetching skilled workers data...');
+                    allProviders = await fetchServiceProviders();
+                    console.log(`Fetched ${allProviders.length} providers`);
+
+                    // Apply initial filters
+                    setTimeout(() => updateFilters(), 100);
+
+                    // Export button
+                    document.getElementById('exportBtn').addEventListener('click', async () => {
+                        try {
+                            showLoading('Exporting data...');
+                            exportToCSV();
+                            showNotification('Export started', 'success');
+                        } finally {
+                            hideLoading();
+                        }
+                    });
+
+                    // Refresh button
+                    document.getElementById('refreshBtn').addEventListener('click', async () => {
+                        try {
+                            showLoading('Refreshing data...');
+                            // Show loading state
+                            tableBody.innerHTML = `
+                            <tr>
+                                <td colspan="10" style="text-align: center; padding: 30px;">
+                                    <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                                        <div style="width: 40px; height: 40px; border: 3px solid #f3f3f3; border-top: 3px solid #003B73; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+                                        <div>Refreshing data...</div>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+
+                            // Log refresh action safely
+                            try {
+                                logActivity('admin', 'Service providers refreshed', 'INFO', 'System', 'Admin Portal');
+                            } catch (error) {
+                                console.error('Error logging refresh action:', error);
+                            }
+
+                            // Fetch fresh data
+                            allProviders = await fetchServiceProviders();
+
+                            // Apply current filters
+                            updateFilters();
+                        } catch (error) {
+                            console.error('Error refreshing data:', error);
+                            showNotification('Failed to refresh data: ' + error.message, 'error');
+                        } finally {
+                            hideLoading();
+                        }
+                    });
+
+                    // Pagination buttons
+                    document.querySelectorAll('.pagination-btn').forEach(btn => {
+                        btn.addEventListener('click', function () {
+                            // Simple page changing simulation
+                            if (!this.classList.contains('active') && !this.querySelector('i')) {
+                                document.querySelector('.pagination-btn.active').classList.remove('active');
+                                this.classList.add('active');
+
+                                // Log pagination action safely
+                                try {
+                                    logActivity('admin', 'Changed skilled workers page', 'INFO', 'System', 'Admin Portal', {
+                                        page: this.textContent
+                                    });
+                                } catch (error) {
+                                    console.error('Error logging pagination action:', error);
+                                }
+                            }
+                        });
+                    });
+
+                    // Close modal when clicking outside
+                    window.addEventListener('click', function (event) {
+                        const modal = document.getElementById('providerDetailsModal');
+                        if (event.target === modal) {
+                            closeProviderModal();
+                        }
+                    });
+                } catch (error) {
+                    console.error('Error initializing page:', error);
+                    const tableBody = document.getElementById('providersTableBody');
+                    tableBody.innerHTML = `
+                            <tr>
+                                <td colspan="10" style="text-align: center; color: red; padding: 20px;">
+                                    Error loading providers: ${error.message}
+                                    <br><br>
+                                    <button onclick="location.reload()" class="refresh-btn">
+                                        <i class="fas fa-sync-alt"></i> Try Again
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                }
+            });
+        });
+
+        // Function to check if image exists
+        function imageExists(url, callback) {
+            if (!url) {
+                callback(false);
+                return;
+            }
+
+            const img = new Image();
+            img.onload = function () { callback(true); };
+            img.onerror = function () { callback(false); };
+            img.src = url;
+        }
+
+        // Helper function to generate star rating HTML
+        function getStarRating(rating) {
+            return '<i class="fas fa-star"></i>';
+        }
+
+        // Helper function to create default avatar
+        function createDefaultAvatar() {
+            const div = document.createElement('div');
+            div.className = 'default-avatar';
+            div.innerHTML = '<i class="fas fa-user"></i>';
+            return div;
+        }
+
+        // Helper function to format last seen date
+        function formatLastSeen(date) {
+            if (!date) return 'Unknown';
+
+            const now = new Date();
+            const diffMs = now - date;
+            const diffSecs = Math.floor(diffMs / 1000);
+            const diffMins = Math.floor(diffSecs / 60);
+            const diffHours = Math.floor(diffMins / 60);
+            const diffDays = Math.floor(diffHours / 24);
+
+            if (diffSecs < 60) {
+                return 'Just now';
+            } else if (diffMins < 60) {
+                return `${diffMins} minute${diffMins !== 1 ? 's' : ''} ago`;
+            } else if (diffHours < 24) {
+                return `${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
+            } else if (diffDays < 7) {
+                return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
+            } else {
+                // Format as date for older dates
+                const options = { year: 'numeric', month: 'short', day: 'numeric' };
+                return date.toLocaleDateString(undefined, options);
+            }
+        }
+
+        // Function to export skilled workers data to CSV
+        function exportToCSV() {
+            try {
+                console.log('Starting CSV export...');
+                console.log('All providers:', allProviders);
+
+                if (allProviders.length === 0) {
+                    console.log('No providers to export');
+                    alert("No data to export");
+                    return;
+                }
+
+                // Log export action
+                logActivity('admin', 'Service providers exported to CSV', 'INFO', 'System', 'Admin Portal', {
+                    count: allProviders.length
+                });
+
+                // Define the fields to export
+                const fields = ['fullName', 'phoneNumber', 'providerType', 'serviceType', 'location', 'rating', 'jobsCompleted', 'isVerified', 'status'];
+
+                // Prepare the data
+                const data = allProviders.map(provider => {
+                    return {
+                        fullName: provider.fullName || 'N/A',
+                        phoneNumber: provider.phoneNumber || 'N/A',
+                        providerType: provider.providerType || 'N/A',
+                        serviceType: provider.serviceType || 'N/A',
+                        location: provider.location || 'N/A',
+                        rating: provider.rating ? provider.rating.toFixed(1) : 'N/A',
+                        jobsCompleted: provider.jobsCompleted || 0,
+                        isVerified: provider.isVerified ? 'Yes' : 'No',
+                        status: provider.status || 'N/A'
+                    };
+                });
+
+                console.log('Formatted data for CSV:', data);
+
+                // Create CSV header row
+                const header = Object.keys(data[0]).join(',') + '\n';
+
+                // Create CSV content
+                const csv = data.reduce((acc, row) => {
+                    const values = Object.values(row).map(value =>
+                        `"${value.toString().replace(/"/g, '""')}"`
+                    ).join(',');
+                    return acc + values + '\n';
+                }, header);
+
+                console.log('CSV data created successfully');
+
+                // Create download link
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.setAttribute('href', url);
+                link.setAttribute('download', `skilled_workers_${new Date().toISOString().slice(0, 10)}.csv`);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+
+                console.log('Triggering download...');
+                link.click();
+                document.body.removeChild(link);
+                console.log('Export completed successfully');
+            } catch (error) {
+                console.error('Error exporting to CSV:', error);
+                alert('Failed to export data: ' + error.message);
+
+                // Log error
+                logActivity('admin', 'Service providers export failed', 'ERROR', 'System', 'Admin Portal', {
+                    error: error.message
+                });
+            }
+        }
+
+        // Provider action functions
+        async function viewProvider(providerId) {
+            const provider = allProviders.find(p => p.id === providerId);
+            if (!provider) return;
+
+            // Debug logging
+            console.log('=== Provider Details Debug ===');
+            console.log('Provider:', provider);
+            console.log('Verification Data:', provider.verificationData);
+            console.log('Raw OCR Text:', provider.verificationData?.rawOcrText);
+            console.log('Extracted Name:', provider.verificationData?.extractedName);
+            console.log('Extracted DOB:', provider.verificationData?.extractedDOB);
+            console.log('Extracted Address:', provider.verificationData?.extractedAddress);
+            console.log('Extracted License:', provider.verificationData?.extractedLicenseNumber);
+            console.log('=== End Debug ===');
+
+            // Log view action
+            logActivity('admin', 'Viewed provider details', 'INFO', 'User', 'Admin Portal', {
+                providerId: providerId,
+                providerName: provider.fullName
+            });
+
+            const modal = document.getElementById('providerDetailsModal');
+            const title = document.getElementById('providerModalTitle');
+            const content = document.getElementById('providerDetailsContent');
+
+            title.textContent = provider.fullName;
+
+            // Determine if the provider is a freelancer
+            const isFreelancer = provider.providerType === 'Freelancer';
+
+            // Create details HTML
+            content.innerHTML = `
+                <div class="provider-detail-card">
+                    <div class="provider-header">
+                        <div class="provider-avatar-large">
+                            ${provider.profileImage ?
+                    `<img src="${provider.profileImage}" alt="${provider.fullName}" onerror="this.src='../assets/default_profile.png';">` :
+                    `<div class="default-avatar-large"><i class="fas fa-user"></i></div>`
+                }
+                        </div>
+                        <div class="provider-header-info">
+                            <h3>${provider.fullName}</h3>
+                            <div class="provider-badges">
+                                <span class="service-badge">${provider.serviceType}</span>
+                                <span class="status ${provider.status.toLowerCase()}">${provider.status}</span>
+                                <span class="status ${provider.activityStatus}">
+                                    <i class="fas fa-${provider.activityStatus === 'active' ? 'circle' :
+                    provider.activityStatus === 'offline' ? 'circle' : 'power-off'}"></i>
+                                    ${provider.activityStatus === 'active' ? 'Active' :
+                    provider.activityStatus === 'offline' ? 'Offline' : 'Inactive'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="provider-stats">
+                        <div class="stat">
+                            <span class="stat-value">${provider.rating.toFixed(1)}</span>
+                            <span class="stat-label">Rating</span>
+                        </div>
+                        <div class="stat">
+                            <span class="stat-value">${provider.jobsCompleted}</span>
+                            <span class="stat-label">Jobs</span>
+                        </div>
+                        <div class="stat">
+                            <span class="stat-value" style="font-size: 16px; color: ${provider.activityStatus === 'active' ? '#28a745' :
+                    provider.activityStatus === 'offline' ? '#6c757d' : '#6c757d'}">
+                                ${provider.activityStatus === 'active' ? 'Active' :
+                    provider.activityStatus === 'offline' ? 'Offline' : 'Inactive'}
+                            </span>
+                            <span class="stat-label">
+                                ${provider.lastSeen ? `Last seen: ${formatLastSeen(provider.lastSeen)}` : 'Status'}
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="detail-section">
+                        <h4>Bio</h4>
+                        <p>${provider.bio || 'No bio available'}</p>
+                    </div>
+                    
+                    <div class="detail-section">
+                        <h4>Services Offered</h4>
+                        <p>${provider.services && provider.services.length > 0 ?
+                    provider.services.join(', ') :
+                    provider.serviceType || 'Not specified'}</p>
+                    </div>
+                    
+                    <div class="detail-section">
+                        <h4>Experience</h4>
+                        <p>${provider.experience || 'Not specified'}</p>
+                    </div>
+                    
+                    <div class="detail-section">
+                        <h4>Location</h4>
+                        <p><i class="fas fa-map-marker-alt"></i> ${provider.location}</p>
+                    </div>
+                    
+                    <div class="detail-section">
+                        <h4>Service Areas</h4>
+                        <p>${provider.serviceAreas}</p>
+                    </div>
+                    
+                    <div class="detail-section">
+                        <h4>Working Hours</h4>
+                        <p>From: ${provider.workingHours.from || '9:00 AM'} - To: ${provider.workingHours.to || '5:00 PM'}</p>
+                    </div>
+
+                    <!-- Document Verification Section -->
+                    <div class="detail-section document-verification">
+                        <h4>Verification Documents</h4>
+                        <div class="document-grid">
+                            ${isFreelancer ? `
+                            <div class="document-item">
+                                <h5>ID Front</h5>
+                                ${provider.idFrontUrl ?
+                        `<div class="document-preview" onclick="viewDocument('${provider.idFrontUrl}')">
+                                        <img src="${provider.idFrontUrl}" alt="ID Front" onerror="this.onerror=null; this.src='../assets/document_placeholder.png';">
+                                        <div class="view-overlay"><i class="fas fa-eye"></i> View</div>
+                                    </div>` :
+                        `<div class="document-missing">Not provided</div>`
+                    }
+                            </div>
+                            <div class="document-item">
+                                <h5>ID Back</h5>
+                                ${provider.idBackUrl ?
+                        `<div class="document-preview" onclick="viewDocument('${provider.idBackUrl}')">
+                                        <img src="${provider.idBackUrl}" alt="ID Back" onerror="this.onerror=null; this.src='../assets/document_placeholder.png';">
+                                        <div class="view-overlay"><i class="fas fa-eye"></i> View</div>
+                                    </div>` :
+                        `<div class="document-missing">Not provided</div>`
+                    }
+                            </div>
+                            ` : ''}
+                                    ${!isFreelancer ? `
+                            <div class="document-item">
+                                <h5>Business Permit</h5>
+                                ${provider.businessPermitUrl ?
+                        `<div class="document-preview" onclick="viewDocument('${provider.businessPermitUrl}')">
+                                        <div style="height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; background-color:#f8f9fa;">
+                                            <i class="fas fa-file-pdf" style="font-size:40px; color:#dc3545; margin-bottom:8px;"></i>
+                                            <span style="font-size:12px; color:#495057; text-align:center;">${provider.businessPermitFileName || 'Business Permit'}</span>
+                                            <span style="font-size:10px; color:#6c757d; text-align:center;">Click to view</span>
+                                        </div>
+                                        <div class="view-overlay"><i class="fas fa-eye"></i> View</div>
+                                    </div>` :
+                        `<div class="document-missing">Not provided</div>`
+                    }
+                            </div>
+                            <div class="document-item">
+                                <h5>SECT Registration</h5>
+                                ${provider.sectRegistrationUrl ?
+                        `<div class="document-preview" onclick="viewDocument('${provider.sectRegistrationUrl}')">
+                                        <div style="height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; background-color:#f8f9fa;">
+                                            <i class="fas fa-file-pdf" style="font-size:40px; color:#dc3545; margin-bottom:8px;"></i>
+                                            <span style="font-size:12px; color:#495057; text-align:center;">${provider.sectRegistrationFileName || 'SECT Registration'}</span>
+                                            <span style="font-size:10px; color:#6c757d; text-align:center;">Click to view</span>
+                                        </div>
+                                        <div class="view-overlay"><i class="fas fa-eye"></i> View</div>
+                                    </div>` :
+                        `<div class="document-missing">Not provided</div>`
+                    }
+                            </div>` : `
+                            <div class="document-item">
+                                <h5>Barangay Clearance</h5>
+                                ${provider.brgyClearanceUrl ?
+                    `<div class="document-preview" onclick="viewDocument('${provider.brgyClearanceUrl}')">
+                                        ${provider.brgyClearanceUrl.toLowerCase().includes('.pdf') ?
+                        `<div style="height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; background-color:#f8f9fa;">
+                                                <i class="fas fa-file-pdf" style="font-size:40px; color:#dc3545; margin-bottom:8px;"></i>
+                                                <span style="font-size:12px; color:#495057; text-align:center;">${provider.brgyClearanceFileName || 'Barangay Clearance'}</span>
+                                                <span style="font-size:10px; color:#6c757d; text-align:center;">Click to view</span>
+                                            </div>` :
+                        `<img src="${provider.brgyClearanceUrl}" alt="Barangay Clearance" onerror="this.onerror=null; this.src='../assets/document_placeholder.png';">
+                                            <div class="view-overlay"><i class="fas fa-eye"></i> View</div>`
+                    }
+                                    </div>` :
+                    `<div class="document-missing">Not provided</div>`
+                }
+                            </div>
+                            <div class="document-item">
+                                <h5>Proof of Work</h5>
+                                ${provider.proofOfWorkUrls && provider.proofOfWorkUrls.length > 0 ?
+                    `<div class="document-preview" onclick="viewDocument('${provider.proofOfWorkUrls[0]}')">
+                                        <img src="${provider.proofOfWorkUrls[0]}" alt="Proof of Work" onerror="this.onerror=null; this.src='../assets/document_placeholder.png';">
+                                        <div class="view-overlay"><i class="fas fa-eye"></i> View</div>
+                                        ${provider.proofOfWorkUrls.length > 1 ?
+                        `<div style="position:absolute; top:5px; right:5px; background:rgba(0,0,0,0.6); color:white; padding:2px 6px; border-radius:10px; font-size:10px;">
+                                                +${provider.proofOfWorkUrls.length - 1} more
+                                            </div>` : ''
+                    }
+                                    </div>` :
+                    `<div class="document-missing">Not provided (optional)</div>`
+                }
+                            </div>`}
+                            <div class="document-item">
+                                <h5>Face Scan</h5>
+                                ${provider.faceScanUrl ?
+                    `<div class="document-preview" onclick="viewDocument('${provider.faceScanUrl}')">
+                                        <img src="${provider.faceScanUrl}" alt="Face Scan" onerror="this.onerror=null; this.src='../assets/document_placeholder.png';">
+                                        <div class="view-overlay"><i class="fas fa-eye"></i> View</div>
+                                    </div>` :
+                    `<div class="document-missing">Not provided</div>`
+                }
+                            </div>
+                        </div>
+                        
+                        <!-- OCR Extracted Data Section -->
+                        <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e9ecef;">
+                            <h4 style="margin: 0 0 16px 0; font-size: 16px; color: #495057; font-weight: 600;">OCR Extracted Data from ID</h4>
+                            <div style="background-color: #f8f9fa; border-radius: 8px; padding: 20px; margin-top: 10px;">
+                                ${provider.verificationData && Object.keys(provider.verificationData).length > 0 ? `
+                                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px;">
+                                    <div>
+                                        <h5 style="font-size: 14px; margin: 0 0 5px 0; color: #6c757d;">ID Type Detected:</h5>
+                                        <p style="font-size: 15px; font-weight: 500; margin: 0; padding: 8px; background: #fff; border-radius: 4px; border: 1px solid #dee2e6; color: #003B73;">
+                                            <i class="fas fa-id-card" style="margin-right: 8px;"></i>
+                                            ${provider.verificationData.detectedIdType || 'Not detected'}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <h5 style="font-size: 14px; margin: 0 0 5px 0; color: #6c757d;">Name on ID:</h5>
+                                        <p style="font-size: 15px; font-weight: 500; margin: 0; padding: 8px; background: #fff; border-radius: 4px; border: 1px solid #dee2e6;">
+                                            ${provider.verificationData.extractedName || 'Not detected'}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <h5 style="font-size: 14px; margin: 0 0 5px 0; color: #6c757d;">License/ID Number:</h5>
+                                        <p style="font-size: 15px; font-weight: 500; margin: 0; padding: 8px; background: #fff; border-radius: 4px; border: 1px solid #dee2e6;">
+                                            ${provider.verificationData.extractedLicenseNumber || 'Not detected'}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <h5 style="font-size: 14px; margin: 0 0 5px 0; color: #6c757d;">Date of Birth:</h5>
+                                        <p style="font-size: 15px; font-weight: 500; margin: 0; padding: 8px; background: #fff; border-radius: 4px; border: 1px solid #dee2e6;">
+                                            ${provider.verificationData.extractedDOB || 'Not detected'}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <h5 style="font-size: 14px; margin: 0 0 5px 0; color: #6c757d;">Address:</h5>
+                                        <p style="font-size: 15px; font-weight: 500; margin: 0; padding: 8px; background: #fff; border-radius: 4px; border: 1px solid #dee2e6;">
+                                            ${provider.verificationData.extractedAddress || 'Not detected'}
+                                        </p>
+                                    </div>
+                                </div>
+                                
+                                <div style="margin-top: 15px;">
+                                    <h5 style="font-size: 14px; margin: 0 0 5px 0; color: #6c757d;">Raw OCR Text:</h5>
+                                    <div style="max-height: 150px; overflow-y: auto; padding: 10px; background: #fff; border-radius: 4px; border: 1px solid #dee2e6; font-family: monospace; font-size: 13px; white-space: pre-wrap;">
+                                        ${provider.verificationData.rawOcrText || 'No OCR text available'}
+                                    </div>
+                                </div>
+                                ` : `
+                                <div style="text-align: center; padding: 20px;">
+                                    <i class="fas fa-info-circle" style="font-size: 24px; color: #6c757d; margin-bottom: 10px;"></i>
+                                    <p style="margin: 0; color: #6c757d;">No OCR data extracted from this provider's ID</p>
+                                </div>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="provider-actions-footer">
+                        <button class="btn btn-danger" onclick="deleteProviderConfirm('${provider.id}')">
+                            <i class="fas fa-trash-alt"></i> Delete
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            modal.style.display = 'flex';
+
+            // Wire moderation controls
+            try {
+                const db = firebase.firestore();
+                const statusSelect = document.getElementById(`statusSelect_${providerId}`);
+                const reasonGroup = document.getElementById(`reasonGroup_${providerId}`);
+                const reasonInput = document.getElementById(`reasonInput_${providerId}`);
+                const applyBtn = document.getElementById(`applyStatusBtn_${providerId}`);
+
+                if (statusSelect) {
+                    statusSelect.addEventListener('change', () => {
+                        if (statusSelect.value === 'rejected') {
+                            reasonGroup && (reasonGroup.style.display = 'block');
+                        } else {
+                            reasonGroup && (reasonGroup.style.display = 'none');
+                        }
+                    });
+                }
+
+                if (applyBtn) {
+                    applyBtn.addEventListener('click', async () => {
+                        try {
+                            const newStatus = statusSelect ? statusSelect.value : 'verified';
+                            const reason = reasonInput ? reasonInput.value.trim() : '';
+                            const update = { status: newStatus, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+                            if (newStatus === 'verified') {
+                                update.rejectionReason = null;
+                                update.verifiedAt = firebase.firestore.FieldValue.serverTimestamp();
+                                update.verifiedBy = 'admin';
+                            } else {
+                                update.rejectionReason = reason || '';
+                                update.reapplyAt = firebase.firestore.FieldValue.serverTimestamp();
+                                update.rejectedAt = firebase.firestore.FieldValue.serverTimestamp();
+                                update.rejectedBy = 'admin';
+                            }
+
+                            await db.collection('service_providers').doc(providerId).update(update);
+
+                            // Update local array
+                            const idx = allProviders.findIndex(p => p.id === providerId);
+                            if (idx !== -1) {
+                                allProviders[idx].status = newStatus;
+                                allProviders[idx].isVerified = newStatus === 'verified';
+                                allProviders[idx].rejectionReason = newStatus === 'rejected' ? (reason || '') : '';
+                            }
+
+                            // Notify provider via SMS
+                            try {
+                                const phone = provider.phoneNumber || '';
+                                if (newStatus === 'verified') {
+                                    await sendProviderSms(phone, `Hi ${provider.fullName}, your SerBisU provider account has been verified. You can now receive jobs.`, 'Account Verified');
+                                } else {
+                                    await sendProviderSms(phone, `Hi ${provider.fullName}, your SerBisU provider application was rejected${reason ? `: ${reason}` : ''}. You may update your details and reapply. Check your SerBisU App`, 'Account Rejected');
+                                }
+                            } catch (e) {
+                                console.error('SMS notify failed:', e);
+                            }
+
+                            // Re-render table and refresh modal
+                            applyFilter(currentFilter);
+                            renderServiceProviders();
+                            closeProviderModal();
+                            viewProvider(providerId);
+
+                            alert(newStatus === 'verified' ? 'Provider verified successfully.' : 'Provider rejected. Reason saved.');
+                        } catch (e) {
+                            console.error('Apply status failed', e);
+                            alert('Failed to apply status: ' + e.message);
+                        }
+                    });
+                }
+            } catch (e) {
+                console.error('Error wiring moderation controls', e);
+            }
+        }
+
+        function closeProviderModal() {
+            document.getElementById('providerDetailsModal').style.display = 'none';
+        }
+
+        // Function to open document in fullscreen or new tab
+        function viewDocument(url) {
+            if (!url) return;
+
+            // Open in a new tab
+            window.open(url, '_blank');
+
+            // Log document view
+            logActivity('admin', 'Viewed provider document', 'INFO', 'User', 'Admin Portal', {
+                documentUrl: url
+            });
+        }
+
+        // Function to verify a service provider
+        async function verifyProvider(providerId) {
+            try {
+                if (confirm('Are you sure you want to verify this provider?')) {
+                    const db = firebase.firestore();
+                    const provider = allProviders.find(p => p.id === providerId);
+
+                    // Update provider status
+                    await db.collection('skilled_workers').doc(providerId).update({
+                        status: 'verified',
+                        verifiedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        verifiedBy: 'admin', // Could be dynamic based on admin user
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+
+                    // Log verification
+                    logActivity('admin', 'Service provider verified', 'INFO', 'User', 'Admin Portal', {
+                        providerId: providerId
+                    });
+
+                    // Update provider in local array
+                    const index = allProviders.findIndex(p => p.id === providerId);
+                    if (index !== -1) {
+                        allProviders[index].status = 'verified';
+                        allProviders[index].isVerified = true;
+
+                        // Apply filter again
+                        applyFilter(currentFilter);
+
+                        // Refresh table
+                        renderServiceProviders();
+
+                        // Close and reopen modal to refresh
+                        closeProviderModal();
+                        viewProvider(providerId);
+                    }
+
+                    // Send SMS notification
+                    try {
+                        await sendProviderSms(provider ? provider.phoneNumber : '', `Hi ${provider ? provider.fullName : 'provider'}, your SerBisU provider account has been verified. You can now receive jobs.`, 'Account Verified');
+                    } catch (e) { console.error('SMS notify failed:', e); }
+
+                    alert('Provider has been verified successfully');
+                }
+            } catch (error) {
+                console.error('Error verifying provider:', error);
+                alert('Failed to verify provider: ' + error.message);
+
+                // Log error
+                logActivity('admin', 'Service provider verification failed', 'ERROR', 'System', 'Admin Portal', {
+                    providerId: providerId,
+                    error: error.message
+                });
+            }
+        }
+
+        // Function to reject a service provider
+        async function rejectProvider(providerId) {
+            try {
+                const reason = prompt('Please provide a reason for rejection:');
+                if (reason) {
+                    const db = firebase.firestore();
+                    const provider = allProviders.find(p => p.id === providerId);
+
+                    // Update provider status
+                    await db.collection('skilled_workers').doc(providerId).update({
+                        status: 'rejected',
+                        rejectionReason: reason,
+                        rejectedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        rejectedBy: 'admin', // Could be dynamic based on admin user
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+
+                    // Log rejection
+                    logActivity('admin', 'Service provider rejected', 'INFO', 'User', 'Admin Portal', {
+                        providerId: providerId,
+                        reason: reason
+                    });
+
+                    // Update provider in local array
+                    const index = allProviders.findIndex(p => p.id === providerId);
+                    if (index !== -1) {
+                        allProviders[index].status = 'rejected';
+                        allProviders[index].isVerified = false;
+
+                        // Apply filter again
+                        applyFilter(currentFilter);
+
+                        // Refresh table
+                        renderServiceProviders();
+
+                        // Close and reopen modal to refresh
+                        closeProviderModal();
+                        viewProvider(providerId);
+                    }
+
+                    // Send SMS notification
+                    try {
+                        await sendProviderSms(provider ? provider.phoneNumber : '', `Hi ${provider ? provider.fullName : 'provider'}, your SerBisU provider application was rejected: ${reason}. You may update your details and reapply.`, 'Account Rejected');
+                    } catch (e) { console.error('SMS notify failed:', e); }
+
+                    alert('Provider has been rejected');
+                }
+            } catch (error) {
+                console.error('Error rejecting provider:', error);
+                alert('Failed to reject provider: ' + error.message);
+
+                // Log error
+                logActivity('admin', 'Service provider rejection failed', 'ERROR', 'System', 'Admin Portal', {
+                    providerId: providerId,
+                    error: error.message
+                });
+            }
+        }
+
+        async function editProvider(providerId) {
+            // Log edit action
+            const provider = allProviders.find(p => p.id === providerId);
+            if (provider) {
+                logActivity('admin', 'Edit provider attempted', 'INFO', 'User', 'Admin Portal', {
+                    providerId: providerId,
+                    providerName: provider.fullName
+                });
+            }
+
+            // This could open a form to edit provider details
+            // For now, just show an alert
+            alert(`Edit provider ${providerId} - This functionality will be implemented soon`);
+        }
+
+        async function deleteProviderConfirm(providerId) {
+            // Log delete confirmation
+            const provider = allProviders.find(p => p.id === providerId);
+            if (provider) {
+                logActivity('admin', 'Delete provider confirmation dialog shown', 'INFO', 'User', 'Admin Portal', {
+                    providerId: providerId,
+                    providerName: provider.fullName
+                });
+            }
+
+            if (confirm('Are you sure you want to delete this provider?')) {
+                const success = await deleteProvider(providerId);
+                if (success) {
+                    // Log successful deletion
+                    logActivity('admin', 'Service provider deleted', 'INFO', 'User', 'Admin Portal', {
+                        providerId: providerId,
+                        providerName: provider ? provider.fullName : 'Unknown'
+                    });
+
+                    // Remove provider from arrays
+                    allProviders = allProviders.filter(p => p.id !== providerId);
+                    applyFilter(currentFilter);
+                    renderServiceProviders();
+
+                    // Close modal if open
+                    closeProviderModal();
+
+                    // Show success message
+                    alert('Provider successfully deleted');
+                } else {
+                    // Log failed deletion
+                    logActivity('admin', 'Service provider deletion failed', 'ERROR', 'System', 'Admin Portal', {
+                        providerId: providerId,
+                        providerName: provider ? provider.fullName : 'Unknown'
+                    });
+                }
+            }
+        }
+    </script>
+    <script src="admin.js"></script>
+</body>
+
+</html>

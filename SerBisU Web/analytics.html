@@ -1,0 +1,3491 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics - SerBisU Admin Portal</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="admin-styles.css">
+    <link rel="stylesheet" href="navbar-styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Add Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Add jsPDF for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --primary: #003B73;
+            --primary-light: rgba(0, 59, 115, 0.1);
+            --success: #28C76F;
+            --success-light: rgba(40, 199, 111, 0.1);
+            --warning: #FF9F43;
+            --warning-light: rgba(255, 159, 67, 0.1);
+            --danger: #EA5455;
+            --danger-light: rgba(234, 84, 85, 0.1);
+            --info: #00CFE8;
+            --info-light: rgba(0, 207, 232, 0.1);
+        }
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            margin-bottom: 30px;
+            padding: 0 24px;
+        }
+
+        .analytics-card {
+            position: relative;
+            background-color: var(--white);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .analytics-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+        }
+
+        .analytics-title {
+            font-size: 14px;
+            color: #64748B;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .analytics-title i {
+            font-size: 16px;
+            color: var(--primary);
+        }
+
+        .analytics-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .analytics-change {
+            display: inline-flex;
+            align-items: center;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 20px;
+        }
+
+        .analytics-change.positive {
+            background-color: var(--success-light);
+            color: var(--success);
+        }
+
+        .analytics-change.negative {
+            background-color: var(--danger-light);
+            color: var(--danger);
+        }
+
+        .analytics-filters {
+            display: flex;
+            gap: 12px;
+            padding: 0 24px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .analytics-filter {
+            padding: 8px 16px;
+            border-radius: 20px;
+            background-color: #F1F5F9;
+            color: #64748B;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .analytics-filter:hover {
+            background-color: var(--primary-light);
+            color: var(--primary);
+        }
+
+        .analytics-filter.active {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .date-range {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 24px;
+            background-color: #F8FAFC;
+            border-radius: 12px;
+            margin: 0 24px 24px;
+        }
+
+        .date-range label {
+            font-weight: 500;
+            color: #64748B;
+        }
+
+        .date-input {
+            padding: 8px 12px;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            font-family: inherit;
+        }
+
+        .apply-btn {
+            padding: 8px 16px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .apply-btn:hover {
+            background-color: #002B55;
+        }
+
+        .chart-container {
+            position: relative;
+            margin-top: 24px;
+            height: 300px;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .metric-card {
+            background-color: white;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 0 24px 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        }
+
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .metric-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1E293B;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .metric-title i {
+            color: var(--primary);
+        }
+
+        .download-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background-color: var(--primary-light);
+            color: var(--primary);
+            border: none;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .download-btn:hover {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .trending-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .trending-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px;
+            border-radius: 12px;
+            transition: background-color 0.2s ease;
+        }
+
+        .trending-item:hover {
+            background-color: #F8FAFC;
+        }
+
+        .trending-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .trending-rank {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--primary);
+            width: 28px;
+            text-align: center;
+        }
+
+        .trending-details h4 {
+            margin: 0;
+            font-size: 16px;
+            color: #1E293B;
+            font-weight: 600;
+        }
+
+        .trending-details p {
+            margin: 4px 0 0;
+            font-size: 14px;
+            color: #64748B;
+        }
+
+        .trending-stats {
+            text-align: right;
+        }
+
+        .trending-stats .count {
+            font-size: 18px;
+            font-weight: 700;
+            color: #1E293B;
+        }
+
+        .trending-stats .change {
+            font-size: 14px;
+            color: var(--success);
+            font-weight: 500;
+            margin-top: 4px;
+        }
+
+        .service-category {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            border-radius: 12px;
+            transition: background-color 0.2s ease;
+        }
+
+        .service-category:hover {
+            background-color: #F8FAFC;
+        }
+
+        .service-category-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+        }
+
+        .service-category-info {
+            flex: 1;
+        }
+
+        .service-category-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1E293B;
+            margin-bottom: 4px;
+        }
+
+        .service-category-stats {
+            font-size: 14px;
+            color: #64748B;
+        }
+
+        .service-category-progress {
+            width: 120px;
+            height: 6px;
+            background: #E2E8F0;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .service-category-progress-bar {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        /* Loading overlay styles */
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--primary-light);
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Error message styles */
+        .error-message {
+            background-color: var(--danger-light);
+            color: var(--danger);
+            padding: 16px;
+            border-radius: 12px;
+            margin: 24px;
+            display: none;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .error-message i {
+            font-size: 20px;
+        }
+
+        /* Section visibility styles */
+        .section-content {
+            display: none;
+        }
+
+        .section-content.active {
+            display: block;
+        }
+
+        /* Special case for grid sections */
+        .section-content.analytics-grid.active {
+            display: grid;
+        }
+
+        /* Active filter styles */
+        .analytics-filter {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .analytics-filter:hover {
+            background-color: var(--primary-light);
+            color: var(--primary);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>SerBisU</h2><p>Admin Portal</p>
+        </div>
+        <nav class="sidebar-nav">
+            <ul>
+                <li><a href="dashboard.html"><i class="fas fa-home"></i> Dashboard</a></li>
+                <li><a href="users.html"><i class="fas fa-users"></i> Homeowners</a></li>
+                <li><a href="skilled_workers.html"><i class="fas fa-toolbox"></i> Skilled Workers</a></li>
+                <li><a href="logs.html"><i class="fas fa-clipboard-list"></i> Logs</a></li>
+                <li class="active"><a href="analytics.html"><i class="fas fa-chart-line"></i> Analytics</a></li>
+                <li><a href="sms_announcements.html"><i class="fas fa-sms"></i> SMS Announcements</a></li>
+                <li><a href="support_requests.html"><i class="fas fa-headset"></i> Support Requests</a></li>
+                <li><a href="settings.html"><i class="fas fa-cog"></i> Settings</a></li>
+            </ul>
+        </nav>
+        <div class="sidebar-footer">
+            <p>© 2024 SerBisU</p>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <header class="top-bar">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search...">
+            </div>
+            <div class="user-profile">
+                <div class="notifications">
+                    <i class="fas fa-bell"></i>
+                    <span class="badge">3</span>
+                </div>
+                <div class="profile">
+                    <div class="default-avatar">
+                        <i class="fas fa-user-shield"></i>
+                    </div>
+                    <span>Admin</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+            </div>
+        </header>
+
+        <div class="dashboard">
+            <h1>Analytics</h1>
+
+            <div class="analytics-filters">
+                <div class="analytics-filter active" data-section="overview">Overview</div>
+                <div class="analytics-filter" data-section="user-activity">User Activity</div>
+                <div class="analytics-filter" data-section="bookings">Bookings</div>
+                <div class="analytics-filter" data-section="services">Services</div>
+                <div class="analytics-filter" data-section="search-trends">Search Trends</div>
+            </div>
+
+            <div class="date-range">
+                <label>Date Range:</label>
+                <input type="date" class="date-input" id="startDate">
+                <span>to</span>
+                <input type="date" class="date-input" id="endDate">
+                <button class="apply-btn" id="applyDateBtn">Apply</button>
+                <button class="apply-btn" id="generateReportBtn" style="background-color: #28C76F; margin-left: 10px;">
+                    <i class="fas fa-file-pdf"></i> Generate Report
+                </button>
+            </div>
+
+            <!-- Key Metrics (Overview) -->
+            <div class="analytics-grid section-content" id="section-overview">
+                <div class="analytics-card">
+                    <p class="analytics-title">
+                        <i class="fas fa-users"></i>
+                        Weekly Active Homeowners
+                    </p>
+                    <div class="analytics-value">
+                        <span>0%</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="activeUsersChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="analytics-card">
+                    <p class="analytics-title">
+                        <i class="fas fa-check-circle"></i>
+                        Booking Completion Rate
+                    </p>
+                    <div class="analytics-value">
+                        <span>0%</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="bookingCompletionChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="analytics-card">
+                    <p class="analytics-title">
+                        <i class="fas fa-sync-alt"></i>
+                        Homeowner Retention
+                    </p>
+                    <div class="analytics-value">
+                        <span class="retention-rate">0%</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="retentionRateChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search Category Distribution (part of Search Trends section) -->
+            <div class="metric-card section-content" id="section-search-trends">
+                <div class="metric-header">
+                    <h3 class="metric-title">
+                        <i class="fas fa-search"></i>
+                        Search Category Distribution
+                        <span class="count-badge" id="totalSearchesCount"
+                            style="margin-left: 8px; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background-color: rgba(0, 59, 115, 0.1); color: #003B73;">
+                            0 searches
+                        </span>
+                    </h3>
+                </div>
+
+
+                <!-- Search Overview Cards -->
+                <div
+                    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; padding: 0 16px;">
+                    <div class="metric-card"
+                        style="padding: 16px; text-align: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+                        <div style="font-size: 24px; font-weight: bold;" id="totalSearchesCard">0</div>
+                        <div style="font-size: 12px; opacity: 0.9;">Total Searches</div>
+                    </div>
+                    <div class="metric-card"
+                        style="padding: 16px; text-align: center; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white;">
+                        <div style="font-size: 24px; font-weight: bold;" id="uniqueTermsCard">0</div>
+                        <div style="font-size: 12px; opacity: 0.9;">Unique Terms</div>
+                    </div>
+                    <div class="metric-card"
+                        style="padding: 16px; text-align: center; background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white;">
+                        <div style="font-size: 24px; font-weight: bold;" id="dataSourceCard">Real Data</div>
+                        <div style="font-size: 12px; opacity: 0.9;">Data Source</div>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 16px;">
+                    <div style="flex: 1; min-width: 300px;">
+                        <h4 style="margin-bottom: 16px; color: #374151; font-size: 16px; font-weight: 600;">Search
+                            Category Distribution</h4>
+                        <div style="height: 300px;">
+                            <canvas id="searchCategoryChart"></canvas>
+                        </div>
+                    </div>
+                    <div style="flex: 1; min-width: 300px;">
+                        <h4 style="margin-bottom: 16px; color: #374151; font-size: 16px; font-weight: 600;">Top Search
+                            Terms</h4>
+                        <div class="search-category-list" id="searchCategoryList"
+                            style="height: 300px; overflow-y: auto;">
+                            <!-- Category list will be populated by JavaScript -->
+                            <div
+                                style="height: 100%; display: flex; align-items: center; justify-content: center; color: #64748B; font-size: 14px;">
+                                Loading search data...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Search Trends Over Time -->
+                <div style="margin-top: 24px; padding: 0 16px;">
+                    <h4 style="margin-bottom: 16px; color: #374151; font-size: 16px; font-weight: 600;">Search Trends
+                        Over Time</h4>
+                    <div style="height: 300px;">
+                        <canvas id="searchTrendsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Service Categories Performance (part of Services section) -->
+            <div class="metric-card section-content" id="section-services">
+                <div class="metric-header">
+                    <h3 class="metric-title">
+                        <i class="fas fa-th-large"></i>
+                        Service Categories Performance
+                    </h3>
+                </div>
+                <div class="service-categories">
+                    <!-- Service categories will be populated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Homeowner Activity (part of User Activity section) -->
+            <div class="analytics-grid section-content" id="section-user-activity">
+                <div class="analytics-card">
+                    <p class="analytics-title">
+                        <i class="fas fa-circle"></i>
+                        Currently Online Homeowners
+                    </p>
+                    <div class="analytics-value">
+                        <span id="onlineUsersCount">0</span>
+                    </div>
+                    <div class="chart-container">
+                        <div id="onlineUsersContainer"
+                            style="height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                            <div class="online-indicator"
+                                style="width: 80px; height: 80px; border-radius: 50%; background-color: #E9ECEF; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; position: relative;">
+                                <div class="online-dot"
+                                    style="width: 60px; height: 60px; border-radius: 50%; background-color: #28C76F; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 24px;">
+                                    0
+                                </div>
+                            </div>
+                            <div class="online-text" style="font-size: 16px; color: #64748B; text-align: center;">
+                                of <span id="totalHomeownersCount">0</span> total homeowners
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="analytics-card">
+                    <p class="analytics-title">
+                        <i class="fas fa-chart-line"></i>
+                        Daily Active Users
+                    </p>
+                    <div class="chart-container">
+                        <canvas id="dailyActiveUsersChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Booking Analytics (part of Bookings section) -->
+            <div class="analytics-grid section-content" id="section-bookings">
+                <div class="analytics-card">
+                    <p class="analytics-title">
+                        <i class="fas fa-chart-pie"></i>
+                        Booking Distribution
+                    </p>
+                    <div class="chart-container">
+                        <canvas id="bookingDistributionChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="analytics-card">
+                    <p class="analytics-title">
+                        <i class="fas fa-clock"></i>
+                        Peak Booking Hours
+                    </p>
+                    <div class="chart-container">
+                        <canvas id="peakHoursChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- User Engagement (part of Overview section) -->
+            <div class="metric-card section-content" id="section-overview-engagement">
+                <div class="metric-header">
+                    <h3 class="metric-title">
+                        <i class="fas fa-chart-line"></i>
+                        User Engagement
+                    </h3>
+                </div>
+                <div class="chart-container">
+                    <canvas id="userEngagementChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Revenue and Top Providers Section (part of Bookings section) -->
+            <div class="analytics-grid section-content" id="section-bookings-revenue">
+                <!-- Revenue Card -->
+                <div class="analytics-card">
+                    <p class="analytics-title">
+                        <i class="fas fa-money-bill-wave"></i>
+                        Revenue Summary
+                    </p>
+                    <div class="revenue-summary" style="padding: 20px 0;">
+                        <div class="revenue-item"
+                            style="display: flex; justify-content: space-between; margin-bottom: 16px;">
+                            <div style="display: flex; align-items: center;">
+                                <div
+                                    style="width: 36px; height: 36px; border-radius: 50%; background-color: rgba(40, 199, 111, 0.1); display: flex; align-items: center; justify-content: center; margin-right: 12px;">
+                                    <i class="fas fa-coins" style="color: #28C76F;"></i>
+                                </div>
+                                <div>
+                                    <div style="font-size: 14px; color: #64748B;">Total Revenue</div>
+                                    <div style="font-size: 18px; font-weight: 600;" id="totalRevenue">₱0.00</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="revenue-item" style="display: flex; justify-content: space-between;">
+                            <div style="display: flex; align-items: center;">
+                                <div
+                                    style="width: 36px; height: 36px; border-radius: 50%; background-color: rgba(0, 207, 232, 0.1); display: flex; align-items: center; justify-content: center; margin-right: 12px;">
+                                    <i class="fas fa-receipt" style="color: #00CFE8;"></i>
+                                </div>
+                                <div>
+                                    <div style="font-size: 14px; color: #64748B;">Average Booking Value</div>
+                                    <div style="font-size: 18px; font-weight: 600;" id="averageBookingValue">₱0.00</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top Providers Card -->
+                <div class="analytics-card">
+                    <p class="analytics-title">
+                        <i class="fas fa-trophy"></i>
+                        Top Skilled Workers
+                    </p>
+                    <div class="top-providers" id="topProvidersContainer" style="padding: 10px 0;">
+                        <!-- Will be populated by JavaScript -->
+                        <div
+                            style="height: 100%; display: flex; align-items: center; justify-content: center; color: #64748B; font-size: 14px;">
+                            No provider data available
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Provider Earnings Section (part of Bookings section) -->
+            <div class="metric-card section-content" id="section-bookings-earnings">
+                <div class="metric-header">
+                    <h3 class="metric-title">
+                        <i class="fas fa-hand-holding-usd"></i>
+                        Provider Earnings
+                    </h3>
+                    <button id="exportEarningsBtn" class="download-btn">
+                        <i class="fas fa-file-export"></i>
+                        Export Earnings
+                    </button>
+                </div>
+                <div class="provider-earnings-container" style="margin-top: 20px;">
+                    <table style="width: 100%; border-collapse: separate; border-spacing: 0;">
+                        <thead>
+                            <tr>
+                                <th
+                                    style="background-color: #f8f9fa; padding: 12px 16px; font-weight: 600; font-size: 13px; color: #495057; text-align: left; border-bottom: 1px solid #e9ecef;">
+                                    Provider</th>
+                                <th
+                                    style="background-color: #f8f9fa; padding: 12px 16px; font-weight: 600; font-size: 13px; color: #495057; text-align: right; border-bottom: 1px solid #e9ecef;">
+                                    Completed Jobs</th>
+                                <th
+                                    style="background-color: #f8f9fa; padding: 12px 16px; font-weight: 600; font-size: 13px; color: #495057; text-align: right; border-bottom: 1px solid #e9ecef;">
+                                    Total Earnings</th>
+                                <th
+                                    style="background-color: #f8f9fa; padding: 12px 16px; font-weight: 600; font-size: 13px; color: #495057; text-align: right; border-bottom: 1px solid #e9ecef;">
+                                    Average Per Job</th>
+                            </tr>
+                        </thead>
+                        <tbody id="providerEarningsBody">
+                            <tr>
+                                <td colspan="4" style="text-align: center; padding: 30px; color: #64748B;">
+                                    <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                                        <i class="fas fa-spinner fa-spin" style="font-size: 24px;"></i>
+                                        <div>Loading provider earnings data...</div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+
+
+            <!-- Add error message container -->
+            <div class="error-message">
+                <i class="fas fa-exclamation-circle"></i>
+                <span class="error-text"></span>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="analytics-service.js"></script>
+    <script>
+        // Initialize charts globally
+        window.charts = {
+            activeUsersChart: null,
+            bookingCompletionChart: null,
+            retentionRateChart: null,
+            bookingDistributionChart: null,
+            peakHoursChart: null,
+            userEngagementChart: null,
+            dailyActiveUsersChart: null,
+            searchCategoryChart: null,
+            searchTrendsChart: null
+        };
+
+        // Initialize date range and filter functionality
+        document.addEventListener('DOMContentLoaded', async function () {
+            try {
+                // Wait for Firebase Auth to initialize
+                await new Promise((resolve) => {
+                    const unsubscribe = firebase.auth().onAuthStateChanged((user) => {
+                        unsubscribe();
+                        resolve();
+                    });
+                });
+
+                const startDate = new Date(2025, 0, 1); // January 1, 2025
+                const endDate = new Date(2025, 11, 31); // December 31, 2025
+
+                document.getElementById('startDate').valueAsDate = startDate;
+                document.getElementById('endDate').valueAsDate = endDate;
+
+                // Initialize filter functionality
+                initializeFilters();
+
+                // Load initial data
+                await loadAnalytics(startDate.toISOString(), endDate.toISOString());
+            } catch (error) {
+                console.error('Error during initialization:', error);
+                showError('Failed to initialize analytics dashboard');
+            }
+        });
+
+        // Initialize filter functionality
+        function initializeFilters() {
+            // Get all filter buttons
+            const filterButtons = document.querySelectorAll('.analytics-filter');
+
+            // Add click event to each filter
+            filterButtons.forEach(button => {
+                button.addEventListener('click', function () {
+                    // Remove active class from all filters
+                    filterButtons.forEach(btn => btn.classList.remove('active'));
+
+                    // Add active class to clicked filter
+                    this.classList.add('active');
+
+                    // Get the section to show
+                    const sectionToShow = this.getAttribute('data-section');
+
+                    // Hide all sections
+                    document.querySelectorAll('.section-content').forEach(section => {
+                        section.classList.remove('active');
+                    });
+
+                    // Show sections for the selected filter
+                    if (sectionToShow === 'overview') {
+                        // For overview, show multiple sections
+                        document.getElementById('section-overview').classList.add('active');
+                        document.getElementById('section-overview-engagement').classList.add('active');
+                    } else {
+                        // For other filters, show their specific sections
+                        document.querySelectorAll(`[id^="section-${sectionToShow}"]`).forEach(section => {
+                            section.classList.add('active');
+                        });
+                    }
+
+                    // Reload data for the newly visible sections
+                    const startDate = document.getElementById('startDate').value;
+                    const endDate = document.getElementById('endDate').value;
+                    if (startDate && endDate) {
+                        loadAnalytics(startDate, endDate);
+                    }
+                });
+            });
+
+            // Set Overview as active by default
+            document.querySelector('.analytics-filter[data-section="overview"]').click();
+
+            // Initialize export earnings button
+            const exportEarningsBtn = document.getElementById('exportEarningsBtn');
+            if (exportEarningsBtn) {
+                exportEarningsBtn.addEventListener('click', exportProviderEarnings);
+            }
+
+            // Initialize report generation button
+            const generateReportBtn = document.getElementById('generateReportBtn');
+            if (generateReportBtn) {
+                generateReportBtn.addEventListener('click', generateAnalyticsReport);
+            }
+        }
+
+        // Function to update provider earnings table
+        function updateProviderEarnings(data) {
+            const earningsTableBody = document.getElementById('providerEarningsBody');
+            if (!earningsTableBody) return;
+
+            // Format currency with PHP peso symbol
+            const formatCurrency = (amount) => {
+                return '₱' + amount.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,');
+            };
+
+            // Check if we have provider earnings data
+            const providerEarnings = data.providerEarnings || [];
+
+            // Ensure all providers have 0 earnings if no completed bookings
+            providerEarnings.forEach(provider => {
+                if (provider.completedBookings === 0) {
+                    provider.totalEarnings = 0;
+                    provider.averageEarning = 0;
+                }
+            });
+
+            if (providerEarnings.length === 0) {
+                earningsTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="4" style="text-align: center; padding: 30px; color: #64748B;">
+                            <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                                <i class="fas fa-info-circle" style="font-size: 24px;"></i>
+                                <div>No provider earnings data available</div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            // Generate HTML for each provider
+            const earningsHTML = providerEarnings.map((provider, index) => {
+                // Alternate row background for better readability
+                const rowClass = index % 2 === 0 ? 'background-color: #f8f9fa;' : '';
+
+                return `
+                    <tr style="${rowClass}">
+                        <td style="padding: 12px 16px; border-bottom: 1px solid #f1f5f9;">
+                            <div style="display: flex; align-items: center;">
+                                <div style="width: 28px; height: 28px; border-radius: 50%; background-color: #003B73; color: white; display: flex; align-items: center; justify-content: center; margin-right: 12px; font-weight: 500; font-size: 14px;">
+                                    ${provider.name.charAt(0).toUpperCase()}
+                                </div>
+                                <span style="font-weight: 500;">${provider.name}</span>
+                            </div>
+                        </td>
+                        <td style="padding: 12px 16px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 500;">
+                            ${provider.completedBookings}
+                        </td>
+                        <td style="padding: 12px 16px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 600; color: #28a745;">
+                            ${formatCurrency(provider.totalEarnings)}
+                        </td>
+                        <td style="padding: 12px 16px; border-bottom: 1px solid #f1f5f9; text-align: right; color: #6c757d;">
+                            ${formatCurrency(provider.averageEarning)}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            earningsTableBody.innerHTML = earningsHTML;
+
+            // Add a summary row at the bottom
+            const totalEarnings = providerEarnings.reduce((sum, provider) => sum + provider.totalEarnings, 0);
+            const totalCompletedBookings = providerEarnings.reduce((sum, provider) => sum + provider.completedBookings, 0);
+            const overallAverage = totalCompletedBookings > 0 ? totalEarnings / totalCompletedBookings : 0;
+
+            const summaryRow = `
+                <tr style="background-color: #e9ecef;">
+                    <td style="padding: 12px 16px; font-weight: 600;">TOTAL</td>
+                    <td style="padding: 12px 16px; text-align: right; font-weight: 600;">${totalCompletedBookings}</td>
+                    <td style="padding: 12px 16px; text-align: right; font-weight: 700; color: #28a745;">${formatCurrency(totalEarnings)}</td>
+                    <td style="padding: 12px 16px; text-align: right; font-weight: 600;">${formatCurrency(overallAverage)}</td>
+                </tr>
+            `;
+
+            earningsTableBody.innerHTML += summaryRow;
+        }
+
+        // Function to export provider earnings to CSV
+        function exportProviderEarnings() {
+            if (!window.providerEarningsData || window.providerEarningsData.length === 0) {
+                alert('No provider earnings data available to export');
+                return;
+            }
+
+            try {
+                // Format currency without peso symbol for CSV
+                const formatCurrency = (amount) => amount.toFixed(2);
+
+                // Prepare CSV data
+                const headers = ['Provider Name', 'Provider ID', 'Completed Jobs', 'Total Earnings', 'Average Per Job'];
+                let csvContent = headers.join(',') + '\n';
+
+                // Add provider data rows
+                window.providerEarningsData.forEach(provider => {
+                    const row = [
+                        `"${provider.name.replace(/"/g, '""')}"`,
+                        `"${provider.id.replace(/"/g, '""')}"`,
+                        provider.completedBookings,
+                        formatCurrency(provider.totalEarnings),
+                        formatCurrency(provider.averageEarning)
+                    ];
+
+                    csvContent += row.join(',') + '\n';
+                });
+
+                // Add summary row
+                const totalEarnings = window.providerEarningsData.reduce((sum, provider) => sum + provider.totalEarnings, 0);
+                const totalCompletedBookings = window.providerEarningsData.reduce((sum, provider) => sum + provider.completedBookings, 0);
+                const overallAverage = totalCompletedBookings > 0 ? totalEarnings / totalCompletedBookings : 0;
+
+                const summaryRow = [
+                    '"TOTAL"',
+                    '""',
+                    totalCompletedBookings,
+                    formatCurrency(totalEarnings),
+                    formatCurrency(overallAverage)
+                ];
+
+                csvContent += summaryRow.join(',') + '\n';
+
+                // Create download link
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.setAttribute('href', url);
+                link.setAttribute('download', `provider_earnings_${new Date().toISOString().slice(0, 10)}.csv`);
+                link.style.visibility = 'hidden';
+
+                // Add to document, click and remove
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                // Show success notification
+                showNotification('Provider earnings data exported successfully', 'success');
+            } catch (error) {
+                console.error('Error exporting provider earnings:', error);
+                alert('Failed to export provider earnings data');
+            }
+        }
+
+        // Apply date range filter
+        const applyDateBtn = document.getElementById('applyDateBtn');
+        if (applyDateBtn) {
+            applyDateBtn.addEventListener('click', function () {
+                const startDate = document.getElementById('startDate').value;
+                const endDate = document.getElementById('endDate').value;
+
+                if (startDate && endDate) {
+                    loadAnalytics(startDate, endDate);
+                } else {
+                    alert('Please select both start and end dates');
+                }
+            });
+        }
+
+
+        // Function to update search category chart
+        function updateSearchCategoryChart(data) {
+            const chartElement = document.getElementById('searchCategoryChart');
+            if (!chartElement) return;
+
+            const ctx = chartElement.getContext('2d');
+
+            if (window.charts.searchCategoryChart) {
+                window.charts.searchCategoryChart.destroy();
+            }
+
+            // Check if we have category data
+            if (!data || !data.categoryData || data.categoryData.length === 0) {
+                document.getElementById('searchCategoryList').innerHTML = `
+                    <div style="height: 100%; display: flex; align-items: center; justify-content: center; color: #64748B; font-size: 14px;">
+                        No search data available
+                    </div>
+                `;
+
+                // Update overview cards with default values
+                updateSearchOverviewCards(data || {});
+                return;
+            }
+
+            // Prepare data for chart
+            const labels = data.categoryData.map(item => item.category);
+            const counts = data.categoryData.map(item => item.count);
+
+            // Define colors for categories
+            const categoryColors = {
+                'Plumbing': '#4CAF50',
+                'Electrical': '#2196F3',
+                'Cleaning': '#9C27B0',
+                'Painting': '#FF9800',
+                'Carpentry': '#795548',
+                'AC Repair': '#00BCD4',
+                'Other': '#607D8B'
+            };
+
+            // Map colors to categories
+            const colors = data.categoryData.map(item => categoryColors[item.category] || '#607D8B');
+
+            // Create the chart
+            window.charts.searchCategoryChart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: counts,
+                        backgroundColor: colors,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                boxWidth: 12,
+                                padding: 15,
+                                font: {
+                                    size: 11
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                                    return `${label}: ${value} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Update the search terms list
+            updateSearchTermsList(data);
+
+            // Update total searches count
+            const totalSearches = data.totalSearches || 0;
+            document.getElementById('totalSearchesCount').textContent = `${totalSearches} searches`;
+
+            // Update overview cards
+            updateSearchOverviewCards(data);
+
+            // Update trends chart
+            updateSearchTrendsChart(data);
+        }
+
+        // Function to update search terms list
+        function updateSearchTermsList(data) {
+            const searchTermsList = document.getElementById('searchCategoryList');
+            if (!searchTermsList) return;
+
+            if (!data || !data.topSearchTerms || data.topSearchTerms.length === 0) {
+                searchTermsList.innerHTML = `
+                    <div style="height: 100%; display: flex; align-items: center; justify-content: center; color: #64748B; font-size: 14px;">
+                        No search terms available
+                    </div>
+                `;
+                return;
+            }
+
+            const totalSearches = data.totalSearches || 0;
+            searchTermsList.innerHTML = data.topSearchTerms.map((term, index) => {
+                const percentage = totalSearches > 0 ? ((term.count / totalSearches) * 100).toFixed(1) : '0.0';
+                const rank = index + 1;
+                const color = getSearchTermColor(rank);
+
+                return `
+                    <div style="display: flex; align-items: center; padding: 12px; border-bottom: 1px solid #f1f5f9;">
+                        <div style="width: 24px; height: 24px; border-radius: 50%; background-color: ${color}; margin-right: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 12px;">
+                            ${rank}
+                        </div>
+                        <div style="flex: 1;">
+                            <div style="font-weight: 500; font-size: 14px; text-transform: capitalize;">${term.term}</div>
+                            <div style="color: #64748B; font-size: 12px;">${term.count} searches</div>
+                        </div>
+                        <div style="font-weight: 600; font-size: 16px;">${percentage}%</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Function to get color for search term rank
+        function getSearchTermColor(rank) {
+            if (rank === 1) return '#FFD700'; // Gold for #1
+            if (rank === 2) return '#C0C0C0'; // Silver for #2
+            if (rank === 3) return '#CD7F32'; // Bronze for #3
+            if (rank <= 5) return '#4CAF50'; // Green for top 5
+            if (rank <= 10) return '#2196F3'; // Blue for top 10
+            return '#9E9E9E'; // Gray for others
+        }
+
+        // Function to update search overview cards
+        function updateSearchOverviewCards(data) {
+            if (!data) return;
+
+            // Update total searches
+            const totalSearches = data.totalSearches || 0;
+            document.getElementById('totalSearchesCard').textContent = totalSearches.toLocaleString();
+
+            // Update unique terms
+            const uniqueTerms = data.uniqueSearchTerms || 0;
+            document.getElementById('uniqueTermsCard').textContent = uniqueTerms.toLocaleString();
+
+            // Update data source indicator
+            const dataSourceCard = document.getElementById('dataSourceCard');
+            if (data.hasRealData) {
+                dataSourceCard.textContent = 'Real Data';
+                dataSourceCard.style.color = '#10B981';
+            } else {
+                dataSourceCard.textContent = 'Simulated';
+                dataSourceCard.style.color = '#F59E0B';
+            }
+        }
+
+        // Function to update search trends over time chart
+        function updateSearchTrendsChart(data) {
+            const chartElement = document.getElementById('searchTrendsChart');
+            if (!chartElement) return;
+
+            const ctx = chartElement.getContext('2d');
+
+            if (window.charts.searchTrendsChart) {
+                window.charts.searchTrendsChart.destroy();
+            }
+
+            if (!data || !data.searchTrends || data.searchTrends.length === 0) {
+                // Show no data message
+                ctx.fillStyle = '#64748B';
+                ctx.font = '14px Poppins';
+                ctx.textAlign = 'center';
+                ctx.fillText('No trend data available', chartElement.width / 2, chartElement.height / 2);
+                return;
+            }
+
+            // Prepare data for trends chart
+            const labels = data.searchTrends.map(item => {
+                const date = new Date(item.date);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            });
+            const counts = data.searchTrends.map(item => item.count);
+
+            // Create the trends chart
+            window.charts.searchTrendsChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Searches',
+                        data: counts,
+                        borderColor: '#003B73',
+                        backgroundColor: 'rgba(0, 59, 115, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#003B73',
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2,
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            titleColor: '#ffffff',
+                            bodyColor: '#ffffff',
+                            borderColor: '#003B73',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                font: {
+                                    size: 11
+                                }
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.1)'
+                            },
+                            ticks: {
+                                font: {
+                                    size: 11
+                                }
+                            }
+                        }
+                    },
+                    interaction: {
+                        mode: 'nearest',
+                        axis: 'x',
+                        intersect: false
+                    }
+                }
+            });
+        }
+
+        async function loadAnalytics(startDate, endDate) {
+            try {
+                // Show loading state
+                showLoadingState();
+
+                // Check if AnalyticsService is available
+                if (!window.AnalyticsService) {
+                    throw new Error('Analytics service not loaded');
+                }
+
+                // Fetch analytics data
+                console.log('Fetching analytics data for date range:', startDate, 'to', endDate);
+                const data = await window.AnalyticsService.fetchAnalyticsData(startDate, endDate);
+                console.log('Analytics data received:', data);
+
+                // Update all charts and metrics - only if their containers exist and are visible
+                if (document.getElementById('activeUsersChart') && isElementVisible('section-overview')) {
+                    updateActiveUsersChart(data.homeowners);
+                }
+                if (document.getElementById('bookingCompletionChart') && isElementVisible('section-overview')) {
+                    updateBookingCompletionChart(data.bookings);
+                }
+                if (document.getElementById('retentionRateChart') && isElementVisible('section-overview')) {
+                    updateRetentionRateChart(data.homeowners);
+                }
+                if (document.getElementById('onlineUsersCount') && isElementVisible('section-user-activity')) {
+                    updateOnlineUsersDisplay(data.homeowners);
+                }
+                if (document.getElementById('dailyActiveUsersChart') && isElementVisible('section-user-activity')) {
+                    updateDailyActiveUsersChart(data.homeowners);
+                }
+                if (document.getElementById('bookingDistributionChart') && isElementVisible('section-bookings')) {
+                    updateBookingDistributionChart(data.bookings);
+                }
+                if (document.getElementById('peakHoursChart') && isElementVisible('section-bookings')) {
+                    updatePeakHoursChart(data.bookings);
+                }
+                if (document.getElementById('userEngagementChart') && isElementVisible('section-overview-engagement')) {
+                    updateUserEngagementChart(data);
+                }
+                if (isElementVisible('section-bookings-revenue')) {
+                    updateRevenueMetrics(data.bookings);
+                    updateTopProviders(data.bookings);
+                }
+                if (document.getElementById('searchCategoryChart') && isElementVisible('section-search-trends')) {
+                    try {
+                        updateSearchCategoryChart(data.search);
+                    } catch (error) {
+                        console.error('Error updating search category chart:', error);
+                        // Show error message in the search section
+                        const searchList = document.getElementById('searchCategoryList');
+                        if (searchList) {
+                            searchList.innerHTML = `
+                                <div style="height: 100%; display: flex; align-items: center; justify-content: center; color: #ef4444; font-size: 14px;">
+                                    Error loading search data
+                                </div>
+                            `;
+                        }
+                    }
+                }
+                if (isElementVisible('section-bookings-earnings')) {
+                    updateProviderEarnings(data.bookings);
+                }
+                if (isElementVisible('section-services')) {
+                    // Use direct Firestore data for service categories instead of analytics service data
+                    await updateServiceCategories();
+                }
+
+                // Store search data for export
+                window.searchData = data.search;
+                // Store provider earnings data for export
+                window.providerEarningsData = data.bookings.providerEarnings;
+
+                // Hide loading state
+                hideLoadingState();
+            } catch (error) {
+                console.error('Error loading analytics:', error);
+                showError('Failed to load analytics data');
+            }
+        }
+
+        // Export trending searches to CSV
+        const exportSearchesBtn = document.getElementById('exportSearchesBtn');
+        if (exportSearchesBtn) {
+            exportSearchesBtn.addEventListener('click', function () {
+                if (!window.searchData || !window.searchData.popularSearches || window.searchData.popularSearches.length === 0) {
+                    alert('No search data available to export');
+                    return;
+                }
+
+                try {
+                    // Prepare CSV data
+                    const headers = ['Rank', 'Search Term', 'Count', 'Growth (%)'];
+                    let csvContent = headers.join(',') + '\\n';
+
+                    // Add search data rows
+                    window.searchData.popularSearches.forEach((search, index) => {
+                        const rank = index + 1;
+                        const term = `"${search.term.replace(/"/g, '""')}"`;
+                        const count = search.count;
+                        const growth = search.growth;
+
+                        csvContent += `${rank},${term},${count},${growth}\\n`;
+                    });
+
+                    // Create download link
+                    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.setAttribute('href', url);
+                    link.setAttribute('download', `trending_searches_${new Date().toISOString().slice(0, 10)}.csv`);
+                    link.style.visibility = 'hidden';
+
+                    // Add to document, click and remove
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                } catch (error) {
+                    console.error('Error exporting search data:', error);
+                    alert('Failed to export search data');
+                }
+            });
+        }
+
+        function showLoadingState() {
+            // Add loading overlay to each chart container
+            document.querySelectorAll('.chart-container').forEach(container => {
+                const overlay = document.createElement('div');
+                overlay.className = 'loading-overlay';
+                overlay.innerHTML = '<div class="spinner"></div>';
+                container.appendChild(overlay);
+            });
+        }
+
+        function hideLoadingState() {
+            // Remove loading overlays
+            document.querySelectorAll('.loading-overlay').forEach(overlay => overlay.remove());
+        }
+
+        function showError(message) {
+            hideLoadingState();
+            // Show error message to user
+            alert(message);
+        }
+
+        // Helper function to check if an element is visible
+        function isElementVisible(elementId) {
+            const element = document.getElementById(elementId);
+            return element && element.classList.contains('active');
+        }
+
+        // Function to show a notification
+        function showNotification(message, type = 'info') {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.style.position = 'fixed';
+            notification.style.top = '20px';
+            notification.style.left = '50%';
+            notification.style.transform = 'translateX(-50%)';
+            notification.style.padding = '12px 20px';
+            notification.style.borderRadius = '8px';
+            notification.style.boxShadow = '0 4px 12px rgba(0,0,0,0.1)';
+            notification.style.zIndex = '1000';
+            notification.style.fontFamily = "'Poppins', sans-serif";
+            notification.style.fontSize = '14px';
+            notification.style.fontWeight = '500';
+            notification.style.display = 'flex';
+            notification.style.alignItems = 'center';
+            notification.style.gap = '10px';
+
+            // Set colors based on type
+            if (type === 'success') {
+                notification.style.backgroundColor = '#28C76F';
+                notification.style.color = 'white';
+                notification.innerHTML = `<i class="fas fa-check-circle"></i> ${message}`;
+            } else if (type === 'error') {
+                notification.style.backgroundColor = '#EA5455';
+                notification.style.color = 'white';
+                notification.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${message}`;
+            } else {
+                notification.style.backgroundColor = '#00CFE8';
+                notification.style.color = 'white';
+                notification.innerHTML = `<i class="fas fa-info-circle"></i> ${message}`;
+            }
+
+            // Add to document
+            document.body.appendChild(notification);
+
+            // Remove after 3 seconds
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transition = 'opacity 0.5s ease';
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 500);
+            }, 3000);
+        }
+
+        function updateActiveUsersChart(data) {
+            const chartElement = document.getElementById('activeUsersChart');
+            if (!chartElement) return;
+
+            const ctx = chartElement.getContext('2d');
+
+            // Clear existing chart if any
+            if (window.charts.activeUsersChart) {
+                window.charts.activeUsersChart.destroy();
+            }
+
+            // Create a doughnut chart to show active users percentage
+            window.charts.activeUsersChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Active This Week', 'Inactive'],
+                    datasets: [{
+                        data: [
+                            data.activeUsersPercentage || 0,
+                            100 - (data.activeUsersPercentage || 0)
+                        ],
+                        backgroundColor: ['#0074B7', '#E9ECEF'],
+                        borderWidth: 0,
+                        cutout: '75%'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    return `${label}: ${value.toFixed(1)}%`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Add center text to show the percentage
+            const activeUsersPercentage = data.activeUsersPercentage || 0;
+
+            // Update the stats card
+            const activeUsersElement = document.querySelector('.analytics-card:nth-child(1) .analytics-value');
+            if (activeUsersElement) {
+                // Clear existing content
+                while (activeUsersElement.firstChild) {
+                    activeUsersElement.removeChild(activeUsersElement.firstChild);
+                }
+
+                // Add the percentage
+                const percentageSpan = document.createElement('span');
+                percentageSpan.textContent = `${activeUsersPercentage.toFixed(1)}%`;
+                activeUsersElement.appendChild(percentageSpan);
+
+                // Add the change indicator if we have growth data
+                if (data.activeUsersGrowth !== undefined) {
+                    const changeSpan = document.createElement('span');
+                    changeSpan.className = data.activeUsersGrowth >= 0 ? 'analytics-change positive' : 'analytics-change negative';
+
+                    const icon = document.createElement('i');
+                    icon.className = data.activeUsersGrowth >= 0 ? 'fas fa-arrow-up' : 'fas fa-arrow-down';
+                    changeSpan.appendChild(icon);
+
+                    const growthText = document.createTextNode(` ${Math.abs(data.activeUsersGrowth).toFixed(1)}%`);
+                    changeSpan.appendChild(growthText);
+
+                    activeUsersElement.appendChild(changeSpan);
+                }
+
+                // Add subtitle showing the actual count
+                const subtitleDiv = document.createElement('div');
+                subtitleDiv.className = 'analytics-subtitle';
+                subtitleDiv.textContent = `${data.activeUsers} of ${data.totalCount} homeowners`;
+                subtitleDiv.style.fontSize = '14px';
+                subtitleDiv.style.color = '#64748B';
+                subtitleDiv.style.marginTop = '8px';
+                activeUsersElement.appendChild(subtitleDiv);
+            }
+        }
+
+        function updateBookingCompletionChart(data) {
+            const chartElement = document.getElementById('bookingCompletionChart');
+            if (!chartElement) return;
+
+            const ctx = chartElement.getContext('2d');
+
+            if (window.charts.bookingCompletionChart) {
+                window.charts.bookingCompletionChart.destroy();
+            }
+
+            window.charts.bookingCompletionChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Completed', 'Pending', 'Cancelled'],
+                    datasets: [{
+                        data: [
+                            data.statusCounts.completed,
+                            data.statusCounts.pending,
+                            data.statusCounts.cancelled
+                        ],
+                        backgroundColor: ['#28C76F', '#FF9F43', '#EA5455']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                                    return `${label}: ${value} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Update completion rate in stats card
+            const completionRateElement = document.querySelector('.analytics-card:nth-child(2) .analytics-value');
+            if (completionRateElement) {
+                // Clear existing content
+                while (completionRateElement.firstChild) {
+                    completionRateElement.removeChild(completionRateElement.firstChild);
+                }
+
+                // Add the number
+                const numberSpan = document.createElement('span');
+                numberSpan.textContent = `${data.completionRate.toFixed(1)}%`;
+                completionRateElement.appendChild(numberSpan);
+
+                // Add the change indicator if we have growth data
+                if (data.bookingGrowth !== undefined) {
+                    const changeSpan = document.createElement('span');
+                    changeSpan.className = data.bookingGrowth >= 0 ? 'analytics-change positive' : 'analytics-change negative';
+
+                    const icon = document.createElement('i');
+                    icon.className = data.bookingGrowth >= 0 ? 'fas fa-arrow-up' : 'fas fa-arrow-down';
+                    changeSpan.appendChild(icon);
+
+                    const growthText = document.createTextNode(` ${Math.abs(data.bookingGrowth).toFixed(1)}%`);
+                    changeSpan.appendChild(growthText);
+
+                    completionRateElement.appendChild(changeSpan);
+                }
+            }
+        }
+
+        function updateRetentionRateChart(data) {
+            const chartElement = document.getElementById('retentionRateChart');
+            if (!chartElement) return;
+
+            const ctx = chartElement.getContext('2d');
+
+            if (window.charts.retentionRateChart) {
+                window.charts.retentionRateChart.destroy();
+            }
+
+            // Get retention rate
+            const retentionRate = data.retentionRate || 0;
+
+            // Create a doughnut chart for retention rate
+            window.charts.retentionRateChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Retained', 'Lost'],
+                    datasets: [{
+                        data: [retentionRate, 100 - retentionRate],
+                        backgroundColor: ['#28C76F', '#F1F5F9'],
+                        borderWidth: 0,
+                        cutout: '75%'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    return context.label + ': ' + context.raw.toFixed(1) + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Update retention rate in stats card
+            const retentionRateElement = document.querySelector('.retention-rate');
+            if (retentionRateElement) {
+                retentionRateElement.textContent = `${retentionRate.toFixed(1)}%`;
+            }
+
+            // Add change indicator if we have previous data
+            const retentionValueElement = document.querySelector('.analytics-card:nth-child(3) .analytics-value');
+            if (retentionValueElement && data.userGrowth !== undefined) {
+                // Check if there's already a change indicator
+                const existingChange = retentionValueElement.querySelector('.analytics-change');
+                if (!existingChange) {
+                    const changeSpan = document.createElement('span');
+                    changeSpan.className = data.userGrowth >= 0 ? 'analytics-change positive' : 'analytics-change negative';
+
+                    const icon = document.createElement('i');
+                    icon.className = data.userGrowth >= 0 ? 'fas fa-arrow-up' : 'fas fa-arrow-down';
+                    changeSpan.appendChild(icon);
+
+                    const growthText = document.createTextNode(` ${Math.abs(data.userGrowth).toFixed(1)}%`);
+                    changeSpan.appendChild(growthText);
+
+                    retentionValueElement.appendChild(changeSpan);
+                }
+            }
+        }
+
+        function updateOnlineUsersDisplay(data) {
+            // Update the online users count
+            const onlineUsersCount = data.onlineUsers || 0;
+            const totalUsers = data.totalCount || 0;
+
+            // Update the count in the value area
+            document.getElementById('onlineUsersCount').textContent = onlineUsersCount;
+
+            // Update the count in the dot
+            const onlineDot = document.querySelector('.online-dot');
+            if (onlineDot) {
+                onlineDot.textContent = onlineUsersCount;
+            }
+
+            // Update the total count
+            document.getElementById('totalHomeownersCount').textContent = totalUsers;
+
+            // Calculate and display percentage if needed
+            if (totalUsers > 0) {
+                const percentage = (onlineUsersCount / totalUsers * 100).toFixed(1);
+                const onlineText = document.querySelector('.online-text');
+                if (onlineText) {
+                    onlineText.innerHTML = `${percentage}% of <span id="totalHomeownersCount">${totalUsers}</span> total homeowners`;
+                }
+            }
+        }
+
+        function updateDailyActiveUsersChart(data) {
+            const chartElement = document.getElementById('dailyActiveUsersChart');
+            if (!chartElement) return;
+
+            const ctx = chartElement.getContext('2d');
+
+            if (window.charts.dailyActiveUsersChart) {
+                window.charts.dailyActiveUsersChart.destroy();
+            }
+
+            // Get daily login data for the chart
+            const labels = data.dailyLogins ? data.dailyLogins.map(item => item.date) : [];
+            const loginCounts = data.dailyLogins ? data.dailyLogins.map(item => item.count) : [];
+
+            // Format dates to be more readable
+            const formattedLabels = labels.map(dateStr => {
+                const date = new Date(dateStr);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            });
+
+            window.charts.dailyActiveUsersChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: formattedLabels,
+                    datasets: [{
+                        label: 'Daily Active Users',
+                        data: loginCounts,
+                        borderColor: '#7367F0',
+                        tension: 0.4,
+                        fill: true,
+                        backgroundColor: 'rgba(115, 103, 240, 0.1)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: function (tooltipItems) {
+                                    return 'Date: ' + tooltipItems[0].label;
+                                },
+                                label: function (context) {
+                                    return 'Active Users: ' + context.raw;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Number of Active Users'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateBookingDistributionChart(data) {
+            const chartElement = document.getElementById('bookingDistributionChart');
+            if (!chartElement) return;
+
+            const ctx = chartElement.getContext('2d');
+
+            if (window.charts.bookingDistributionChart) {
+                window.charts.bookingDistributionChart.destroy();
+            }
+
+            // Get service types with their real data
+            const serviceTypes = data.serviceTypes || [];
+
+            // Check if we have data
+            if (serviceTypes.length === 0) {
+                // Display a message in the chart area if no data
+                const container = document.querySelector('.analytics-card:nth-child(1) .chart-container');
+                if (container) {
+                    const noDataMessage = document.createElement('div');
+                    noDataMessage.style.height = '100%';
+                    noDataMessage.style.display = 'flex';
+                    noDataMessage.style.alignItems = 'center';
+                    noDataMessage.style.justifyContent = 'center';
+                    noDataMessage.style.color = '#64748B';
+                    noDataMessage.style.fontSize = '14px';
+                    noDataMessage.textContent = 'No booking data available';
+
+                    // Clear container and add message
+                    container.innerHTML = '';
+                    container.appendChild(noDataMessage);
+                }
+                return;
+            }
+
+            // Limit to top 6 service types for better visualization
+            const topServiceTypes = serviceTypes.slice(0, 6);
+
+            // If there are more service types, add an "Others" category
+            let otherCount = 0;
+            if (serviceTypes.length > 6) {
+                for (let i = 6; i < serviceTypes.length; i++) {
+                    otherCount += serviceTypes[i].count;
+                }
+            }
+
+            // Prepare data for the chart
+            const labels = topServiceTypes.map(item => item.name);
+            const counts = topServiceTypes.map(item => item.count);
+            const colors = topServiceTypes.map(item => item.color);
+
+            // Add "Others" if needed
+            if (otherCount > 0) {
+                labels.push('Others');
+                counts.push(otherCount);
+                colors.push('#CCCCCC');
+            }
+
+            window.charts.bookingDistributionChart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: counts,
+                        backgroundColor: colors
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                boxWidth: 12,
+                                padding: 15,
+                                font: {
+                                    size: 11
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                                    return `${label}: ${value} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Add a title with the total number of bookings
+            const titleElement = document.querySelector('.analytics-card:nth-child(1) .analytics-title');
+            if (titleElement) {
+                // Check if we already have a count badge
+                let countBadge = titleElement.querySelector('.count-badge');
+                if (!countBadge) {
+                    countBadge = document.createElement('span');
+                    countBadge.className = 'count-badge';
+                    countBadge.style.marginLeft = '8px';
+                    countBadge.style.fontSize = '12px';
+                    countBadge.style.fontWeight = '500';
+                    countBadge.style.padding = '2px 8px';
+                    countBadge.style.borderRadius = '10px';
+                    countBadge.style.backgroundColor = 'rgba(0, 59, 115, 0.1)';
+                    countBadge.style.color = '#003B73';
+                    titleElement.appendChild(countBadge);
+                }
+
+                countBadge.textContent = `${data.totalBookings} bookings`;
+            }
+        }
+
+        function updatePeakHoursChart(data) {
+            const chartElement = document.getElementById('peakHoursChart');
+            if (!chartElement) return;
+
+            const ctx = chartElement.getContext('2d');
+
+            if (window.charts.peakHoursChart) {
+                window.charts.peakHoursChart.destroy();
+            }
+
+            // Format hours with AM/PM
+            const hourLabels = Array.from({ length: 24 }, (_, i) => {
+                const hour = i % 12 || 12;
+                const ampm = i < 12 ? 'AM' : 'PM';
+                return `${hour}:00 ${ampm}`;
+            });
+
+            // Find peak hour for highlighting
+            let peakHour = 0;
+            let peakCount = 0;
+            data.hourlyBookings.forEach((count, hour) => {
+                if (count > peakCount) {
+                    peakCount = count;
+                    peakHour = hour;
+                }
+            });
+
+            // Create gradient colors with peak hour highlighted
+            const colors = data.hourlyBookings.map((_, i) => {
+                return i === peakHour ? '#FF9F43' : '#00CFE8';
+            });
+
+            window.charts.peakHoursChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: hourLabels,
+                    datasets: [{
+                        label: 'Booking Count',
+                        data: data.hourlyBookings,
+                        backgroundColor: colors,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: function (tooltipItems) {
+                                    return tooltipItems[0].label;
+                                },
+                                label: function (context) {
+                                    const value = context.raw;
+                                    const label = value === 1 ? 'booking' : 'bookings';
+                                    return `${value} ${label}`;
+                                },
+                                afterLabel: function (context) {
+                                    const hour = context.dataIndex;
+                                    if (hour === peakHour && peakCount > 0) {
+                                        return '🔥 Peak hour';
+                                    }
+                                    return '';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Number of Bookings'
+                            },
+                            ticks: {
+                                precision: 0 // Only show integer values
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45,
+                                font: {
+                                    size: 10
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Add a title with the peak hour info
+            const titleElement = document.querySelector('.analytics-card:nth-child(2) .analytics-title');
+            if (titleElement && peakCount > 0) {
+                // Check if we already have a peak badge
+                let peakBadge = titleElement.querySelector('.peak-badge');
+                if (!peakBadge) {
+                    peakBadge = document.createElement('span');
+                    peakBadge.className = 'peak-badge';
+                    peakBadge.style.marginLeft = '8px';
+                    peakBadge.style.fontSize = '12px';
+                    peakBadge.style.fontWeight = '500';
+                    peakBadge.style.padding = '2px 8px';
+                    peakBadge.style.borderRadius = '10px';
+                    peakBadge.style.backgroundColor = 'rgba(255, 159, 67, 0.1)';
+                    peakBadge.style.color = '#FF9F43';
+                    titleElement.appendChild(peakBadge);
+                }
+
+                const hour = peakHour % 12 || 12;
+                const ampm = peakHour < 12 ? 'AM' : 'PM';
+                peakBadge.textContent = `Peak: ${hour}:00 ${ampm}`;
+            }
+        }
+
+        function updateUserEngagementChart(data) {
+            const chartElement = document.getElementById('userEngagementChart');
+            if (!chartElement) return;
+
+            const ctx = chartElement.getContext('2d');
+
+            if (window.charts.userEngagementChart) {
+                window.charts.userEngagementChart.destroy();
+            }
+
+            // Group daily logins by week
+            const weeklyData = {};
+            const dailyLogins = data.homeowners.dailyLogins || [];
+
+            dailyLogins.forEach(item => {
+                const date = new Date(item.date);
+                // Get week number (approximate by dividing days by 7)
+                const weekStart = new Date(date);
+                weekStart.setDate(date.getDate() - date.getDay()); // Start of week (Sunday)
+                const weekKey = weekStart.toISOString().split('T')[0];
+
+                if (!weeklyData[weekKey]) {
+                    weeklyData[weekKey] = {
+                        users: 0,
+                        bookings: 0
+                    };
+                }
+
+                weeklyData[weekKey].users += item.count;
+            });
+
+            // Get weekly bookings data
+            const bookings = data.bookings.dailyBookings || [];
+            bookings.forEach(item => {
+                const date = new Date(item.date);
+                const weekStart = new Date(date);
+                weekStart.setDate(date.getDate() - date.getDay()); // Start of week (Sunday)
+                const weekKey = weekStart.toISOString().split('T')[0];
+
+                if (!weeklyData[weekKey]) {
+                    weeklyData[weekKey] = {
+                        users: 0,
+                        bookings: 0
+                    };
+                }
+
+                weeklyData[weekKey].bookings += item.count;
+            });
+
+            // Convert to arrays for the chart
+            const weeks = Object.keys(weeklyData).sort();
+            const userData = weeks.map(week => weeklyData[week].users);
+            const bookingData = weeks.map(week => weeklyData[week].bookings);
+
+            // Format week labels nicely
+            const weekLabels = weeks.map(week => {
+                const date = new Date(week);
+                return `Week of ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+            });
+
+            // If we don't have enough data, use defaults
+            const defaultLabels = ['Week 1', 'Week 2', 'Week 3', 'Week 4'];
+            const defaultUserData = [data.homeowners.activeUsers || 0];
+            const defaultBookingData = [data.bookings.totalBookings || 0];
+
+            window.charts.userEngagementChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: weekLabels.length > 0 ? weekLabels : defaultLabels,
+                    datasets: [{
+                        label: 'Active Users',
+                        data: userData.length > 0 ? userData : defaultUserData,
+                        borderColor: '#7367F0',
+                        tension: 0.4
+                    }, {
+                        label: 'Bookings',
+                        data: bookingData.length > 0 ? bookingData : defaultBookingData,
+                        borderColor: '#28C76F',
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: function (tooltipItems) {
+                                    return tooltipItems[0].label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Count'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Update retention rate card if it exists
+            const retentionRateElement = document.querySelector('.retention-rate');
+            if (retentionRateElement && data.homeowners.retentionRate !== undefined) {
+                retentionRateElement.textContent = `${data.homeowners.retentionRate.toFixed(1)}%`;
+            }
+        }
+
+        function updateTrendingSearches(data) {
+            const trendingList = document.querySelector('.trending-list');
+            if (!trendingList) return;
+
+            // Check if we have search data
+            if (!data || !data.popularSearches || data.popularSearches.length === 0) {
+                trendingList.innerHTML = `
+                    <div style="padding: 30px; text-align: center; color: #64748B;">
+                        <i class="fas fa-search" style="font-size: 32px; margin-bottom: 16px; opacity: 0.5;"></i>
+                        <p>No search data available</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Sort searches by count
+            const sortedSearches = data.popularSearches
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 10); // Show top 10 searches
+
+            // Calculate the highest count for visual scaling
+            const maxCount = Math.max(...sortedSearches.map(s => s.count));
+
+            // Update trending searches list
+            trendingList.innerHTML = sortedSearches.map((search, index) => {
+                // Calculate bar width as percentage of max count
+                const barWidth = maxCount > 0 ? (search.count / maxCount) * 100 : 0;
+
+                // Determine growth indicator
+                const growthClass = search.growth > 0 ? 'positive' : (search.growth < 0 ? 'negative' : 'neutral');
+                const growthIcon = search.growth > 0 ? 'fa-arrow-up' : (search.growth < 0 ? 'fa-arrow-down' : 'fa-minus');
+
+                // Determine rank medal for top 3
+                let rankDisplay = '';
+                if (index === 0) {
+                    rankDisplay = '<i class="fas fa-medal" style="color: #FFD700;"></i>';
+                } else if (index === 1) {
+                    rankDisplay = '<i class="fas fa-medal" style="color: #C0C0C0;"></i>';
+                } else if (index === 2) {
+                    rankDisplay = '<i class="fas fa-medal" style="color: #CD7F32;"></i>';
+                } else {
+                    rankDisplay = `${index + 1}`;
+                }
+
+                return `
+                <li class="trending-item">
+                    <div class="trending-info">
+                            <span class="trending-rank">${rankDisplay}</span>
+                        <div class="trending-details">
+                            <h4>${search.term}</h4>
+                            <p>${getSearchCategory(search.term)}</p>
+                                <div style="height: 6px; width: 100%; background-color: #f1f5f9; border-radius: 3px; margin-top: 8px;">
+                                    <div style="height: 100%; width: ${barWidth}%; background-color: var(--primary); border-radius: 3px;"></div>
+                                </div>
+                        </div>
+                    </div>
+                    <div class="trending-stats">
+                        <div class="count">${search.count}</div>
+                            <div class="change ${growthClass}">
+                                <i class="fas ${growthIcon}"></i>
+                                ${Math.abs(search.growth)}%
+                            </div>
+                    </div>
+                </li>
+                `;
+            }).join('');
+
+            // Add some styling for growth indicators
+            const style = document.createElement('style');
+            style.textContent = `
+                .trending-stats .change.positive { color: var(--success); }
+                .trending-stats .change.negative { color: var(--danger); }
+                .trending-stats .change.neutral { color: var(--text-light); }
+            `;
+            document.head.appendChild(style);
+        }
+
+        function getSearchCategory(term) {
+            // Map search terms to categories based on keywords
+            const categories = {
+                'plumb': 'Plumbing Services',
+                'electric': 'Electrical Services',
+                'clean': 'Cleaning Services',
+                'paint': 'Painting Services',
+                'repair': 'Repair Services',
+                'install': 'Installation Services'
+            };
+
+            const matchedCategory = Object.entries(categories)
+                .find(([key]) => term.toLowerCase().includes(key));
+
+            return matchedCategory ? matchedCategory[1] : 'General Services';
+        }
+
+        function updateRevenueMetrics(data) {
+            // Format currency with PHP peso symbol
+            const formatCurrency = (amount) => {
+                return '₱' + amount.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,');
+            };
+
+            // Ensure total revenue is 0 if no completed bookings
+            const totalRevenue = data.totalRevenue || 0;
+            const averageBookingValue = data.averageBookingValue || 0;
+
+            // Update total revenue
+            const totalRevenueElement = document.getElementById('totalRevenue');
+            if (totalRevenueElement) {
+                totalRevenueElement.textContent = formatCurrency(totalRevenue);
+            }
+
+            // Update average booking value
+            const avgBookingElement = document.getElementById('averageBookingValue');
+            if (avgBookingElement) {
+                avgBookingElement.textContent = formatCurrency(averageBookingValue);
+            }
+        }
+
+        function updateTopProviders(data) {
+            const container = document.getElementById('topProvidersContainer');
+            if (!container) return;
+
+            // Check if we have provider data
+            const topProviders = data.topProviders || [];
+            if (topProviders.length === 0) {
+                container.innerHTML = `
+                    <div style="height: 100%; display: flex; align-items: center; justify-content: center; color: #64748B; font-size: 14px;">
+                        No provider data available
+                    </div>
+                `;
+                return;
+            }
+
+            // Generate HTML for each provider
+            const providersHTML = topProviders.map((provider, index) => {
+                const rankColors = ['#FFD700', '#C0C0C0', '#CD7F32', '#003B73', '#003B73'];
+                const rankColor = rankColors[Math.min(index, rankColors.length - 1)];
+
+                return `
+                    <div style="display: flex; align-items: center; padding: 12px 0; border-bottom: ${index < topProviders.length - 1 ? '1px solid #f1f5f9' : 'none'};">
+                        <div style="width: 28px; height: 28px; border-radius: 50%; background-color: ${rankColor}; color: white; display: flex; align-items: center; justify-content: center; margin-right: 12px; font-weight: 600; font-size: 14px;">
+                            ${index + 1}
+                        </div>
+                        <div style="flex: 1;">
+                            <div style="font-weight: 500; font-size: 15px;">${provider.name || 'Unknown Provider'}</div>
+                            <div style="color: #64748B; font-size: 13px;">${provider.count} bookings</div>
+                        </div>
+                        <div style="background-color: rgba(0, 59, 115, 0.1); color: #003B73; padding: 4px 10px; border-radius: 20px; font-size: 13px; font-weight: 500;">
+                            ${((provider.count / data.totalBookings) * 100).toFixed(1)}%
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = providersHTML;
+        }
+
+        // Function to fetch services from Firestore
+        async function fetchServiceCategories() {
+            try {
+                console.log('Fetching service categories...');
+                // Get services collection
+                const snapshot = await db.collection('services').get();
+                const services = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+                // Get bookings for completion rate calculation
+                const bookingsSnapshot = await db.collection('bookings').get();
+                const bookings = bookingsSnapshot.docs.map(doc => doc.data());
+
+                // Group services by category
+                const categoriesMap = {};
+                services.forEach(service => {
+                    const category = service.category || 'Uncategorized';
+                    if (!categoriesMap[category]) {
+                        categoriesMap[category] = {
+                            name: category,
+                            services: [],
+                            bookings: 0,
+                            completed: 0,
+                            active: 0,
+                            icon: getServiceIcon(category)
+                        };
+                    }
+                    categoriesMap[category].services.push(service);
+                    if (service.active) {
+                        categoriesMap[category].active++;
+                    }
+                });
+
+                // Count bookings for each category
+                bookings.forEach(booking => {
+                    const serviceType = booking.jobType || booking.serviceType;
+                    if (!serviceType) return;
+
+                    // Find matching category
+                    for (const category in categoriesMap) {
+                        const categoryServices = categoriesMap[category].services;
+                        const matchingService = categoryServices.find(s =>
+                            s.name && serviceType.toLowerCase().includes(s.name.toLowerCase()));
+
+                        if (matchingService) {
+                            categoriesMap[category].bookings++;
+                            if (booking.status === 'Completed') {
+                                categoriesMap[category].completed++;
+                            }
+                            break;
+                        }
+                    }
+                });
+
+                // Convert to array and calculate completion rates
+                const categories = Object.values(categoriesMap).map(category => {
+                    return {
+                        ...category,
+                        serviceCount: category.services.length,
+                        completionRate: category.bookings > 0 ?
+                            (category.completed / category.bookings) * 100 : 0
+                    };
+                });
+
+                // Sort by number of bookings (descending)
+                return categories.sort((a, b) => b.bookings - a.bookings);
+            } catch (error) {
+                console.error('Error fetching service categories:', error);
+                return [];
+            }
+        }
+
+        async function updateServiceCategories() {
+            const container = document.querySelector('.service-categories');
+            if (!container) return;
+
+            // Show loading state
+            container.innerHTML = `
+                <div style="padding: 20px; text-align: center; color: #64748B;">
+                    <i class="fas fa-spinner fa-spin" style="margin-bottom: 10px;"></i>
+                    <p>Loading service categories...</p>
+                </div>
+            `;
+
+            try {
+                // Fetch service categories with real data
+                const categories = await fetchServiceCategories();
+
+                if (!categories || categories.length === 0) {
+                    container.innerHTML = `
+                        <div style="padding: 20px; text-align: center; color: #64748B;">
+                            <i class="fas fa-info-circle" style="font-size: 24px; margin-bottom: 10px;"></i>
+                            <p>No service category data available</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // Display the categories
+                container.innerHTML = categories
+                    .slice(0, 5) // Show top 5 categories
+                    .map(category => `
+                        <div class="service-category">
+                            <div class="service-category-icon" style="background-color: ${getServiceColor(category.name)};">
+                                <i class="fas ${category.icon}"></i>
+                            </div>
+                            <div class="service-category-info">
+                                <div class="service-category-name">${category.name}</div>
+                                <div class="service-category-stats">
+                                    <span style="font-weight: 500;">${category.serviceCount}</span> services • 
+                                    <span style="font-weight: 500;">${category.bookings}</span> bookings • 
+                                    <span style="font-weight: 500;">${category.completionRate.toFixed(1)}%</span> completion rate
+                                </div>
+                            </div>
+                            <div class="service-category-progress">
+                                <div class="service-category-progress-bar" 
+                                     style="width: ${category.completionRate}%;"></div>
+                            </div>
+                        </div>
+                    `).join('');
+
+                // Add a "View All" link if there are more categories
+                if (categories.length > 5) {
+                    container.innerHTML += `
+                        <div style="text-align: center; margin-top: 16px;">
+                            <a href="settings.html?tab=services" style="color: var(--primary); text-decoration: none; font-size: 14px; font-weight: 500;">
+                                View all ${categories.length} categories <i class="fas fa-arrow-right" style="font-size: 12px; margin-left: 4px;"></i>
+                            </a>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error updating service categories:', error);
+                container.innerHTML = `
+                    <div style="padding: 20px; text-align: center; color: #EA5455;">
+                        <i class="fas fa-exclamation-triangle" style="font-size: 24px; margin-bottom: 10px;"></i>
+                        <p>Failed to load service categories: ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        function getServiceColor(serviceName) {
+            if (!serviceName) return '#00BCD4';
+
+            const lowerName = serviceName.toLowerCase();
+            const colors = {
+                'maintenance': '#4CAF50',
+                'cleaning': '#2196F3',
+                'home improvement': '#9C27B0',
+                'handyman services': '#FF9800',
+                'painting services': '#F44336',
+                'plumbing': '#4CAF50',
+                'electrical': '#2196F3',
+                'air condition': '#00BCD4',
+                'carpentry': '#795548',
+                'flooring': '#607D8B',
+                'other services': '#9E9E9E'
+            };
+
+            // Find matching category
+            for (const [category, color] of Object.entries(colors)) {
+                if (lowerName.includes(category.toLowerCase())) {
+                    return color;
+                }
+            }
+
+            // Generate a color based on the service name if no match
+            const hash = serviceName.split('').reduce((acc, char) => {
+                return char.charCodeAt(0) + ((acc << 5) - acc);
+            }, 0);
+
+            const colors2 = [
+                '#4CAF50', '#2196F3', '#9C27B0', '#FF9800', '#F44336',
+                '#00BCD4', '#795548', '#607D8B', '#3F51B5', '#009688'
+            ];
+
+            return colors2[Math.abs(hash) % colors2.length];
+        }
+
+        function getServiceIcon(serviceName) {
+            if (!serviceName) return 'fa-concierge-bell';
+
+            const lowerName = serviceName.toLowerCase();
+            const icons = {
+                'maintenance': 'fa-tools',
+                'cleaning': 'fa-broom',
+                'home improvement': 'fa-home',
+                'handyman services': 'fa-hammer',
+                'painting services': 'fa-paint-roller',
+                'plumbing': 'fa-wrench',
+                'electrical': 'fa-bolt',
+                'air condition': 'fa-snowflake',
+                'carpentry': 'fa-hammer',
+                'flooring': 'fa-ruler-combined',
+                'other services': 'fa-concierge-bell'
+            };
+
+            // Find matching category
+            for (const [category, icon] of Object.entries(icons)) {
+                if (lowerName.includes(category.toLowerCase())) {
+                    return icon;
+                }
+            }
+
+            return 'fa-concierge-bell';
+        }
+
+        // Global variable to store current analytics data
+        let currentAnalyticsData = null;
+
+        // Function to fetch booking distribution for PDF report
+        async function fetchBookingDistribution() {
+            try {
+                console.log('Fetching booking distribution for report...');
+                const snapshot = await db.collection('bookings').get();
+                const bookings = snapshot.docs.map(doc => doc.data());
+
+                // Group bookings by service type
+                const serviceTypeMap = {};
+                let totalBookings = 0;
+                let totalRevenue = 0;
+
+                bookings.forEach(booking => {
+                    const serviceType = booking.jobType || booking.serviceType || 'Unknown';
+                    if (!serviceTypeMap[serviceType]) {
+                        serviceTypeMap[serviceType] = {
+                            serviceType: serviceType,
+                            count: 0,
+                            revenue: 0
+                        };
+                    }
+                    serviceTypeMap[serviceType].count++;
+                    totalBookings++;
+
+                    // Calculate revenue
+                    if (booking.price) {
+                        const cleanPrice = booking.price.replace(/[±\s]/g, '');
+                        const priceMatch = cleanPrice.match(/[0-9]+(\.[0-9]+)?/);
+                        if (priceMatch) {
+                            const price = parseFloat(priceMatch[0]);
+                            serviceTypeMap[serviceType].revenue += price;
+                            totalRevenue += price;
+                        }
+                    }
+                });
+
+                // Convert to array and calculate percentages
+                const distribution = Object.values(serviceTypeMap).map(item => ({
+                    ...item,
+                    percentage: totalBookings > 0 ? (item.count / totalBookings) * 100 : 0
+                }));
+
+                // Sort by count (descending)
+                return distribution.sort((a, b) => b.count - a.count);
+            } catch (error) {
+                console.error('Error fetching booking distribution:', error);
+                return [];
+            }
+        }
+
+        // Function to fetch peak booking hours for PDF report
+        async function fetchPeakBookingHours() {
+            try {
+                console.log('Fetching peak booking hours for report...');
+                const snapshot = await db.collection('bookings').get();
+                const bookings = snapshot.docs.map(doc => doc.data());
+
+                // Initialize hourly slots
+                const hourlySlots = {};
+                for (let hour = 0; hour < 24; hour++) {
+                    const timeSlot = `${hour.toString().padStart(2, '0')}:00`;
+                    hourlySlots[timeSlot] = {
+                        timeSlot: timeSlot,
+                        count: 0
+                    };
+                }
+
+                // Count bookings by hour
+                let totalBookings = 0;
+                bookings.forEach(booking => {
+                    if (booking.createdAt) {
+                        const date = booking.createdAt.toDate ? booking.createdAt.toDate() : new Date(booking.createdAt);
+                        const hour = date.getHours();
+                        const timeSlot = `${hour.toString().padStart(2, '0')}:00`;
+
+                        if (hourlySlots[timeSlot]) {
+                            hourlySlots[timeSlot].count++;
+                            totalBookings++;
+                        }
+                    }
+                });
+
+                // Convert to array and calculate percentages
+                const peakHours = Object.values(hourlySlots).map(slot => ({
+                    ...slot,
+                    percentage: totalBookings > 0 ? (slot.count / totalBookings) * 100 : 0
+                }));
+
+                // Sort by count (descending)
+                return peakHours.sort((a, b) => b.count - a.count);
+            } catch (error) {
+                console.error('Error fetching peak booking hours:', error);
+                return [];
+            }
+        }
+
+        // Function to fetch service categories for PDF report
+        async function fetchServiceCategoriesForReport() {
+            try {
+                console.log('Fetching service categories for report...');
+                // Get services collection
+                const snapshot = await db.collection('services').get();
+                const services = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+                // Get bookings for completion rate calculation
+                const bookingsSnapshot = await db.collection('bookings').get();
+                const bookings = bookingsSnapshot.docs.map(doc => doc.data());
+
+                // Group services by category
+                const categoriesMap = {};
+                services.forEach(service => {
+                    const category = service.category || 'Uncategorized';
+                    if (!categoriesMap[category]) {
+                        categoriesMap[category] = {
+                            name: category,
+                            services: [],
+                            bookings: 0,
+                            completed: 0,
+                            active: 0,
+                            icon: getServiceIcon(category)
+                        };
+                    }
+                    categoriesMap[category].services.push(service);
+                    if (service.active) {
+                        categoriesMap[category].active++;
+                    }
+                });
+
+                // Count bookings for each category
+                bookings.forEach(booking => {
+                    const serviceType = booking.jobType || booking.serviceType;
+                    if (!serviceType) return;
+
+                    // Find matching category
+                    for (const category in categoriesMap) {
+                        const categoryServices = categoriesMap[category].services;
+                        const matchingService = categoryServices.find(s =>
+                            s.name && serviceType.toLowerCase().includes(s.name.toLowerCase()));
+
+                        if (matchingService) {
+                            categoriesMap[category].bookings++;
+                            if (booking.status === 'Completed') {
+                                categoriesMap[category].completed++;
+                            }
+                            break;
+                        }
+                    }
+                });
+
+                // Convert to array and calculate completion rates
+                const categories = Object.values(categoriesMap).map(category => {
+                    return {
+                        ...category,
+                        serviceCount: category.services.length,
+                        completionRate: category.bookings > 0 ?
+                            (category.completed / category.bookings) * 100 : 0
+                    };
+                });
+
+                // Sort by number of bookings (descending)
+                return categories.sort((a, b) => b.bookings - a.bookings);
+            } catch (error) {
+                console.error('Error fetching service categories:', error);
+                return [];
+            }
+        }
+
+        // Function to generate comprehensive analytics report
+        async function generateAnalyticsReport() {
+            try {
+                showNotification('Generating analytics report...', 'info');
+
+                // Get current date range
+                const startDate = document.getElementById('startDate').value;
+                const endDate = document.getElementById('endDate').value;
+
+                if (!startDate || !endDate) {
+                    alert('Please select a date range first');
+                    return;
+                }
+
+                // Ensure we have current data
+                if (!currentAnalyticsData) {
+                    showNotification('Loading analytics data...', 'info');
+                    currentAnalyticsData = await window.AnalyticsService.fetchAnalyticsData(startDate, endDate);
+                }
+
+                // Create PDF document
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF('p', 'mm', 'a4');
+
+                // Set up fonts and colors - Professional color scheme
+                const primaryColor = '#1E3A8A'; // Deep blue
+                const secondaryColor = '#6B7280'; // Gray
+                const accentColor = '#3B82F6'; // Blue accent
+                const successColor = '#10B981'; // Green
+                const warningColor = '#F59E0B'; // Amber
+                const dangerColor = '#EF4444'; // Red
+                const lightGray = '#F9FAFB';
+                const darkGray = '#374151';
+
+                // Helper function to add text with styling
+                const addText = (text, x, y, options = {}) => {
+                    const { fontSize = 12, color = '#000000', fontStyle = 'normal', align = 'left' } = options;
+                    doc.setFontSize(fontSize);
+                    doc.setTextColor(color);
+                    doc.setFont('helvetica', fontStyle);
+                    // Ensure text is always a string
+                    const textString = String(text || '');
+                    doc.text(textString, x, y, { align });
+                };
+
+                // Helper function to add line
+                const addLine = (x1, y1, x2, y2, color = '#E5E7EB') => {
+                    doc.setDrawColor(color);
+                    doc.line(x1, y1, x2, y2);
+                };
+
+                // Helper function to add rectangle
+                const addRect = (x, y, width, height, fillColor = null, strokeColor = '#E5E7EB') => {
+                    if (fillColor) {
+                        doc.setFillColor(fillColor);
+                        doc.rect(x, y, width, height, 'F');
+                    }
+                    doc.setDrawColor(strokeColor);
+                    doc.rect(x, y, width, height);
+                };
+
+                let yPosition = 15;
+
+                // Professional Header with SerBisU Logo
+                addRect(0, 0, 210, 35, primaryColor); // Header background
+
+                // Add white background for logo
+                addRect(15, 5, 25, 25, '#FFFFFF'); // White background for logo
+
+                // Add SerBisU logo to header with white background
+                try {
+                    const logoResponse = await fetch('./assets/SerBisU.png');
+                    const logoBlob = await logoResponse.blob();
+                    const logoBase64 = await new Promise(resolve => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.readAsDataURL(logoBlob);
+                    });
+                    doc.addImage(logoBase64, 'PNG', 17, 7, 21, 21);
+                } catch (error) {
+                    console.log('Could not load SerBisU logo:', error);
+                }
+
+                // Centered company branding and report info
+                addText('SerBisU', 105, 12, { fontSize: 18, color: '#FFFFFF', fontStyle: 'bold', align: 'center' });
+                addText('ANALYTICS REPORT', 105, 18, { fontSize: 12, color: '#FFFFFF', fontStyle: 'normal', align: 'center' });
+                addText('Business Intelligence Dashboard', 105, 25, { fontSize: 10, color: '#E5E7EB', align: 'center' });
+
+                // Centered report period and generation info
+                addText(`Report Period: ${new Date(startDate).toLocaleDateString()} - ${new Date(endDate).toLocaleDateString()}`, 105, 30, { fontSize: 9, color: '#FFFFFF', align: 'center' });
+                addText(`Generated: ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}`, 105, 33, { fontSize: 8, color: '#E5E7EB', align: 'center' });
+
+                yPosition = 45;
+
+                // Executive Summary with Professional Styling
+                addRect(15, yPosition - 5, 180, 8, lightGray); // Background for section header
+                addText('EXECUTIVE SUMMARY', 20, yPosition, { fontSize: 14, color: primaryColor, fontStyle: 'bold' });
+                yPosition += 12;
+
+                const summaryData = generateExecutiveSummary(currentAnalyticsData);
+                const summaryCols = 2;
+                const colWidth = 85;
+
+                summaryData.forEach((item, index) => {
+                    const col = index % summaryCols;
+                    const row = Math.floor(index / summaryCols);
+                    const x = 20 + (col * colWidth);
+                    const y = yPosition + (row * 7);
+
+                    addText(`${item.label}:`, x, y, { fontSize: 10, color: darkGray, fontStyle: 'bold' });
+                    addText(item.value, x + 40, y, { fontSize: 10, color: primaryColor, fontStyle: 'bold' });
+                });
+
+                yPosition += (Math.ceil(summaryData.length / summaryCols) * 7) + 15;
+
+                // Key Performance Indicators with Professional Cards
+                addRect(15, yPosition - 5, 180, 8, lightGray);
+                addText('KEY PERFORMANCE INDICATORS', 20, yPosition, { fontSize: 14, color: primaryColor, fontStyle: 'bold' });
+                yPosition += 12;
+
+                const kpiData = generateKPIData(currentAnalyticsData);
+                const cardWidth = 55;
+                const cardHeight = 30;
+                const cardsPerRow = 3;
+
+                kpiData.forEach((kpi, index) => {
+                    const col = index % cardsPerRow;
+                    const row = Math.floor(index / cardsPerRow);
+                    const x = 20 + (col * (cardWidth + 5));
+                    const y = yPosition + (row * (cardHeight + 8));
+
+                    // Professional KPI Card with shadow effect
+                    addRect(x, y, cardWidth, cardHeight, '#FFFFFF', '#E5E7EB');
+                    addRect(x + 1, y + 1, cardWidth - 2, cardHeight - 2, '#FFFFFF', '#E5E7EB');
+
+                    // KPI Title
+                    addText(String(kpi.title || ''), x + 8, y + 8, { fontSize: 8, color: secondaryColor, fontStyle: 'bold' });
+
+                    // KPI Value
+                    addText(String(kpi.value || ''), x + 8, y + 18, { fontSize: 16, color: primaryColor, fontStyle: 'bold' });
+
+                    // KPI Change with professional styling
+                    if (kpi.change !== undefined && kpi.change !== null) {
+                        const changeColor = kpi.change >= 0 ? successColor : dangerColor;
+                        const changeIcon = kpi.change >= 0 ? '↗' : '↘';
+                        const changeText = `${changeIcon} ${Math.abs(kpi.change)}%`;
+                        addText(changeText, x + 8, y + 26, { fontSize: 7, color: changeColor, fontStyle: 'bold' });
+                    }
+                });
+
+                yPosition += (Math.ceil(kpiData.length / cardsPerRow) * (cardHeight + 8)) + 15;
+
+                // User Activity Analysis with Professional Table
+                addRect(15, yPosition - 5, 180, 8, lightGray);
+                addText('USER ACTIVITY ANALYSIS', 20, yPosition, { fontSize: 14, color: primaryColor, fontStyle: 'bold' });
+                yPosition += 12;
+
+                const userActivityData = generateUserActivityAnalysis(currentAnalyticsData);
+                userActivityData.forEach((item, index) => {
+                    const bgColor = index % 2 === 0 ? '#FFFFFF' : lightGray;
+                    addRect(20, yPosition - 2, 170, 8, bgColor);
+                    addText(item.label, 25, yPosition + 2, { fontSize: 10, color: darkGray, fontStyle: 'bold' });
+                    addText(item.value, 140, yPosition + 2, { fontSize: 10, color: primaryColor, fontStyle: 'bold', align: 'right' });
+                    yPosition += 8;
+                });
+                yPosition += 10;
+
+                // Booking Performance with Professional Table
+                addRect(15, yPosition - 5, 180, 8, lightGray);
+                addText('BOOKING PERFORMANCE', 20, yPosition, { fontSize: 14, color: primaryColor, fontStyle: 'bold' });
+                yPosition += 12;
+
+                const bookingData = generateBookingAnalysis(currentAnalyticsData);
+                bookingData.forEach((item, index) => {
+                    const bgColor = index % 2 === 0 ? '#FFFFFF' : lightGray;
+                    addRect(20, yPosition - 2, 170, 8, bgColor);
+                    addText(item.label, 25, yPosition + 2, { fontSize: 10, color: darkGray, fontStyle: 'bold' });
+                    addText(item.value, 140, yPosition + 2, { fontSize: 10, color: primaryColor, fontStyle: 'bold', align: 'right' });
+                    yPosition += 8;
+                });
+                yPosition += 10;
+
+                // Service Categories Performance with Professional Table
+                addRect(15, yPosition - 5, 180, 8, lightGray);
+                addText('SERVICE CATEGORIES PERFORMANCE', 20, yPosition, { fontSize: 14, color: primaryColor, fontStyle: 'bold' });
+                yPosition += 12;
+
+                const serviceData = generateServiceAnalysis(currentAnalyticsData);
+                if (serviceData.length > 0) {
+                    // Table header
+                    addRect(20, yPosition - 2, 170, 8, primaryColor);
+                    addText('Service Category', 25, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold' });
+                    addText('Bookings', 120, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'center' });
+                    addText('Completion Rate', 160, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'right' });
+                    yPosition += 10;
+
+                    serviceData.forEach((service, index) => {
+                        if (yPosition > 250) {
+                            doc.addPage();
+                            yPosition = 20;
+                        }
+
+                        const bgColor = index % 2 === 0 ? '#FFFFFF' : lightGray;
+                        addRect(20, yPosition - 2, 170, 8, bgColor);
+                        addText(`${index + 1}. ${service.name}`, 25, yPosition + 2, { fontSize: 9, color: darkGray, fontStyle: 'bold' });
+                        addText(service.bookings, 120, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'center' });
+                        addText(`${service.completionRate}%`, 160, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'right' });
+                        yPosition += 8;
+                    });
+                } else {
+                    addText('No service data available', 25, yPosition, { fontSize: 10, color: secondaryColor });
+                    yPosition += 8;
+                }
+                yPosition += 10;
+
+                // Service Categories Performance with Professional Table
+                addRect(15, yPosition - 5, 180, 8, lightGray);
+                addText('SERVICE CATEGORIES PERFORMANCE', 20, yPosition, { fontSize: 14, color: primaryColor, fontStyle: 'bold' });
+                yPosition += 12;
+
+                // Fetch and display service categories data
+                try {
+                    const serviceCategories = await fetchServiceCategoriesForReport();
+                    if (serviceCategories && serviceCategories.length > 0) {
+                        // Table header
+                        addRect(20, yPosition - 2, 170, 8, primaryColor);
+                        addText('Service Category', 25, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold' });
+                        addText('Services', 100, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'center' });
+                        addText('Bookings', 130, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'center' });
+                        addText('Completion Rate', 160, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'right' });
+                        yPosition += 10;
+
+                        serviceCategories.slice(0, 10).forEach((category, index) => {
+                            if (yPosition > 250) {
+                                doc.addPage();
+                                yPosition = 20;
+                            }
+
+                            const bgColor = index % 2 === 0 ? '#FFFFFF' : lightGray;
+                            addRect(20, yPosition - 2, 170, 8, bgColor);
+                            addText(category.name, 25, yPosition + 2, { fontSize: 9, color: darkGray, fontStyle: 'bold' });
+                            addText(String(category.serviceCount || 0), 100, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'center' });
+                            addText(String(category.bookings || 0), 130, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'center' });
+                            addText(`${(category.completionRate || 0).toFixed(1)}%`, 160, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'right' });
+                            yPosition += 8;
+                        });
+                    } else {
+                        addText('No service category data available', 25, yPosition, { fontSize: 10, color: secondaryColor });
+                        yPosition += 8;
+                    }
+                } catch (error) {
+                    console.error('Error fetching service categories:', error);
+                    addText('Error loading service categories', 25, yPosition, { fontSize: 10, color: dangerColor });
+                    yPosition += 8;
+                }
+                yPosition += 10;
+
+                // Booking Distribution Analysis
+                addRect(15, yPosition - 5, 180, 8, lightGray);
+                addText('BOOKING DISTRIBUTION ANALYSIS', 20, yPosition, { fontSize: 14, color: primaryColor, fontStyle: 'bold' });
+                yPosition += 12;
+
+                // Fetch and display booking distribution data
+                try {
+                    const bookingDistribution = await fetchBookingDistribution();
+                    if (bookingDistribution && bookingDistribution.length > 0) {
+                        // Table header
+                        addRect(20, yPosition - 2, 170, 8, primaryColor);
+                        addText('Service Type', 25, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold' });
+                        addText('Bookings', 100, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'center' });
+                        addText('Percentage', 130, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'center' });
+                        addText('Revenue', 160, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'right' });
+                        yPosition += 10;
+
+                        bookingDistribution.slice(0, 10).forEach((item, index) => {
+                            if (yPosition > 250) {
+                                doc.addPage();
+                                yPosition = 20;
+                            }
+
+                            const bgColor = index % 2 === 0 ? '#FFFFFF' : lightGray;
+                            addRect(20, yPosition - 2, 170, 8, bgColor);
+                            addText(item.serviceType || 'Unknown', 25, yPosition + 2, { fontSize: 9, color: darkGray, fontStyle: 'bold' });
+                            addText(String(item.count || 0), 100, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'center' });
+                            addText(`${(item.percentage || 0).toFixed(1)}%`, 130, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'center' });
+                            addText(`₱${(item.revenue || 0).toLocaleString()}`, 160, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'right' });
+                            yPosition += 8;
+                        });
+                    } else {
+                        addText('No booking distribution data available', 25, yPosition, { fontSize: 10, color: secondaryColor });
+                        yPosition += 8;
+                    }
+                } catch (error) {
+                    console.error('Error fetching booking distribution:', error);
+                    addText('Error loading booking distribution', 25, yPosition, { fontSize: 10, color: dangerColor });
+                    yPosition += 8;
+                }
+                yPosition += 10;
+
+                // Peak Booking Hours Analysis
+                addRect(15, yPosition - 5, 180, 8, lightGray);
+                addText('PEAK BOOKING HOURS ANALYSIS', 20, yPosition, { fontSize: 14, color: primaryColor, fontStyle: 'bold' });
+                yPosition += 12;
+
+                // Fetch and display peak hours data
+                try {
+                    const peakHours = await fetchPeakBookingHours();
+                    if (peakHours && peakHours.length > 0) {
+                        // Table header
+                        addRect(20, yPosition - 2, 170, 8, primaryColor);
+                        addText('Time Slot', 25, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold' });
+                        addText('Bookings', 100, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'center' });
+                        addText('Percentage', 130, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'center' });
+                        addText('Trend', 160, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'right' });
+                        yPosition += 10;
+
+                        peakHours.slice(0, 12).forEach((hour, index) => {
+                            if (yPosition > 250) {
+                                doc.addPage();
+                                yPosition = 20;
+                            }
+
+                            const bgColor = index % 2 === 0 ? '#FFFFFF' : lightGray;
+                            addRect(20, yPosition - 2, 170, 8, bgColor);
+                            addText(hour.timeSlot || 'Unknown', 25, yPosition + 2, { fontSize: 9, color: darkGray, fontStyle: 'bold' });
+                            addText(String(hour.count || 0), 100, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'center' });
+                            addText(`${(hour.percentage || 0).toFixed(1)}%`, 130, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'center' });
+                            const trendIcon = hour.count > 2 ? '↗' : hour.count > 0 ? '→' : '↘';
+                            addText(trendIcon, 160, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'right' });
+                            yPosition += 8;
+                        });
+                    } else {
+                        addText('No peak hours data available', 25, yPosition, { fontSize: 10, color: secondaryColor });
+                        yPosition += 8;
+                    }
+                } catch (error) {
+                    console.error('Error fetching peak hours:', error);
+                    addText('Error loading peak hours data', 25, yPosition, { fontSize: 10, color: dangerColor });
+                    yPosition += 8;
+                }
+                yPosition += 10;
+
+                // Search Trends Analysis with Professional Table
+                addRect(15, yPosition - 5, 180, 8, lightGray);
+                addText('SEARCH TRENDS ANALYSIS', 20, yPosition, { fontSize: 14, color: primaryColor, fontStyle: 'bold' });
+                yPosition += 12;
+
+                const searchData = generateSearchAnalysis(currentAnalyticsData);
+                searchData.forEach((item, index) => {
+                    if (yPosition > 250) {
+                        doc.addPage();
+                        yPosition = 20;
+                    }
+                    const bgColor = index % 2 === 0 ? '#FFFFFF' : lightGray;
+                    addRect(20, yPosition - 2, 170, 8, bgColor);
+                    addText(item.label, 25, yPosition + 2, { fontSize: 10, color: darkGray, fontStyle: 'bold' });
+                    addText(item.value, 140, yPosition + 2, { fontSize: 10, color: primaryColor, fontStyle: 'bold', align: 'right' });
+                    yPosition += 8;
+                });
+                yPosition += 10;
+
+                // Top Performing Providers with Professional Table
+                addRect(15, yPosition - 5, 180, 8, lightGray);
+                addText('TOP PERFORMING PROVIDERS', 20, yPosition, { fontSize: 14, color: primaryColor, fontStyle: 'bold' });
+                yPosition += 12;
+
+                const topProviders = currentAnalyticsData.bookings?.topProviders || [];
+                if (topProviders.length > 0) {
+                    // Table header
+                    addRect(20, yPosition - 2, 170, 8, primaryColor);
+                    addText('Provider', 25, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold' });
+                    addText('Bookings', 120, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'center' });
+                    addText('Revenue', 160, yPosition + 2, { fontSize: 9, color: '#FFFFFF', fontStyle: 'bold', align: 'right' });
+                    yPosition += 10;
+
+                    topProviders.slice(0, 5).forEach((provider, index) => {
+                        if (yPosition > 250) {
+                            doc.addPage();
+                            yPosition = 20;
+                        }
+                        const bgColor = index % 2 === 0 ? '#FFFFFF' : lightGray;
+                        addRect(20, yPosition - 2, 170, 8, bgColor);
+                        addText(`${index + 1}. ${provider.name}`, 25, yPosition + 2, { fontSize: 9, color: darkGray, fontStyle: 'bold' });
+                        addText(String(provider.count || 0), 120, yPosition + 2, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'center' });
+                        addText(`₱${(provider.earnings || 0).toLocaleString()}`, 160, yPosition + 2, { fontSize: 9, color: successColor, fontStyle: 'bold', align: 'right' });
+                        yPosition += 8;
+                    });
+                } else {
+                    addText('No provider data available', 25, yPosition, { fontSize: 10, color: secondaryColor });
+                    yPosition += 8;
+                }
+                yPosition += 10;
+
+                // Recommendations with Professional Styling
+                addRect(15, yPosition - 5, 180, 8, lightGray);
+                addText('STRATEGIC RECOMMENDATIONS', 20, yPosition, { fontSize: 14, color: primaryColor, fontStyle: 'bold' });
+                yPosition += 12;
+
+                const recommendations = await generateRecommendations(currentAnalyticsData);
+                recommendations.forEach((rec, index) => {
+                    if (yPosition > 250) {
+                        doc.addPage();
+                        yPosition = 20;
+                    }
+
+                    // Recommendation card
+                    addRect(20, yPosition - 2, 170, 12, '#FFFFFF', '#E5E7EB');
+                    addText(`${index + 1}.`, 25, yPosition + 2, { fontSize: 10, color: primaryColor, fontStyle: 'bold' });
+                    addText(rec, 35, yPosition + 2, { fontSize: 9, color: darkGray });
+                    yPosition += 12;
+                });
+                yPosition += 15;
+
+                // Professional Footer
+                addRect(0, yPosition, 210, 20, lightGray);
+                addLine(20, yPosition, 190, yPosition, primaryColor);
+                yPosition += 8;
+                addText('SerBisU Analytics Report - Business Intelligence Dashboard', 105, yPosition, { fontSize: 9, color: primaryColor, fontStyle: 'bold', align: 'center' });
+                addText('Generated automatically by SerBisU Analytics System', 105, yPosition + 4, { fontSize: 8, color: secondaryColor, align: 'center' });
+                addText('For questions or support, contact the system administrator', 105, yPosition + 8, { fontSize: 8, color: secondaryColor, align: 'center' });
+
+                // Save the PDF
+                const fileName = `SerBisU_Analytics_Report_${new Date().toISOString().slice(0, 10)}.pdf`;
+                doc.save(fileName);
+
+                showNotification('Analytics report generated successfully!', 'success');
+
+            } catch (error) {
+                console.error('Error generating analytics report:', error);
+                showNotification('Failed to generate report: ' + error.message, 'error');
+            }
+        }
+
+        // Helper function to generate executive summary
+        function generateExecutiveSummary(data) {
+            const summary = [];
+
+            // User metrics
+            if (data.homeowners) {
+                summary.push({
+                    label: 'Total Homeowners',
+                    value: String(data.homeowners.totalCount || 0)
+                });
+                summary.push({
+                    label: 'Active Homeowners',
+                    value: String(data.homeowners.activeUsers || 0)
+                });
+                summary.push({
+                    label: 'Online Homeowners',
+                    value: String(data.homeowners.onlineUsers || 0)
+                });
+            }
+
+            // Booking metrics
+            if (data.bookings) {
+                summary.push({
+                    label: 'Total Bookings',
+                    value: String(data.bookings.totalBookings || 0)
+                });
+                summary.push({
+                    label: 'Completed Bookings',
+                    value: String(data.bookings.statusCounts?.completed || 0)
+                });
+                summary.push({
+                    label: 'Booking Completion Rate',
+                    value: `${data.bookings.completionRate?.toFixed(1) || 0}%`
+                });
+            }
+
+            // Revenue metrics
+            if (data.bookings) {
+                summary.push({
+                    label: 'Total Revenue',
+                    value: `₱${(data.bookings.totalRevenue || 0).toLocaleString()}`
+                });
+                summary.push({
+                    label: 'Average Booking Value',
+                    value: `₱${(data.bookings.averageBookingValue || 0).toFixed(2)}`
+                });
+            }
+
+            return summary;
+        }
+
+        // Helper function to generate KPI data
+        function generateKPIData(data) {
+            const kpis = [];
+
+            // User KPIs
+            if (data.homeowners) {
+                kpis.push({
+                    title: 'Active Users',
+                    value: String(data.homeowners.activeUsers || 0),
+                    change: data.homeowners.activeUsersGrowth
+                });
+                kpis.push({
+                    title: 'Retention Rate',
+                    value: `${data.homeowners.retentionRate?.toFixed(1) || 0}%`,
+                    change: data.homeowners.userGrowth
+                });
+            }
+
+            // Booking KPIs
+            if (data.bookings) {
+                kpis.push({
+                    title: 'Completion Rate',
+                    value: `${data.bookings.completionRate?.toFixed(1) || 0}%`,
+                    change: data.bookings.bookingGrowth
+                });
+                kpis.push({
+                    title: 'Total Revenue',
+                    value: `₱${(data.bookings.totalRevenue || 0).toLocaleString()}`,
+                    change: undefined
+                });
+            }
+
+            // Search KPIs
+            if (data.search) {
+                kpis.push({
+                    title: 'Total Searches',
+                    value: String(data.search.totalSearches || 0),
+                    change: undefined
+                });
+                kpis.push({
+                    title: 'Unique Terms',
+                    value: String(data.search.uniqueSearchTerms || 0),
+                    change: undefined
+                });
+            }
+
+            return kpis;
+        }
+
+        // Helper function to generate user activity analysis
+        function generateUserActivityAnalysis(data) {
+            const analysis = [];
+
+            if (data.homeowners) {
+                analysis.push({
+                    label: 'Daily Active Users (Average)',
+                    value: String(data.homeowners.dailyActiveUsers || 0)
+                });
+                analysis.push({
+                    label: 'Weekly Active Users',
+                    value: String(data.homeowners.activeUsers || 0)
+                });
+                analysis.push({
+                    label: 'User Retention Rate',
+                    value: `${data.homeowners.retentionRate?.toFixed(1) || 0}%`
+                });
+                analysis.push({
+                    label: 'Peak Activity Hours',
+                    value: String(data.homeowners.peakHours || 'Not available')
+                });
+            }
+
+            return analysis;
+        }
+
+        // Helper function to generate booking analysis
+        function generateBookingAnalysis(data) {
+            const analysis = [];
+
+            if (data.bookings) {
+                analysis.push({
+                    label: 'Total Bookings',
+                    value: String(data.bookings.totalBookings || 0)
+                });
+                analysis.push({
+                    label: 'Completed Bookings',
+                    value: String(data.bookings.statusCounts?.completed || 0)
+                });
+                analysis.push({
+                    label: 'Pending Bookings',
+                    value: String(data.bookings.statusCounts?.pending || 0)
+                });
+                analysis.push({
+                    label: 'Cancelled Bookings',
+                    value: String(data.bookings.statusCounts?.cancelled || 0)
+                });
+                analysis.push({
+                    label: 'Completion Rate',
+                    value: `${data.bookings.completionRate?.toFixed(1) || 0}%`
+                });
+                analysis.push({
+                    label: 'Average Booking Value',
+                    value: `₱${(data.bookings.averageBookingValue || 0).toFixed(2)}`
+                });
+                analysis.push({
+                    label: 'Total Revenue',
+                    value: `₱${(data.bookings.totalRevenue || 0).toLocaleString()}`
+                });
+            }
+
+            return analysis;
+        }
+
+        // Helper function to generate service analysis
+        function generateServiceAnalysis(data) {
+            const services = [];
+
+            if (data.bookings?.serviceTypes) {
+                data.bookings.serviceTypes.forEach(service => {
+                    services.push({
+                        name: String(service.name || 'Unknown'),
+                        bookings: String(service.count || 0),
+                        completionRate: String(service.completionRate || 0)
+                    });
+                });
+            }
+
+            return services;
+        }
+
+        // Helper function to generate search analysis
+        function generateSearchAnalysis(data) {
+            const analysis = [];
+
+            if (data.search) {
+                analysis.push({
+                    label: 'Total Searches',
+                    value: String(data.search.totalSearches || 0)
+                });
+                analysis.push({
+                    label: 'Unique Search Terms',
+                    value: String(data.search.uniqueSearchTerms || 0)
+                });
+                analysis.push({
+                    label: 'Most Popular Category',
+                    value: String(data.search.categoryData?.[0]?.category || 'Not available')
+                });
+                analysis.push({
+                    label: 'Top Search Term',
+                    value: String(data.search.topSearchTerms?.[0]?.term || 'Not available')
+                });
+            }
+
+            return analysis;
+        }
+
+        // Helper function to generate data-driven recommendations
+        async function generateRecommendations(data) {
+            const recommendations = [];
+
+            try {
+                // Fetch additional data for better recommendations
+                const bookingDistribution = await fetchBookingDistribution();
+                const peakHours = await fetchPeakBookingHours();
+                const serviceCategories = await fetchServiceCategoriesForReport();
+
+                // User engagement recommendations
+                const activeUserRate = data.homeowners?.activeUsers / data.homeowners?.totalCount;
+                if (activeUserRate < 0.3) {
+                    recommendations.push(`Only ${(activeUserRate * 100).toFixed(1)}% of users are active. Implement targeted marketing campaigns and user retention strategies.`);
+                }
+
+                if (data.homeowners?.retentionRate < 70) {
+                    recommendations.push(`User retention rate is ${data.homeowners.retentionRate?.toFixed(1) || 0}%. Focus on improving user retention through better onboarding and engagement strategies.`);
+                }
+
+                // Booking performance recommendations
+                const completionRate = data.bookings?.completionRate;
+                if (completionRate < 80) {
+                    recommendations.push(`Booking completion rate is ${completionRate?.toFixed(1) || 0}%. Investigate and address factors causing low completion rates.`);
+                }
+
+                const cancellationRate = (data.bookings?.statusCounts?.cancelled || 0) / (data.bookings?.totalBookings || 1);
+                if (cancellationRate > 0.2) {
+                    recommendations.push(`Cancellation rate is ${(cancellationRate * 100).toFixed(1)}%. Review cancellation reasons and improve service quality.`);
+                }
+
+                // Service category performance insights
+                if (serviceCategories.length > 0) {
+                    const topCategory = serviceCategories[0];
+                    const lowPerformingCategories = serviceCategories.filter(cat => cat.completionRate < 50);
+
+                    if (lowPerformingCategories.length > 0) {
+                        recommendations.push(`${lowPerformingCategories.length} service categories have completion rates below 50%. Review and improve these services.`);
+                    }
+
+                    if (topCategory && topCategory.bookings > 0) {
+                        recommendations.push(`"${topCategory.name}" is your top category with ${topCategory.bookings} bookings. Consider expanding this service line.`);
+                    }
+                }
+
+                // Peak hours optimization
+                if (peakHours.length > 0) {
+                    const peakHour = peakHours[0];
+                    const lowTrafficHours = peakHours.filter(hour => hour.count === 0);
+
+                    if (peakHour && peakHour.count > 0) {
+                        recommendations.push(`Peak booking time is ${peakHour.timeSlot} with ${peakHour.count} bookings. Ensure adequate provider coverage during this time.`);
+                    }
+
+                    if (lowTrafficHours.length > 12) {
+                        recommendations.push(`${lowTrafficHours.length} hours have zero bookings. Consider promotional campaigns for off-peak hours.`);
+                    }
+                }
+
+                // Booking distribution insights
+                if (bookingDistribution.length > 0) {
+                    const topService = bookingDistribution[0];
+                    const revenueConcentration = topService.percentage;
+
+                    if (revenueConcentration > 60) {
+                        recommendations.push(`"${topService.serviceType}" represents ${revenueConcentration.toFixed(1)}% of bookings. Diversify to reduce risk.`);
+                    }
+                }
+
+                // Revenue optimization
+                const avgBookingValue = data.bookings?.averageBookingValue;
+                if (avgBookingValue < 500) {
+                    recommendations.push(`Average booking value is ₱${avgBookingValue?.toLocaleString() || 0}. Consider premium service tiers or upselling opportunities.`);
+                }
+
+                // Search optimization
+                const searchToBookingRatio = (data.bookings?.totalBookings || 0) / (data.search?.totalSearches || 1);
+                if (searchToBookingRatio < 0.1) {
+                    recommendations.push(`Only ${(searchToBookingRatio * 100).toFixed(1)}% of searches convert to bookings. Enhance search experience and service matching.`);
+                }
+
+                // Search trend recommendations
+                if (data.search?.topSearchTerms?.[0]) {
+                    const topSearch = data.search.topSearchTerms[0];
+                    recommendations.push(`Optimize for "${topSearch.term}" as it's the most searched term with ${topSearch.count} searches.`);
+                }
+
+                // Provider performance
+                if (data.providers && data.providers.length > 0) {
+                    const activeProviders = data.providers.filter(p => p.status === 'active').length;
+                    const totalProviders = data.providers.length;
+                    const providerUtilization = activeProviders / totalProviders;
+
+                    if (providerUtilization < 0.5) {
+                        recommendations.push(`Only ${(providerUtilization * 100).toFixed(1)}% of providers are active. Focus on provider engagement and training.`);
+                    }
+                }
+
+            } catch (error) {
+                console.error('Error generating recommendations:', error);
+                recommendations.push('Unable to generate data-driven recommendations. Please check system connectivity.');
+            }
+
+            // Default recommendations if no specific issues found
+            if (recommendations.length === 0) {
+                recommendations.push('Continue monitoring key metrics and maintain current performance levels');
+                recommendations.push('Consider expanding service offerings based on user search patterns');
+                recommendations.push('Implement user feedback collection to identify improvement opportunities');
+            }
+
+            return recommendations;
+        }
+
+        // Update the loadAnalytics function to store data globally
+        const originalLoadAnalytics = loadAnalytics;
+        loadAnalytics = async function (startDate, endDate) {
+            await originalLoadAnalytics(startDate, endDate);
+            // Store the data globally for report generation
+            currentAnalyticsData = await window.AnalyticsService.fetchAnalyticsData(startDate, endDate);
+        };
+    </script>
+    <script src="admin.js"></script>
+</body>
+
+</html>
+

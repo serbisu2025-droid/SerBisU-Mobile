@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Worker Details - SerBisU Admin Portal</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .back-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text);
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+
+        .back-btn:hover {
+            color: var(--primary);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 15px;
+        }
+
+        .header-btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .primary-btn {
+            background-color: var(--primary);
+            color: var(--white);
+            border: none;
+        }
+
+        .primary-btn:hover {
+            background-color: var(--primary-light);
+        }
+
+        .secondary-btn {
+            background-color: transparent;
+            color: var(--primary);
+            border: 1px solid var(--primary);
+        }
+
+        .secondary-btn:hover {
+            background-color: rgba(0, 59, 115, 0.1);
+        }
+
+        .danger-btn {
+            background-color: transparent;
+            color: var(--danger);
+            border: 1px solid var(--danger);
+        }
+
+        .danger-btn:hover {
+            background-color: rgba(234, 84, 85, 0.1);
+        }
+
+        .provider-profile {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .profile-sidebar {
+            background-color: var(--white);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            padding: 20px;
+            text-align: center;
+        }
+
+        .profile-image {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            object-fit: cover;
+        }
+
+        .profile-name {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .profile-service {
+            display: inline-block;
+            margin-bottom: 15px;
+        }
+
+        .profile-rating {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .profile-rating .stars {
+            color: #FFB400;
+        }
+
+        .profile-verification {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .profile-contact {
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        .contact-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            color: var(--text);
+        }
+
+        .contact-item i {
+            width: 20px;
+            color: var(--primary);
+        }
+
+        .profile-main {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .info-card {
+            background-color: var(--white);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            padding: 25px;
+        }
+
+        .info-card h3 {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .info-card h3 i {
+            color: var(--primary);
+        }
+
+        .provider-details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .detail-item {
+            margin-bottom: 15px;
+        }
+
+        .detail-label {
+            font-size: 14px;
+            color: var(--text-light);
+            margin-bottom: 5px;
+        }
+
+        .detail-value {
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text);
+        }
+
+        .provider-bio {
+            line-height: 1.6;
+            color: var(--text);
+        }
+
+        .service-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .service-item {
+            background-color: rgba(0, 116, 183, 0.1);
+            color: var(--secondary);
+            padding: 8px 15px;
+            border-radius: 50px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .job-history {
+            margin-top: 30px;
+        }
+
+        .job-item {
+            border-bottom: 1px solid var(--border);
+            padding: 15px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .job-item:last-child {
+            border-bottom: none;
+        }
+
+        .job-customer {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .customer-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .job-details {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .job-title {
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+
+        .job-date {
+            font-size: 14px;
+            color: var(--text-light);
+        }
+
+        .job-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .job-price {
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .job-rating {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .review-item {
+            background-color: var(--background);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .review-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .reviewer {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .reviewer-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .reviewer-name {
+            font-weight: 500;
+        }
+
+        .review-date {
+            font-size: 14px;
+            color: var(--text-light);
+        }
+
+        .review-content {
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
+        .review-job {
+            font-size: 14px;
+            color: var(--text-light);
+            font-style: italic;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>SerBisU</h2>
+            <p>Admin Portal</p>
+        </div>
+        <nav class="sidebar-nav">
+            <ul>
+                <li><a href="users.html"><i class="fas fa-users"></i> Users</a></li>
+                <li class="active"><a href="skilled_workers.html"><i class="fas fa-toolbox"></i> Skilled Workers</a>
+                </li>
+                <li><a href="logs.html"><i class="fas fa-clipboard-list"></i> Logs</a></li>
+                <li><a href="analytics.html"><i class="fas fa-chart-line"></i> Analytics</a></li>
+                <li><a href="settings.html"><i class="fas fa-cog"></i> Settings</a></li>
+            </ul>
+        </nav>
+        <div class="sidebar-footer">
+            <p>© 2024 SerBisU</p>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <header class="top-bar">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search...">
+            </div>
+            <div class="user-profile">
+                <div class="notifications">
+                    <i class="fas fa-bell"></i>
+                    <span class="badge">3</span>
+                </div>
+                <div class="profile">
+                    <img src="../assets/default_profile.png" alt="Admin">
+                    <span>Admin</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+            </div>
+        </header>
+
+        <div class="dashboard">
+            <div class="detail-header">
+                <a href="skilled_workers.html" class="back-btn">
+                    <i class="fas fa-arrow-left"></i> Back to Providers
+                </a>
+                <div class="header-actions">
+                    <button class="header-btn secondary-btn">
+                        <i class="fas fa-envelope"></i> Message
+                    </button>
+                    <button class="header-btn primary-btn">
+                        <i class="fas fa-edit"></i> Edit Profile
+                    </button>
+                    <button class="header-btn danger-btn">
+                        <i class="fas fa-ban"></i> Suspend
+                    </button>
+                </div>
+            </div>
+
+            <div class="provider-profile">
+                <div class="profile-sidebar">
+                    <img src="../assets/default_profile.png" alt="Mike's Plumbing" class="profile-image">
+                    <h2 class="profile-name">Mike's Plumbing</h2>
+                    <span class="service-badge profile-service">Plumbing</span>
+
+                    <div class="profile-rating">
+                        <div class="stars">
+                            <i class="fas fa-star"></i>
+                            <i class="fas fa-star"></i>
+                            <i class="fas fa-star"></i>
+                            <i class="fas fa-star"></i>
+                            <i class="fas fa-star-half-alt"></i>
+                        </div>
+                        <span>4.5 (78 reviews)</span>
+                    </div>
+
+                    <div class="profile-verification">
+                        <i class="fas fa-check-circle verified"></i>
+                        <span>Verified Provider</span>
+                    </div>
+
+                    <button class="header-btn primary-btn" style="width: 100%;">
+                        <i class="fas fa-check"></i> Assign Job
+                    </button>
+
+                    <div class="profile-contact">
+                        <div class="contact-item">
+                            <i class="fas fa-envelope"></i>
+                            <span>mike@mikesplumbing.com</span>
+                        </div>
+                        <div class="contact-item">
+                            <i class="fas fa-phone"></i>
+                            <span>+1 (555) 123-4567</span>
+                        </div>
+                        <div class="contact-item">
+                            <i class="fas fa-map-marker-alt"></i>
+                            <span>San Francisco, CA</span>
+                        </div>
+                        <div class="contact-item">
+                            <i class="fas fa-globe"></i>
+                            <span>www.mikesplumbing.com</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="profile-main">
+                    <div class="info-card">
+                        <h3><i class="fas fa-info-circle"></i> Basic Information</h3>
+
+                        <div class="provider-details">
+                            <div class="detail-item">
+                                <div class="detail-label">Company Name</div>
+                                <div class="detail-value">Mike's Plumbing LLC</div>
+                            </div>
+
+                            <div class="detail-item">
+                                <div class="detail-label">Owner/Manager</div>
+                                <div class="detail-value">Michael Johnson</div>
+                            </div>
+
+                            <div class="detail-item">
+                                <div class="detail-label">Business ID</div>
+                                <div class="detail-value">PRO-1234567</div>
+                            </div>
+
+                            <div class="detail-item">
+                                <div class="detail-label">Tax ID/EIN</div>
+                                <div class="detail-value">12-3456789</div>
+                            </div>
+
+                            <div class="detail-item">
+                                <div class="detail-label">Years in Business</div>
+                                <div class="detail-value">12 years</div>
+                            </div>
+
+                            <div class="detail-item">
+                                <div class="detail-label">Registration Date</div>
+                                <div class="detail-value">Jan 15, 2022</div>
+                            </div>
+                        </div>
+
+                        <h3><i class="fas fa-user"></i> About</h3>
+                        <p class="provider-bio">
+                            Mike's Plumbing is a family-owned business with over 12 years of experience serving the San
+                            Francisco Bay Area. We specialize in residential and commercial plumbing services, with a
+                            focus on quality workmanship and customer satisfaction. Our team of licensed plumbers is
+                            available 24/7 for emergency services.
+                        </p>
+                    </div>
+
+                    <div class="info-card">
+                        <h3><i class="fas fa-tools"></i> Services Offered</h3>
+
+                        <div class="service-list">
+                            <div class="service-item">Pipe Repairs</div>
+                            <div class="service-item">Drain Cleaning</div>
+                            <div class="service-item">Water Heater Installation</div>
+                            <div class="service-item">Fixture Installation</div>
+                            <div class="service-item">Leak Detection</div>
+                            <div class="service-item">Emergency Plumbing</div>
+                            <div class="service-item">Sewer Line Services</div>
+                            <div class="service-item">Bathroom Remodeling</div>
+                        </div>
+
+                        <h3><i class="fas fa-map-marker-alt"></i> Service Areas</h3>
+
+                        <div class="service-list">
+                            <div class="service-item">San Francisco</div>
+                            <div class="service-item">Oakland</div>
+                            <div class="service-item">Berkeley</div>
+                            <div class="service-item">San Jose</div>
+                            <div class="service-item">Palo Alto</div>
+                        </div>
+                    </div>
+
+                    <div class="info-card">
+                        <h3><i class="fas fa-clipboard-list"></i> Recent Jobs</h3>
+
+                        <div class="job-history">
+                            <div class="job-item">
+                                <div class="job-customer">
+                                    <img src="../assets/default_profile.png" alt="John Smith" class="customer-avatar">
+                                    <div class="job-details">
+                                        <div class="job-title">Leaky Faucet Repair</div>
+                                        <div class="job-date">Apr 14, 2024</div>
+                                    </div>
+                                </div>
+                                <div class="job-info">
+                                    <div class="job-price">$125.00</div>
+                                    <div class="job-rating">
+                                        <div class="stars">
+                                            <i class="fas fa-star"></i>
+                                            <i class="fas fa-star"></i>
+                                            <i class="fas fa-star"></i>
+                                            <i class="fas fa-star"></i>
+                                            <i class="fas fa-star"></i>
+                                        </div>
+                                        <span>5.0</span>
+                                    </div>
+                                    <span class="status completed">Completed</span>
+                                </div>
+                            </div>
+
+                            <div class="job-item">
+                                <div class="job-customer">
+                                    <img src="../assets/default_profile.png" alt="Sarah Davis" class="customer-avatar">
+                                    <div class="job-details">
+                                        <div class="job-title">Water Heater Replacement</div>
+                                        <div class="job-date">Apr 10, 2024</div>
+                                    </div>
+                                </div>
+                                <div class="job-info">
+                                    <div class="job-price">$850.00</div>
+                                    <div class="job-rating">
+                                        <div class="stars">
+                                            <i class="fas fa-star"></i>
+                                            <i class="fas fa-star"></i>
+                                            <i class="fas fa-star"></i>
+                                            <i class="fas fa-star"></i>
+                                            <i class="far fa-star"></i>
+                                        </div>
+                                        <span>4.0</span>
+                                    </div>
+                                    <span class="status completed">Completed</span>
+                                </div>
+                            </div>
+
+                            <div class="job-item">
+                                <div class="job-customer">
+                                    <img src="../assets/default_profile.png" alt="Mike Brown" class="customer-avatar">
+                                    <div class="job-details">
+                                        <div class="job-title">Toilet Installation</div>
+                                        <div class="job-date">Apr 05, 2024</div>
+                                    </div>
+                                </div>
+                                <div class="job-info">
+                                    <div class="job-price">$350.00</div>
+                                    <div class="job-rating">
+                                        <div class="stars">
+                                            <i class="fas fa-star"></i>
+                                            <i class="fas fa-star"></i>
+                                            <i class="fas fa-star"></i>
+                                            <i class="fas fa-star"></i>
+                                            <i class="fas fa-star-half-alt"></i>
+                                        </div>
+                                        <span>4.5</span>
+                                    </div>
+                                    <span class="status completed">Completed</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="info-card">
+                        <h3><i class="fas fa-star"></i> Customer Reviews</h3>
+
+                        <div class="review-item">
+                            <div class="review-header">
+                                <div class="reviewer">
+                                    <img src="../assets/default_profile.png" alt="John Smith" class="reviewer-avatar">
+                                    <div>
+                                        <div class="reviewer-name">John Smith</div>
+                                        <div class="job-rating">
+                                            <div class="stars">
+                                                <i class="fas fa-star"></i>
+                                                <i class="fas fa-star"></i>
+                                                <i class="fas fa-star"></i>
+                                                <i class="fas fa-star"></i>
+                                                <i class="fas fa-star"></i>
+                                            </div>
+                                            <span>5.0</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="review-date">Apr 14, 2024</div>
+                            </div>
+                            <div class="review-content">
+                                Mike arrived promptly and fixed my leaky faucet in less than an hour. He was
+                                professional, friendly, and even gave me some tips on how to prevent future issues.
+                                Highly recommend!
+                            </div>
+                            <div class="review-job">Service: Leaky Faucet Repair</div>
+                        </div>
+
+                        <div class="review-item">
+                            <div class="review-header">
+                                <div class="reviewer">
+                                    <img src="../assets/default_profile.png" alt="Sarah Davis" class="reviewer-avatar">
+                                    <div>
+                                        <div class="reviewer-name">Sarah Davis</div>
+                                        <div class="job-rating">
+                                            <div class="stars">
+                                                <i class="fas fa-star"></i>
+                                                <i class="fas fa-star"></i>
+                                                <i class="fas fa-star"></i>
+                                                <i class="fas fa-star"></i>
+                                                <i class="far fa-star"></i>
+                                            </div>
+                                            <span>4.0</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="review-date">Apr 10, 2024</div>
+                            </div>
+                            <div class="review-content">
+                                The water heater replacement was done well, but there was some miscommunication about
+                                the timing. Otherwise, the quality of work was great, and the new water heater works
+                                perfectly.
+                            </div>
+                            <div class="review-job">Service: Water Heater Replacement</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>

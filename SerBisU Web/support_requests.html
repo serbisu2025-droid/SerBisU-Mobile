@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Support Requests - SerBisU Admin Portal</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="admin-styles.css">
+    <link rel="stylesheet" href="navbar-styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+    <script>
+        (function () {
+            try { emailjs.init('k_5IRh7TIazYXJICw'); } catch (e) { console.warn('EmailJS init failed', e); }
+        })();
+    </script>
+    <style>
+        /* Support Requests Styles */
+        .support-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .support-header h1 {
+            font-size: 28px;
+            font-weight: 600;
+            color: #333;
+            position: relative;
+            padding-bottom: 10px;
+        }
+
+        .support-header h1::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 60px;
+            height: 3px;
+            background: linear-gradient(90deg, #0d6efd, #6610f2);
+            border-radius: 3px;
+        }
+
+        .section-description {
+            color: #6c757d;
+            margin-bottom: 25px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e5e7eb;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card.filterable {
+            cursor: pointer;
+        }
+
+        .stat-card.filterable:hover {
+            border-color: #3b82f6;
+        }
+
+        .stat-card.filterable.active {
+            border-color: #3b82f6;
+            background: #f0f9ff;
+        }
+
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+            font-size: 20px;
+            color: white;
+        }
+
+        .stat-icon.pending {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+        }
+
+        .stat-icon.in-progress {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+        }
+
+        .stat-icon.resolved {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+
+        .stat-icon.high-priority {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+        }
+
+        .stat-icon.medium-priority {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+        }
+
+        .stat-icon.low-priority {
+            background: linear-gradient(135deg, #6b7280, #4b5563);
+        }
+
+        .stat-icon.fast-response {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+
+        .stat-icon.slow-response {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+        }
+
+        .stat-content h3 {
+            margin: 0 0 4px 0;
+            font-size: 24px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .stat-content p {
+            margin: 0;
+            font-size: 14px;
+            color: #6b7280;
+        }
+
+        .filters-section {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e5e7eb;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-bottom: 15px;
+        }
+
+        .filter-group label {
+            font-size: 14px;
+            font-weight: 500;
+            color: #374151;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.2s ease;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .filter-summary {
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 6px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+        }
+
+        .filter-summary-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .filter-summary-content span {
+            font-size: 14px;
+            color: #0369a1;
+            font-weight: 500;
+        }
+
+        .support-requests-list {
+            margin-top: 20px;
+        }
+
+        .support-request-item {
+            background: #fff;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            margin-bottom: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .support-request-item:hover {
+            border-color: #3b82f6;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.1);
+        }
+
+        .request-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .request-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .request-id {
+            font-weight: 600;
+            color: #1f2937;
+            font-size: 14px;
+        }
+
+        .request-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1f2937;
+            margin: 0;
+        }
+
+        .request-meta {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 5px;
+        }
+
+        .request-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            color: #6b7280;
+        }
+
+        .request-meta-item i {
+            color: #3b82f6;
+        }
+
+        .request-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .request-body {
+            padding: 16px 20px;
+        }
+
+        .request-description {
+            color: #374151;
+            line-height: 1.5;
+            margin-bottom: 15px;
+        }
+
+        .request-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .request-tag {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .request-tag.status-pending {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .request-tag.status-in-progress {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .request-tag.status-resolved {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .request-tag.priority-high {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .request-tag.priority-medium {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .request-tag.priority-low {
+            background: #f3f4f6;
+            color: #374151;
+        }
+
+        .request-tag.category {
+            background: #e0f2fe;
+            color: #0277bd;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+        }
+
+        .btn.primary {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+        }
+
+        .btn.primary:hover {
+            background: linear-gradient(135deg, #2563eb, #1e40af);
+        }
+
+        .btn.secondary {
+            background: #6b7280;
+            color: white;
+        }
+
+        .btn.secondary:hover {
+            background: #4b5563;
+        }
+
+        .btn.small {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .loading-spinner {
+            text-align: center;
+            padding: 40px;
+            color: #6b7280;
+        }
+
+        .loading-spinner i {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6b7280;
+        }
+
+        .empty-state i {
+            font-size: 48px;
+            margin-bottom: 15px;
+            color: #d1d5db;
+        }
+
+        .empty-state h3 {
+            margin: 0 0 10px 0;
+            font-size: 18px;
+            font-weight: 600;
+            color: #374151;
+        }
+
+        .empty-state p {
+            margin: 0;
+            font-size: 14px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-content {
+            background-color: #fff;
+            margin: 5% auto;
+            padding: 0;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        .modal-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .close {
+            color: #6b7280;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.2s ease;
+        }
+
+        .close:hover {
+            color: #374151;
+        }
+
+        .modal-body {
+            padding: 24px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #374151;
+        }
+
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.2s ease;
+            resize: vertical;
+        }
+
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .request-details {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+
+        .request-details h4 {
+            margin: 0 0 10px 0;
+            font-size: 16px;
+            color: #1f2937;
+        }
+
+        .request-details p {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            color: #374151;
+        }
+
+        .request-details .meta {
+            display: flex;
+            gap: 20px;
+            margin-top: 10px;
+        }
+
+        .request-details .meta-item {
+            font-size: 12px;
+            color: #6b7280;
+        }
+
+        .request-details .meta-item strong {
+            color: #374151;
+        }
+
+        @media (max-width: 768px) {
+            .support-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 15px;
+            }
+
+            .request-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            .request-info {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+            }
+
+            .request-meta {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 5px;
+            }
+
+            .modal-content {
+                width: 95%;
+                margin: 10% auto;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>SerBisU</h2><p>Admin Portal</p>
+        </div>
+        <nav class="sidebar-nav">
+            <ul>
+                <li><a href="dashboard.html"><i class="fas fa-home"></i> Dashboard</a></li>
+                <li><a href="users.html"><i class="fas fa-users"></i> Homeowners</a></li>
+                <li><a href="skilled_workers.html"><i class="fas fa-toolbox"></i> Skilled Workers</a></li>
+                <li><a href="logs.html"><i class="fas fa-clipboard-list"></i> Logs</a></li>
+                <li><a href="analytics.html"><i class="fas fa-chart-line"></i> Analytics</a></li>
+                <li><a href="sms_announcements.html"><i class="fas fa-sms"></i> SMS Announcements</a></li>
+                <li class="active"><a href="support_requests.html"><i class="fas fa-headset"></i> Support Requests</a>
+                </li>
+                <li><a href="settings.html"><i class="fas fa-cog"></i> Settings</a></li>
+            </ul>
+        </nav>
+        <div class="sidebar-footer">
+            <p>© 2024 SerBisU</p>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <header class="top-bar">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search...">
+            </div>
+            <div class="user-profile">
+                <div class="notifications">
+                    <i class="fas fa-bell"></i>
+                    <span class="badge">3</span>
+                </div>
+                <div class="profile">
+                    <div class="default-avatar">
+                        <i class="fas fa-user-shield"></i>
+                    </div>
+                    <span>Admin</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+            </div>
+        </header>
+
+        <div class="dashboard">
+            <div class="support-header">
+                <h1>Support Requests</h1>
+            </div>
+
+            <p class="section-description">Manage support requests and inquiries from homeowners and skilled workers.
+                Respond to concerns, track issues, and maintain customer satisfaction.</p>
+
+            <!-- Statistics Cards -->
+            <div class="stats-grid">
+                <div class="stat-card filterable" data-filter-type="all" data-filter-value="all" id="totalRequestsCard">
+                    <div class="stat-icon">
+                        <i class="fas fa-headset"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="totalRequests">0</h3>
+                        <p>Total Requests</p>
+                    </div>
+                </div>
+                <div class="stat-card filterable" data-filter-type="status" data-filter-value="pending"
+                    id="pendingCard">
+                    <div class="stat-icon pending">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="pendingRequests">0</h3>
+                        <p>Pending</p>
+                    </div>
+                </div>
+                <div class="stat-card filterable" data-filter-type="status" data-filter-value="in-progress"
+                    id="inProgressCard">
+                    <div class="stat-icon in-progress">
+                        <i class="fas fa-spinner"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="inProgressRequests">0</h3>
+                        <p>In Progress</p>
+                    </div>
+                </div>
+                <div class="stat-card filterable" data-filter-type="status" data-filter-value="resolved"
+                    id="resolvedCard">
+                    <div class="stat-icon resolved">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="resolvedRequests">0</h3>
+                        <p>Resolved</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Priority Classification Cards -->
+            <div class="stats-grid">
+                <div class="stat-card priority-high filterable" data-filter-type="priority" data-filter-value="high"
+                    id="highPriorityCard">
+                    <div class="stat-icon high-priority">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="highPriorityRequests">0</h3>
+                        <p>High Priority</p>
+                    </div>
+                </div>
+                <div class="stat-card priority-medium filterable" data-filter-type="priority" data-filter-value="medium"
+                    id="mediumPriorityCard">
+                    <div class="stat-icon medium-priority">
+                        <i class="fas fa-exclamation-circle"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="mediumPriorityRequests">0</h3>
+                        <p>Medium Priority</p>
+                    </div>
+                </div>
+                <div class="stat-card priority-low filterable" data-filter-type="priority" data-filter-value="low"
+                    id="lowPriorityCard">
+                    <div class="stat-icon low-priority">
+                        <i class="fas fa-info-circle"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="lowPriorityRequests">0</h3>
+                        <p>Low Priority</p>
+                    </div>
+                </div>
+                <div class="stat-card filterable" data-filter-type="response-time" data-filter-value="fast"
+                    id="fastResponseCard">
+                    <div class="stat-icon fast-response">
+                        <i class="fas fa-bolt"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="fastResponseCount">0</h3>
+                        <p>Fast Response (&lt;2h)</p>
+                    </div>
+                </div>
+                <div class="stat-card filterable" data-filter-type="response-time" data-filter-value="slow"
+                    id="slowResponseCard">
+                    <div class="stat-icon slow-response">
+                        <i class="fas fa-hourglass-half"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="slowResponseCount">0</h3>
+                        <p>Slow Response (&gt;24h)</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="filters-section">
+                <div class="filter-group">
+                    <label>Status:</label>
+                    <select id="statusFilter" class="form-control">
+                        <option value="">All Status</option>
+                        <option value="pending">Pending</option>
+                        <option value="in-progress">In Progress</option>
+                        <option value="resolved">Resolved</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Priority:</label>
+                    <select id="priorityFilter" class="form-control">
+                        <option value="">All Priority</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Category:</label>
+                    <select id="categoryFilter" class="form-control">
+                        <option value="">All Categories</option>
+                        <option value="General Inquiry">General Inquiry</option>
+                        <option value="Technical Issue">Technical Issue</option>
+                        <option value="Billing Question">Billing Question</option>
+                        <option value="Service Request">Service Request</option>
+                        <option value="Bug Report">Bug Report</option>
+                        <option value="Feature Request">Feature Request</option>
+                        <option value="Complaint">Complaint</option>
+                        <option value="Suggestion">Suggestion</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Date Range:</label>
+                    <select id="dateRangeFilter" class="form-control">
+                        <option value="">All Time</option>
+                        <option value="today">Today</option>
+                        <option value="yesterday">Yesterday</option>
+                        <option value="week">Last 7 Days</option>
+                        <option value="month">Last 30 Days</option>
+                        <option value="custom">Custom Range</option>
+                    </select>
+                </div>
+                <div class="filter-group" id="customDateRange" style="display: none;">
+                    <label>Custom Range:</label>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <input type="date" id="startDate" class="form-control" style="flex: 1;">
+                        <span style="font-size: 12px; color: #6b7280;">to</span>
+                        <input type="date" id="endDate" class="form-control" style="flex: 1;">
+                    </div>
+                </div>
+                <button class="btn secondary" id="clearFilters">
+                    <i class="fas fa-times"></i> Clear Filters
+                </button>
+            </div>
+
+            <!-- Filter Summary -->
+            <div class="filter-summary" id="filterSummary" style="display: none;">
+                <div class="filter-summary-content">
+                    <span id="filterSummaryText">Showing filtered results</span>
+                    <button class="btn secondary" id="clearFiltersBtn" onclick="clearAllFilters()">
+                        <i class="fas fa-times"></i> Clear Filters
+                    </button>
+                </div>
+            </div>
+
+            <!-- Support Requests List -->
+            <div class="support-requests-list" id="supportRequestsList">
+                <div class="loading-spinner">
+                    <i class="fas fa-spinner fa-spin"></i> Loading support requests...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Support Request Response Modal -->
+    <div class="modal" id="supportResponseModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Respond to Support Request</h2>
+                <span class="close" id="supportResponseCloseBtn">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="request-details" id="requestDetails">
+                    <!-- Request details will be loaded here -->
+                </div>
+
+                <form id="supportResponseForm">
+                    <input type="hidden" id="requestId">
+                    <div class="form-group">
+                        <label for="responseMessage">Response Message</label>
+                        <textarea id="responseMessage" class="form-control" rows="4" required
+                            placeholder="Type your response here..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="requestStatus">Update Status</label>
+                        <select id="requestStatus" class="form-control">
+                            <option value="pending">Pending</option>
+                            <option value="in-progress">In Progress</option>
+                            <option value="resolved">Resolved</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top:10px;">
+                        <label><input type="checkbox" id="sendEmailCheckbox"> Send email to user</label>
+                    </div>
+                    <div class="form-group" id="emailFields" style="display:none;">
+                        <label>Recipient Email</label>
+                        <input type="email" id="emailRecipient" class="form-control" readonly>
+                        <label style="margin-top:10px;">Email Subject</label>
+                        <input type="text" id="emailSubject" class="form-control" placeholder="Support Response">
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn secondary" id="supportResponseCancelBtn">Cancel</button>
+                        <button type="submit" class="btn primary" id="sendResponseBtn">
+                            <i class="fas fa-paper-plane"></i> Send Response
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let supportRequests = [];
+        let filteredRequests = [];
+        let currentFilters = {
+            status: '',
+            priority: '',
+            category: '',
+            dateRange: ''
+        };
+
+        // Initialize the page
+        document.addEventListener('DOMContentLoaded', async () => {
+            console.log('Initializing Support Requests page...');
+
+            // Load initial data
+            await loadSupportRequests();
+
+            // Set up event listeners
+            setupEventListeners();
+
+            console.log('Support Requests page initialized');
+        });
+
+        // Load support requests from Firestore
+        async function loadSupportRequests() {
+            try {
+                const snapshot = await db.collection('support_requests').orderBy('createdAt', 'desc').get();
+                supportRequests = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+
+                filteredRequests = [...supportRequests];
+
+                // Update UI
+                updateStats();
+                renderSupportRequests();
+
+            } catch (error) {
+                console.error('Error loading support requests:', error);
+                showError('Failed to load support requests. Please try again.');
+            }
+        }
+
+        // Update statistics
+        function updateStats() {
+            const total = supportRequests.length;
+            const pending = supportRequests.filter(r => r.status === 'pending').length;
+            const inProgress = supportRequests.filter(r => r.status === 'in-progress').length;
+            const resolved = supportRequests.filter(r => r.status === 'resolved').length;
+
+            const highPriority = supportRequests.filter(r => r.priority === 'high').length;
+            const mediumPriority = supportRequests.filter(r => r.priority === 'medium').length;
+            const lowPriority = supportRequests.filter(r => r.priority === 'low').length;
+
+            // Calculate response times
+            const now = new Date();
+            const fastResponse = supportRequests.filter(r => {
+                if (!r.firstResponseTime) return false;
+                const responseTime = new Date(r.firstResponseTime);
+                const diffHours = (now - responseTime) / (1000 * 60 * 60);
+                return diffHours < 2;
+            }).length;
+
+            const slowResponse = supportRequests.filter(r => {
+                if (!r.firstResponseTime) return false;
+                const responseTime = new Date(r.firstResponseTime);
+                const diffHours = (now - responseTime) / (1000 * 60 * 60);
+                return diffHours > 24;
+            }).length;
+
+            document.getElementById('totalRequests').textContent = total;
+            document.getElementById('pendingRequests').textContent = pending;
+            document.getElementById('inProgressRequests').textContent = inProgress;
+            document.getElementById('resolvedRequests').textContent = resolved;
+            document.getElementById('highPriorityRequests').textContent = highPriority;
+            document.getElementById('mediumPriorityRequests').textContent = mediumPriority;
+            document.getElementById('lowPriorityRequests').textContent = lowPriority;
+            document.getElementById('fastResponseCount').textContent = fastResponse;
+            document.getElementById('slowResponseCount').textContent = slowResponse;
+        }
+
+        // Render support requests
+        function renderSupportRequests() {
+            const container = document.getElementById('supportRequestsList');
+
+            if (filteredRequests.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-headset"></i>
+                        <h3>No Support Requests</h3>
+                        <p>No support requests match your current filters.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            filteredRequests.forEach(request => {
+                const createdAt = request.createdAt ?
+                    new Date(request.createdAt.seconds * 1000).toLocaleString() :
+                    'Unknown';
+
+                const priority = request.priority || 'low';
+                const status = request.status || 'pending';
+                const category = request.category || 'General Inquiry';
+
+                html += `
+                    <div class="support-request-item">
+                        <div class="request-header">
+                            <div class="request-info">
+                                <div>
+                                    <h3 class="request-title">${request.subject || 'No Subject'}</h3>
+                                    <div class="request-meta">
+                                        <div class="request-meta-item">
+                                            <i class="fas fa-user"></i>
+                                            <span>${request.userName || 'Unknown User'}</span>
+                                        </div>
+                                        <div class="request-meta-item">
+                                            <i class="fas fa-envelope"></i>
+                                            <span>${request.userEmail || 'No Email'}</span>
+                                        </div>
+                                        <div class="request-meta-item">
+                                            <i class="fas fa-clock"></i>
+                                            <span>${createdAt}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="request-actions">
+                                <button class="btn primary small" onclick="openResponseModal('${request.id}')">
+                                    <i class="fas fa-reply"></i> Respond
+                                </button>
+                            </div>
+                        </div>
+                        <div class="request-body">
+                            <div class="request-description">
+                                ${request.message || 'No message content'}
+                            </div>
+                            <div class="request-tags">
+                                <span class="request-tag status-${status}">${status.charAt(0).toUpperCase() + status.slice(1)}</span>
+                                <span class="request-tag priority-${priority}">${priority.charAt(0).toUpperCase() + priority.slice(1)} Priority</span>
+                                <span class="request-tag category">${category}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            // Filter cards
+            document.querySelectorAll('.stat-card.filterable').forEach(card => {
+                card.addEventListener('click', () => {
+                    const filterType = card.dataset.filterType;
+                    const filterValue = card.dataset.filterValue;
+
+                    if (filterType === 'all') {
+                        clearAllFilters();
+                    } else {
+                        applyFilter(filterType, filterValue);
+                    }
+
+                    // Update active state
+                    document.querySelectorAll('.stat-card.filterable').forEach(c => c.classList.remove('active'));
+                    card.classList.add('active');
+                });
+            });
+
+            // Filter dropdowns
+            document.getElementById('statusFilter').addEventListener('change', (e) => {
+                currentFilters.status = e.target.value;
+                applyFilters();
+            });
+
+            document.getElementById('priorityFilter').addEventListener('change', (e) => {
+                currentFilters.priority = e.target.value;
+                applyFilters();
+            });
+
+            document.getElementById('categoryFilter').addEventListener('change', (e) => {
+                currentFilters.category = e.target.value;
+                applyFilters();
+            });
+
+            document.getElementById('dateRangeFilter').addEventListener('change', (e) => {
+                currentFilters.dateRange = e.target.value;
+                const customRange = document.getElementById('customDateRange');
+                customRange.style.display = e.target.value === 'custom' ? 'block' : 'none';
+                applyFilters();
+            });
+
+            // Clear filters
+            document.getElementById('clearFilters').addEventListener('click', clearAllFilters);
+            document.getElementById('clearFiltersBtn').addEventListener('click', clearAllFilters);
+
+            // Modal close
+            document.getElementById('supportResponseCloseBtn').addEventListener('click', closeResponseModal);
+            document.getElementById('supportResponseCancelBtn').addEventListener('click', closeResponseModal);
+
+            // Email checkbox
+            document.getElementById('sendEmailCheckbox').addEventListener('change', (e) => {
+                const emailFields = document.getElementById('emailFields');
+                emailFields.style.display = e.target.checked ? 'block' : 'none';
+            });
+
+            // Form submission
+            document.getElementById('supportResponseForm').addEventListener('submit', handleResponseSubmit);
+        }
+
+        // Apply filters
+        function applyFilters() {
+            filteredRequests = supportRequests.filter(request => {
+                if (currentFilters.status && request.status !== currentFilters.status) return false;
+                if (currentFilters.priority && request.priority !== currentFilters.priority) return false;
+                if (currentFilters.category && request.category !== currentFilters.category) return false;
+
+                if (currentFilters.dateRange) {
+                    const requestDate = request.createdAt ? new Date(request.createdAt.seconds * 1000) : new Date();
+                    const now = new Date();
+
+                    switch (currentFilters.dateRange) {
+                        case 'today':
+                            if (requestDate.toDateString() !== now.toDateString()) return false;
+                            break;
+                        case 'yesterday':
+                            const yesterday = new Date(now);
+                            yesterday.setDate(yesterday.getDate() - 1);
+                            if (requestDate.toDateString() !== yesterday.toDateString()) return false;
+                            break;
+                        case 'week':
+                            const weekAgo = new Date(now);
+                            weekAgo.setDate(weekAgo.getDate() - 7);
+                            if (requestDate < weekAgo) return false;
+                            break;
+                        case 'month':
+                            const monthAgo = new Date(now);
+                            monthAgo.setDate(monthAgo.getDate() - 30);
+                            if (requestDate < monthAgo) return false;
+                            break;
+                        case 'custom':
+                            const startDate = document.getElementById('startDate').value;
+                            const endDate = document.getElementById('endDate').value;
+                            if (startDate && requestDate < new Date(startDate)) return false;
+                            if (endDate && requestDate > new Date(endDate)) return false;
+                            break;
+                    }
+                }
+
+                return true;
+            });
+
+            renderSupportRequests();
+            updateFilterSummary();
+        }
+
+        // Apply single filter
+        function applyFilter(type, value) {
+            currentFilters = { status: '', priority: '', category: '', dateRange: '' };
+            currentFilters[type] = value;
+            applyFilters();
+        }
+
+        // Clear all filters
+        function clearAllFilters() {
+            currentFilters = { status: '', priority: '', category: '', dateRange: '' };
+            filteredRequests = [...supportRequests];
+
+            // Reset form elements
+            document.getElementById('statusFilter').value = '';
+            document.getElementById('priorityFilter').value = '';
+            document.getElementById('categoryFilter').value = '';
+            document.getElementById('dateRangeFilter').value = '';
+            document.getElementById('customDateRange').style.display = 'none';
+
+            // Remove active states
+            document.querySelectorAll('.stat-card.filterable').forEach(c => c.classList.remove('active'));
+
+            renderSupportRequests();
+            updateFilterSummary();
+        }
+
+        // Update filter summary
+        function updateFilterSummary() {
+            const summary = document.getElementById('filterSummary');
+            const summaryText = document.getElementById('filterSummaryText');
+
+            const activeFilters = Object.entries(currentFilters).filter(([key, value]) => value);
+
+            if (activeFilters.length > 0) {
+                summary.style.display = 'block';
+                summaryText.textContent = `Showing ${filteredRequests.length} of ${supportRequests.length} requests`;
+            } else {
+                summary.style.display = 'none';
+            }
+        }
+
+        // Open response modal
+        function openResponseModal(requestId) {
+            const request = supportRequests.find(r => r.id === requestId);
+            if (!request) return;
+
+            document.getElementById('requestId').value = requestId;
+            document.getElementById('requestStatus').value = request.status || 'pending';
+
+            // Populate request details
+            const details = document.getElementById('requestDetails');
+            const createdAt = request.createdAt ?
+                new Date(request.createdAt.seconds * 1000).toLocaleString() :
+                'Unknown';
+
+            details.innerHTML = `
+                <h4>Request Details</h4>
+                <p><strong>Subject:</strong> ${request.subject || 'No Subject'}</p>
+                <p><strong>Message:</strong> ${request.message || 'No message content'}</p>
+                <div class="meta">
+                    <div class="meta-item"><strong>User:</strong> ${request.userName || 'Unknown'}</div>
+                    <div class="meta-item"><strong>Email:</strong> ${request.userEmail || 'No email'}</div>
+                    <div class="meta-item"><strong>Created:</strong> ${createdAt}</div>
+                    <div class="meta-item"><strong>Priority:</strong> ${request.priority || 'Low'}</div>
+                    <div class="meta-item"><strong>Category:</strong> ${request.category || 'General'}</div>
+                </div>
+            `;
+
+            // Set up email fields
+            const sendEmailCheckbox = document.getElementById('sendEmailCheckbox');
+            const emailFields = document.getElementById('emailFields');
+            const emailRecipient = document.getElementById('emailRecipient');
+            const emailSubject = document.getElementById('emailSubject');
+
+            if (sendEmailCheckbox && emailFields && emailRecipient && emailSubject) {
+                sendEmailCheckbox.checked = false;
+                emailFields.style.display = 'none';
+                emailRecipient.value = request.userEmail || '';
+                emailSubject.value = `Support Response: ${request.subject || 'Your inquiry'}`;
+                sendEmailCheckbox.onchange = function () {
+                    emailFields.style.display = this.checked ? 'block' : 'none';
+                };
+            }
+
+            document.getElementById('supportResponseModal').style.display = 'block';
+        }
+
+        // Close response modal
+        function closeResponseModal() {
+            document.getElementById('supportResponseModal').style.display = 'none';
+            document.getElementById('supportResponseForm').reset();
+        }
+
+        // Handle response submission
+        async function handleResponseSubmit(e) {
+            e.preventDefault();
+
+            const requestId = document.getElementById('requestId').value;
+            const responseMessage = document.getElementById('responseMessage').value;
+            const newStatus = document.getElementById('requestStatus').value;
+            const sendEmail = document.getElementById('sendEmailCheckbox').checked;
+
+            if (!responseMessage.trim()) {
+                alert('Please enter a response message.');
+                return;
+            }
+
+            try {
+                // Show loading state
+                const submitBtn = document.getElementById('sendResponseBtn');
+                const originalText = submitBtn.innerHTML;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+                submitBtn.disabled = true;
+
+                // Update request in Firestore
+                await db.collection('support_requests').doc(requestId).update({
+                    status: newStatus,
+                    adminResponse: responseMessage,
+                    respondedAt: new Date(),
+                    respondedBy: 'Admin'
+                });
+
+                // Send email if checkbox is checked
+                if (sendEmail) {
+                    try {
+                        const to = document.getElementById('emailRecipient').value || '';
+                        const subject = document.getElementById('emailSubject').value || 'Support Response';
+                        if (to) {
+                            await emailjs.send('service_zjt2ep8', 'template_lv0gek8', {
+                                to_email: to,
+                                subject: subject,
+                                message: responseMessage,
+                                from_name: 'SerBisU Support'
+                            });
+                            showSuccess('Response sent and email delivered successfully!');
+                        } else {
+                            showSuccess('Response sent successfully! (No email address provided)');
+                        }
+                    } catch (emailError) {
+                        console.error('EmailJS error:', emailError);
+                        showSuccess('Response sent successfully! (Email failed to send)');
+                    }
+                } else {
+                    showSuccess('Response sent successfully!');
+                }
+
+                // Close modal and refresh data
+                closeResponseModal();
+                await loadSupportRequests();
+
+            } catch (error) {
+                console.error('Error sending response:', error);
+                showError('Failed to send response. Please try again.');
+            } finally {
+                // Reset button state
+                const submitBtn = document.getElementById('sendResponseBtn');
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+            }
+        }
+
+        // Show success message
+        function showSuccess(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: #10b981;
+                color: white;
+                padding: 12px 20px;
+                border-radius: 8px;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+                z-index: 1000;
+                font-size: 14px;
+                font-weight: 500;
+            `;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        // Show error message
+        function showError(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: #ef4444;
+                color: white;
+                padding: 12px 20px;
+                border-radius: 8px;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+                z-index: 1000;
+                font-size: 14px;
+                font-weight: 500;
+            `;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        // Close modal when clicking outside
+        window.addEventListener('click', (e) => {
+            const modal = document.getElementById('supportResponseModal');
+            if (e.target === modal) {
+                closeResponseModal();
+            }
+        });
+    </script>
+    <script src="admin.js"></script>
+</body>
+
+</html>
+
