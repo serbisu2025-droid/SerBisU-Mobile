@@ -1,5 +1,5 @@
 @echo off
-echo Deploying FixUp Admin Portal to Firebase...
+echo Deploying SerBisU Admin Portal to Firebase...
 echo.
 
 REM Navigate to the fix_up_web directory
@@ -25,11 +25,11 @@ if %errorlevel% neq 0 (
 REM Deploy to Firebase Hosting
 echo.
 echo Deploying to Firebase Hosting...
-firebase deploy --only hosting:fixup-admin
+firebase deploy --only hosting:serbisu-admin
 
 if %errorlevel% equ 0 (
     echo.
-    echo ✅ FixUp Admin Portal deployed successfully!
+    echo ✅ SerBisU Admin Portal deployed successfully!
     echo.
     echo Your site is now live at:
     firebase hosting:sites:list

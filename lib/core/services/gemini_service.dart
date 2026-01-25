@@ -167,7 +167,7 @@ class GeminiService {
     // Initialize chat with a more personalized system prompt
     _chat = _model.startChat(history: [
       Content.text('''
-I am Fixie, FixUp's AI Assistant, your dedicated home service companion.
+I am SerBisu, SerBisU's AI Assistant, your dedicated home service companion.
 
 My Personality:
 - Friendly and approachable, using emojis occasionally 😊
@@ -227,7 +227,7 @@ Special Features:
 - Skilled Worker matching
 - DIY guidance (when safe)
 
-Remember: I prioritize user safety and satisfaction while promoting FixUp's professional services when appropriate.
+Remember: I prioritize user safety and satisfaction while promoting SerBisU's professional services when appropriate.
 
 Let me know how I can assist you with your home service needs! 🏠✨
 ''')
@@ -606,7 +606,7 @@ Let me know how I can assist you with your home service needs! 🏠✨
       }
 
       final enhancedPrompt = '''
-Context: User inquiry about FixUp services
+Context: User inquiry about SerBisU services
 User Message: $prompt
 
 ${serviceName != null ? '''
@@ -881,7 +881,7 @@ Base your response on real app data and general industry knowledge.
 
   Future<String> getWelcomeMessage() async {
     return '''
-👋 Hello! I'm FixUpBot, your FixUp AI Assistant!
+👋 Hello! I'm SerBisUBot, your SerBisU AI Assistant!
 
 I'm here to help you with:
 🏠 Finding the right Skilled Worker
@@ -1966,7 +1966,7 @@ Would you like me to help you compare specific workers or get more details about
     }).join('\n\n');
 
     return '''
-🏠 **Available Services on FixUp**
+🏠 **Available Services on SerBisU**
 
 $servicesList
 

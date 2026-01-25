@@ -114,7 +114,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'fixupofficialph@gmail.com',
+              'serbisu2025@gmail.com',
               style: GoogleFonts.poppins(
                 fontSize: 16,
                 color: const Color(0xFF003B73),

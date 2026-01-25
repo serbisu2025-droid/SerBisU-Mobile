@@ -3,6 +3,17 @@
     "default": "serbisu-d3fef",
     "staging": "serbisu-d3fef"
   },
-  "targets": {},
+  "targets": {
+    "serbisu-d3fef": {
+      "hosting": {
+        "serbisuadmin": [
+          "serbisuadmin"
+        ],
+        "app-main": [
+          "serbisu-d3fef"
+        ]
+      }
+    }
+  },
   "etags": {}
 }

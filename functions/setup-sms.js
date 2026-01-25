@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * SMS Setup Script for FixUp Admin Portal
+ * SMS Setup Script for SerBisU Admin Portal
  * Run this script to configure your Semaphore API key
  */
 
@@ -13,7 +13,7 @@ const rl = readline.createInterface({
   output: process.stdout
 });
 
-console.log('🔐 FixUp SMS Setup Script');
+console.log('🔐 SerBisu SMS Setup Script');
 console.log('========================\n');
 
 async function askQuestion(question) {
@@ -56,7 +56,7 @@ async function setupSMS() {
     }
     
     // Get sender name
-    const senderName = await askQuestion('Enter sender name (default: FixUp): ') || 'FixUp';
+    const senderName = await askQuestion('Enter sender name (default: SerBisU): ') || 'SerBisU';
     
     console.log('\n🔧 Configuring Firebase Functions...');
     
@@ -97,7 +97,7 @@ async function setupSMS() {
     
     console.log('\n🎉 SMS setup completed successfully!');
     console.log('\n📋 Next steps:');
-    console.log('1. Open your FixUp admin portal');
+    console.log('1. Open your SerBisU admin portal');
     console.log('2. Go to Settings > SMS Announcements');
     console.log('3. Test sending an SMS announcement');
     console.log('\n📚 For more information, see README-SMS-SETUP.md');
