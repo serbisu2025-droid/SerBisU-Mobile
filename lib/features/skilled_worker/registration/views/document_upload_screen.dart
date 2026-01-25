@@ -943,7 +943,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'skilled worker Setup',
+          'Skilled Worker Setup',
           style: GoogleFonts.poppins(
             color: const Color(0xFF003B73),
             fontWeight: FontWeight.w600,
@@ -981,9 +981,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          _isFreelancer
-                              ? 'Please upload your Driver\'s License, National ID, or UMID'
-                              : 'Please upload your required documents',
+                          'Please upload your Driver\'s License or National ID',
                           style: GoogleFonts.poppins(
                             fontSize: 16,
                             color: Colors.grey[600],
@@ -1011,7 +1009,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  'Accepted IDs: Driver\'s License, National ID (PhilID), and UMID',
+                                  'Accepted IDs: Driver\'s License and National ID (PhilID)',
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
                                     color: const Color(0xFF003B73),
