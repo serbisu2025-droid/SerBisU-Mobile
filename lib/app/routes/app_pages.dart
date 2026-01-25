@@ -25,6 +25,7 @@ import 'package:serbisu/features/skilled_worker/profile/views/sw_profile_view.da
 import 'package:serbisu/features/skilled_worker/messages/views/sw_messages_view.dart';
 import 'package:serbisu/features/skilled_worker/dashboard/views/personal_information_view.dart';
 import 'package:serbisu/features/skilled_worker/dashboard/views/business_information_view.dart';
+import 'package:serbisu/features/skilled_worker/registration/controllers/registration_controller.dart';
 import 'package:serbisu/features/skilled_worker/services/views/my_services_view.dart';
 import 'package:serbisu/features/skilled_worker/services/views/working_hours_view.dart';
 import 'package:serbisu/features/skilled_worker/services/views/service_area_view.dart';
@@ -36,6 +37,16 @@ import 'package:serbisu/features/skilled_worker/dashboard/views/terms_of_service
 import 'package:serbisu/features/skilled_worker/support/views/support_view.dart'
     as sw_support;
 import 'package:serbisu/features/common/chat/ai_chat/ai_chat_view.dart';
+// NEW: Registration imports
+import 'package:serbisu/features/skilled_worker/registration/bindings/registration_binding.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/phone_verification_view.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/otp_verification_view.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/personal_info_view.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/id_type_selection_view.dart';
+import 'package:serbisu/features/skilled_worker/registration/controllers/phone_verification_controller.dart';
+import 'package:serbisu/features/skilled_worker/registration/controllers/otp_verification_controller.dart';
+import 'package:serbisu/features/skilled_worker/registration/controllers/personal_info_controller.dart';
+import 'package:serbisu/features/skilled_worker/registration/controllers/id_type_selection_controller.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -202,6 +213,37 @@ class AppPages {
     GetPage(
       name: AppRoutes.servicePreferences,
       page: () => const ServicePreferencesScreen(),
+    ),
+    
+    // NEW: Skilled Worker Registration Flow
+    GetPage(
+      name: AppRoutes.registrationPhoneVerification,
+      page: () => const PhoneVerificationView(),
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => RegistrationController(), fenix: true);
+        Get.lazyPut(() => PhoneVerificationController());
+      }),
+    ),
+    GetPage(
+      name: AppRoutes.registrationOtpVerification,
+      page: () => const OtpVerificationView(),
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => OtpVerificationController());
+      }),
+    ),
+    GetPage(
+      name: AppRoutes.registrationPersonalInfo,
+      page: () => const PersonalInfoView(),
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => PersonalInfoController());
+      }),
+    ),
+    GetPage(
+      name: AppRoutes.registrationIdTypeSelection,
+      page: () => const IdTypeSelectionView(),
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => IdTypeSelectionController());
+      }),
     ),
   ];
 }

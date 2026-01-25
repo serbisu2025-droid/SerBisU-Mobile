@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:serbisu/features/skilled_worker/registration/views/location_screen.dart';
 import '../login/sign_in_screen.dart';
 import '../../homeowner/registration/homeowner_location.dart';
@@ -81,20 +82,8 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                     onPressed: _selectedRole != null
                         ? () {
                             if (_selectedRole == 'Skilled Worker') {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => LocationScreen(
-                                    userData: {
-                                      'personalInfo': {},
-                                      'serviceInfo': {
-                                        'serviceType': 'Skilled Worker',
-                                        'workerType': 'Freelancer',
-                                      },
-                                    },
-                                  ),
-                                ),
-                              );
+                              // NEW FLOW: Start with phone verification
+                              Get.toNamed('/registration/phone');
                             } else {
                               // Get the current user's email
                               final user = FirebaseAuth.instance.currentUser;

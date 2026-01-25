@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:camera/camera.dart';
+import 'package:get/get.dart';
 import 'dart:io';
 // import 'registration_summary_screen.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'dart:math' as math;
 import 'package:image/image.dart' as img;
-import 'phone_verification_screen.dart';
+import '../controllers/registration_controller.dart';
 
 class FaceScanScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -321,21 +322,24 @@ class _FaceScanScreenState extends State<FaceScanScreen>
   }
 
   void _proceedToNextScreen() {
-    // Add face scan data to userData
-    final updatedUserData = {
-      ...widget.userData,
-      'faceScanPath': _imagePath,
-      'faceVerified': true,
-    };
+    // Save face scan data to registration controller
+    try {
+      final registrationController = Get.find<RegistrationController>();
+      registrationController.setFaceVerification(
+        path: _imagePath!,
+        verified: true,
+      );
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => SkilledWorkerPhoneScreen(
-          userData: updatedUserData,
+      // Navigate to ID Type Selection (Step 6)
+      Get.toNamed('/registration/id-type');
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error saving face verification. Please try again.'),
+          backgroundColor: Colors.red,
         ),
-      ),
-    );
+      );
+    }
   }
 
   void _startLiveness() async {
