@@ -1,5 +1,6 @@
 # dependencies
-/node_modules
+node_modules/
+.firebase/
 /.pnp
 .pnp.js
 
@@ -24,6 +25,9 @@ yarn-error.log*
 
 # local env files
 .env*.local
+
+# Firebase service account credentials
+*firebase-adminsdk*.json
 
 # vercel
 .vercel

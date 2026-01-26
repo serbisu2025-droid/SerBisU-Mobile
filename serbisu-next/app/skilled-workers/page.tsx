@@ -3,10 +3,9 @@
 import DashboardLayout from "@/components/DashboardLayout";
 import { useEffect, useState } from "react";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, deleteDoc, doc, updateDoc, serverTimestamp, query, where, orderBy } from "firebase/firestore";
+import { collection, getDocs, doc, updateDoc, serverTimestamp, query, where, orderBy, addDoc } from "firebase/firestore";
 import {
     Search,
-    Trash2,
     Mail,
     Phone,
     Filter,
@@ -30,11 +29,15 @@ import {
     Calendar,
     ArrowUp,
     ArrowDown,
-    Undo2
+    Undo2,
+    AlertCircle,
+    Monitor
 } from "lucide-react";
 import Image from "next/image";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { useAuth } from "@/lib/auth-context";
+import { hasPermission } from "@/lib/rbac";
 
 function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
@@ -61,6 +64,8 @@ interface SkilledWorker {
     age?: number | string;
     email?: string;
     phoneNumber?: string;
+    experience?: string;
+    address?: string;
     personalInfo?: {
         fullName?: string;
         email?: string;
@@ -86,7 +91,7 @@ interface SkilledWorker {
     jobsCompleted?: number;
     orders?: number;
     isVerified?: boolean;
-    status?: string;
+    status?: string; // 'pending' | 'preliminary_verified' | 'verified' | 'rejected'
     location?: any;
     lastSeen?: any;
     isOnline?: boolean;
@@ -95,14 +100,19 @@ interface SkilledWorker {
     profileImage?: string;
     serviceAreas?: string[];
     // Documents
-    idFrontUrl?: string;
-    idBackUrl?: string;
-    faceScanUrl?: string;
-    brgyClearanceUrl?: string;
-    businessPermitUrl?: string;
-    sectRegistrationUrl?: string;
-    proofOfWorkUrls?: string[];
+    idFrontPath?: string;
+    idBackPath?: string;
+    faceScanPath?: string;
+    brgyClearancePath?: string;
+    businessPermitPath?: string;
+    sectRegistrationPath?: string;
+    proofOfWorkPaths?: string[];
     verificationData?: VerificationData;
+    // Two-tier verification
+    preliminaryVerifiedBy?: string;
+    preliminaryVerifiedAt?: any;
+    finalVerifiedBy?: string;
+    finalVerifiedAt?: any;
 }
 
 export default function SkilledWorkersPage() {
@@ -113,6 +123,7 @@ export default function SkilledWorkersPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedWorker, setSelectedWorker] = useState<SkilledWorker | null>(null);
     const [showModal, setShowModal] = useState(false);
+    const { user } = useAuth();
 
     // Filters
     const [filters, setFilters] = useState({
@@ -152,17 +163,46 @@ export default function SkilledWorkersPage() {
                     activityStatus = data.isOnline ? 'active' : 'offline';
                 }
 
+                // Document URL exhaustive fallbacks for any registration version
+                const docs = data.verificationDocuments || data.documents || data.personalInfo || data.verificationData || {};
+
                 return {
                     id: doc.id,
                     ...data,
                     activityStatus,
+                    profileImage: data.profileImage || docs.profileImage || data.profileImageUrl || docs.profileImageUrl || data.personalInfo?.profileImage || data.personalInfo?.profileImageUrl,
                     fullName: data.personalInfo?.fullName || data.fullName || 'Unknown',
+                    email: data.personalInfo?.email || data.email || 'N/A',
                     phoneNumber: data.personalInfo?.mobileNumber || data.personalInfo?.phoneNumber || data.phone || data.phoneNumber || 'N/A',
                     serviceType: data.serviceInfo?.serviceType || data.serviceType || 'General',
                     providerType: data.serviceInfo?.providerType || data.providerType || 'Freelancer',
                     isVerified: data.status === 'verified',
                     jobsCompleted: data.orders || 0,
-                    location: data.location?.address || data.personalInfo?.address || 'Unknown',
+                    location: data.personalInfo?.address || data.location?.address || 'Unknown',
+                    age: data.personalInfo?.age || data.age || 'N/A',
+                    experience: data.serviceInfo?.experience || 'N/A',
+                    address: data.personalInfo?.address || data.location?.address || 'Unknown',
+
+                    // Exhaustive fallbacks for document URLs (ID FRONT)
+                    idFrontPath: data.idFrontPath || docs.idFrontPath || docs.idFront || data.idFront || data.id_front || docs.id_front || docs.idFrontImage || data.idFrontImage,
+
+                    // Exhaustive fallbacks for document URLs (ID BACK)
+                    idBackPath: data.idBackPath || docs.idBackPath || docs.idBack || data.idBack || data.id_back || docs.id_back || docs.idBackImage || data.idBackImage,
+
+                    // Exhaustive fallbacks for document URLs (FACE SCAN)
+                    faceScanPath: data.faceScanPath || docs.faceScanPath || docs.faceScan || data.faceScan || data.face_scan || docs.face_scan || docs.selfieUrl || data.selfieUrl || data.faceImage || docs.faceImage,
+
+                    // Exhaustive fallbacks for document URLs (BRGY CLEARANCE)
+                    brgyClearancePath: data.brgyClearancePath || docs.brgyClearancePath || data.brgyClearanceUrl || docs.brgyClearanceUrl || docs.brgyClearance || data.brgyClearance || data.brgy_clearance || docs.brgy_clearance || data.barangayClearance || docs.barangayClearance,
+
+                    // Exhaustive fallbacks for document URLs (BUSINESS PERMIT)
+                    businessPermitPath: data.businessPermitPath || docs.businessPermitPath || data.businessPermitUrl || docs.businessPermitUrl || docs.businessPermit || data.businessPermit || data.business_permit || docs.business_permit || data.permitUrl || docs.permitUrl,
+
+                    // Exhaustive fallbacks for document URLs (SECT REGISTRATION)
+                    sectRegistrationPath: data.sectRegistrationPath || docs.sectRegistrationPath || data.sectRegistrationUrl || docs.sectRegistrationUrl || docs.sectRegistration || data.sectRegistration || data.sect_registration || docs.sect_registration || data.dtiUrl || docs.dtiUrl || data.secUrl || docs.secUrl,
+
+                    // Proof of Work
+                    proofOfWorkPaths: data.proofOfWorkPaths || docs.proofOfWorkPaths || data.proofOfWorkUrls || docs.proofOfWorkUrls || data.workSamples,
                 } as SkilledWorker;
             });
             setWorkers(workersData);
@@ -181,6 +221,14 @@ export default function SkilledWorkersPage() {
     useEffect(() => {
         const applyFilters = () => {
             let result = workers;
+
+            // Role-based initial filter (Two-Step Verification)
+            if (user?.role === 'verifier_admin') {
+                // PESO Admins see Tier 2 (Preliminary Verified), Final Verified, and Rejected workers
+                result = result.filter(w => w.status === 'preliminary_verified' || w.status === 'verified' || w.status === 'rejected');
+            } else if (user?.role === 'super_admin') {
+                // Super Admin sees ALL workers by default
+            }
 
             // Search Filter
             if (searchTerm) {
@@ -211,8 +259,10 @@ export default function SkilledWorkersPage() {
             }
 
             if (filters.status !== "all") {
-                if (filters.status === "verified") result = result.filter(w => w.isVerified);
-                else result = result.filter(w => !w.isVerified);
+                if (filters.status === "verified") result = result.filter(w => w.status === 'verified');
+                else if (filters.status === "preliminary_verified") result = result.filter(w => w.status === 'preliminary_verified');
+                else if (filters.status === "pending") result = result.filter(w => w.status === 'pending' || !w.status);
+                else result = result.filter(w => w.status === filters.status);
             }
 
             if (filters.availability !== "all") {
@@ -247,58 +297,140 @@ export default function SkilledWorkersPage() {
     };
 
     const handleUpdateStatus = async (worker: SkilledWorker, newStatus: string) => {
+        if (!user) {
+            alert("Authentication required");
+            return;
+        }
+
         let reason = "";
         if (newStatus === "rejected") {
             reason = prompt("Please provide a reason for rejection:") || "";
             if (!reason) return;
         }
 
+        const createAdminNotification = async (notification: any) => {
+            try {
+                await addDoc(collection(db, "admin_notifications"), {
+                    ...notification,
+                    createdAt: serverTimestamp(),
+                    read: false
+                });
+            } catch (err) {
+                console.warn("Failed to create admin notification (likely permissions):", err);
+            }
+        };
+
         try {
             const update: any = {
-                status: newStatus,
                 updatedAt: serverTimestamp()
             };
 
+            // Two-tier verification logic
             if (newStatus === 'verified') {
-                update.isVerified = true;
-                update.rejectionReason = null;
-                update.verifiedAt = serverTimestamp();
-                update.verifiedBy = 'admin';
-            } else {
+                // Check current status and user role
+                const currentStatus = worker.status || 'pending';
+
+                if (user.role === 'super_admin') {
+                    // Super admin can do preliminary verification
+                    if (currentStatus === 'pending') {
+                        update.status = 'preliminary_verified';
+                        update.preliminaryVerifiedBy = user.uid;
+                        update.preliminaryVerifiedAt = serverTimestamp();
+                        update.isVerified = false;
+
+                        await updateDoc(doc(db, "skilled_workers", worker.id), update);
+
+                        // NOTIFY VERIFIER ADMIN
+                        await createAdminNotification({
+                            title: "New Verification Task",
+                            message: `${worker.fullName} has been cleared for final review. Please proceed with PESO verification.`,
+                            type: "info",
+                            targetRole: "verifier_admin"
+                        });
+
+                        const msg = `Hi ${worker.fullName}, your SerBisU provider application has passed initial verification. It is now waiting for PESO verification for final approval.`;
+                        await sendSms(worker.phoneNumber || "", msg);
+
+                        setWorkers(prev => prev.map(w => w.id === worker.id ? { ...w, ...update } : w));
+                        alert("Worker moved to Waiting for PESO Verification stage.");
+                        return;
+                    } else if (currentStatus === 'preliminary_verified') {
+                        // Super admin can also do final verification
+                        update.status = 'verified';
+                        update.finalVerifiedBy = user.uid;
+                        update.finalVerifiedAt = serverTimestamp();
+                        update.isVerified = true;
+                        update.rejectionReason = null;
+                    }
+                } else if (user.role === 'verifier_admin') {
+                    // Verifier admin can only do final verification on preliminary_verified workers
+                    if (currentStatus === 'preliminary_verified') {
+                        update.status = 'verified';
+                        update.finalVerifiedBy = user.uid;
+                        update.finalVerifiedAt = serverTimestamp();
+                        update.isVerified = true;
+                        update.rejectionReason = null;
+                    } else {
+                        alert("PESO Verifiers can only verify workers that are waiting for PESO verification.");
+                        return;
+                    }
+                }
+
+                await updateDoc(doc(db, "skilled_workers", worker.id), update);
+
+                // NOTIFY SUPER ADMIN IF VERIFIER ADMIN DOES THE FINAL APPROVAL
+                if (user.role === 'verifier_admin') {
+                    await createAdminNotification({
+                        title: "Final Approval Completed",
+                        message: `${worker.fullName} has been fully verified by PESO Verifier.`,
+                        type: "success",
+                        targetRole: "super_admin"
+                    });
+                }
+
+                const msg = `Hi ${worker.fullName}, your SerBisU provider account has been fully verified. You can now receive jobs.`;
+                await sendSms(worker.phoneNumber || "", msg);
+
+                setWorkers(prev => prev.map(w => w.id === worker.id ? { ...w, ...update, isVerified: true } : w));
+                alert("Worker fully verified successfully.");
+            } else if (newStatus === 'rejected') {
+                update.status = 'rejected';
                 update.isVerified = false;
                 update.rejectionReason = reason;
                 update.rejectedAt = serverTimestamp();
-                update.rejectedBy = 'admin';
+                update.rejectedBy = user.uid;
+
+                await updateDoc(doc(db, "skilled_workers", worker.id), update);
+
+                // NOTIFY OTHER ADMIN ROLE ABOUT REJECTION
+                await createAdminNotification({
+                    title: "Worker Application Rejected",
+                    message: `${worker.fullName} was rejected by ${user.role.replace('_', ' ')}. Reason: ${reason}`,
+                    type: "warning",
+                    targetRole: user.role === 'super_admin' ? 'verifier_admin' : 'super_admin'
+                });
+
+                const msg = `Hi ${worker.fullName}, your SerBisU provider application was rejected: ${reason}. You may update your details and reapply.`;
+                await sendSms(worker.phoneNumber || "", msg);
+
+                setWorkers(prev => prev.map(w => w.id === worker.id ? { ...w, ...update, isVerified: false } : w));
+                alert("Worker rejected.");
+            } else {
+                // Handle other status changes
+                update.status = newStatus;
+                update.isVerified = newStatus === 'verified';
+
+                await updateDoc(doc(db, "skilled_workers", worker.id), update);
+                setWorkers(prev => prev.map(w => w.id === worker.id ? { ...w, ...update } : w));
+                alert(`Worker status updated to ${newStatus}.`);
             }
-
-            await updateDoc(doc(db, "skilled_workers", worker.id), update);
-
-            // Send SMS
-            const msg = newStatus === 'verified'
-                ? `Hi ${worker.fullName}, your SerBisU provider account has been verified. You can now receive jobs.`
-                : `Hi ${worker.fullName}, your SerBisU provider application was rejected: ${reason}. You may update your details and reapply.`;
-
-            await sendSms(worker.phoneNumber || "", msg);
-
-            // Update local state
-            setWorkers(prev => prev.map(w => w.id === worker.id ? { ...w, ...update, isVerified: newStatus === 'verified' } : w));
-            alert(`Worker ${newStatus} successfully.`);
         } catch (error) {
             console.error("Error updating status:", error);
             alert("Failed to update status.");
         }
     };
 
-    const handleDelete = async (id: string) => {
-        if (confirm("Are you sure you want to delete this skilled worker?")) {
-            try {
-                await deleteDoc(doc(db, "skilled_workers", id));
-                setWorkers(prev => prev.filter(w => w.id !== id));
-            } catch (error) {
-                console.error("Error deleting worker:", error);
-            }
-        }
-    };
+
 
     const exportToCSV = () => {
         const headers = ["Full Name", "Phone", "Type", "Service", "Location", "Rating", "Jobs", "Verified", "Status"];
@@ -340,8 +472,14 @@ export default function SkilledWorkersPage() {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
                 <div>
-                    <h1 className="text-3xl font-bold text-text">Service Providers</h1>
-                    <div className="h-1.5 w-16 bg-gradient-to-r from-primary to-accent rounded-full mt-2"></div>
+                    <h1 className="text-3xl font-black text-text italic uppercase">
+                        {user?.role === 'super_admin' ? 'Verification' : 'PESO Verification'}
+                    </h1>
+                    <p className="text-text-light font-semibold uppercase tracking-widest text-[10px] mt-1 italic">
+                        {user?.role === 'super_admin'
+                            ? 'Manage all service providers and handle initial approvals'
+                            : 'Final review for providers cleared by Super Admin'}
+                    </p>
                 </div>
                 <div className="flex items-center gap-3">
                     <button
@@ -446,7 +584,9 @@ export default function SkilledWorkersPage() {
                         >
                             <option value="all">All Statuses</option>
                             <option value="verified">Verified</option>
+                            <option value="preliminary_verified">Waiting for PESO</option>
                             <option value="pending">Pending</option>
+                            <option value="rejected">Rejected</option>
                         </select>
                     </div>
 
@@ -471,15 +611,15 @@ export default function SkilledWorkersPage() {
                         <p className="font-bold text-lg animate-pulse">Loading providers...</p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto no-scrollbar">
                         <table className="w-full text-left">
                             <thead className="bg-background/80 backdrop-blur-sm text-text-light text-[11px] uppercase font-black tracking-[0.1em]">
                                 <tr>
-                                    <th className="px-8 py-5">Provider Info</th>
-                                    <th className="px-8 py-5">Service Details</th>
-                                    <th className="px-8 py-5">Rating & Jobs</th>
+                                    <th className="px-8 py-5">Skilled Worker</th>
+                                    <th className="px-8 py-5">Service & Experience</th>
+                                    <th className="px-8 py-5">Contact & Age</th>
+                                    <th className="px-8 py-5">Address</th>
                                     <th className="px-8 py-5">Verification</th>
-                                    <th className="px-8 py-5">Activity</th>
                                     <th className="px-8 py-5 text-right">Actions</th>
                                 </tr>
                             </thead>
@@ -513,34 +653,48 @@ export default function SkilledWorkersPage() {
                                                             )}>
                                                                 {worker.providerType}
                                                             </span>
-                                                            <span className="text-[10px] text-text-light font-mono opacity-60">#{worker.id.slice(-6).toUpperCase()}</span>
                                                         </div>
                                                     </div>
                                                 </div>
                                             </td>
                                             <td className="px-8 py-6">
-                                                <div>
-                                                    <p className="text-sm font-bold text-text mb-1">{worker.serviceType}</p>
-                                                    <div className="flex items-center gap-1.5 text-[11px] text-text-light font-medium">
-                                                        <MapPin className="w-3 h-3 text-red-500" />
-                                                        {worker.location}
+                                                <div className="space-y-1.5">
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="p-1 bg-primary/10 rounded-lg">
+                                                            <Toolbox className="w-3.5 h-3.5 text-primary" />
+                                                        </div>
+                                                        <span className="text-sm font-bold text-text">{worker.serviceType}</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="p-1 bg-blue-500/10 rounded-lg">
+                                                            <Briefcase className="w-3.5 h-3.5 text-blue-500" />
+                                                        </div>
+                                                        <span className="text-xs font-medium text-text-light">{worker.experience} Level</span>
                                                     </div>
                                                 </div>
                                             </td>
                                             <td className="px-8 py-6">
-                                                <div className="flex items-center gap-6">
-                                                    <div className="flex flex-col">
-                                                        <div className="flex items-center gap-1 text-orange-500 font-black">
-                                                            <Star className="w-3.5 h-3.5 fill-current" />
-                                                            <span className="text-sm">{worker.rating?.toFixed(1) || "0.0"}</span>
+                                                <div className="space-y-1.5">
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="p-1 bg-success/10 rounded-lg">
+                                                            <Phone className="w-3.5 h-3.5 text-success" />
                                                         </div>
-                                                        <span className="text-[10px] text-text-light/60 font-bold uppercase mt-1">Quality</span>
+                                                        <span className="text-xs font-bold text-text">{worker.phoneNumber}</span>
                                                     </div>
-                                                    <div className="h-8 w-px bg-border/50"></div>
-                                                    <div className="flex flex-col">
-                                                        <span className="text-sm font-black text-text">{worker.jobsCompleted}</span>
-                                                        <span className="text-[10px] text-text-light/60 font-bold uppercase mt-1">Orders</span>
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="p-1 bg-orange-500/10 rounded-lg">
+                                                            <User className="w-3.5 h-3.5 text-orange-500" />
+                                                        </div>
+                                                        <span className="text-xs font-medium text-text-light">{worker.age} Years Old</span>
                                                     </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-8 py-6">
+                                                <div className="flex items-start gap-2 max-w-[200px]">
+                                                    <MapPin className="w-3 h-3 text-error shrink-0 mt-0.5" />
+                                                    <p className="text-xs font-medium text-text-light line-clamp-2 italic leading-relaxed">
+                                                        {worker.address}
+                                                    </p>
                                                 </div>
                                             </td>
                                             <td className="px-8 py-6">
@@ -548,50 +702,54 @@ export default function SkilledWorkersPage() {
                                                     <select
                                                         value={worker.status || 'pending'}
                                                         onChange={(e) => handleUpdateStatus(worker, e.target.value)}
+                                                        disabled={worker.status === 'verified' || worker.status === 'rejected'}
                                                         className={cn(
-                                                            "text-[10px] font-black uppercase px-3 py-1.5 rounded-full border-2 transition-all cursor-pointer focus:outline-none appearance-none text-center min-w-[100px]",
-                                                            worker.isVerified
+                                                            "text-[10px] font-black uppercase px-3 py-1.5 rounded-full border-2 transition-all cursor-pointer focus:outline-none appearance-none text-center min-w-[140px]",
+                                                            (worker.status === 'verified' || worker.status === 'rejected') && "opacity-50 cursor-not-allowed",
+                                                            worker.status === 'verified'
                                                                 ? "bg-success/10 text-success border-success/30 hover:bg-success/20"
-                                                                : "bg-orange-500/10 text-orange-500 border-orange-500/30 hover:bg-orange-500/20"
+                                                                : worker.status === 'preliminary_verified'
+                                                                    ? "bg-blue-500/10 text-blue-500 border-blue-500/30 hover:bg-blue-500/20"
+                                                                    : worker.status === 'rejected'
+                                                                        ? "bg-error/10 text-error border-error/30 hover:bg-error/20"
+                                                                        : "bg-orange-500/10 text-orange-500 border-orange-500/30 hover:bg-orange-500/20"
                                                         )}
                                                     >
-                                                        <option value="verified">Verified</option>
-                                                        <option value="pending">Pending</option>
-                                                        <option value="rejected">Rejected</option>
+                                                        <option value="verified">✓ Verified</option>
+                                                        <option value="preliminary_verified">⊙ Waiting for PESO</option>
+                                                        <option value="pending">⏳ Pending</option>
+                                                        <option value="rejected">✗ Rejected (Waiting for Resubmission)</option>
                                                     </select>
-                                                </div>
-                                            </td>
-                                            <td className="px-8 py-6">
-                                                <div className="flex flex-col">
-                                                    <span className={cn(
-                                                        "text-[10px] font-bold uppercase px-2 py-0.5 rounded-full w-fit",
-                                                        (worker as any).activityStatus === 'active' ? "bg-success/10 text-success" : "bg-text-light/10 text-text-light"
-                                                    )}>
-                                                        {(worker as any).activityStatus}
-                                                    </span>
-                                                    {worker.lastSeen && (
-                                                        <span className="text-[10px] text-text-light/60 font-medium mt-1.5 flex items-center gap-1">
-                                                            <Clock className="w-2.5 h-2.5" />
-                                                            {formatLastSeen(worker.lastSeen)}
+                                                    {worker.status === 'preliminary_verified' && (
+                                                        <span className="text-[8px] text-blue-600 font-bold italic flex items-center gap-1">
+                                                            <AlertCircle className="w-2.5 h-2.5" />
+                                                            Waiting for PESO Verification
                                                         </span>
                                                     )}
                                                 </div>
                                             </td>
                                             <td className="px-8 py-6 text-right">
-                                                <div className="flex justify-end gap-3 opacity-0 group-hover:opacity-100 translate-x-4 group-hover:translate-x-0 transition-all duration-300">
+                                                <div className="flex items-center justify-end gap-6">
+                                                    <div className="flex flex-col items-end text-right">
+                                                        <span className={cn(
+                                                            "text-[10px] font-bold uppercase px-2 py-0.5 rounded-full w-fit",
+                                                            (worker as any).activityStatus === 'active' ? "bg-success/10 text-success" : "bg-text-light/10 text-text-light"
+                                                        )}>
+                                                            {(worker as any).activityStatus}
+                                                        </span>
+                                                        {worker.lastSeen && (
+                                                            <span className="text-[10px] text-text-light/60 font-medium mt-1.5 flex items-center justify-end gap-1">
+                                                                <Clock className="w-2.5 h-2.5" />
+                                                                {formatLastSeen(worker.lastSeen)}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <button
                                                         onClick={() => { setSelectedWorker(worker); setShowModal(true); }}
                                                         className="p-2.5 bg-white shadow-sm border border-border rounded-xl text-primary hover:bg-primary hover:text-white transition-all transform active:scale-90"
                                                         title="View Details"
                                                     >
                                                         <Eye className="w-4 h-4" />
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleDelete(worker.id)}
-                                                        className="p-2.5 bg-white shadow-sm border border-border rounded-xl text-error hover:bg-error hover:text-white transition-all transform active:scale-90"
-                                                        title="Delete Provider"
-                                                    >
-                                                        <Trash2 className="w-4 h-4" />
                                                     </button>
                                                 </div>
                                             </td>
@@ -665,8 +823,19 @@ function FilterLabel({ icon, label }: any) {
 }
 
 function WorkerDetailsModal({ worker, onClose, onStatusUpdate }: { worker: SkilledWorker, onClose: () => void, onStatusUpdate: any }) {
+    const { user } = useAuth();
     const [activeTab, setActiveTab] = useState('overview');
+    const [isProcessing, setIsProcessing] = useState(false);
     const isFreelancer = worker.providerType === 'Freelancer';
+
+    const handleAction = async (newStatus: string) => {
+        setIsProcessing(true);
+        try {
+            await onStatusUpdate(worker, newStatus);
+        } finally {
+            setIsProcessing(false);
+        }
+    };
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-8">
@@ -709,16 +878,16 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate }: { worker: Skill
                                     "text-[10px] font-black uppercase px-3 py-1 rounded-full",
                                     worker.isVerified ? "bg-success/10 text-success" : "bg-orange-500/10 text-orange-500"
                                 )}>
-                                    {worker.status}
+                                    {worker.status === 'rejected' ? 'Rejected (Waiting for Resubmission)' : worker.status}
                                 </span>
                             </div>
                         </div>
 
                         <div className="md:col-span-2 space-y-6">
                             <div className="grid grid-cols-2 gap-6 bg-background/50 p-6 rounded-3xl border border-border/50">
-                                <DetailItem icon={<Mail className="w-4 h-4" />} label="Email Address" value={worker.personalInfo?.email || "Not provided"} />
+                                <DetailItem icon={<Mail className="w-4 h-4" />} label="Email Address" value={worker.email} />
                                 <DetailItem icon={<Phone className="w-4 h-4" />} label="Phone Number" value={worker.phoneNumber} />
-                                <DetailItem icon={<Calendar className="w-4 h-4" />} label="Age" value={worker.age || "N/A"} />
+                                <DetailItem icon={<Calendar className="w-4 h-4" />} label="Age" value={worker.age} />
                                 <DetailItem icon={<MapPin className="w-4 h-4" />} label="Main Location" value={worker.location} />
                             </div>
 
@@ -788,17 +957,38 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate }: { worker: Skill
                             <div className="grid grid-cols-2 gap-4">
                                 {isFreelancer ? (
                                     <>
-                                        <DocPreview label="ID Front" url={worker.idFrontUrl} />
-                                        <DocPreview label="ID Back" url={worker.idBackUrl} />
-                                        <DocPreview label="BRGY Clearance" url={worker.brgyClearanceUrl} />
+                                        <DocPreview label="ID Front" url={worker.idFrontPath} workerId={worker.id} />
+                                        <DocPreview label="ID Back" url={worker.idBackPath} workerId={worker.id} />
+                                        <DocPreview label="BRGY Clearance" url={worker.brgyClearancePath} workerId={worker.id} />
                                     </>
                                 ) : (
                                     <>
-                                        <DocPreview label="Business Permit" url={worker.businessPermitUrl} />
-                                        <DocPreview label="SECT Registration" url={worker.sectRegistrationUrl} />
+                                        <DocPreview label="Business Permit" url={worker.businessPermitPath} workerId={worker.id} />
+                                        <DocPreview label="SECT Registration" url={worker.sectRegistrationPath} workerId={worker.id} />
                                     </>
                                 )}
-                                <DocPreview label="Face Scan" url={worker.faceScanUrl} />
+                                <DocPreview label="Face Scan" url={worker.faceScanPath} workerId={worker.id} />
+                            </div>
+
+                            {/* Proof of Work Section */}
+                            <div className="mt-8">
+                                <h3 className="text-[11px] font-black text-text uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
+                                    <Monitor className="w-3.5 h-3.5 text-primary" /> Portfolio / Proof of Work
+                                </h3>
+                                {worker.proofOfWorkPaths && worker.proofOfWorkPaths.length > 0 ? (
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                                        {worker.proofOfWorkPaths.map((path, index) => (
+                                            <DocPreview key={index} label={`Sample ${index + 1}`} url={path} workerId={worker.id} />
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="p-8 bg-background rounded-3xl border-2 border-dashed border-border flex flex-col items-center justify-center text-center">
+                                        <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-text-light/20 mb-3">
+                                            <Briefcase className="w-6 h-6" />
+                                        </div>
+                                        <p className="text-[10px] font-bold text-text-light/40 uppercase tracking-widest">No work samples uploaded</p>
+                                    </div>
+                                )}
                             </div>
 
                             {/* OCR Data */}
@@ -831,27 +1021,75 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate }: { worker: Skill
                     </div>
 
                     {/* Footer Actions */}
-                    <div className="mt-12 pt-8 border-t border-border/50 flex flex-wrap gap-4 items-center justify-between">
-                        <div className="flex items-center gap-3">
+                    <div className="mt-12 pt-8 border-t border-border/50">
+                        {/* Verification Tier Info */}
+                        {(worker.preliminaryVerifiedBy || worker.finalVerifiedBy) && (
+                            <div className="mb-6 p-6 bg-blue-50 border border-blue-200 rounded-2xl">
+                                <h4 className="text-xs font-black uppercase text-blue-900 mb-4 flex items-center gap-2">
+                                    <ShieldCheck className="w-4 h-4" />
+                                    Verification History
+                                </h4>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {worker.preliminaryVerifiedBy && (
+                                        <div className="bg-white p-4 rounded-xl">
+                                            <p className="text-[9px] font-black text-text-light/60 uppercase mb-1">Admin Review (Tier 1)</p>
+                                            <p className="text-sm font-bold text-text">Admin ID: {worker.preliminaryVerifiedBy.slice(-6)}</p>
+                                            {worker.preliminaryVerifiedAt && (
+                                                <p className="text-xs text-text-light mt-1">
+                                                    {new Date(worker.preliminaryVerifiedAt.toDate()).toLocaleString()}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
+                                    {worker.finalVerifiedBy && (
+                                        <div className="bg-white p-4 rounded-xl">
+                                            <p className="text-[9px] font-black text-text-light/60 uppercase mb-1">PESO Verification (Final)</p>
+                                            <p className="text-sm font-bold text-text">Admin ID: {worker.finalVerifiedBy.slice(-6)}</p>
+                                            {worker.finalVerifiedAt && (
+                                                <p className="text-xs text-text-light mt-1">
+                                                    {new Date(worker.finalVerifiedAt.toDate()).toLocaleString()}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="flex flex-wrap gap-4 items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                {!(worker.status === 'verified' || worker.status === 'rejected') ? (
+                                    <>
+                                        <button
+                                            onClick={() => handleAction('verified')}
+                                            disabled={isProcessing}
+                                            className="flex items-center gap-2 px-6 py-3 bg-success text-white rounded-2xl text-sm font-black uppercase tracking-wider hover:scale-105 transition-all shadow-lg shadow-success/20 active:scale-95 disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed min-w-[200px] justify-center"
+                                        >
+                                            {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                                            {worker.status === 'pending' ? 'Move to PESO Review' : 'Final Approve (PESO)'}
+                                        </button>
+                                        <button
+                                            onClick={() => handleAction('rejected')}
+                                            disabled={isProcessing}
+                                            className="flex items-center gap-2 px-6 py-3 bg-error text-white rounded-2xl text-sm font-black uppercase tracking-wider hover:scale-105 transition-all shadow-lg shadow-error/20 active:scale-95 disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed"
+                                        >
+                                            {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
+                                            Reject
+                                        </button>
+                                    </>
+                                ) : (
+                                    <div className={`px-6 py-3 ${worker.status === 'verified' ? 'bg-success/10 text-success border-success/30' : 'bg-error/10 text-error border-error/30'} rounded-2xl text-xs font-black uppercase tracking-widest border flex items-center gap-2`}>
+                                        <ShieldCheck className="w-4 h-4" /> {worker.status === 'verified' ? 'Fully PESO Verified' : 'Application Rejected'}
+                                    </div>
+                                )}
+                            </div>
                             <button
-                                onClick={() => onStatusUpdate(worker, 'verified')}
-                                className="flex items-center gap-2 px-6 py-3 bg-success text-white rounded-2xl text-sm font-black uppercase tracking-wider hover:scale-105 transition-all shadow-lg shadow-success/20 active:scale-95"
+                                onClick={onClose}
+                                className="px-6 py-3 bg-background border border-border rounded-2xl text-sm font-bold text-text-light hover:bg-border/30 transition-all font-bold"
                             >
-                                <Check className="w-4 h-4" /> Grant Verification
-                            </button>
-                            <button
-                                onClick={() => onStatusUpdate(worker, 'rejected')}
-                                className="flex items-center gap-2 px-6 py-3 bg-error text-white rounded-2xl text-sm font-black uppercase tracking-wider hover:scale-105 transition-all shadow-lg shadow-error/20 active:scale-95"
-                            >
-                                <XCircle className="w-4 h-4" /> Reject Credentials
+                                Return to List
                             </button>
                         </div>
-                        <button
-                            onClick={onClose}
-                            className="px-6 py-3 bg-background border border-border rounded-2xl text-sm font-bold text-text-light hover:bg-border/30 transition-all font-bold"
-                        >
-                            Return to List
-                        </button>
                     </div>
                 </div>
             </div>
@@ -870,16 +1108,84 @@ function DetailItem({ icon, label, value }: any) {
     );
 }
 
-function DocPreview({ label, url }: { label: string, url?: string }) {
+function DocPreview({ label, url, workerId }: { label: string, url?: string, workerId?: string }) {
+    const [displayUrl, setDisplayUrl] = useState<string | undefined>(undefined);
+    const [resolving, setResolving] = useState(false);
+
+    useEffect(() => {
+        const resolveUrl = async () => {
+            if (!url) {
+                setDisplayUrl(undefined);
+                return;
+            }
+
+            // If it's already a full HTTP URL, use it
+            if (url.startsWith('http')) {
+                setDisplayUrl(url);
+                return;
+            }
+
+            setResolving(true);
+            try {
+                const { ref, getDownloadURL } = await import('firebase/storage');
+                const { storage } = await import('@/lib/firebase');
+
+                let storagePath = url;
+
+                // Handle gs:// URLs
+                if (url.startsWith('gs://')) {
+                    const storageRef = ref(storage, url);
+                    const downloadUrl = await getDownloadURL(storageRef);
+                    setDisplayUrl(downloadUrl);
+                    return;
+                }
+
+                // Match the new storage structure: skilled_workers/[UID]/documents/[filename]
+                if (workerId) {
+                    const patterns = [
+                        `skilled_workers/${workerId}/documents/${url}`, // NEW PATH
+                        url                                           // AS IS
+                    ];
+
+                    for (const path of patterns) {
+                        try {
+                            const storageRef = ref(storage, path);
+                            const downloadUrl = await getDownloadURL(storageRef);
+                            setDisplayUrl(downloadUrl);
+                            return; // Found it!
+                        } catch (e) {
+                            // Try next pattern if not found
+                            continue;
+                        }
+                    }
+                }
+
+                // Default fallback if nothing worked
+                setDisplayUrl(url);
+            } catch (error) {
+                console.error("Error resolving document URL:", error);
+                setDisplayUrl(url);
+            } finally {
+                setResolving(false);
+            }
+        };
+
+        resolveUrl();
+    }, [url, workerId]);
+
     return (
         <div className="space-y-2">
             <p className="text-[10px] font-black text-text-light/60 uppercase ml-1">{label}</p>
-            {url ? (
+            {resolving ? (
+                <div className="aspect-[4/3] rounded-2xl bg-background border border-border flex items-center justify-center">
+                    <Loader2 className="w-6 h-6 animate-spin text-primary opacity-20" />
+                </div>
+            ) : displayUrl ? (
                 <div
-                    onClick={() => window.open(url, '_blank')}
+                    onClick={() => window.open(displayUrl, '_blank')}
                     className="relative group aspect-[4/3] rounded-2xl overflow-hidden cursor-pointer border border-border/50 shadow-sm"
                 >
-                    <img src={url} alt={label} className="w-full h-full object-cover transition-transform group-hover:scale-110" />
+                    <img src={displayUrl} alt={label} className="w-full h-full object-cover transition-transform group-hover:scale-110" />
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                         <Eye className="w-8 h-8 text-white" />
                     </div>

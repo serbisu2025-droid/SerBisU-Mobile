@@ -1,10 +1,18 @@
 "use client";
 
-import { Bell, Search, User, ChevronDown, X, Check, CheckCircle2, AlertTriangle, Info } from "lucide-react";
+import { Bell, Search, User, ChevronDown, X, Check, CheckCircle2, AlertTriangle, Info, LogOut } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { collection, query, orderBy, limit, onSnapshot, where, updateDoc, doc, addDoc, serverTimestamp, getDocs, writeBatch } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/auth-context";
+import { signOut } from "firebase/auth";
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+function cn(...inputs: ClassValue[]) {
+    return twMerge(clsx(inputs));
+}
 
 interface Notification {
     id: string;
@@ -16,16 +24,22 @@ interface Notification {
 }
 
 const Topbar = () => {
+    const { user } = useAuth();
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [unreadCount, setUnreadCount] = useState(0);
-    const [showDropdown, setShowDropdown] = useState(false);
-    const dropdownRef = useRef<HTMLDivElement>(null);
+    const [showNotifications, setShowNotifications] = useState(false);
+    const [showProfileDropdown, setShowProfileDropdown] = useState(false);
+    const notificationRef = useRef<HTMLDivElement>(null);
+    const profileRef = useRef<HTMLDivElement>(null);
     const router = useRouter();
 
     useEffect(() => {
-        // Real-time listener for notifications
+        if (!user) return;
+
+        // Real-time listener for notifications filtered by role or broadcast
         const q = query(
             collection(db, "admin_notifications"),
+            where("targetRole", "in", [user.role, "all"]),
             orderBy("createdAt", "desc"),
             limit(10)
         );
@@ -37,12 +51,17 @@ const Topbar = () => {
             })) as Notification[];
             setNotifications(data);
             setUnreadCount(data.filter(n => !n.read).length);
+        }, (error) => {
+            console.warn("Notification listener error:", error);
         });
 
         // Click outside listener
         const handleClickOutside = (event: MouseEvent) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-                setShowDropdown(false);
+            if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
+                setShowNotifications(false);
+            }
+            if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
+                setShowProfileDropdown(false);
             }
         };
         document.addEventListener("mousedown", handleClickOutside);
@@ -53,9 +72,8 @@ const Topbar = () => {
         };
     }, []);
 
-    // Seeder for empty state
-    useEffect(() => {
-        const seedWelcome = async () => {
+    const seedWelcome = async () => {
+        try {
             const snap = await getDocs(collection(db, "admin_notifications"));
             if (snap.empty) {
                 await addDoc(collection(db, "admin_notifications"), {
@@ -66,7 +84,12 @@ const Topbar = () => {
                     createdAt: serverTimestamp()
                 });
             }
-        };
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    useEffect(() => {
         seedWelcome();
     }, []);
 
@@ -88,6 +111,15 @@ const Topbar = () => {
             await batch.commit();
         } catch (error) {
             console.error("Error marking all read:", error);
+        }
+    };
+
+    const handleLogout = async () => {
+        try {
+            await signOut(auth);
+            router.push('/');
+        } catch (error) {
+            console.error("Error logging out:", error);
         }
     };
 
@@ -124,9 +156,9 @@ const Topbar = () => {
             </div>
 
             <div className="flex items-center gap-6">
-                <div className="relative" ref={dropdownRef}>
+                <div className="relative" ref={notificationRef}>
                     <button
-                        onClick={() => setShowDropdown(!showDropdown)}
+                        onClick={() => setShowNotifications(!showNotifications)}
                         className="relative text-text-light hover:text-primary transition-colors p-1"
                     >
                         <Bell className="w-6 h-6" />
@@ -137,7 +169,7 @@ const Topbar = () => {
                         )}
                     </button>
 
-                    {showDropdown && (
+                    {showNotifications && (
                         <div className="absolute right-0 mt-3 w-80 bg-white rounded-2xl shadow-2xl border border-border/50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                             <div className="p-4 border-b border-border/50 flex items-center justify-between bg-background/50">
                                 <h3 className="text-sm font-black text-text uppercase tracking-wider">Notifications</h3>
@@ -181,23 +213,57 @@ const Topbar = () => {
                                     </div>
                                 )}
                             </div>
-                            <div className="p-2 bg-background/50 border-t border-border/50 text-center">
-                                <button className="text-[10px] font-bold text-text-light hover:text-primary transition-colors uppercase tracking-widest">
-                                    View All History
-                                </button>
-                            </div>
                         </div>
                     )}
                 </div>
 
-                <div className="flex items-center gap-3 cursor-pointer group">
-                    <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary group-hover:bg-primary/20 transition-colors">
-                        <User className="w-6 h-6" />
+                <div className="relative" ref={profileRef}>
+                    <div
+                        className="flex items-center gap-3 cursor-pointer group hover:bg-background/80 p-1.5 pr-3 rounded-2xl transition-all"
+                        onClick={() => setShowProfileDropdown(!showProfileDropdown)}
+                    >
+                        <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary group-hover:bg-primary/20 transition-colors overflow-hidden border-2 border-transparent group-hover:border-primary/20">
+                            {user?.photoURL ? (
+                                <img src={user.photoURL} alt={user.fullName} className="w-full h-full object-cover" />
+                            ) : (
+                                <User className="w-6 h-6" />
+                            )}
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <span className="text-sm font-bold text-text group-hover:text-primary transition-colors">
+                                {user?.fullName || 'Administrator'}
+                            </span>
+                            <ChevronDown className={cn("w-4 h-4 text-text-light transition-transform", showProfileDropdown && "rotate-180")} />
+                        </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                        <span className="text-sm font-semibold text-text">Admin</span>
-                        <ChevronDown className="w-4 h-4 text-text-light" />
-                    </div>
+
+                    {showProfileDropdown && (
+                        <div className="absolute right-0 mt-3 w-56 bg-white rounded-2xl shadow-2xl border border-border/50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                            <div className="p-4 border-b border-border/30 bg-background/30">
+                                <p className="text-xs font-black text-text uppercase truncate">{user?.fullName}</p>
+                                <p className="text-[10px] font-bold text-text-light/60 truncate italic">{user?.email}</p>
+                                <span className="mt-2 inline-block px-2 py-0.5 bg-primary/10 text-primary text-[9px] font-black uppercase rounded-full border border-primary/20">
+                                    {user?.role?.replace('_', ' ')}
+                                </span>
+                            </div>
+                            <div className="p-2">
+                                <button
+                                    onClick={() => router.push('/settings')}
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-[11px] font-black uppercase text-text-light hover:text-primary hover:bg-primary/5 rounded-xl transition-all"
+                                >
+                                    <User className="w-4 h-4" />
+                                    Profile Settings
+                                </button>
+                                <button
+                                    onClick={handleLogout}
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-[11px] font-black uppercase text-error hover:bg-error/5 rounded-xl transition-all"
+                                >
+                                    <LogOut className="w-4 h-4" />
+                                    Sign Out
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
         </header>

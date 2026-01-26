@@ -13,8 +13,10 @@ import {
     serverTimestamp
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { db, storage } from "@/lib/firebase";
+import { db, storage, auth } from "@/lib/firebase";
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useAuth } from "@/lib/auth-context";
+import { updatePassword, updateEmail } from "firebase/auth";
 import {
     User,
     Users,
@@ -105,7 +107,8 @@ interface PlatformTip {
 }
 
 export default function SettingsPage() {
-    const [activeTab, setActiveTab] = useState("general");
+    const { user: currentUser } = useAuth();
+    const [activeTab, setActiveTab] = useState(currentUser?.role === 'verifier_admin' ? "profile" : "general");
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
@@ -122,7 +125,7 @@ export default function SettingsPage() {
     const [editingId, setEditingId] = useState<string | null>(null);
 
     // Modal Form Values
-    const [adminForm, setAdminForm] = useState({ fullName: '', email: '', role: 'admin', status: 'active', photoURL: '' });
+    const [adminForm, setAdminForm] = useState({ fullName: '', email: '', password: '', role: 'super_admin', status: 'active', photoURL: '' });
     const [bannerForm, setBannerForm] = useState({ title: '', description: '', imageUrl: '', status: 'active' });
     const [categoryForm, setCategoryForm] = useState({ name: '', color: '#3b82f6', status: 'active', icon: '' });
     const [serviceForm, setServiceForm] = useState({ name: '', categoryId: '', status: 'active', priceRange: '', icon: '' });
@@ -168,14 +171,66 @@ export default function SettingsPage() {
         };
     }, []);
 
-    const tabs = [
-        { id: 'general', icon: <Settings className="w-4 h-4" />, label: 'General' },
-        { id: 'banners', icon: <Monitor className="w-4 h-4" />, label: 'Banners' },
-        { id: 'registry', icon: <Toolbox className="w-4 h-4" />, label: 'Services' },
-        { id: 'tips', icon: <Lightbulb className="w-4 h-4" />, label: 'Tips' },
-        { id: 'admins', icon: <UserPlus className="w-4 h-4" />, label: 'Admin Accounts' },
-        { id: 'security', icon: <Key className="w-4 h-4" />, label: 'Security' },
-    ];
+    const tabs = useMemo(() => {
+        if (currentUser?.role === 'verifier_admin') {
+            return [
+                { id: 'profile', icon: <User className="w-4 h-4" />, label: 'My Profile' },
+                { id: 'security', icon: <Key className="w-4 h-4" />, label: 'Security' },
+            ];
+        }
+        return [
+            { id: 'general', icon: <Settings className="w-4 h-4" />, label: 'General' },
+            { id: 'banners', icon: <Monitor className="w-4 h-4" />, label: 'Banners' },
+            { id: 'registry', icon: <Toolbox className="w-4 h-4" />, label: 'Services' },
+            { id: 'tips', icon: <Lightbulb className="w-4 h-4" />, label: 'Tips' },
+            { id: 'admins', icon: <UserPlus className="w-4 h-4" />, label: 'Admin Accounts' },
+            { id: 'security', icon: <Key className="w-4 h-4" />, label: 'Security' },
+        ];
+    }, [currentUser]);
+
+    // Form state for current user profile update
+    const [profileForm, setProfileForm] = useState({
+        fullName: currentUser?.fullName || '',
+        email: currentUser?.email || '',
+        photoURL: currentUser?.photoURL || ''
+    });
+
+    useEffect(() => {
+        if (currentUser) {
+            setProfileForm({
+                fullName: currentUser.fullName || '',
+                email: currentUser.email || '',
+                photoURL: currentUser.photoURL || ''
+            });
+        }
+    }, [currentUser]);
+
+    const handleUpdateProfile = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!currentUser) return;
+        setSaving(true);
+        try {
+            let photoURL = profileForm.photoURL;
+            if (selectedFile) {
+                photoURL = await uploadImage(selectedFile, 'admin_photos');
+            }
+
+            // Update Firestore
+            await updateDoc(doc(db, 'admins', currentUser.uid), {
+                fullName: profileForm.fullName,
+                photoURL: photoURL
+            });
+
+            alert('Profile updated successfully!');
+            setSelectedFile(null);
+            setPreviewUrl(null);
+        } catch (error) {
+            console.error("Profile update failed:", error);
+            alert('Failed to update profile.');
+        } finally {
+            setSaving(false);
+        }
+    };
 
     const handleDelete = async (coll: string, id: string) => {
         if (confirm("Are you sure you want to delete this? This action cannot be undone.")) {
@@ -228,9 +283,53 @@ export default function SettingsPage() {
 
             switch (modalType) {
                 case 'admin':
-                    collectionName = 'admins';
-                    payload = { ...adminForm };
-                    if (imageUrl) payload.photoURL = imageUrl;
+                    // Use API endpoint for admin creation
+                    if (!editingId) {
+                        // Creating new admin
+                        if (!adminForm.password || adminForm.password.length < 6) {
+                            alert('Password must be at least 6 characters');
+                            setSaving(false);
+                            return;
+                        }
+
+                        const response = await fetch('/api/admin/create', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                email: adminForm.email,
+                                password: adminForm.password,
+                                fullName: adminForm.fullName,
+                                role: adminForm.role,
+                                photoURL: imageUrl || adminForm.photoURL || null,
+                            }),
+                        });
+
+                        const data = await response.json();
+
+                        if (!response.ok) {
+                            alert(data.error || 'Failed to create admin account');
+                            setSaving(false);
+                            return;
+                        }
+
+                        alert('Admin account created successfully! The admin can now log in with their email and password.');
+                        setIsModalOpen(false);
+                        setEditingId(null);
+                        setSelectedFile(null);
+                        setPreviewUrl(null);
+                        setSaving(false);
+                        return;
+                    } else {
+                        // Updating existing admin (without password change)
+                        collectionName = 'admins';
+                        payload = {
+                            fullName: adminForm.fullName,
+                            email: adminForm.email,
+                            role: adminForm.role,
+                            status: adminForm.status
+                        };
+                        if (imageUrl) payload.photoURL = imageUrl;
+                    }
                     break;
                 case 'banner':
                     collectionName = 'banners';
@@ -265,6 +364,7 @@ export default function SettingsPage() {
             setPreviewUrl(null);
         } catch (error) {
             console.error("Save failed:", error);
+            alert('Failed to save. Please try again.');
         } finally {
             setSaving(false);
         }
@@ -276,7 +376,7 @@ export default function SettingsPage() {
         setSelectedFile(null);
         setPreviewUrl(null);
         // Reset forms
-        setAdminForm({ fullName: '', email: '', role: 'admin', status: 'active', photoURL: '' });
+        setAdminForm({ fullName: '', email: '', password: '', role: 'super_admin', status: 'active', photoURL: '' });
         setBannerForm({ title: '', description: '', imageUrl: '', status: 'active' });
         setCategoryForm({ name: '', color: '#3b82f6', status: 'active', icon: '' });
         setServiceForm({ name: '', categoryId: '', status: 'active', priceRange: '', icon: '' });
@@ -331,6 +431,67 @@ export default function SettingsPage() {
                         </div>
                     ) : (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-8">
+
+                            {/* My Profile Tab (For Verifiers) */}
+                            {activeTab === 'profile' && (
+                                <div className="space-y-8">
+                                    <div className="bg-white rounded-[2.5rem] shadow-xl border border-border/40 p-12">
+                                        <h3 className="text-xl font-black text-text uppercase italic tracking-wider mb-10 flex items-center gap-3">
+                                            <div className="w-1.5 h-6 bg-primary rounded-full"></div>
+                                            Update Profile
+                                        </h3>
+                                        <form onSubmit={handleUpdateProfile} className="space-y-8">
+                                            <div className="flex items-center gap-8 mb-10">
+                                                <div className="relative group">
+                                                    <div className="w-32 h-32 rounded-[2.5rem] bg-background border-4 border-white shadow-2xl overflow-hidden flex items-center justify-center ring-8 ring-primary/5">
+                                                        {previewUrl ? (
+                                                            <img src={previewUrl} className="w-full h-full object-cover" />
+                                                        ) : profileForm.photoURL ? (
+                                                            <img src={profileForm.photoURL} className="w-full h-full object-cover" />
+                                                        ) : (
+                                                            <User className="w-12 h-12 text-primary/20" />
+                                                        )}
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => fileInputRef.current?.click()}
+                                                        className="absolute -bottom-2 -right-2 p-3 bg-primary text-white rounded-2xl shadow-xl hover:scale-110 active:scale-95 transition-all"
+                                                    >
+                                                        <Camera className="w-5 h-5" />
+                                                    </button>
+                                                    <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept="image/*" />
+                                                </div>
+                                                <div>
+                                                    <h4 className="text-lg font-black text-text uppercase italic">{profileForm.fullName || 'New Administrator'}</h4>
+                                                    <p className="text-[10px] font-black text-text-light/50 uppercase tracking-widest mt-1 italic">{currentUser?.role?.replace('_', ' ')} Account</p>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                                <InputItem
+                                                    label="Full Name"
+                                                    value={profileForm.fullName}
+                                                    onChange={(e: any) => setProfileForm({ ...profileForm, fullName: e.target.value })}
+                                                />
+                                                <InputItem
+                                                    label="Email Address"
+                                                    value={profileForm.email}
+                                                    readonly
+                                                />
+                                            </div>
+
+                                            <button
+                                                type="submit"
+                                                disabled={saving}
+                                                className="flex items-center gap-3 px-10 py-4 bg-primary text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] italic shadow-2xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all"
+                                            >
+                                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                                Save Profile Info
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            )}
 
                             {/* General Tab */}
                             {activeTab === 'general' && (
@@ -634,7 +795,7 @@ export default function SettingsPage() {
                                                         <button
                                                             onClick={() => {
                                                                 setEditingId(admin.id);
-                                                                setAdminForm({ fullName: admin.fullName, email: admin.email, role: admin.role, status: admin.status, photoURL: admin.photoURL || '' });
+                                                                setAdminForm({ fullName: admin.fullName, email: admin.email, password: '', role: admin.role, status: admin.status, photoURL: admin.photoURL || '' });
                                                                 setPreviewUrl(admin.photoURL || null);
                                                                 setModalType('admin');
                                                                 setIsModalOpen(true);
@@ -672,30 +833,51 @@ export default function SettingsPage() {
                                             </div>
                                             <div className="space-y-3">
                                                 <label className="text-[10px] font-black text-text uppercase tracking-[0.2em] ml-1 italic">New Password</label>
-                                                <input type="password" placeholder="Min strength: 8 characters" className="w-full px-8 py-5 bg-background border-2 border-border/40 rounded-2xl focus:outline-none focus:ring-4 focus:ring-primary/10 transition-all font-bold text-sm shadow-sm" />
+                                                <input type="password" id="new-password" placeholder="Min strength: 8 characters" className="w-full px-8 py-5 bg-background border-2 border-border/40 rounded-2xl focus:outline-none focus:ring-4 focus:ring-primary/10 transition-all font-bold text-sm shadow-sm" />
                                             </div>
-                                            <button className="flex items-center gap-4 px-12 py-5 bg-primary text-white rounded-2xl text-[11px] font-black uppercase tracking-[0.2em] italic shadow-2xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all">
+                                            <button
+                                                onClick={async () => {
+                                                    const newPass = (document.getElementById('new-password') as HTMLInputElement).value;
+                                                    if (!newPass || newPass.length < 8) {
+                                                        alert('Password must be at least 8 characters');
+                                                        return;
+                                                    }
+                                                    try {
+                                                        const user = auth.currentUser;
+                                                        if (user) {
+                                                            await updatePassword(user, newPass);
+                                                            alert('Password updated successfully!');
+                                                            (document.getElementById('new-password') as HTMLInputElement).value = '';
+                                                        }
+                                                    } catch (e: any) {
+                                                        alert(e.message || 'Error updating password');
+                                                    }
+                                                }}
+                                                className="flex items-center gap-4 px-12 py-5 bg-primary text-white rounded-2xl text-[11px] font-black uppercase tracking-[0.2em] italic shadow-2xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all"
+                                            >
                                                 <Key className="w-5 h-5" /> Update Password
                                             </button>
                                         </div>
 
-                                        <div className="mt-20 pt-12 border-t border-border/10">
-                                            <h3 className="text-xl font-black text-text mb-10 uppercase italic tracking-[0.1em]">Security Options</h3>
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                                <SecurityToggle
-                                                    title="Biometric Authentication"
-                                                    desc="Require FaceID or Fingerprint for administrative changes."
-                                                    icon={<Shield />}
-                                                    enabled={true}
-                                                />
-                                                <SecurityToggle
-                                                    title="Login Protection"
-                                                    desc="Instantly block unrecognized login attempts from new devices."
-                                                    icon={<Smartphone />}
-                                                    enabled={false}
-                                                />
+                                        {currentUser?.role === 'super_admin' && (
+                                            <div className="mt-20 pt-12 border-t border-border/10">
+                                                <h3 className="text-xl font-black text-text mb-10 uppercase italic tracking-[0.1em]">Security Options</h3>
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                                    <SecurityToggle
+                                                        title="Biometric Authentication"
+                                                        desc="Require FaceID or Fingerprint for administrative changes."
+                                                        icon={<Shield />}
+                                                        enabled={true}
+                                                    />
+                                                    <SecurityToggle
+                                                        title="Login Protection"
+                                                        desc="Instantly block unrecognized login attempts from new devices."
+                                                        icon={<Smartphone />}
+                                                        enabled={false}
+                                                    />
+                                                </div>
                                             </div>
-                                        </div>
+                                        )}
                                     </div>
                                 </div>
                             )}
@@ -732,6 +914,22 @@ export default function SettingsPage() {
                                     <>
                                         <InputItem label="Full Name" value={adminForm.fullName} onChange={(e: any) => setAdminForm({ ...adminForm, fullName: e.target.value })} />
                                         <InputItem label="Email Address" value={adminForm.email} onChange={(e: any) => setAdminForm({ ...adminForm, email: e.target.value })} />
+                                        {!editingId && (
+                                            <div className="md:col-span-2 space-y-2">
+                                                <label className="text-[10px] font-black uppercase italic tracking-widest text-text-light mb-2 block">Password</label>
+                                                <input
+                                                    type="password"
+                                                    value={adminForm.password}
+                                                    onChange={(e) => setAdminForm({ ...adminForm, password: e.target.value })}
+                                                    placeholder="Minimum 6 characters"
+                                                    className="w-full px-6 py-4 bg-background border-2 border-border/40 rounded-2xl focus:outline-none focus:border-primary transition-all font-bold text-sm shadow-sm"
+                                                    required
+                                                />
+                                                <p className="text-[9px] text-text-light/50 font-bold italic mt-2">
+                                                    🔒 Password must be at least 6 characters long
+                                                </p>
+                                            </div>
+                                        )}
                                         <div className="md:col-span-2 space-y-4">
                                             <label className="text-[10px] font-black uppercase italic tracking-widest text-text-light block">Profile Photo</label>
                                             <div className="flex items-center gap-6">
@@ -750,10 +948,14 @@ export default function SettingsPage() {
                                         <div className="space-y-2">
                                             <label className="text-[10px] font-black uppercase italic tracking-widest text-text-light mb-2 block">Admin Role</label>
                                             <select value={adminForm.role} onChange={(e) => setAdminForm({ ...adminForm, role: e.target.value })} className="w-full px-6 py-4 bg-background border-2 border-border/40 rounded-2xl font-bold uppercase text-[11px] tracking-widest">
-                                                <option value="admin">System Admin</option>
-                                                <option value="editor">Editor</option>
-                                                <option value="viewer">Viewer</option>
+                                                <option value="super_admin">Super Administrator</option>
+                                                <option value="verifier_admin">Verifier Administrator</option>
                                             </select>
+                                            <p className="text-[9px] text-text-light/50 font-bold italic mt-2">
+                                                {adminForm.role === 'super_admin'
+                                                    ? '✓ Full access to all features and settings'
+                                                    : '✓ Limited to skilled worker verification and monitoring'}
+                                            </p>
                                         </div>
                                     </>
                                 )}

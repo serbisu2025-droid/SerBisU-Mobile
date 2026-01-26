@@ -340,7 +340,7 @@ export default function DashboardPage() {
                     iconBg="bg-blue-600"
                 />
                 <StatCard
-                    title="Skilled Workers"
+                    title="PESO Verification"
                     value={stats.totalWorkers}
                     change={stats.providerGrowth}
                     isUp={true}

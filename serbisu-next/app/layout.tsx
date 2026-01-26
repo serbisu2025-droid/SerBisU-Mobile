@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
-import { Poppins } from "next/font/google";
 import "./globals.css";
-
-const poppins = Poppins({
-    subsets: ["latin"],
-    weight: ["300", "400", "500", "600", "700"],
-    variable: "--font-poppins",
-});
+import { AuthProvider } from "@/lib/auth-context";
 
 export const metadata: Metadata = {
-    title: "SerBisU Admin Portal",
-    description: "Home Service Professional Platform Admin",
+    title: "SerBisU Admin",
+    description: "Admin panel for SerBisU platform",
 };
 
 export default function RootLayout({
@@ -19,9 +13,13 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en">
-            <body className={`${poppins.variable} font-sans bg-background text-text`}>
-                {children}
+        <html lang="en" className="no-scrollbar">
+            <body
+                className="antialiased font-sans no-scrollbar"
+            >
+                <AuthProvider>
+                    {children}
+                </AuthProvider>
             </body>
         </html>
     );

@@ -3,7 +3,7 @@
 import DashboardLayout from "@/components/DashboardLayout";
 import { useEffect, useState, useMemo, Fragment } from "react";
 import { db } from "@/lib/firebase";
-import { collection, query, orderBy, limit, onSnapshot } from "firebase/firestore";
+import { collection, query, orderBy, limit, onSnapshot, getDocs } from "firebase/firestore";
 import {
     Search,
     Download,
@@ -50,7 +50,53 @@ export default function LogsPage() {
     const [endDate, setEndDate] = useState("");
     const [expandedLog, setExpandedLog] = useState<string | null>(null);
     const [currentPage, setCurrentPage] = useState(1);
+    const [userMap, setUserMap] = useState<Record<string, string>>({});
     const itemsPerPage = 15;
+
+    useEffect(() => {
+        const fetchUserNames = async () => {
+            const map: Record<string, string> = {};
+
+            // Fetch Admins
+            try {
+                const adminsSnap = await getDocs(collection(db, "admins"));
+                adminsSnap.docs.forEach(doc => {
+                    const data = doc.data();
+                    map[doc.id] = data.fullName || data.name || "Admin";
+                });
+            } catch (e) {
+                console.warn("Could not fetch admin names:", e);
+            }
+
+            // Fetch Skilled Workers
+            try {
+                const workersSnap = await getDocs(collection(db, "skilled_workers"));
+                workersSnap.docs.forEach(doc => {
+                    const data = doc.data();
+                    const name = data.personalInfo?.fullName || data.fullName || "Skilled Worker";
+                    map[doc.id] = name;
+                });
+            } catch (e) {
+                console.warn("Could not fetch worker names:", e);
+            }
+
+            // Fetch Homeowners
+            try {
+                const homeownersSnap = await getDocs(collection(db, "homeowners"));
+                homeownersSnap.docs.forEach(doc => {
+                    const data = doc.data();
+                    const name = `${data.firstName || ""} ${data.lastName || ""}`.trim() || "Homeowner";
+                    map[doc.id] = name;
+                });
+            } catch (e) {
+                console.warn("Could not fetch homeowner names:", e);
+            }
+
+            setUserMap(map);
+        };
+
+        fetchUserNames();
+    }, []);
 
     useEffect(() => {
         setLoading(true);
@@ -286,7 +332,15 @@ export default function LogsPage() {
                                     const isLogin = log.event?.toLowerCase().includes('login');
                                     const isLogout = log.event?.toLowerCase().includes('logout');
                                     const timestamp = log.timestamp?.toDate ? log.timestamp.toDate() : new Date();
-                                    const userInfo = extractUserInfo(log);
+                                    const userInfo = userMap[log.userId] || extractUserInfo(log);
+
+                                    // Replace ID in event string if present
+                                    let displayEvent = log.event;
+                                    Object.keys(userMap).forEach(uid => {
+                                        if (displayEvent.includes(uid)) {
+                                            displayEvent = displayEvent.replace(uid, userMap[uid]);
+                                        }
+                                    });
 
                                     return (
                                         <Fragment key={log.id}>
@@ -324,8 +378,8 @@ export default function LogsPage() {
                                                         {!isLogin && !isLogout && <ShieldCheck className="w-4 h-4 text-primary opacity-40" />}
                                                         <div className="flex items-center gap-2 flex-wrap">
                                                             <span className={`font-bold italic ${isLogout ? 'text-[#EF4444]' : (isLogin ? 'text-[#10B981]' : 'text-text')}`}>
-                                                                {log.event}
-                                                                {userInfo && !log.event.toLowerCase().includes(userInfo.toLowerCase()) && ` - ${userInfo}`}
+                                                                {displayEvent}
+                                                                {userInfo && !displayEvent.toLowerCase().includes(userInfo.toLowerCase()) && userInfo !== log.userId && ` - ${userInfo}`}
                                                             </span>
                                                             {(() => {
                                                                 const type = log.userType || log.details?.userType;
@@ -340,9 +394,15 @@ export default function LogsPage() {
                                                     </div>
                                                 </td>
                                                 <td className="px-8 py-5">
-                                                    <span className={`font-mono ${log.ipAddress && log.ipAddress !== 'Unknown' ? 'text-[#10B981] font-black' : 'opacity-40'}`}>
-                                                        {log.ipAddress || 'Unknown'}
-                                                    </span>
+                                                    {(() => {
+                                                        const ip = log.ipAddress || log.details?.ipAddress || log.details?.ip;
+                                                        const isKnown = ip && ip !== 'Unknown' && ip !== 'N/A';
+                                                        return (
+                                                            <span className={`font-mono text-[11px] ${isKnown ? 'text-[#10B981] font-black' : 'text-text-light/30 font-bold uppercase tracking-tighter'}`}>
+                                                                {ip || 'Unknown'}
+                                                            </span>
+                                                        );
+                                                    })()}
                                                 </td>
                                                 <td className="px-8 py-5 font-mono text-[11px] opacity-60">
                                                     {log.deviceId || 'UP1A.231005.007'}
