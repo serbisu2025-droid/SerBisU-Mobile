@@ -9,7 +9,6 @@ import './registration_controller.dart';
 class ServiceOfferController extends GetxController {
   final selectedServices = <String>{}.obs;
   final selectedExperience = ''.obs;
-  final selectedArea = ''.obs;
   final serviceCategories = <String, List<String>>{}.obs;
   final isLoadingCategories = true.obs;
   final isLoading = false.obs;
@@ -19,15 +18,6 @@ class ServiceOfferController extends GetxController {
     'Beginner',
     'Intermediate',
     'Expert',
-  ];
-
-  // Service areas (original from service_offer_selection)
-  final List<String> serviceAreas = [
-    'Within 5km',
-    'Within 10km',
-    'Within 15km',
-    'Within 20km',
-    'Entire City',
   ];
 
   @override
@@ -123,11 +113,6 @@ class ServiceOfferController extends GetxController {
     selectedExperience.value = experience;
   }
 
-  /// Select service area
-  void selectArea(String area) {
-    selectedArea.value = area;
-  }
-
   /// Validate and proceed to next step
   Future<void> proceedToNextStep() async {
     // Validate services selected
@@ -154,18 +139,6 @@ class ServiceOfferController extends GetxController {
       return;
     }
 
-    // Validate area
-    if (selectedArea.value.isEmpty) {
-      Get.snackbar(
-        'Service Area Required',
-        'Please select your service area',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.orange[700],
-        colorText: Colors.white,
-      );
-      return;
-    }
-
     isLoading.value = true;
 
     try {
@@ -179,11 +152,9 @@ class ServiceOfferController extends GetxController {
       final primaryService = selectedServices.first;
       registrationController.userData['serviceInfo']['serviceType'] = primaryService;
 
-      // Save experience and service area (will be used in setWorkingHours later)
+      // Save experience (will be used in setWorkingHours later)
       registrationController.experience.value = selectedExperience.value;
-      registrationController.serviceArea.value = selectedArea.value;
       registrationController.userData['serviceInfo']['experience'] = selectedExperience.value;
-      registrationController.userData['serviceInfo']['serviceArea'] = selectedArea.value;
       registrationController.userData.refresh();
 
       // DEBUG: Print what's being passed
@@ -192,7 +163,6 @@ class ServiceOfferController extends GetxController {
       debugPrint('   Selected Services: ${selectedServices.toList()}');
       debugPrint('   Primary Service Type: $primaryService');
       debugPrint('   Experience Level: ${selectedExperience.value}');
-      debugPrint('   Service Area: ${selectedArea.value}');
       debugPrint('   ServiceInfo: ${registrationController.userData['serviceInfo']}');
       debugPrint('   UserData: ${registrationController.userData}');
       debugPrint('═══════════════════════════════════════');

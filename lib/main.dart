@@ -5,7 +5,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 import 'package:serbisu/features/common/splash/splash_view.dart';
 import 'package:serbisu/app/routes/app_pages.dart';
-import 'package:serbisu/app/routes/app_routes.dart';
 import 'firebase_options.dart';
 import 'package:serbisu/core/services/notification_service.dart';
 import 'package:serbisu/core/services/connectivity_service.dart';

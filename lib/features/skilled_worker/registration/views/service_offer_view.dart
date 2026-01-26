@@ -195,53 +195,6 @@ class ServiceOfferView extends GetView<ServiceOfferController> {
               ),
             )),
 
-            const SizedBox(height: 20),
-
-            // Service area - Dropdown
-            Text(
-              'Select Service Area',
-              style: GoogleFonts.poppins(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-                color: Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Obx(() => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey[300]!),
-                borderRadius: BorderRadius.circular(12),
-                color: Colors.white,
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: controller.selectedArea.value.isEmpty
-                      ? null
-                      : controller.selectedArea.value,
-                  hint: Text(
-                    'Select service area',
-                    style: GoogleFonts.poppins(color: Colors.grey[400]),
-                  ),
-                  isExpanded: true,
-                  items: controller.serviceAreas.map((area) {
-                    return DropdownMenuItem<String>(
-                      value: area,
-                      child: Text(
-                        area,
-                        style: GoogleFonts.poppins(),
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      controller.selectArea(value);
-                    }
-                  },
-                ),
-              ),
-            )),
-
             const SizedBox(height: 40),
 
             // Continue button

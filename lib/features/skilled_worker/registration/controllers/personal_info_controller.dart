@@ -4,7 +4,9 @@ import 'package:serbisu/features/skilled_worker/registration/controllers/registr
 
 /// Controller for Personal Information (Step 3 of registration)
 class PersonalInfoController extends GetxController {
-  final nameController = TextEditingController();
+  final firstNameController = TextEditingController();
+  final middleNameController = TextEditingController();
+  final lastNameController = TextEditingController();
   final formKey = GlobalKey<FormState>();
   final selectedDate = Rx<DateTime?>(null);
   final calculatedAge = 0.obs;
@@ -12,8 +14,23 @@ class PersonalInfoController extends GetxController {
 
   @override
   void onClose() {
-    nameController.dispose();
+    firstNameController.dispose();
+    middleNameController.dispose();
+    lastNameController.dispose();
     super.onClose();
+  }
+
+  /// Get full name from separate fields
+  String getFullName() {
+    final firstName = firstNameController.text.trim();
+    final middleName = middleNameController.text.trim();
+    final lastName = lastNameController.text.trim();
+    
+    if (middleName.isNotEmpty) {
+      return '$firstName $middleName $lastName';
+    } else {
+      return '$firstName $lastName';
+    }
   }
 
   /// Select date of birth
@@ -124,9 +141,12 @@ class PersonalInfoController extends GetxController {
       // Get the registration controller from GetX
       final registrationController = Get.find<RegistrationController>();
       
+      // Combine names into full name
+      final fullName = getFullName();
+      
       // Save personal information (without bio - bio moved to service offers)
       registrationController.setPersonalInfo(
-        name: nameController.text.trim(),
+        name: fullName,
         dob: selectedDate.value!,
         age: calculatedAge.value,
         bioText: '', // Bio will be set in service offers step
@@ -135,7 +155,10 @@ class PersonalInfoController extends GetxController {
       // DEBUG: Print what's being passed
       debugPrint('═══════════════════════════════════════');
       debugPrint('📋 PERSONAL INFO - Data being passed:');
-      debugPrint('   Full Name: ${nameController.text.trim()}');
+      debugPrint('   First Name: ${firstNameController.text.trim()}');
+      debugPrint('   Middle Name: ${middleNameController.text.trim()}');
+      debugPrint('   Last Name: ${lastNameController.text.trim()}');
+      debugPrint('   Full Name: $fullName');
       debugPrint('   Date of Birth: ${selectedDate.value}');
       debugPrint('   Age: ${calculatedAge.value}');
       debugPrint('   UserData: ${registrationController.userData}');
@@ -157,13 +180,25 @@ class PersonalInfoController extends GetxController {
   }
 
   /// Validation methods
-  String? validateName(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Please enter your full name';
+  String? validateFirstName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter your first name';
     }
-    if (value.trim().split(' ').length < 2) {
-      return 'Please enter your full name (first and last name)';
+    if (value.trim().length < 2) {
+      return 'First name must be at least 2 characters';
     }
     return null;
   }
+
+  String? validateLastName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter your last name';
+    }
+    if (value.trim().length < 2) {
+      return 'Last name must be at least 2 characters';
+    }
+    return null;
+  }
+
+  // Middle name is optional, no validation needed
 }

@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
-import 'price_rate_screen.dart';
+import 'service_working_hours.dart';
 import '../utils/registration_progress.dart';
 
 class SkillsSelectionScreen extends StatefulWidget {
@@ -435,7 +435,7 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => PriceRateScreen(
+                            builder: (context) => ServiceWorkingHoursScreen(
                               userData: updatedUserData,
                             ),
                           ),

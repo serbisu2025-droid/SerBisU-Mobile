@@ -870,39 +870,22 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       debugPrint('Added to gallery subcollection');
 
       // Add to main document's gallery array for easy access
+      // Use set with merge:true instead of update() to handle non-existent documents
+      // Note: Cannot use FieldValue.serverTimestamp() inside arrayUnion, use Timestamp instead
       await FirebaseFirestore.instance
           .collection('skilled_workers')
           .doc(user.uid)
-          .update({
+          .set({
         'gallery': FieldValue.arrayUnion([
           {
             'imageUrl': imageUrl,
             'caption': caption,
-            'timestamp': FieldValue.serverTimestamp(),
-            'isProofOfWork': true,
+            'timestamp': Timestamp.now(),
           }
         ]),
-      });
+      }, SetOptions(merge: true));
 
       debugPrint('Proof of work saved to gallery successfully');
-
-      // Show success message to user
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Proof of work added to your gallery',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: Colors.white,
-              ),
-            ),
-            backgroundColor: Colors.green[700],
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
     } catch (e) {
       debugPrint('Error saving proof of work to gallery: $e');
 
@@ -1191,9 +1174,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
       // Upload Proof of Work images
       List<String> proofOfWorkUrls = [];
-      if (_proofOfWorkPaths != [] && _proofOfWorkPaths!.isNotEmpty) {
-        for (int i = 0; i < _proofOfWorkPaths!.length; i++) {
-          final path = _proofOfWorkPaths![i];
+      if (_proofOfWorkPaths != [] && _proofOfWorkPaths.isNotEmpty) {
+        for (int i = 0; i < _proofOfWorkPaths.length; i++) {
+          final path = _proofOfWorkPaths[i];
           final timestamp = DateTime.now().millisecondsSinceEpoch;
           final storageRef = FirebaseStorage.instance.ref().child(
               'skilled_workers/${user.uid}/documents/proof_of_work_${timestamp}_$i.jpg');
@@ -1227,7 +1210,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       await Get.toNamed('/registration/services');
     } catch (e) {
       debugPrint('❌ Error uploading documents: $e');
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

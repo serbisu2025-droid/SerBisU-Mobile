@@ -8,10 +8,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../utils/registration_progress.dart';
 import '../controllers/registration_controller.dart';
-import 'service_offer_selection.dart'; // Add this import for freelancers to skip business info
 // Import the service selection screen
 
 class LocationScreen extends StatefulWidget {
@@ -424,24 +422,6 @@ class _LocationScreenState extends State<LocationScreen> {
                           child: ElevatedButton(
                               onPressed: _isLocationSelected()
                                   ? () {
-                                      final updatedUserData = {
-                                        ...widget.userData,
-                                        'location': {
-                                          'lat': _selectedPosition!.latitude,
-                                          'lng': _selectedPosition!.longitude,
-                                          'address': _addressController.text,
-                                        },
-                                        // Also store as GeoPoint for consistency
-                                        'coordinates': GeoPoint(
-                                          _selectedPosition!.latitude,
-                                          _selectedPosition!.longitude,
-                                        ),
-                                        // Ensure verificationData is preserved
-                                        'verificationData': widget
-                                                .userData['verificationData'] ??
-                                            {},
-                                      };
-
                                       // Save location to RegistrationController
                                       Get.find<RegistrationController>().setLocation(
                                         address: _addressController.text,

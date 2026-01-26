@@ -176,20 +176,37 @@ class RegistrationController extends GetxController {
     required Map<String, dynamic> hours,
     required List<String> days,
     String? experienceLevel,
-    String? serviceAreaValue,
   }) {
     workingHours.value = hours;
     workingDays.value = days;
-    userData['serviceInfo']['workingHours'] = hours;
-    userData['availability']['workingDays'] = days;
+    
+    // Ensure serviceInfo exists as a map
+    if (userData['serviceInfo'] is! Map) {
+      userData['serviceInfo'] = {
+        'serviceType': 'Skilled Worker',
+        'workerType': 'Freelancer',
+      };
+    }
+    
+    // Ensure availability exists as a map
+    if (userData['availability'] is! Map) {
+      userData['availability'] = {};
+    }
+    
+    // Now safely assign
+    final serviceInfo = Map<String, dynamic>.from(userData['serviceInfo']);
+    serviceInfo['workingHours'] = hours;
+    userData['serviceInfo'] = serviceInfo;
+    
+    final availability = Map<String, dynamic>.from(userData['availability']);
+    availability['workingDays'] = days;
+    userData['availability'] = availability;
 
     if (experienceLevel != null) {
       experience.value = experienceLevel;
-      userData['serviceInfo']['experience'] = experienceLevel;
-    }
-    if (serviceAreaValue != null) {
-      serviceArea.value = serviceAreaValue;
-      userData['serviceInfo']['serviceArea'] = serviceAreaValue;
+      final updatedServiceInfo = Map<String, dynamic>.from(userData['serviceInfo']);
+      updatedServiceInfo['experience'] = experienceLevel;
+      userData['serviceInfo'] = updatedServiceInfo;
     }
     userData.refresh();
   }

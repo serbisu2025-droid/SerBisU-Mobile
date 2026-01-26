@@ -59,17 +59,17 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Enter your name, date of birth, and age',
+                        'Enter your personal details below',
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           color: Colors.grey[600],
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 32),
 
-                      // Name field
+                      // First Name field
                       Text(
-                        'Your Full Name',
+                        'First Name',
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
@@ -78,9 +78,10 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                       ),
                       const SizedBox(height: 8),
                       TextFormField(
-                        controller: controller.nameController,
+                        controller: controller.firstNameController,
+                        textCapitalization: TextCapitalization.words,
                         decoration: InputDecoration(
-                          hintText: 'Enter your full name',
+                          hintText: 'Enter your first name',
                           hintStyle: GoogleFonts.poppins(
                             color: Colors.grey[400],
                           ),
@@ -103,7 +104,88 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                           fillColor: Colors.white,
                           contentPadding: const EdgeInsets.all(16),
                         ),
-                        validator: controller.validateName,
+                        validator: controller.validateFirstName,
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Middle Name field (optional)
+                      Text(
+                        'Middle Name (Optional)',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: controller.middleNameController,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          hintText: 'Enter your middle name',
+                          hintStyle: GoogleFonts.poppins(
+                            color: Colors.grey[400],
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: Colors.grey[300]!),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: Colors.grey[300]!),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF003B73),
+                              width: 2,
+                            ),
+                          ),
+                          filled: true,
+                          fillColor: Colors.white,
+                          contentPadding: const EdgeInsets.all(16),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Last Name field
+                      Text(
+                        'Last Name',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: controller.lastNameController,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          hintText: 'Enter your last name',
+                          hintStyle: GoogleFonts.poppins(
+                            color: Colors.grey[400],
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: Colors.grey[300]!),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: Colors.grey[300]!),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF003B73),
+                              width: 2,
+                            ),
+                          ),
+                          filled: true,
+                          fillColor: Colors.white,
+                          contentPadding: const EdgeInsets.all(16),
+                        ),
+                        validator: controller.validateLastName,
                       ),
                       const SizedBox(height: 24),
 
