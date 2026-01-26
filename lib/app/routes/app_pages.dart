@@ -38,15 +38,21 @@ import 'package:serbisu/features/skilled_worker/support/views/support_view.dart'
     as sw_support;
 import 'package:serbisu/features/common/chat/ai_chat/ai_chat_view.dart';
 // NEW: Registration imports
-import 'package:serbisu/features/skilled_worker/registration/bindings/registration_binding.dart';
 import 'package:serbisu/features/skilled_worker/registration/views/phone_verification_view.dart';
 import 'package:serbisu/features/skilled_worker/registration/views/otp_verification_view.dart';
 import 'package:serbisu/features/skilled_worker/registration/views/personal_info_view.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/location_screen.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/face_scan_screen.dart';
 import 'package:serbisu/features/skilled_worker/registration/views/id_type_selection_view.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/document_upload_screen.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/service_offer_view.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/skills_selection_screen.dart';
+import 'package:serbisu/features/skilled_worker/registration/views/registration_success_screen.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/phone_verification_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/otp_verification_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/personal_info_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/id_type_selection_controller.dart';
+import 'package:serbisu/features/skilled_worker/registration/controllers/service_offer_controller.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -228,6 +234,7 @@ class AppPages {
       name: AppRoutes.registrationOtpVerification,
       page: () => const OtpVerificationView(),
       binding: BindingsBuilder(() {
+        Get.lazyPut(() => RegistrationController(), fenix: true);
         Get.lazyPut(() => OtpVerificationController());
       }),
     ),
@@ -235,15 +242,75 @@ class AppPages {
       name: AppRoutes.registrationPersonalInfo,
       page: () => const PersonalInfoView(),
       binding: BindingsBuilder(() {
+        Get.lazyPut(() => RegistrationController(), fenix: true);
         Get.lazyPut(() => PersonalInfoController());
+      }),
+    ),
+    GetPage(
+      name: AppRoutes.registrationLocation,
+      page: () {
+        // Get userData from RegistrationController when the page is accessed
+        final registrationController = Get.find<RegistrationController>();
+        return LocationScreen(userData: registrationController.userData());
+      },
+      binding: BindingsBuilder(() {
+        // Ensure RegistrationController exists (with fenix to persist it)
+        Get.lazyPut(() => RegistrationController(), fenix: true);
+      }),
+    ),
+    GetPage(
+      name: AppRoutes.registrationFaceScan,
+      page: () {
+        // Get userData from RegistrationController when the page is accessed
+        final registrationController = Get.find<RegistrationController>();
+        return FaceScanScreen(userData: registrationController.userData());
+      },
+      binding: BindingsBuilder(() {
+        // Ensure RegistrationController exists (with fenix to persist it)
+        Get.lazyPut(() => RegistrationController(), fenix: true);
       }),
     ),
     GetPage(
       name: AppRoutes.registrationIdTypeSelection,
       page: () => const IdTypeSelectionView(),
       binding: BindingsBuilder(() {
+        Get.lazyPut(() => RegistrationController(), fenix: true);
         Get.lazyPut(() => IdTypeSelectionController());
       }),
+    ),
+    GetPage(
+      name: AppRoutes.registrationDocumentUpload,
+      page: () {
+        // Get userData from RegistrationController when the page is accessed
+        final registrationController = Get.find<RegistrationController>();
+        return DocumentUploadScreen(userData: registrationController.userData());
+      },
+      binding: BindingsBuilder(() {
+        // Ensure RegistrationController exists (with fenix to persist it)
+        Get.lazyPut(() => RegistrationController(), fenix: true);
+      }),
+    ),
+    GetPage(
+      name: AppRoutes.registrationServiceSelection,
+      page: () => const ServiceOfferView(),
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => RegistrationController(), fenix: true);
+        Get.lazyPut(() => ServiceOfferController());
+      }),
+    ),
+    GetPage(
+      name: AppRoutes.registrationSkillsSelection,
+      page: () {
+        final registrationController = Get.find<RegistrationController>();
+        return SkillsSelectionScreen(userData: registrationController.userData());
+      },
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => RegistrationController(), fenix: true);
+      }),
+    ),
+    GetPage(
+      name: AppRoutes.registrationSuccess,
+      page: () => const RegistrationSuccessScreen(),
     ),
   ];
 }

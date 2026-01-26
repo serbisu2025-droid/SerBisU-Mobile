@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_fonts/google_fonts.dart';
-import 'document_upload_screen.dart';
+import 'package:get/get.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:io' show Platform;
+import '../controllers/registration_controller.dart';
 import '../utils/registration_progress.dart';
 
 class PriceRateScreen extends StatefulWidget {
@@ -18,6 +23,7 @@ class PriceRateScreen extends StatefulWidget {
 
 class _PriceRateScreenState extends State<PriceRateScreen> {
   final _formKey = GlobalKey<FormState>();
+  bool _isSubmitting = false;
 
   final List<String> _rateTypes = [
     'Per Hour',
@@ -283,60 +289,8 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                     Padding(
                       padding: const EdgeInsets.all(24.0),
                       child: ElevatedButton(
-                        onPressed: _servicesOffered.isNotEmpty
-                            ? () {
-                                if (_formKey.currentState!.validate()) {
-                                  // Per-service pricing
-                                  final Map<String, dynamic> servicePricing =
-                                      {};
-                                  for (final service in _servicesOffered) {
-                                    final String raw =
-                                        _serviceRateControllers[service]
-                                                ?.text
-                                                .trim() ??
-                                            '';
-                                    if (raw.isNotEmpty) {
-                                      final double rate = double.parse(raw);
-                                      servicePricing[service] = {
-                                        'baseRate': rate,
-                                        'rateType': _serviceRateTypeByService[
-                                                service] ??
-                                            'Per Hour',
-                                      };
-                                    }
-                                  }
-
-                                  final updatedUserData = {
-                                    ...widget.userData,
-                                    'servicePricing': servicePricing,
-                                    // Keep legacy priceRate for backward compatibility
-                                    'priceRate': {
-                                      'baseRate': servicePricing.isNotEmpty
-                                          ? servicePricing
-                                              .values.first['baseRate']
-                                          : 0.0,
-                                      'rateType': servicePricing.isNotEmpty
-                                          ? servicePricing
-                                              .values.first['rateType']
-                                          : 'Per Hour',
-                                    },
-                                    // Ensure verificationData is preserved
-                                    'verificationData':
-                                        widget.userData['verificationData'] ??
-                                            {},
-                                  };
-
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          DocumentUploadScreen(
-                                        userData: updatedUserData,
-                                      ),
-                                    ),
-                                  );
-                                }
-                              }
+                        onPressed: _servicesOffered.isNotEmpty && !_isSubmitting
+                            ? _submitRegistration
                             : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _servicesOffered.isNotEmpty
@@ -352,13 +306,23 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                           elevation: 0,
                           minimumSize: const Size(double.infinity, 56),
                         ),
-                        child: Text(
-                          'Continue',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        child: _isSubmitting
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white),
+                                ),
+                              )
+                            : Text(
+                                'Submit Registration',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -369,5 +333,136 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _submitRegistration() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      // Collect pricing data
+      final Map<String, Map<String, dynamic>> servicePricing = {};
+      for (final service in _servicesOffered) {
+        final String raw = _serviceRateControllers[service]?.text.trim() ?? '';
+        if (raw.isNotEmpty) {
+          final double rate = double.parse(raw);
+          servicePricing[service] = {
+            'baseRate': rate,
+            'rateType': _serviceRateTypeByService[service] ?? 'Per Hour',
+          };
+        }
+      }
+
+      // Get registration controller and save pricing
+      final registrationController = Get.find<RegistrationController>();
+      registrationController.setPricing(servicePricing);
+
+      // IMPORTANT: Transfer bio and skills from widget.userData to controller
+      // Skills Selection screen uses Navigator and doesn't update the controller
+      
+      // Save bio if it exists in widget.userData
+      final String? bioFromSkills = widget.userData['personalInfo']?['bioText'];
+      if (bioFromSkills != null && bioFromSkills.isNotEmpty) {
+        registrationController.setPersonalInfo(bioText: bioFromSkills);
+        debugPrint('📝 Bio transferred from Skills Selection: $bioFromSkills');
+      }
+      
+      // Save skills if they exist in widget.userData
+      final List<dynamic>? skillsFromWidget = widget.userData['skills'];
+      if (skillsFromWidget != null && skillsFromWidget.isNotEmpty) {
+        final List<String> skills = skillsFromWidget.whereType<String>().toList();
+        registrationController.setSkills(skills);
+        debugPrint('🎯 Skills transferred: $skills');
+      }
+
+      // Get current user
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        throw Exception('No authenticated user found');
+      }
+
+      // Check if this is a re-application
+      final existingDoc = await FirebaseFirestore.instance
+          .collection('skilled_workers')
+          .doc(user.uid)
+          .get();
+      
+      final isReapplication = existingDoc.exists && 
+                             (existingDoc.data()?['reapplyStarted'] == true);
+      
+      // Prepare complete userData for Firestore
+      final completeUserData = registrationController.getUserData();
+      completeUserData['userId'] = user.uid;
+      completeUserData['email'] = user.email ?? '';
+      completeUserData['status'] = 'pending'; // Waiting for admin verification
+      completeUserData['isVerified'] = false; // Not verified until admin approves
+      completeUserData['isOnline'] = false; // Initially offline
+      
+      // Detect platform
+      String platform = 'unknown';
+      if (kIsWeb) {
+        platform = 'web';
+      } else if (Platform.isAndroid) {
+        platform = 'android';
+      } else if (Platform.isIOS) {
+        platform = 'ios';
+      }
+      completeUserData['platform'] = platform;
+      
+      // Handle timestamps based on whether it's a new registration or re-application
+      if (isReapplication) {
+        // Re-application: clear flags and don't overwrite createdAt
+        completeUserData['reapplyStarted'] = false;
+        completeUserData['reapplyCompletedAt'] = FieldValue.serverTimestamp();
+        // Keep original createdAt, only update updatedAt
+        completeUserData['updatedAt'] = FieldValue.serverTimestamp();
+        debugPrint('🔄 Re-application detected - clearing reapply flags');
+      } else {
+        // New registration: set both timestamps
+        completeUserData['createdAt'] = FieldValue.serverTimestamp();
+        completeUserData['updatedAt'] = FieldValue.serverTimestamp();
+        debugPrint('✨ New registration - setting createdAt');
+      }
+
+      // DEBUG: Print final data being uploaded
+      debugPrint('═══════════════════════════════════════');
+      debugPrint('💾 SUBMITTING TO FIRESTORE:');
+      debugPrint('   User ID: ${user.uid}');
+      debugPrint('   Complete UserData: $completeUserData');
+      debugPrint('═══════════════════════════════════════');
+
+      // Upload to Firestore
+      await FirebaseFirestore.instance
+          .collection('skilled_workers')
+          .doc(user.uid)
+          .set(completeUserData, SetOptions(merge: true));
+
+      debugPrint('✅ Registration data successfully uploaded to Firestore!');
+
+      // Navigate to success screen
+      await Get.offAllNamed('/registration/success');
+    } catch (e) {
+      debugPrint('❌ Error submitting registration: $e');
+      
+      Get.snackbar(
+        'Registration Failed',
+        'Failed to submit your registration. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red[700],
+        colorText: Colors.white,
+        duration: const Duration(seconds: 4),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
   }
 }

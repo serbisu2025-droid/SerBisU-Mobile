@@ -181,7 +181,4 @@ class OtpVerificationController extends GetxController {
 
   /// Check if can resend OTP
   bool canResendOtp() => !isSending.value && resendSeconds.value == 0;
-
-  /// Check if OTP is valid length
-  bool isOtpComplete() => otpController.text.length == 6;
 }

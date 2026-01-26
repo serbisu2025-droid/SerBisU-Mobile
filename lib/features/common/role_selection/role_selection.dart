@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
-import 'package:serbisu/features/skilled_worker/registration/views/location_screen.dart';
 import '../login/sign_in_screen.dart';
 import '../../homeowner/registration/homeowner_location.dart';
 import 'package:firebase_auth/firebase_auth.dart';

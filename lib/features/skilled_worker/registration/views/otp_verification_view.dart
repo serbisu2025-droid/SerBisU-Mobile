@@ -95,41 +95,47 @@ class OtpVerificationView extends GetView<OtpVerificationController> {
                 const SizedBox(height: 24),
                 _buildOtpBoxes(context),
                 const SizedBox(height: 24),
-                Obx(() => SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: controller.isOtpComplete() &&
-                            !controller.isVerifying.value
-                        ? controller.verifyOtp
-                        : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF003B73),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      disabledBackgroundColor: Colors.grey[300],
-                    ),
-                    child: controller.isVerifying.value
-                        ? const SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white,
-                              ),
-                            ),
-                          )
-                        : Text(
-                            'Verify',
-                            style: GoogleFonts.poppins(
-                              fontWeight: FontWeight.w600,
-                            ),
+                // Use ValueListenableBuilder to react to text changes
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller.otpController,
+                  builder: (context, value, child) {
+                    final isComplete = value.text.length == 6;
+                    return Obx(() => SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: isComplete && !controller.isVerifying.value
+                            ? controller.verifyOtp
+                            : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF003B73),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                  ),
-                )),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          disabledBackgroundColor: Colors.grey[300],
+                        ),
+                        child: controller.isVerifying.value
+                            ? const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Colors.white,
+                                  ),
+                                ),
+                              )
+                            : Text(
+                                'Verify',
+                                style: GoogleFonts.poppins(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
+                    ));
+                  },
+                ),
                 const SizedBox(height: 12),
                 Obx(() => Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -188,68 +194,85 @@ class OtpVerificationView extends GetView<OtpVerificationController> {
   }
 
   Widget _buildOtpBoxes(BuildContext context) {
+    // Create a focus node for the text field
+    final focusNode = FocusNode();
+    
     return GestureDetector(
       onTap: () {
-        FocusScope.of(context).requestFocus(FocusNode());
-        SystemChannels.textInput.invokeMethod('TextInput.show');
+        // Focus the actual TextField
+        focusNode.requestFocus();
       },
-      child: Column(
+      child: Stack(
         children: [
-          Obx(() {
-            final otpText = controller.otpController.text;
-            return Row(
-              children: List.generate(6, (i) {
-                final text = i < otpText.length ? otpText[i] : '';
-                final hasText = text.isNotEmpty;
-                return Expanded(
-                  child: Container(
-                    height: 56,
-                    margin: EdgeInsets.only(right: i == 5 ? 0 : 8),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: hasText
-                            ? const Color(0xFF003B73)
-                            : Colors.grey[300]!,
-                        width: hasText ? 2 : 1,
+          // Visible: The 6 OTP boxes
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller.otpController,
+            builder: (context, value, child) {
+              final otpText = value.text;
+              return Row(
+                children: List.generate(6, (i) {
+                  final text = i < otpText.length ? otpText[i] : '';
+                  final hasText = text.isNotEmpty;
+                  return Expanded(
+                    child: Container(
+                      height: 56,
+                      margin: EdgeInsets.only(right: i == 5 ? 0 : 8),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: hasText
+                              ? const Color(0xFF003B73)
+                              : Colors.grey[300]!,
+                          width: hasText ? 2 : 1,
+                        ),
+                        color: Colors.white,
+                        boxShadow: hasText
+                            ? [
+                                BoxShadow(
+                                  color: const Color(0xFF003B73)
+                                      .withValues(alpha: 0.2),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
+                            : null,
                       ),
-                      color: Colors.white,
-                      boxShadow: hasText
-                          ? [
-                              BoxShadow(
-                                color: const Color(0xFF003B73)
-                                    .withValues(alpha: 0.2),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Text(
-                      text,
-                      style: GoogleFonts.poppins(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: hasText ? const Color(0xFF003B73) : Colors.black,
+                      child: Text(
+                        text,
+                        style: GoogleFonts.poppins(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: hasText ? const Color(0xFF003B73) : Colors.black,
+                        ),
                       ),
                     ),
-                  ),
-                );
-              }),
-            );
-          }),
-          Opacity(
-            opacity: 0,
-            child: TextField(
-              controller: controller.otpController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(6),
-              ],
-              onChanged: (_) => controller.update(),
-              autofocus: true,
+                  );
+                }),
+              );
+            },
+          ),
+          // Invisible: The actual TextField (positioned on top to capture input)
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.01, // Almost invisible but still interactive
+              child: TextField(
+                controller: controller.otpController,
+                focusNode: focusNode,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(6),
+                ],
+                autofocus: true,
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                style: const TextStyle(color: Colors.transparent),
+                cursorColor: Colors.transparent,
+                showCursor: false,
+              ),
             ),
           ),
         ],

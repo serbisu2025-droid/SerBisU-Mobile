@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+import 'package:get/get_core/src/get_main.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:serbisu/core/services/notification_service.dart';
 import 'package:serbisu/core/utils/ui_mode_service.dart';
 import 'package:serbisu/features/skilled_worker/dashboard/views/tips_view.dart';
-import 'package:serbisu/features/skilled_worker/registration/views/location_screen.dart';
+import 'package:serbisu/features/skilled_worker/registration/controllers/registration_controller.dart';
 import 'package:serbisu/core/widgets/skilled_worker_nav_bar.dart';
 import 'package:serbisu/features/skilled_worker/jobs/views/sw_jobs_view.dart';
 import 'package:serbisu/features/skilled_worker/messages/views/sw_messages_view.dart';
@@ -758,21 +760,30 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
           'reapplyAt': FieldValue.serverTimestamp(),
         });
       }
-    } catch (_) {}
-    if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => LocationScreen(
-          userData: {
-            'personalInfo': {},
-            'serviceInfo': {
-              'serviceType': 'Skilled Worker',
-              'workerType': 'Freelancer',
-            },
-          },
-        ),
-      ),
-    );
+
+      // Reset registration controller for fresh start
+      try {
+        final regController = Get.find()<RegistrationController>();
+        regController.resetData();
+      } catch (_) {
+        // Controller not found, it will be initialized by the route binding
+      }
+
+      // Navigate to Personal Information screen (step 3 of registration flow)
+      // Skip Phone/OTP verification since user is already authenticated
+      Get.toNamed('/registration/personal-info');
+    } catch (e) {
+      debugPrint('Error starting reapplication: $e');
+      // Show error to user
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to start re-application. Please try again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   void _checkNewBookings() {

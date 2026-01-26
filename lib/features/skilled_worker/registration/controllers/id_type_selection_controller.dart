@@ -53,6 +53,13 @@ class IdTypeSelectionController extends GetxController {
       // Save selected ID type
       registrationController.setIdType(selectedIdType.value);
 
+      // DEBUG: Print what's being passed
+      debugPrint('═══════════════════════════════════════');
+      debugPrint('🆔 ID TYPE SELECTION - Data being passed:');
+      debugPrint('   ID Type: ${selectedIdType.value}');
+      debugPrint('   UserData: ${registrationController.userData}');
+      debugPrint('═══════════════════════════════════════');
+
       // Navigate to document upload screen
       await Get.toNamed('/registration/document-upload');
     } catch (e) {

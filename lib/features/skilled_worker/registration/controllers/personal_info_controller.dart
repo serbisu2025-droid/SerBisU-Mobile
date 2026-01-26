@@ -5,15 +5,14 @@ import 'package:serbisu/features/skilled_worker/registration/controllers/registr
 /// Controller for Personal Information (Step 3 of registration)
 class PersonalInfoController extends GetxController {
   final nameController = TextEditingController();
-  final bioController = TextEditingController();
   final formKey = GlobalKey<FormState>();
   final selectedDate = Rx<DateTime?>(null);
+  final calculatedAge = 0.obs;
   final isLoading = false.obs;
 
   @override
   void onClose() {
     nameController.dispose();
-    bioController.dispose();
     super.onClose();
   }
 
@@ -46,7 +45,30 @@ class PersonalInfoController extends GetxController {
 
     if (picked != null && picked != selectedDate.value) {
       selectedDate.value = picked;
+      // Calculate age automatically
+      _calculateAge();
     }
+  }
+
+  /// Calculate age from date of birth
+  void _calculateAge() {
+    if (selectedDate.value == null) {
+      calculatedAge.value = 0;
+      return;
+    }
+
+    final today = DateTime.now();
+    final birthDate = selectedDate.value!;
+    
+    int age = today.year - birthDate.year;
+    
+    // Adjust if birthday hasn't occurred this year
+    if (today.month < birthDate.month ||
+        (today.month == birthDate.month && today.day < birthDate.day)) {
+      age--;
+    }
+    
+    calculatedAge.value = age;
   }
 
   /// Validate that user is at least 18 years old
@@ -102,12 +124,22 @@ class PersonalInfoController extends GetxController {
       // Get the registration controller from GetX
       final registrationController = Get.find<RegistrationController>();
       
-      // Save personal information
+      // Save personal information (without bio - bio moved to service offers)
       registrationController.setPersonalInfo(
         name: nameController.text.trim(),
         dob: selectedDate.value!,
-        bioText: bioController.text.trim(),
+        age: calculatedAge.value,
+        bioText: '', // Bio will be set in service offers step
       );
+
+      // DEBUG: Print what's being passed
+      debugPrint('═══════════════════════════════════════');
+      debugPrint('📋 PERSONAL INFO - Data being passed:');
+      debugPrint('   Full Name: ${nameController.text.trim()}');
+      debugPrint('   Date of Birth: ${selectedDate.value}');
+      debugPrint('   Age: ${calculatedAge.value}');
+      debugPrint('   UserData: ${registrationController.userData}');
+      debugPrint('═══════════════════════════════════════');
 
       // Navigate to location screen
       await Get.toNamed('/registration/location');
@@ -131,16 +163,6 @@ class PersonalInfoController extends GetxController {
     }
     if (value.trim().split(' ').length < 2) {
       return 'Please enter your full name (first and last name)';
-    }
-    return null;
-  }
-
-  String? validateBio(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Please write a bio about yourself';
-    }
-    if (value.trim().length < 20) {
-      return 'Bio must be at least 20 characters';
     }
     return null;
   }

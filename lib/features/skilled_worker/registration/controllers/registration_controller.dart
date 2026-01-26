@@ -36,7 +36,7 @@ class RegistrationController extends GetxController {
   final servicePricing = <String, Map<String, dynamic>>{}.obs;
   final experience = ''.obs;
   final serviceArea = ''.obs;
-  
+
   @override
   void onInit() {
     super.onInit();
@@ -74,6 +74,7 @@ class RegistrationController extends GetxController {
   void setPersonalInfo({
     String? name,
     DateTime? dob,
+    int? age,
     String? bioText,
   }) {
     if (name != null) {
@@ -83,6 +84,9 @@ class RegistrationController extends GetxController {
     if (dob != null) {
       dateOfBirth.value = dob;
       userData['personalInfo']['dateOfBirth'] = dob.toIso8601String();
+    }
+    if (age != null) {
+      userData['personalInfo']['age'] = age;
     }
     if (bioText != null) {
       bio.value = bioText;
@@ -178,7 +182,7 @@ class RegistrationController extends GetxController {
     workingDays.value = days;
     userData['serviceInfo']['workingHours'] = hours;
     userData['availability']['workingDays'] = days;
-    
+
     if (experienceLevel != null) {
       experience.value = experienceLevel;
       userData['serviceInfo']['experience'] = experienceLevel;
@@ -230,23 +234,21 @@ class RegistrationController extends GetxController {
 
   /// Validation helpers
   bool isPhoneVerified() => otpVerified.value && phoneNumber.value.isNotEmpty;
-  bool isPersonalInfoComplete() => 
-      fullName.value.isNotEmpty && 
-      dateOfBirth.value != null && 
+  bool isPersonalInfoComplete() =>
+      fullName.value.isNotEmpty &&
+      dateOfBirth.value != null &&
       bio.value.isNotEmpty;
   bool isLocationSet() => location.value != null && coordinates.value != null;
   bool isFaceVerified() => faceVerified.value && faceScanPath.value.isNotEmpty;
   bool isIdTypeSelected() => selectedIdType.value.isNotEmpty;
-  bool areDocumentsUploaded() => 
-      idFrontPath.value.isNotEmpty && 
-      brgyClearancePath.value.isNotEmpty;
+  bool areDocumentsUploaded() =>
+      idFrontPath.value.isNotEmpty && brgyClearancePath.value.isNotEmpty;
   bool areServicesSelected() => selectedServices.isNotEmpty;
   bool areSkillsSelected() => selectedSkills.isNotEmpty;
-  bool areWorkingHoursSet() => 
-      workingHours.isNotEmpty && 
-      workingDays.isNotEmpty;
+  bool areWorkingHoursSet() =>
+      workingHours.isNotEmpty && workingDays.isNotEmpty;
   bool isPricingSet() => servicePricing.isNotEmpty;
-  
+
   /// Check if all steps are complete
   bool isRegistrationComplete() {
     return isPhoneVerified() &&

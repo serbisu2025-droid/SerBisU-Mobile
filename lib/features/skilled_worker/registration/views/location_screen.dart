@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
@@ -8,7 +10,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../utils/registration_progress.dart';
-
+import '../controllers/registration_controller.dart';
 import 'service_offer_selection.dart'; // Add this import for freelancers to skip business info
 // Import the service selection screen
 
@@ -31,6 +33,7 @@ class _LocationScreenState extends State<LocationScreen> {
   final TextEditingController _addressController = TextEditingController();
   List<dynamic> _places = [];
   Timer? _debounce;
+  bool _isMapReady = false;
 
   static const CameraPosition _initialPosition = CameraPosition(
     target: LatLng(8.3252, 123.8550), // Default coordinates
@@ -40,6 +43,18 @@ class _LocationScreenState extends State<LocationScreen> {
   @override
   void initState() {
     super.initState();
+    _initializeMap();
+  }
+
+  /// Initialize map - on web, wait for Google Maps API to be ready
+  Future<void> _initializeMap() async {
+    if (kIsWeb) {
+      // On web, add a small delay to ensure Google Maps API is loaded
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+    setState(() {
+      _isMapReady = true;
+    });
     _checkLocationPermission();
   }
 
@@ -228,31 +243,32 @@ class _LocationScreenState extends State<LocationScreen> {
           ),
 
           Expanded(
-            child: Stack(
-              children: [
-                // Full screen map
-                GoogleMap(
-                  initialCameraPosition: _initialPosition,
-                  onMapCreated: (GoogleMapController controller) {
-                    setState(() {
-                      mapController = controller;
-                    });
-                    if (_currentPosition != null) {
-                      controller.animateCamera(
-                          CameraUpdate.newLatLngZoom(_currentPosition!, 15));
-                    }
-                  },
-                  onTap: (LatLng position) {
-                    setState(() {
-                      _selectedPosition = position;
-                    });
-                  },
-                  markers: _createMarkers(),
-                  myLocationEnabled: true,
-                  myLocationButtonEnabled: false,
-                  zoomControlsEnabled: false,
-                  mapToolbarEnabled: false,
-                ),
+            child: _isMapReady
+                ? Stack(
+                    children: [
+                      // Full screen map
+                      GoogleMap(
+                        initialCameraPosition: _initialPosition,
+                        onMapCreated: (GoogleMapController controller) {
+                          setState(() {
+                            mapController = controller;
+                          });
+                          if (_currentPosition != null) {
+                            controller.animateCamera(
+                                CameraUpdate.newLatLngZoom(_currentPosition!, 15));
+                          }
+                        },
+                        onTap: (LatLng position) {
+                          setState(() {
+                            _selectedPosition = position;
+                          });
+                        },
+                        markers: _createMarkers(),
+                        myLocationEnabled: true,
+                        myLocationButtonEnabled: false,
+                        zoomControlsEnabled: false,
+                        mapToolbarEnabled: false,
+                      ),
 
                 // My location button
                 Positioned(
@@ -426,15 +442,25 @@ class _LocationScreenState extends State<LocationScreen> {
                                             {},
                                       };
 
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              ServiceOfferSelectionScreen(
-                                            userData: updatedUserData,
-                                          ),
-                                        ),
+                                      // Save location to RegistrationController
+                                      Get.find<RegistrationController>().setLocation(
+                                        address: _addressController.text,
+                                        lat: _selectedPosition!.latitude,
+                                        lng: _selectedPosition!.longitude,
                                       );
+
+                                      // DEBUG: Print what's being passed
+                                      final regController = Get.find<RegistrationController>();
+                                      debugPrint('═══════════════════════════════════════');
+                                      debugPrint('📍 LOCATION - Data being passed:');
+                                      debugPrint('   Address: ${_addressController.text}');
+                                      debugPrint('   Latitude: ${_selectedPosition!.latitude}');
+                                      debugPrint('   Longitude: ${_selectedPosition!.longitude}');
+                                      debugPrint('   UserData: ${regController.userData}');
+                                      debugPrint('═══════════════════════════════════════');
+
+                                      // Navigate to Face Scan screen (Step 5)
+                                      Get.toNamed('/registration/face-scan');
                                     }
                                   : null,
                               style: ElevatedButton.styleFrom(
@@ -464,7 +490,25 @@ class _LocationScreenState extends State<LocationScreen> {
                   ),
                 ),
               ],
-            ),
+            )
+                : Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const CircularProgressIndicator(
+                          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF003B73)),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Loading map...',
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
           ),
         ],
       ),

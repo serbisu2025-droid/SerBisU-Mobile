@@ -59,7 +59,7 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Enter your name and write a bio that best describes your experience and expertise',
+                        'Enter your name, date of birth, and age',
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           color: Colors.grey[600],
@@ -171,48 +171,54 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                       }),
                       const SizedBox(height: 24),
 
-                      // Bio field
-                      Text(
-                        'Your Bio',
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.black87,
-                        ),
-                      ),
+                      // Age field (calculated from DOB)
+                      Obx(() {
+                        final age = controller.calculatedAge.value;
+                        if (age > 0) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Your Age',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: Colors.grey[300]!),
+                                  borderRadius: BorderRadius.circular(12),
+                                  color: Colors.grey[50],
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.cake_outlined,
+                                      color: const Color(0xFF003B73),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      '$age years old',
+                                      style: GoogleFonts.poppins(
+                                        color: Colors.black87,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      }),
                       const SizedBox(height: 8),
-                      TextFormField(
-                        controller: controller.bioController,
-                        maxLength: 500,
-                        maxLines: 8,
-                        decoration: InputDecoration(
-                          hintText:
-                              'Share your professional background, skills, and what makes you unique...',
-                          hintStyle: GoogleFonts.poppins(
-                            color: Colors.grey[400],
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: Colors.grey[300]!),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: Colors.grey[300]!),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: Color(0xFF003B73),
-                              width: 2,
-                            ),
-                          ),
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding: const EdgeInsets.all(16),
-                        ),
-                        validator: controller.validateBio,
-                      ),
-                      const SizedBox(height: 32),
 
                       Obx(() => ElevatedButton(
                         onPressed: controller.isLoading.value

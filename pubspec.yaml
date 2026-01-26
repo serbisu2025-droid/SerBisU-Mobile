@@ -31,7 +31,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.1.0
-  google_mlkit_text_recognition: ^0.11.0
+  google_mlkit_text_recognition: ^0.15.0
   google_maps_flutter: ^2.5.0
   geolocator: ^10.1.0
   google_generative_ai: ^0.2.0
@@ -72,7 +72,8 @@ dependencies:
   device_info_plus: ^11.3.0
   cached_network_image: ^3.3.1  # For caching network images
   share_plus: ^7.2.1  # For sharing content
-  google_mlkit_face_detection: ^0.9.0
+  google_mlkit_face_detection: ^0.13.1
+  flutter_liveness_detection: ^0.0.6
   flutter_svg: ^1.1.6
   crypto: ^3.0.6
   carousel_slider: ^5.0.0
