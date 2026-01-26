@@ -27,7 +27,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.admin.serbisu"
-    compileSdk = 36
+    compileSdk= 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -99,7 +99,7 @@ flutter {
 
 dependencies {
     // Add core library desugaring dependency
-    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
     // ... other dependencies
     implementation 'com.google.android.gms:play-services-auth:20.7.0'
     implementation 'com.google.firebase:firebase-auth:22.3.1'

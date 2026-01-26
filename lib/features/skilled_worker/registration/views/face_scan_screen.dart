@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:camera/camera.dart';
+import 'package:get/get.dart';
+import 'package:flutter_liveness_detection/flutter_liveness_detection.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:io';
-// import 'registration_summary_screen.dart';
-import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'dart:math' as math;
-import 'package:image/image.dart' as img;
-import 'phone_verification_screen.dart';
+import '../controllers/registration_controller.dart';
 
 class FaceScanScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -20,335 +19,9 @@ class FaceScanScreen extends StatefulWidget {
   State<FaceScanScreen> createState() => _FaceScanScreenState();
 }
 
-class _FaceScanScreenState extends State<FaceScanScreen>
-    with WidgetsBindingObserver {
-  bool _isLoading = true;
-  bool _isProcessing = false;
-  CameraController? _cameraController;
-  List<CameraDescription>? _cameras;
-  String? _imagePath;
-  late FaceDetector _faceDetector;
-  bool _isDetectingFace = false;
-  List<Face> _faces = [];
-  String _statusMessage = "Position your face in the frame";
-  bool _isReadyToCapture = false;
-  bool _hasStartedLiveness = false;
-
-  // Face size thresholds
-  final double _minFaceSize = 180.0; // Minimum acceptable face width
-  final double _maxFaceSize = 320.0; // Maximum acceptable face width
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _initializeFaceDetector();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _cameraController?.dispose();
-    _faceDetector.close();
-    super.dispose();
-  }
-
-  void _initializeFaceDetector() {
-    // Create an instance of face detector
-    final options = FaceDetectorOptions(
-        enableContours: true,
-        enableClassification: true,
-        enableTracking: true,
-        performanceMode: FaceDetectorMode.accurate);
-    _faceDetector = FaceDetector(options: options);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_cameraController == null || !_cameraController!.value.isInitialized) {
-      return;
-    }
-
-    if (state == AppLifecycleState.inactive) {
-      _cameraController?.dispose();
-    } else if (state == AppLifecycleState.resumed) {
-      _initializeCamera();
-    }
-  }
-
-  Future<void> _initializeCamera() async {
-    setState(() => _isLoading = true);
-
-    try {
-      _cameras = await availableCameras();
-
-      // Use front camera
-      final frontCamera = _cameras!.firstWhere(
-        (camera) => camera.lensDirection == CameraLensDirection.front,
-        orElse: () => _cameras!.first,
-      );
-
-      _cameraController = CameraController(
-        frontCamera,
-        ResolutionPreset.high,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.jpeg,
-      );
-
-      await _cameraController!.initialize();
-
-      // Start image stream for real-time face detection
-      await _cameraController!.startImageStream(_processCameraImage);
-
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error initializing camera: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-        setState(() => _isLoading = false);
-      }
-    }
-  }
-
-  Future<void> _processCameraImage(CameraImage image) async {
-    if (_isDetectingFace) return;
-
-    _isDetectingFace = true;
-
-    try {
-      final inputImage = _convertCameraImageToInputImage(image);
-      if (inputImage == null) return;
-
-      final faces = await _faceDetector.processImage(inputImage);
-
-      if (mounted) {
-        if (faces.isEmpty) {
-          setState(() {
-            _faces = [];
-            _isReadyToCapture = false;
-            _statusMessage = "No face detected";
-          });
-        } else if (faces.length > 1) {
-          setState(() {
-            _faces = faces;
-            _isReadyToCapture = false;
-            _statusMessage = "Multiple faces detected";
-          });
-        } else {
-          // Single face detected
-          final face = faces.first;
-
-          // Evaluate face size/position for feedback
-          final faceWidth = face.boundingBox.width;
-
-          if (faceWidth < _minFaceSize) {
-            setState(() {
-              _faces = faces;
-              _isReadyToCapture = false;
-              _statusMessage = "Move closer";
-            });
-          } else if (faceWidth > _maxFaceSize) {
-            setState(() {
-              _faces = faces;
-              _isReadyToCapture = false;
-              _statusMessage = "Move further away";
-            });
-          } else {
-            // Size is good, check orientation
-            if (face.headEulerAngleY != null &&
-                (face.headEulerAngleY! > 15 || face.headEulerAngleY! < -15)) {
-              setState(() {
-                _faces = faces;
-                _isReadyToCapture = false;
-                _statusMessage = "Face straight ahead";
-              });
-            } else if (face.headEulerAngleZ != null &&
-                (face.headEulerAngleZ! > 15 || face.headEulerAngleZ! < -15)) {
-              setState(() {
-                _faces = faces;
-                _isReadyToCapture = false;
-                _statusMessage = "Keep your head straight";
-              });
-            } else {
-              // Check for eyes open if available
-              bool eyesOpen = true;
-              if (face.leftEyeOpenProbability != null &&
-                  face.rightEyeOpenProbability != null) {
-                eyesOpen = face.leftEyeOpenProbability! > 0.5 &&
-                    face.rightEyeOpenProbability! > 0.5;
-              }
-
-              if (!eyesOpen) {
-                setState(() {
-                  _faces = faces;
-                  _isReadyToCapture = false;
-                  _statusMessage = "Keep eyes open";
-                });
-              } else {
-                // All good!
-                setState(() {
-                  _faces = faces;
-                  _isReadyToCapture = true;
-                  _statusMessage = "Perfect! Tap to capture";
-                });
-              }
-            }
-          }
-        }
-      }
-    } catch (e) {
-      // Handle silently
-    } finally {
-      _isDetectingFace = false;
-    }
-  }
-
-  InputImage? _convertCameraImageToInputImage(CameraImage image) {
-    try {
-      // This is a simplified conversion method - in production, implement proper image conversion
-      // based on your camera configuration and platform
-
-      // For this demo, we'll use a workaround to avoid complex conversion
-      return null; // Return null to skip real-time processing but keep the UI updates
-    } catch (e) {
-      return null;
-    }
-  }
-
-  Future<void> _takePicture() async {
-    if (_cameraController == null || !_cameraController!.value.isInitialized) {
-      return;
-    }
-
-    setState(() => _isProcessing = true);
-
-    try {
-      // Stop image stream before taking picture for better quality
-      await _cameraController!.stopImageStream();
-
-      // Wait a moment for the camera to stabilize
-      await Future.delayed(const Duration(milliseconds: 500));
-
-      final XFile photo = await _cameraController!.takePicture();
-
-      // Flip image if front camera
-      if (_cameraController!.description.lensDirection ==
-          CameraLensDirection.front) {
-        final bytes = await File(photo.path).readAsBytes();
-        final original = img.decodeImage(bytes);
-        if (original != null) {
-          final flipped = img.flipHorizontal(original);
-          await File(photo.path).writeAsBytes(img.encodeJpg(flipped));
-        }
-      }
-
-      // Process the photo with the face detector
-      final inputImage = InputImage.fromFilePath(photo.path);
-      final faces = await _faceDetector.processImage(inputImage);
-
-      bool isValidFace = false;
-      if (faces.isNotEmpty) {
-        // Verify that we have a single face
-        isValidFace = faces.length == 1 && _isFaceProperlyAligned(faces.first);
-      }
-
-      if (mounted) {
-        setState(() {
-          _imagePath = photo.path;
-          _faces = faces;
-          _isProcessing = false;
-        });
-
-        if (!isValidFace && faces.isEmpty) {
-          // Restart the camera stream
-          _cameraController!.startImageStream(_processCameraImage);
-        } else if (!isValidFace) {
-          // Restart the camera stream
-          _cameraController!.startImageStream(_processCameraImage);
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error taking picture: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-        setState(() => _isProcessing = false);
-
-        // Restart the camera stream
-        try {
-          _cameraController!.startImageStream(_processCameraImage);
-        } catch (_) {}
-      }
-    }
-  }
-
-  bool _isFaceProperlyAligned(Face face) {
-    // Check if the face is sufficiently large
-    final bool isFaceSufficient = face.boundingBox.width > _minFaceSize &&
-        face.boundingBox.width < _maxFaceSize;
-
-    // Check if both eyes are open (if this data is available)
-    bool hasEyesOpen = true;
-    if (face.leftEyeOpenProbability != null &&
-        face.rightEyeOpenProbability != null) {
-      hasEyesOpen = face.leftEyeOpenProbability! > 0.5 &&
-          face.rightEyeOpenProbability! > 0.5;
-    }
-
-    // Check if the face is upright (not rotated too much)
-    bool isUpright = true;
-    if (face.headEulerAngleZ != null) {
-      isUpright = face.headEulerAngleZ! < 15 && face.headEulerAngleZ! > -15;
-    }
-
-    // Check if the face is looking straight ahead
-    bool isFacingStraight = true;
-    if (face.headEulerAngleY != null) {
-      isFacingStraight =
-          face.headEulerAngleY! < 15 && face.headEulerAngleY! > -15;
-    }
-
-    return isFaceSufficient && isUpright && hasEyesOpen && isFacingStraight;
-  }
-
-  void _proceedToNextScreen() {
-    // Add face scan data to userData
-    final updatedUserData = {
-      ...widget.userData,
-      'faceScanPath': _imagePath,
-      'faceVerified': true,
-    };
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => SkilledWorkerPhoneScreen(
-          userData: updatedUserData,
-        ),
-      ),
-    );
-  }
-
-  void _startLiveness() async {
-    setState(() {
-      _hasStartedLiveness = true;
-      _isLoading = true;
-    });
-    await _initializeCamera();
-    // For debugging: enable capture button immediately
-    setState(() {
-      _isReadyToCapture = true;
-    });
-  }
+class _FaceScanScreenState extends State<FaceScanScreen> {
+  bool _isLoading = false;
+  String? _capturedImagePath;
 
   @override
   Widget build(BuildContext context) {
@@ -364,297 +37,398 @@ class _FaceScanScreenState extends State<FaceScanScreen>
         title: Text(
           'Face Verification',
           style: GoogleFonts.poppins(
-            color: Colors.black,
+            color: const Color(0xFF003B73),
             fontWeight: FontWeight.w600,
           ),
         ),
         centerTitle: true,
       ),
       body: SafeArea(
-        child: !_hasStartedLiveness
-            ? Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  // Warning/Instruction Banner
-                  Container(
-                    width: double.infinity,
-                    color: const Color(0xFFFFF8E1),
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 12, horizontal: 16),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.warning_amber_rounded,
-                            color: Colors.orange, size: 28),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Photosensitivity warning\nThis check displays colored lights. Use caution if you are photosensitive.',
-                            style: GoogleFonts.poppins(
-                              color: Colors.orange[900],
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  // Instruction text
-                  Text(
-                    'Align your face in the frame as shown below',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.poppins(
-                      color: Colors.black,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  // Example face illustration (use a placeholder icon)
-                  Container(
-                    width: 180,
-                    height: 180,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.grey[200],
-                      border: Border.all(color: Colors.blueAccent, width: 3),
-                    ),
-                    child: const Center(
-                      child:
-                          Icon(Icons.face, size: 100, color: Colors.blueAccent),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  // Start Liveness button (always enabled)
-                  SizedBox(
-                    width: 220,
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: _startLiveness,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0057FF),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        textStyle: GoogleFonts.poppins(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      child: const Text('Start Liveness'),
-                    ),
-                  ),
-                ],
+        child: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF003B73)),
+                ),
               )
-            : Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  // Warning/Instruction Banner
-                  Container(
-                    width: double.infinity,
-                    color: const Color(0xFFFFF8E1),
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 12, horizontal: 16),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.warning_amber_rounded,
-                            color: Colors.orange, size: 28),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Photosensitivity warning\nThis check displays colored lights. Use caution if you are photosensitive.',
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Title
+                    Text(
+                      'Liveness Check',
+                      style: GoogleFonts.poppins(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF1E1E1E),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Description
+                    Text(
+                      'We need to verify that you\'re a real person. Follow the on-screen instructions to complete the liveness check.',
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        color: Colors.grey[600],
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+
+                    // Instructions Card
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5F9FC),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFFE6F0F7),
+                          width: 1,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF003B73),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.info_outline,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                'Instructions',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF003B73),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          _buildInstruction(Icons.face, 'Look directly at the camera'),
+                          _buildInstruction(Icons.visibility, 'Blink your eyes when prompted'),
+                          _buildInstruction(Icons.sentiment_satisfied_alt, 'Smile when asked'),
+                          _buildInstruction(Icons.screen_rotation, 'Turn your head left and right'),
+                          _buildInstruction(Icons.wb_sunny, 'Ensure good lighting'),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+
+                    // Preview if captured
+                    if (_capturedImagePath != null) ...[
+                      Container(
+                        width: double.infinity,
+                        height: 300,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.grey[300]!),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.file(
+                            File(_capturedImagePath!),
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.check_circle,
+                            color: Colors.green,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Liveness check passed!',
                             style: GoogleFonts.poppins(
-                              color: Colors.orange[900],
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.green,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  // Instruction text
-                  Text(
-                    _statusMessage,
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.poppins(
-                      color: Colors.black,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  // Camera preview in a circle
-                  Expanded(
-                    child: Center(
-                      child: AspectRatio(
-                        aspectRatio: 1,
-                        child: ClipOval(
-                          child: Container(
-                            color: Colors.black,
-                            child: _buildCircularCameraPreview(),
-                          ),
-                        ),
+                        ],
                       ),
-                    ),
-                  ),
-                  // Capture/Start Liveness button
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 32.0, top: 8),
-                    child: SizedBox(
-                      width: 220,
-                      height: 50,
-                      child: ElevatedButton(
-                        onPressed:
-                            (_isLoading || !_isReadyToCapture || _isProcessing)
-                                ? null
-                                : _imagePath == null
-                                    ? _takePicture
-                                    : _proceedToNextScreen,
+                      const SizedBox(height: 24),
+                    ],
+
+                    // Start/Retake/Continue Button
+                    if (_capturedImagePath == null)
+                      ElevatedButton(
+                        onPressed: _startLivenessDetection,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0057FF),
+                          backgroundColor: const Color(0xFF003B73),
                           foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(30),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          textStyle: GoogleFonts.poppins(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                          elevation: 2,
+                          minimumSize: const Size(double.infinity, 56),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.camera_alt),
+                            const SizedBox(width: 12),
+                            Text(
+                              'Start Liveness Check',
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else ...[
+                      ElevatedButton(
+                        onPressed: _uploadAndProceed,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF003B73),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 2,
+                          minimumSize: const Size(double.infinity, 56),
+                        ),
+                        child: Text(
+                          'Continue',
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        child: _isProcessing
-                            ? const SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white),
-                                  strokeWidth: 3,
-                                ),
-                              )
-                            : Text(_imagePath == null ? 'Capture' : 'Continue'),
                       ),
-                    ),
-                  ),
-                  if (_imagePath != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16.0),
-                      child: TextButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            _imagePath = null;
-                            _cameraController
-                                ?.startImageStream(_processCameraImage);
-                          });
-                        },
-                        icon: const Icon(Icons.refresh, color: Colors.grey),
-                        label: Text(
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: _retakeLiveness,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF003B73),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          side: const BorderSide(
+                            color: Color(0xFF003B73),
+                            width: 2,
+                          ),
+                          minimumSize: const Size(double.infinity, 56),
+                        ),
+                        child: Text(
                           'Retake',
                           style: GoogleFonts.poppins(
-                            color: Colors.grey[700],
-                            fontWeight: FontWeight.w500,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
+                    ],
+                    const SizedBox(height: 24),
+
+                    // Privacy Note
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[50],
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.lock_outline,
+                            size: 20,
+                            color: Colors.grey[600],
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Your face data is securely encrypted and only used for identity verification.',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                color: Colors.grey[600],
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                ],
+                  ],
+                ),
               ),
       ),
     );
   }
 
-  Widget _buildCircularCameraPreview() {
-    if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(
-          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-        ),
-      );
-    }
-    if (_imagePath != null) {
-      return Stack(
-        fit: StackFit.expand,
+  Widget _buildInstruction(IconData icon, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
         children: [
-          Image.file(
-            File(_imagePath!),
-            fit: BoxFit.cover,
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: const Color(0xFF003B73),
+            ),
           ),
-          if (_faces.isNotEmpty)
-            CustomPaint(
-              painter: FacePainter(
-                face: _faces.first,
-                imageSize: Size(
-                  MediaQuery.of(context).size.width,
-                  MediaQuery.of(context).size.width,
-                ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                color: Colors.grey[700],
               ),
             ),
+          ),
         ],
-      );
-    }
-    if (_cameraController == null || !_cameraController!.value.isInitialized) {
-      return Center(
-        child: Text(
-          'Camera not available',
-          style: GoogleFonts.poppins(
-            fontSize: 16,
-            color: Colors.white,
+      ),
+    );
+  }
+
+  Future<void> _startLivenessDetection() async {
+    try {
+      // Navigate to liveness detection screen
+      final result = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => FlutterLivenessDetection(
+            moments: [
+              Moment.smile,      // Smile challenge
+              Moment.eyeblink,   // Eye blink challenge
+              Moment.leftPose,   // Turn head left
+              Moment.rightPose,  // Turn head right
+            ],
           ),
         ),
       );
-    }
-    // Camera preview, not mirrored for front camera
-    return Transform(
-      alignment: Alignment.center,
-      transform: Matrix4.rotationY(
-          _cameraController!.description.lensDirection ==
-                  CameraLensDirection.front
-              ? math.pi
-              : 0),
-      child: CameraPreview(_cameraController!),
-    );
-  }
-}
 
-// A custom painter to draw facial landmarks on the captured image
-class FacePainter extends CustomPainter {
-  final Face face;
-  final Size imageSize;
+      if (result != null) {
+        // Liveness check passed, save the image
+        setState(() {
+          _capturedImagePath = result.path;
+        });
 
-  FacePainter({required this.face, required this.imageSize});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Paint paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
-      ..color = Colors.green;
-
-    // Draw bounding box
-    final double scaleX = size.width / imageSize.width;
-    final double scaleY = size.height / imageSize.height;
-
-    final Rect scaledRect = Rect.fromLTRB(
-      face.boundingBox.left * scaleX,
-      face.boundingBox.top * scaleY,
-      face.boundingBox.right * scaleX,
-      face.boundingBox.bottom * scaleY,
-    );
-
-    canvas.drawRect(scaledRect, paint);
-
-    // Draw face contours if available
-    if (face.contours.isNotEmpty) {
-      // This is simplified - in a real app, you would iterate through
-      // all contour points and draw them correctly
+        debugPrint('✅ Liveness check passed! Image path: ${result.path}');
+      } else {
+        // User cancelled or failed
+        debugPrint('❌ Liveness check failed or cancelled');
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Liveness check failed. Please try again.',
+                style: GoogleFonts.poppins(),
+              ),
+              backgroundColor: Colors.orange[700],
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('❌ Error during liveness detection: $e');
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Error during liveness check: ${e.toString()}',
+              style: GoogleFonts.poppins(),
+            ),
+            backgroundColor: Colors.red[700],
+          ),
+        );
+      }
     }
   }
 
-  @override
-  bool shouldRepaint(covariant FacePainter oldDelegate) {
-    return oldDelegate.face != face;
+  void _retakeLiveness() {
+    setState(() {
+      _capturedImagePath = null;
+    });
+  }
+
+  Future<void> _uploadAndProceed() async {
+    if (_capturedImagePath == null) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        throw Exception('No authenticated user found');
+      }
+
+      // Upload to Firebase Storage
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final storageRef = FirebaseStorage.instance.ref().child(
+          'skilled_worker/${user.uid}/verification/face_scan_$timestamp.jpg');
+
+      await storageRef.putFile(File(_capturedImagePath!));
+      final downloadUrl = await storageRef.getDownloadURL();
+
+      debugPrint('✅ Face scan uploaded to: $downloadUrl');
+
+      // Save to Registration Controller
+      final registrationController = Get.find<RegistrationController>();
+      registrationController.setFaceVerification(
+        path: downloadUrl,
+        verified: true,
+      );
+
+      // DEBUG: Print what's being passed
+      debugPrint('═══════════════════════════════════════');
+      debugPrint('📸 FACE SCAN - Data being passed:');
+      debugPrint('   Image URL: $downloadUrl');
+      debugPrint('   Verified: true');
+      debugPrint('   UserData: ${registrationController.userData}');
+      debugPrint('═══════════════════════════════════════');
+
+      // Navigate to ID Type Selection (Step 6)
+      await Get.toNamed('/registration/id-type');
+    } catch (e) {
+      debugPrint('❌ Error uploading face scan: $e');
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Failed to upload face scan. Please try again.',
+              style: GoogleFonts.poppins(),
+            ),
+            backgroundColor: Colors.red[700],
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 }

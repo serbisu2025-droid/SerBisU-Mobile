@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -10,7 +11,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'document_scanner_screen.dart';
 import '../utils/registration_progress.dart';
-import 'face_scan_screen.dart';
+import '../controllers/registration_controller.dart';
 
 class DocumentUploadScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -844,7 +845,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       // Upload image to Firebase Storage
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final storageRef = FirebaseStorage.instance.ref().child(
-          'skilled_worker/${user.uid}/gallery/proof_of_work_$timestamp.jpg');
+          'skilled_workers/${user.uid}/gallery/proof_of_work_$timestamp.jpg');
 
       await storageRef.putFile(File(imagePath));
       final imageUrl = await storageRef.getDownloadURL();
@@ -856,7 +857,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
       // Add to Firestore gallery collection
       await FirebaseFirestore.instance
-          .collection('skilled_worker')
+          .collection('skilled_workers')
           .doc(user.uid)
           .collection('gallery')
           .add({
@@ -869,39 +870,22 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       debugPrint('Added to gallery subcollection');
 
       // Add to main document's gallery array for easy access
+      // Use set with merge:true instead of update() to handle non-existent documents
+      // Note: Cannot use FieldValue.serverTimestamp() inside arrayUnion, use Timestamp instead
       await FirebaseFirestore.instance
-          .collection('skilled_worker')
+          .collection('skilled_workers')
           .doc(user.uid)
-          .update({
+          .set({
         'gallery': FieldValue.arrayUnion([
           {
             'imageUrl': imageUrl,
             'caption': caption,
-            'timestamp': FieldValue.serverTimestamp(),
-            'isProofOfWork': true,
+            'timestamp': Timestamp.now(),
           }
         ]),
-      });
+      }, SetOptions(merge: true));
 
       debugPrint('Proof of work saved to gallery successfully');
-
-      // Show success message to user
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Proof of work added to your gallery',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: Colors.white,
-              ),
-            ),
-            backgroundColor: Colors.green[700],
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
     } catch (e) {
       debugPrint('Error saving proof of work to gallery: $e');
 
@@ -943,7 +927,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'skilled worker Setup',
+          'Skilled Worker Setup',
           style: GoogleFonts.poppins(
             color: const Color(0xFF003B73),
             fontWeight: FontWeight.w600,
@@ -981,9 +965,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          _isFreelancer
-                              ? 'Please upload your Driver\'s License, National ID, or UMID'
-                              : 'Please upload your required documents',
+                          'Please upload your Driver\'s License or National ID',
                           style: GoogleFonts.poppins(
                             fontSize: 16,
                             color: Colors.grey[600],
@@ -1011,7 +993,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  'Accepted IDs: Driver\'s License, National ID (PhilID), and UMID',
+                                  'Accepted IDs: Driver\'s License and National ID (PhilID)',
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
                                     color: const Color(0xFF003B73),
@@ -1102,28 +1084,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
                             return ElevatedButton(
                               onPressed: canContinue
-                                  ? () {
-                                      final updatedUserData = {
-                                        ...widget.userData,
-                                        'idFrontPath': _licenseFrontPath,
-                                        'idBackPath': _licenseBackPath,
-                                        'brgyClearancePath': _brgyClearancePath,
-                                        'proofOfWorkPaths': _proofOfWorkPaths,
-                                        'businessPermitPath':
-                                            null, // Not required
-                                        'sectRegistrationPath':
-                                            null, // Not required
-                                      };
-
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => FaceScanScreen(
-                                            userData: updatedUserData,
-                                          ),
-                                        ),
-                                      );
-                                    }
+                                  ? () => _uploadDocumentsAndProceed()
                                   : null,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF003B73),
@@ -1166,6 +1127,107 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         ),
       ),
     );
+  }
+
+  /// Upload all documents to Firebase Storage and proceed
+  Future<void> _uploadDocumentsAndProceed() async {
+    setState(() => _isProcessing = true);
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        throw Exception('No authenticated user found');
+      }
+
+      // Upload ID Front
+      String? idFrontUrl;
+      if (_licenseFrontPath != null) {
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final storageRef = FirebaseStorage.instance.ref().child(
+            'skilled_workers/${user.uid}/documents/id_front_$timestamp.jpg');
+        await storageRef.putFile(File(_licenseFrontPath!));
+        idFrontUrl = await storageRef.getDownloadURL();
+        debugPrint('ID Front uploaded: $idFrontUrl');
+      }
+
+      // Upload ID Back (optional)
+      String? idBackUrl;
+      if (_licenseBackPath != null) {
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final storageRef = FirebaseStorage.instance.ref().child(
+            'skilled_workers/${user.uid}/documents/id_back_$timestamp.jpg');
+        await storageRef.putFile(File(_licenseBackPath!));
+        idBackUrl = await storageRef.getDownloadURL();
+        debugPrint('ID Back uploaded: $idBackUrl');
+      }
+
+      // Upload Barangay Clearance
+      String? brgyClearanceUrl;
+      if (_brgyClearancePath != null) {
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final storageRef = FirebaseStorage.instance.ref().child(
+            'skilled_workers/${user.uid}/documents/brgy_clearance_$timestamp.jpg');
+        await storageRef.putFile(File(_brgyClearancePath!));
+        brgyClearanceUrl = await storageRef.getDownloadURL();
+        debugPrint('Brgy Clearance uploaded: $brgyClearanceUrl');
+      }
+
+      // Upload Proof of Work images
+      List<String> proofOfWorkUrls = [];
+      if (_proofOfWorkPaths != [] && _proofOfWorkPaths.isNotEmpty) {
+        for (int i = 0; i < _proofOfWorkPaths.length; i++) {
+          final path = _proofOfWorkPaths[i];
+          final timestamp = DateTime.now().millisecondsSinceEpoch;
+          final storageRef = FirebaseStorage.instance.ref().child(
+              'skilled_workers/${user.uid}/documents/proof_of_work_${timestamp}_$i.jpg');
+          await storageRef.putFile(File(path));
+          final url = await storageRef.getDownloadURL();
+          proofOfWorkUrls.add(url);
+          debugPrint('Proof of Work $i uploaded: $url');
+        }
+      }
+
+      // Save document URLs to RegistrationController
+      final regController = Get.find<RegistrationController>();
+      regController.setDocuments(
+        idFront: idFrontUrl ?? '',
+        idBack: idBackUrl ?? '',
+        brgyClearance: brgyClearanceUrl ?? '',
+        proofOfWork: proofOfWorkUrls,
+      );
+
+      // DEBUG: Print what's being passed
+      debugPrint('═══════════════════════════════════════');
+      debugPrint('📄 DOCUMENT UPLOAD - URLs uploaded:');
+      debugPrint('   ID Front URL: $idFrontUrl');
+      debugPrint('   ID Back URL: $idBackUrl');
+      debugPrint('   Brgy Clearance URL: $brgyClearanceUrl');
+      debugPrint('   Proof of Work URLs: $proofOfWorkUrls');
+      debugPrint('   UserData: ${regController.userData}');
+      debugPrint('═══════════════════════════════════════');
+
+      // Navigate to Service Offers screen (Step 8)
+      await Get.toNamed('/registration/services');
+    } catch (e) {
+      debugPrint('❌ Error uploading documents: $e');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Failed to upload documents. Please try again.',
+              style: GoogleFonts.poppins(color: Colors.white),
+            ),
+            backgroundColor: Colors.red[700],
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
   }
 
   Widget _buildUploadButton({

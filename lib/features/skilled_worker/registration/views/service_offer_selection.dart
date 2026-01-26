@@ -23,7 +23,6 @@ class _ServiceOfferSelectionScreenState
     extends State<ServiceOfferSelectionScreen> {
   final Set<String> _selectedServices = {};
   String? _selectedExperience;
-  String? _selectedArea;
 
   // Service categories - will be dynamically loaded from Firestore
   Map<String, List<String>> _serviceCategories = {};
@@ -314,31 +313,13 @@ class _ServiceOfferSelectionScreenState
                               },
                               ['Beginner', 'Intermediate', 'Expert'],
                             ),
-                            const SizedBox(height: 20),
-                            _buildDropdown(
-                              'Select Service Area',
-                              _selectedArea,
-                              (value) {
-                                setState(() {
-                                  _selectedArea = value;
-                                });
-                              },
-                              [
-                                'Within 5km',
-                                'Within 10km',
-                                'Within 15km',
-                                'Within 20km',
-                                'Entire City'
-                              ],
-                            ),
                           ],
                         ),
                       ),
                     ),
                     ElevatedButton(
                       onPressed: _selectedServices.isNotEmpty &&
-                              _selectedExperience != null &&
-                              _selectedArea != null
+                              _selectedExperience != null
                           ? () {
                               // Get data from previous screens (assuming it was passed to this screen)
                               final userData = {
@@ -347,7 +328,6 @@ class _ServiceOfferSelectionScreenState
                                 'serviceInfo': {
                                   ...widget.userData['serviceInfo'] ?? {},
                                   'experience': _selectedExperience,
-                                  'serviceArea': _selectedArea,
                                   'serviceType': _selectedServices.isNotEmpty
                                       ? _selectedServices.first
                                       : '',

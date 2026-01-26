@@ -3,8 +3,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'skilled_worker_bio_screen.dart';
+import 'package:get/get.dart';
+import 'price_rate_screen.dart';
 import '../utils/registration_progress.dart';
+import '../controllers/registration_controller.dart';
 
 class ServiceWorkingHoursScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -25,7 +27,6 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
   int _toHour = 17;
   bool _fromIsAm = true;
   bool _toIsAm = false;
-  bool _fromFixIt = false;
 
   // Days of the week
   final List<String> _daysOfWeek = [
@@ -408,40 +409,44 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                         }).toList(),
                       ),
 
-                      // Order Preference Section
                       const SizedBox(height: 32),
-                      Text(
-                        'Order Preference',
-                        style: GoogleFonts.poppins(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      _buildOrderPreferenceButton(
-                        'From SerBisU', // Fix: Missing closing parenthesis
-                        _fromFixIt,
-                        () => setState(() {
-                          _fromFixIt = !_fromFixIt;
-                        }),
-                      ),
-                      const SizedBox(height: 24),
                       ElevatedButton(
-                        onPressed: (_fromFixIt && _selectedDays.isNotEmpty)
+                        onPressed: _selectedDays.isNotEmpty
                             ? () {
                                 // Get data from previous screens
+                                // Save working hours to RegistrationController
+                                final registrationController = Get.find<RegistrationController>();
+                                
+                                // Get experience from userData if available
+                                final experience = widget.userData['serviceInfo']?['experience'] ?? '';
+                                
+                                registrationController.setWorkingHours(
+                                  hours: {
+                                    'from': _formatTimeWithAmPm(_fromHour, _fromIsAm),
+                                    'to': _formatTimeWithAmPm(_toHour, _toIsAm),
+                                  },
+                                  days: _selectedDays.toList(),
+                                  experienceLevel: experience,
+                                );
+
+                                // DEBUG: Print what's being passed
+                                debugPrint('═══════════════════════════════════════');
+                                debugPrint('⏰ WORKING HOURS - Data being passed:');
+                                debugPrint('   From: ${_formatTimeWithAmPm(_fromHour, _fromIsAm)}');
+                                debugPrint('   To: ${_formatTimeWithAmPm(_toHour, _toIsAm)}');
+                                debugPrint('   Days: ${_selectedDays.toList()}');
+                                debugPrint('   UserData: ${registrationController.userData}');
+                                debugPrint('═══════════════════════════════════════');
+
+                                // Create updated userData for next screen
                                 final userData = {
                                   ...widget.userData,
                                   'serviceInfo': {
                                     ...widget.userData['serviceInfo'] ?? {},
                                     'workingHours': {
-                                      'from': _formatTimeWithAmPm(
-                                          _fromHour, _fromIsAm),
-                                      'to':
-                                          _formatTimeWithAmPm(_toHour, _toIsAm),
+                                      'from': _formatTimeWithAmPm(_fromHour, _fromIsAm),
+                                      'to': _formatTimeWithAmPm(_toHour, _toIsAm),
                                     },
-                                    'fromFixIt': _fromFixIt,
                                   },
                                   'availability': {
                                     ...widget.userData['availability'] ?? {},
@@ -455,8 +460,7 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) =>
-                                        SkilledWorkerBioScreen(
+                                    builder: (context) => PriceRateScreen(
                                       userData: userData,
                                     ),
                                   ),
@@ -487,40 +491,6 @@ class _ServiceWorkingHoursScreenState extends State<ServiceWorkingHoursScreen> {
                 ),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOrderPreferenceButton(
-      String text, bool isSelected, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? const Color(0xFF003B73) : Colors.grey,
-          ),
-          color: isSelected ? const Color(0xFFE6F0F7) : Colors.white,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              text,
-              style: GoogleFonts.poppins(
-                fontSize: 16,
-                color: isSelected ? const Color(0xFF003B73) : Colors.black87,
-              ),
-            ),
-            if (isSelected)
-              const Icon(
-                Icons.check,
-                color: Color(0xFF003B73),
-              ),
           ],
         ),
       ),
