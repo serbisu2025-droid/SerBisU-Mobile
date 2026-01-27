@@ -1371,6 +1371,10 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              ElevatedButton(
+                onPressed: () => Get.toNamed('/test/document-ai'),
+                child: const Text('Test Document AI'),
+              ),
               // New Booking Requests Banner (only if verified)
               if (_isVerified && _newBookingsCount > 0)
                 GestureDetector(

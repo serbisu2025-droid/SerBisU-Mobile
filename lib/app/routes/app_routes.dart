@@ -69,6 +69,9 @@ abstract class AppRoutes {
   static const registrationSummary = '/registration/summary';
   static const registrationSuccess = '/registration/success';
   
+  // Test/Debug routes
+  static const documentAITest = '/test/document-ai';
+  
   // Legacy/backward compatibility routes (deprecated)
   static const skilledWorkerSelection = '/skilled_worker_selection';
   static const serviceOfferSelection = '/service_offer_selection';

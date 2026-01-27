@@ -1,2 +1,12 @@
 node_modules/
 *.local
+
+# Environment variables (contains sensitive API keys)
+.env
+.env.local
+.env.*.local
+
+# Deployment logs
+*.log
+npm-debug.log*
+firebase-debug.log

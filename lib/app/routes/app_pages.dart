@@ -53,6 +53,8 @@ import 'package:serbisu/features/skilled_worker/registration/controllers/otp_ver
 import 'package:serbisu/features/skilled_worker/registration/controllers/personal_info_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/id_type_selection_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/service_offer_controller.dart';
+// Test screens
+import 'package:serbisu/test/document_ai_test_screen.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -311,6 +313,12 @@ class AppPages {
     GetPage(
       name: AppRoutes.registrationSuccess,
       page: () => const RegistrationSuccessScreen(),
+    ),
+    
+    // Test/Debug routes
+    GetPage(
+      name: AppRoutes.documentAITest,
+      page: () => const DocumentAITestScreen(),
     ),
   ];
 }
