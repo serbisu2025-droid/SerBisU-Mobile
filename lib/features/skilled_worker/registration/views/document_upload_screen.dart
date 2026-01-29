@@ -8,7 +8,7 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:serbisu/services/document_ai_service.dart';
+import 'package:serbisu/core/services/document_ai_service.dart';
 import 'document_scanner_screen.dart';
 import '../utils/registration_progress.dart';
 import '../controllers/registration_controller.dart';

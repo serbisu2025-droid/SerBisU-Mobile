@@ -23,7 +23,8 @@ import 'package:carousel_slider/carousel_slider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:serbisu/features/homeowner/search/views/worker_details_view.dart';
-import 'package:serbisu/features/homeowner/search/views/service_details_view.dart';
+import 'package:get/get.dart';
+import 'package:serbisu/app/routes/app_routes.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:serbisu/core/services/cache_service.dart';
 import 'package:serbisu/core/utils/distance_utils.dart';
@@ -1022,14 +1023,13 @@ class Worker extends State<HomeContent> {
       if (link.startsWith('service/')) {
         // Navigate to service details
         final serviceName = link.substring('service/'.length);
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ServiceDetailsScreen(
-              serviceName: serviceName,
-              iconPath: 'assets/icons/${serviceName.toLowerCase()}.png',
-            ),
-          ),
+          Get.toNamed(
+          AppRoutes.serviceDetails,
+          arguments: {
+            'serviceName': serviceName,
+            'iconPath': 'assets/icons/${serviceName.toLowerCase()}.png',
+            'isNetworkImage': false,
+          },
         );
       } else if (link.startsWith('worker/')) {
         // Navigate to worker details
@@ -2239,16 +2239,14 @@ class Worker extends State<HomeContent> {
       {bool isNetworkImage = false, String? id, String? iconBgColor}) {
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ServiceDetailsScreen(
-              serviceName: title,
-              iconPath: iconPath,
-              isNetworkImage: isNetworkImage,
-              serviceId: id,
-            ),
-          ),
+          Get.toNamed(
+          AppRoutes.serviceDetails,
+          arguments: {
+            'serviceName': title,
+            'iconPath': iconPath,
+            'isNetworkImage': isNetworkImage,
+            'serviceId': id,
+          },
         );
       },
       child: Container(

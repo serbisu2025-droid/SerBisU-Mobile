@@ -39,12 +39,12 @@ class DocumentAIService {
     if (entitiesRaw == null) {
       return <String, dynamic>{};
     }
-    
+
     // If already a properly typed map, return it
     if (entitiesRaw is Map<String, dynamic>) {
       return entitiesRaw;
     }
-    
+
     // If it's a Map but not the right type, convert it
     if (entitiesRaw is Map) {
       try {
@@ -66,7 +66,7 @@ class DocumentAIService {
         return <String, dynamic>{};
       }
     }
-    
+
     // If it's not a map at all, return empty
     debugPrint('⚠️ Entities is not a Map, type: ${entitiesRaw.runtimeType}');
     return <String, dynamic>{};
@@ -86,7 +86,7 @@ class DocumentAIService {
   }
 
   /// Process Philippine ID or Driver's License using Document AI
-  /// 
+  ///
   /// Returns a map containing:
   /// - success: bool
   /// - confidence: double
@@ -97,17 +97,17 @@ class DocumentAIService {
     try {
       // Check if user is authenticated
       final currentUser = FirebaseAuth.instance.currentUser;
-      
+
       debugPrint('🔐 Authentication Check:');
       debugPrint('   User ID: ${currentUser?.uid ?? "NOT LOGGED IN"}');
       debugPrint('   Email: ${currentUser?.email ?? "N/A"}');
       debugPrint('   Anonymous: ${currentUser?.isAnonymous ?? false}');
       debugPrint('   Provider: ${currentUser?.providerData.isNotEmpty == true ? currentUser?.providerData.first.providerId : "none"}');
-      
+
       if (currentUser == null) {
         throw Exception('❌ User must be authenticated. Please sign in first.');
       }
-      
+
       // Get fresh ID token to ensure auth is valid
       try {
         final idToken = await currentUser.getIdToken(true);
@@ -115,7 +115,7 @@ class DocumentAIService {
       } catch (tokenError) {
         debugPrint('⚠️ Warning: Could not refresh token: $tokenError');
       }
-      
+
       // Read image file and convert to base64
       final bytes = await imageFile.readAsBytes();
       final base64Image = base64Encode(bytes);
@@ -140,7 +140,7 @@ class DocumentAIService {
       if (rawData == null) {
         throw Exception('Document AI returned null response');
       }
-      
+
       // Convert map with proper type conversion
       final data = Map<String, dynamic>.from(rawData as Map);
 
@@ -149,7 +149,7 @@ class DocumentAIService {
       final confidenceValue = _getConfidenceValue(data);
       debugPrint('   Extraction Confidence: ${(confidenceValue * 100).toStringAsFixed(1)}%');
       debugPrint('   Document Type: ${data['documentType']}');
-      
+
       // Check for error response
       if (data['success'] == false && data['error'] != null) {
         debugPrint('❌ Document AI Error: ${data['error']}');
@@ -157,23 +157,23 @@ class DocumentAIService {
           debugPrint('   Error Details: ${data['errorDetails']}');
         }
       }
-      
+
       // Convert entities map if present - ensure proper type conversion
       // Always use the safe converter to handle all edge cases
       final rawEntities = data['entities'];
       data['entities'] = safeConvertEntities(rawEntities);
-      
+
       // Entities are already converted by safeConvertEntities, so this is safe
       final entities = data['entities'] as Map<String, dynamic>;
       debugPrint('   Entities Found: ${entities.keys.length}');
-      
+
       if (entities.isNotEmpty) {
         debugPrint('📋 Extracted Fields:');
         entities.forEach((key, value) {
           debugPrint('   - $key: $value');
         });
       }
-      
+
       // Ensure the entire response is properly typed by creating a new map
       // This prevents any _Map<dynamic, dynamic> from being returned
       return Map<String, dynamic>.from(data);
@@ -189,9 +189,9 @@ class DocumentAIService {
   String? extractField(Map<String, dynamic> response, String fieldName) {
     // Ensure response is properly typed
     final typedResponse = Map<String, dynamic>.from(response);
-    
+
     if (typedResponse['success'] != true) return null;
-    
+
     // Use safe converter to handle all entity formats
     final entities = safeConvertEntities(typedResponse['entities']);
     return entities[fieldName]?.toString();
@@ -231,13 +231,13 @@ class DocumentAIService {
   bool isValid(Map<String, dynamic> response, {double minConfidence = 0.70}) {
     // Ensure response is properly typed
     final typedResponse = Map<String, dynamic>.from(response);
-    
+
     final success = typedResponse['success'] == true;
     final confidence = _getConfidenceValue(typedResponse);
     // Use safe converter to check for entities instead of direct cast
     final entities = safeConvertEntities(typedResponse['entities']);
     final hasEntities = entities.isNotEmpty;
-    
+
     return success && confidence >= minConfidence && hasEntities;
   }
 
@@ -250,7 +250,7 @@ class DocumentAIService {
   /// Get confidence level as a rating (Low, Medium, High, Very High)
   String getConfidenceRating(Map<String, dynamic> response) {
     final confidence = _getConfidenceValue(response);
-    
+
     if (confidence >= 0.95) return 'Very High';
     if (confidence >= 0.85) return 'High';
     if (confidence >= 0.70) return 'Medium';
@@ -278,7 +278,7 @@ class DocumentAIService {
   Map<String, dynamic>? getFraudSignals(Map<String, dynamic> response) {
     final fraudSignalsRaw = response['fraudSignals'];
     if (fraudSignalsRaw == null) return null;
-    
+
     try {
       return Map<String, dynamic>.from(fraudSignalsRaw as Map);
     } catch (e) {
@@ -300,7 +300,7 @@ class DocumentAIService {
     } catch (e) {
       verification = null;
     }
-    
+
     if (verification != null) {
       final verified = verification['verified'] as bool?;
       if (verified != null) {
@@ -309,7 +309,7 @@ class DocumentAIService {
       final status = verification['status']?.toString().toUpperCase();
       return status == 'PASSED' || status == 'PASSED_WITH_WARNINGS';
     }
-    
+
     // Fallback to old verificationStatus field
     final status = response['verificationStatus']?.toString().toUpperCase();
     return status == 'PASSED' || status == 'PASSED_WITH_WARNINGS';
@@ -329,11 +329,11 @@ class DocumentAIService {
       debugPrint('⚠️ Error converting verification in getVerificationStatus: $e');
       verification = null;
     }
-    
+
     if (verification != null) {
       return verification['status']?.toString();
     }
-    
+
     // Fallback to old verificationStatus field
     return response['verificationStatus']?.toString();
   }
@@ -391,7 +391,7 @@ class DocumentAIService {
   /// Validate extracted Philippine National ID number format
   bool isValidPCNNumber(String? pcn) {
     if (pcn == null) return false;
-    
+
     // Philippine PCN format: 1234-5678-9012-3456 (16 digits with dashes)
     final pcnPattern = RegExp(r'^\d{4}-\d{4}-\d{4}-\d{4}$');
     return pcnPattern.hasMatch(pcn);
@@ -400,7 +400,7 @@ class DocumentAIService {
   /// Validate extracted Philippine Driver's License number format
   bool isValidLicenseNumber(String? license) {
     if (license == null) return false;
-    
+
     // Philippine License format: N01-12-345678 (varies by region)
     final licensePattern = RegExp(r'^[A-Z]\d{2}-\d{2}-\d{6}$');
     return licensePattern.hasMatch(license);
@@ -409,7 +409,7 @@ class DocumentAIService {
   /// Format date string to a standard format
   String? formatDate(String? dateString) {
     if (dateString == null || dateString.isEmpty) return null;
-    
+
     try {
       final date = DateTime.parse(dateString);
       return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
@@ -455,7 +455,7 @@ class DocumentAIService {
     // Ensure response is properly typed (handle _Map<dynamic, dynamic>)
     // Always convert to ensure type safety, even if it's already Map<String, dynamic>
     final typedResponse = Map<String, dynamic>.from(response);
-    
+
     final errors = <String>[];
     final warnings = <String>[];
     final details = <String, dynamic>{};
@@ -497,7 +497,7 @@ class DocumentAIService {
     // 3. Entities validation
     // Always use safe converter to handle all entity formats consistently
     final entities = safeConvertEntities(typedResponse['entities']);
-    
+
     details['entitiesCount'] = entities.length;
     details['extractedFields'] = entities.keys.toList();
 
@@ -587,52 +587,52 @@ class DocumentAIService {
     if (expectedDocumentType != null && expectedDocumentType.isNotEmpty) {
       final expectedTypeLower = expectedDocumentType.toLowerCase().trim();
       final detectedTypeLower = documentType.toLowerCase().trim();
-      
+
       // Check if detected type matches expected type
       bool typeMatches = false;
-      
+
       // Normalize expected type for matching
       // Handle "Driver's License" -> "driver license" or "license"
       final normalizedExpected = expectedTypeLower
           .replaceAll("'s", '')
           .replaceAll("'", '')
           .replaceAll(' ', '');
-      
+
       // Normalize detected type
       final normalizedDetected = detectedTypeLower
           .replaceAll("'s", '')
           .replaceAll("'", '')
           .replaceAll(' ', '')
           .replaceAll('_', '');
-      
+
       // Handle common variations and aliases
-      if (normalizedExpected.contains('national') || 
+      if (normalizedExpected.contains('national') ||
           normalizedExpected.contains('philid') ||
           (normalizedExpected.contains('id') && !normalizedExpected.contains('driver'))) {
         // National ID variations
-        typeMatches = normalizedDetected.contains('national') || 
-                     normalizedDetected.contains('philid') ||
-                     normalizedDetected.contains('philippineid') ||
-                     (normalizedDetected.contains('id') && !normalizedDetected.contains('driver') && !normalizedDetected.contains('license'));
+        typeMatches = normalizedDetected.contains('national') ||
+            normalizedDetected.contains('philid') ||
+            normalizedDetected.contains('philippineid') ||
+            (normalizedDetected.contains('id') && !normalizedDetected.contains('driver') && !normalizedDetected.contains('license'));
       } else if (normalizedExpected.contains('driver') || normalizedExpected.contains('license')) {
         // Driver's License variations
-        typeMatches = normalizedDetected.contains('driver') || 
-                     normalizedDetected.contains('license') ||
-                     normalizedDetected.contains('dl');
+        typeMatches = normalizedDetected.contains('driver') ||
+            normalizedDetected.contains('license') ||
+            normalizedDetected.contains('dl');
       } else if (normalizedExpected.contains('umid')) {
         // UMID variations
         typeMatches = normalizedDetected.contains('umid') ||
-                     normalizedDetected.contains('unified');
+            normalizedDetected.contains('unified');
       } else {
         // Direct match or partial match
         typeMatches = normalizedDetected == normalizedExpected ||
-                     normalizedDetected.contains(normalizedExpected) ||
-                     normalizedExpected.contains(normalizedDetected);
+            normalizedDetected.contains(normalizedExpected) ||
+            normalizedExpected.contains(normalizedDetected);
       }
-      
+
       if (!typeMatches) {
-        final expectedDisplay = expectedDocumentType == 'Driver\'s License' 
-            ? 'Driver\'s License' 
+        final expectedDisplay = expectedDocumentType == 'Driver\'s License'
+            ? 'Driver\'s License'
             : expectedDocumentType == 'National ID'
                 ? 'National ID'
                 : expectedDocumentType;
@@ -641,7 +641,7 @@ class DocumentAIService {
             : documentType == 'national_id' || documentType.toLowerCase().contains('national')
                 ? 'National ID'
                 : documentType;
-        
+
         errors.add('Document type mismatch detected.\n\n'
             'You selected: $expectedDisplay\n'
             'Document detected: $detectedDisplay\n\n'
@@ -687,19 +687,19 @@ class DocumentAIService {
     final fullName = entities['fullName']?.toString().trim() ?? '';
     final firstName = entities['firstName']?.toString().trim() ?? '';
     final lastName = entities['lastName']?.toString().trim() ?? '';
-    
+
     if (fullName.isNotEmpty && (firstName.isNotEmpty || lastName.isNotEmpty)) {
       // Check if full name contains first/last name components
       final fullNameLower = fullName.toLowerCase();
       bool nameConsistent = true;
-      
+
       if (firstName.isNotEmpty && !fullNameLower.contains(firstName.toLowerCase())) {
         nameConsistent = false;
       }
       if (lastName.isNotEmpty && !fullNameLower.contains(lastName.toLowerCase())) {
         nameConsistent = false;
       }
-      
+
       if (!nameConsistent) {
         warnings.add('Name information appears inconsistent. This may be due to OCR errors. Please verify the name is correctly extracted.');
         details['nameConsistency'] = false;
@@ -721,17 +721,17 @@ class DocumentAIService {
     }
 
     // 8.4. Field completeness check
-    final expectedFields = isNationalID(typedResponse) 
+    final expectedFields = isNationalID(typedResponse)
         ? ['fullName', 'idNumber', 'dateOfBirth', 'address']
         : ['fullName', 'licenseNumber', 'dateOfBirth', 'address'];
-    
-    final extractedExpectedFields = expectedFields.where((field) => 
+
+    final extractedExpectedFields = expectedFields.where((field) =>
       entities[field] != null && entities[field].toString().trim().isNotEmpty
     ).length;
-    
+
     final completenessScore = extractedExpectedFields / expectedFields.length;
     details['fieldCompleteness'] = completenessScore;
-    
+
     if (completenessScore < 0.5) {
       final percent = (completenessScore * 100).toStringAsFixed(0);
       errors.add('Unable to read most information from your document (only $percent% readable).\n\n'

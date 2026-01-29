@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -118,21 +119,119 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
         Set<String>.from(initial?.selectedExperience ?? const {});
   }
 
+  /// Weights for match score (must sum to 1.0). Prioritizes distance and availability for homeowners.
+  static const double _weightDistance = 0.40;
+  static const double _weightAvailability = 0.25;
+  static const double _weightRating = 0.25;
+  static const double _weightExperience = 0.10;
+
+  /// Distance score 0–100: closer = higher. null/unknown = 0 (no bonus).
+  /// Curve rewards very close workers (≤1 km = 100) and decays by band.
+  double _getDistanceScore(dynamic distanceKm) {
+    if (distanceKm == null) {
+      if (kDebugMode) debugPrint('[MatchScore] distanceKm is null — using 0 (unknown distance)');
+      return 0.0;
+    }
+    final km = distanceKm is num ? distanceKm.toDouble() : double.tryParse(distanceKm.toString());
+    if (km == null || km < 0) {
+      if (kDebugMode) debugPrint('[MatchScore] distanceKm invalid ($distanceKm) — using 0');
+      return 0.0;
+    }
+    if (km <= 1) return 100.0;
+    if (km <= 5) return 100.0 - (km - 1) * 5;  // 100 at 1km -> 80 at 5km
+    if (km <= 10) return 80.0 - (km - 5) * 4;   // 80 at 5km -> 60 at 10km
+    if (km <= 20) return 60.0 - (km - 10) * 2;  // 60 at 10km -> 40 at 20km
+    if (km <= 50) return 40.0 - (km - 20);       // 40 at 20km -> 10 at 50km
+    return 10.0;
+  }
+
+  /// Availability score: 100 if available, 0 otherwise.
+  double _getAvailabilityScore(dynamic isAvailable) {
+    if (isAvailable == null) return 50.0;
+    if (isAvailable is bool) return isAvailable ? 100.0 : 0.0;
+    if (isAvailable is String) return isAvailable.toLowerCase() == 'true' ? 100.0 : 0.0;
+    return 50.0;
+  }
+
+  /// Rating score 0–100: 5 stars = 100, 0 = 0.
+  double _getRatingScore(dynamic rating) {
+    if (rating == null) return 0.0;
+    final r = rating is num ? rating.toDouble() : double.tryParse(rating.toString());
+    if (r == null || r < 0) return 0.0;
+    return (r.clamp(0.0, 5.0) / 5.0) * 100.0;
+  }
+
+  /// Experience score: 100 if matches any selected, else 0.
+  double _getExperienceScore(Map<String, dynamic> w, Set<String> selected) {
+    if (selected.isEmpty) return 100.0;
+    final exp = (w['experience'] ?? w['serviceInfo']?['experience'] ?? '')
+        .toString()
+        .trim();
+    if (exp.isEmpty) return 0.0;
+    final expNorm = exp.length > 1
+        ? '${exp[0].toUpperCase()}${exp.substring(1).toLowerCase()}'
+        : exp;
+    final matches = selected.any((e) => e.toLowerCase() == expNorm.toLowerCase());
+    return matches ? 100.0 : 0.0;
+  }
+
+  /// Compute overall match score 0–100 and store in worker; returns score for sorting.
+  double _computeMatchScore(Map<String, dynamic> w) {
+    final distanceScore = _getDistanceScore(w['distanceKm']);
+    final availabilityScore = _getAvailabilityScore(w['isAvailable']);
+    final ratingScore = _getRatingScore(w['rating']);
+    final experienceScore = _getExperienceScore(w, _selectedExperience);
+
+    final total = _weightDistance * distanceScore +
+        _weightAvailability * availabilityScore +
+        _weightRating * ratingScore +
+        _weightExperience * experienceScore;
+    final score = total.clamp(0.0, 100.0);
+
+    w['matchScore'] = score;
+    w['matchScoreBreakdown'] = {
+      'distance': distanceScore,
+      'availability': availabilityScore,
+      'rating': ratingScore,
+      'experience': experienceScore,
+    };
+
+    if (kDebugMode) {
+      debugPrint(
+        '[MatchScore] ${w['name']} (${w['id']}): '
+        'total=${score.toStringAsFixed(1)} '
+        '(distance=${distanceScore.toStringAsFixed(0)}, '
+        'avail=${availabilityScore.toStringAsFixed(0)}, '
+        'rating=${ratingScore.toStringAsFixed(0)}, '
+        'exp=${experienceScore.toStringAsFixed(0)})',
+      );
+    }
+    return score;
+  }
+
   void _applyFilters() {
     List<Map<String, dynamic>> list = List.from(widget.workers);
 
+    if (kDebugMode) {
+      debugPrint('[MatchScore] === Applying filters (input: ${list.length} workers) ===');
+      debugPrint('[MatchScore] Options: nearby=$_sortByNearby, availableOnly=$_availableOnly, minRating=$_minRating, experience=$_selectedExperience');
+    }
+
     // 2. Availability
     if (_availableOnly) {
+      final before = list.length;
       list = list.where((w) {
         final v = w['isAvailable'];
         if (v is bool) return v;
         if (v is String) return v.toLowerCase() == 'true';
         return true;
       }).toList();
+      if (kDebugMode) debugPrint('[MatchScore] After availability filter: $before -> ${list.length}');
     }
 
     // 3. Ratings (minRating 1–5 = minimum stars)
     if (_minRating > 0) {
+      final before = list.length;
       list = list.where((w) {
         final r = w['rating'];
         final numRating = r is num
@@ -140,10 +239,12 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
             : double.tryParse(r?.toString() ?? '0') ?? 0;
         return numRating >= _minRating;
       }).toList();
+      if (kDebugMode) debugPrint('[MatchScore] After rating filter (min=$_minRating): $before -> ${list.length}');
     }
 
     // 4. Experience Level
     if (_selectedExperience.isNotEmpty) {
+      final before = list.length;
       list = list.where((w) {
         final exp = (w['experience'] ?? w['serviceInfo']?['experience'] ?? '')
             .toString()
@@ -155,20 +256,51 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
         return _selectedExperience
             .any((e) => e.toLowerCase() == expNorm.toLowerCase());
       }).toList();
+      if (kDebugMode) debugPrint('[MatchScore] After experience filter: $before -> ${list.length}');
     }
 
-    // 1. Nearby: sort by distance (ascending), null/large last
+    // Compute match score for each worker (0–100)
+    for (final w in list) {
+      _computeMatchScore(w);
+    }
+
+    // Sort: if Nearby is on, distance first then match score; else match score first
     if (_sortByNearby) {
       list.sort((a, b) {
         final aKm = a['distanceKm'];
         final bKm = b['distanceKm'];
         final aVal = aKm is num ? aKm.toDouble() : null;
         final bVal = bKm is num ? bKm.toDouble() : null;
-        if (aVal == null && bVal == null) return 0;
+        if (aVal == null && bVal == null) {
+          final aScore = (a['matchScore'] as num?)?.toDouble() ?? 0.0;
+          final bScore = (b['matchScore'] as num?)?.toDouble() ?? 0.0;
+          return bScore.compareTo(aScore);
+        }
         if (aVal == null) return 1;
         if (bVal == null) return -1;
-        return aVal.compareTo(bVal);
+        final byDist = aVal.compareTo(bVal);
+        if (byDist != 0) return byDist;
+        final aScore = (a['matchScore'] as num?)?.toDouble() ?? 0.0;
+        final bScore = (b['matchScore'] as num?)?.toDouble() ?? 0.0;
+        return bScore.compareTo(aScore);
       });
+      if (kDebugMode) debugPrint('[MatchScore] Sorted by: distance first, then match score');
+    } else {
+      list.sort((a, b) {
+        final aScore = (a['matchScore'] as num?)?.toDouble() ?? 0.0;
+        final bScore = (b['matchScore'] as num?)?.toDouble() ?? 0.0;
+        return bScore.compareTo(aScore);
+      });
+      if (kDebugMode) debugPrint('[MatchScore] Sorted by: match score (best first)');
+    }
+
+    if (kDebugMode) {
+      debugPrint('[MatchScore] === Sorted list (top 5) ===');
+      for (var i = 0; i < list.length && i < 5; i++) {
+        final w = list[i];
+        debugPrint('[MatchScore] ${i + 1}. ${w['name']} score=${(w['matchScore'] as num?)?.toStringAsFixed(1) ?? "?"}');
+      }
+      debugPrint('[MatchScore] === Output: ${list.length} workers ===');
     }
 
     final state = SearchFilterState(

@@ -665,28 +665,29 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 6),
-                              // Distance display (if available)
-                              if (worker['distanceKm'] != null)
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.near_me,
-                                      color: Color(0xFF003B73),
-                                      size: 14,
+                              // Distance (km) - always show; use "— km" when unknown
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.near_me,
+                                    color: Color(0xFF003B73),
+                                    size: 14,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    worker['distanceKm'] != null &&
+                                            worker['distanceKm'] is num
+                                        ? '${(worker['distanceKm'] as num).toStringAsFixed(1)} km away'
+                                        : '— km',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11,
+                                      color: Colors.grey[700],
+                                      fontWeight: FontWeight.w500,
                                     ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '${(worker['distanceKm'] as double).toStringAsFixed(1)} km away',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 11,
-                                        color: Colors.grey[700],
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              if (worker['distanceKm'] != null)
-                                const SizedBox(height: 4),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
                               // Address display
                               Row(
                                 children: [

@@ -3,7 +3,7 @@ import 'package:camera/camera.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 import 'dart:io';
-import 'package:serbisu/services/document_ai_service.dart';
+import 'package:serbisu/core/services/document_ai_service.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/registration_controller.dart';
 
 class DocumentScannerScreen extends StatefulWidget {
