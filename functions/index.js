@@ -886,6 +886,55 @@ app.get("/health", async (req, res) => {
   }
 });
 
+// ✅ reCAPTCHA VERIFICATION ENDPOINT
+app.post("/verify-recaptcha", async (req, res) => {
+  try {
+    const { token } = req.body;
+
+    if (!token) {
+      return res.status(400).json({ success: false, error: "Token is required" });
+    }
+
+    const secretKey = process.env.RECAPTCHA_SECRET_KEY || "6Ld7jVgsAAAAAMFfqkzH_0-5pZlBREzkopAjZWJw";
+
+    // Call Google Verification API
+    const response = await axios.post(
+      "https://www.google.com/recaptcha/api/siteverify",
+      null,
+      {
+        params: {
+          secret: secretKey,
+          response: token
+        }
+      }
+    );
+
+    const data = response.data;
+    console.log('RECAPTCHA FULL RESPONSE:', data);
+
+    if (data.success) {
+      // Success! Return success and the score
+      return res.status(200).json({
+        success: true,
+        score: data.score,
+        action: data.action
+      });
+    } else {
+      // Google said NO. Return the error codes.
+      console.error('RECAPTCHA FAILED:', data['error-codes']);
+      return res.status(403).json({
+        success: false,
+        error: "Verification failed",
+        details: data['error-codes'],
+        score: data.score
+      });
+    }
+  } catch (error) {
+    console.error("DEBUG - reCAPTCHA Error:", error.response?.data || error.message);
+    return res.status(500).json({ success: false, error: "Internal server error" });
+  }
+});
+
 // Global error handler to ensure all responses are valid JSON and DataTables compatible
 app.use((error, req, res, next) => {
   console.error('Global error handler caught:', error);
@@ -922,8 +971,8 @@ app.use('*', (req, res) => {
   });
 });
 
-// Deploy this as an HTTP function
-exports.api = onRequest(app);
+// Deploy this as an HTTP function (moved to bottom)
+
 
 // Export maps function
 exports.maps = require('./maps').maps;
@@ -1473,3 +1522,13 @@ exports.sendNewMessageNotification = onDocumentCreated('chat_rooms/{chatRoomId}/
     return { error: error.message };
   }
 });
+
+
+
+// Export the Express app as a single function
+exports.api = onRequest({
+  memory: '256MiB',
+  timeoutSeconds: 60,
+  region: 'us-central1',
+}, app);
+
