@@ -174,7 +174,7 @@ export default function DashboardPage() {
                 referenceNumber: b.referenceNumber || b.id,
                 customer: b.clientName || b.customerName || 'Anonymous',
                 service: b.serviceType || b.jobType || 'Unknown',
-                provider: b.provider?.name || b.providerName || 'N/A',
+                worker: b.worker?.name || b.workerName || 'N/A',
                 status: b.getStatus || b.status || 'Pending',
                 dateDisplay: b.createdAt?.toDate ? b.createdAt.toDate().toLocaleString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (b.date || 'N/A')
             }));
@@ -487,7 +487,7 @@ export default function DashboardPage() {
                                                     <p className="text-xs font-bold text-text-light">{job.service}</p>
                                                 </td>
                                                 <td className="px-4 py-5">
-                                                    <p className="text-xs font-bold text-text-light/80">{job.provider}</p>
+                                                    <p className="text-xs font-bold text-text-light/80">{job.worker}</p>
                                                 </td>
                                                 <td className="px-4 py-5">
                                                     <span className={`px-3 py-1 text-[9px] font-black uppercase rounded-lg border tracking-tighter shadow-sm ${job.status?.toLowerCase() === 'completed'

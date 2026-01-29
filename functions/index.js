@@ -1535,3 +1535,7 @@ exports.api = onRequest({
   region: 'us-central1',
 }, app);
 
+// Expose Maps functionality
+const { maps } = require("./maps");
+exports.maps = maps;
+

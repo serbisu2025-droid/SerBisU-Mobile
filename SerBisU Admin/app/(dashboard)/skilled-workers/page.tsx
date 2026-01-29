@@ -51,6 +51,16 @@ interface Service {
 
 interface VerificationData {
     detectedIdType?: string;
+    extractedFields?: {
+        idNumber?: string;
+        licenseNumber?: string;
+        firstName?: string;
+        middleName?: string;
+        lastName?: string;
+        fullName?: string;
+        dateOfBirth?: string;
+        address?: string;
+    };
     extractedName?: string;
     extractedLicenseNumber?: string;
     extractedDOB?: string;
@@ -132,10 +142,19 @@ export default function SkilledWorkersPage() {
         status: "all",
         availability: "all"
     });
+    const [adminNames, setAdminNames] = useState<Record<string, string>>({});
 
     const fetchWorkerData = async () => {
         setLoading(true);
         try {
+            // Fetch Admins
+            const adminsSnap = await getDocs(collection(db, "admins"));
+            const adminsData: Record<string, string> = {};
+            adminsSnap.docs.forEach(doc => {
+                adminsData[doc.id] = doc.data().fullName || "Unknown Admin";
+            });
+            setAdminNames(adminsData);
+
             // Fetch Services for filters
             const servicesSnap = await getDocs(collection(db, "services"));
             const servicesData = servicesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Service[];
@@ -777,6 +796,7 @@ export default function SkilledWorkersPage() {
                     worker={selectedWorker}
                     onClose={() => { setShowModal(false); setSelectedWorker(null); }}
                     onStatusUpdate={handleUpdateStatus}
+                    adminNames={adminNames}
                 />
             )}
         </>
@@ -822,7 +842,7 @@ function FilterLabel({ icon, label }: any) {
     );
 }
 
-function WorkerDetailsModal({ worker, onClose, onStatusUpdate }: { worker: SkilledWorker, onClose: () => void, onStatusUpdate: any }) {
+function WorkerDetailsModal({ worker, onClose, onStatusUpdate, adminNames }: { worker: SkilledWorker, onClose: () => void, onStatusUpdate: any, adminNames: Record<string, string> }) {
     const { user } = useAuth();
     const [activeTab, setActiveTab] = useState('overview');
     const [isProcessing, setIsProcessing] = useState(false);
@@ -851,7 +871,7 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate }: { worker: Skill
                             <h2 className="text-xl font-bold text-text group-hover:text-primary transition-colors">
                                 {worker.fullName}
                             </h2>
-                            <p className="text-xs text-text-light font-bold uppercase tracking-wider opacity-60">Provider Details</p>
+                            <p className="text-xs text-text-light font-bold uppercase tracking-wider opacity-60">Skilled Worker Details</p>
                         </div>
                     </div>
                     <button onClick={onClose} className="p-2 hover:bg-background rounded-xl transition-all active:scale-90">
@@ -1000,9 +1020,19 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate }: { worker: Skill
                                     <div className="space-y-5">
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                             <OcrItem label="ID Type" value={worker.verificationData.detectedIdType} />
-                                            <OcrItem label="Scanned Name" value={worker.verificationData.extractedName} />
-                                            <OcrItem label="License #" value={worker.verificationData.extractedLicenseNumber} />
-                                            <OcrItem label="Date of Birth" value={worker.verificationData.extractedDOB} />
+                                            {worker.verificationData.detectedIdType?.toLowerCase().includes("driver") ? (
+                                                <OcrItem label="License Number" value={worker.verificationData.extractedFields?.licenseNumber} />
+                                            ) : (
+                                                <OcrItem label="ID Number" value={worker.verificationData.extractedFields?.idNumber} />
+                                            )}
+                                            <OcrItem label="Full Name" value={worker.verificationData.extractedFields?.fullName} />
+                                            <OcrItem label="First Name" value={worker.verificationData.extractedFields?.firstName} />
+                                            <OcrItem label="Middle Name" value={worker.verificationData.extractedFields?.middleName} />
+                                            <OcrItem label="Last Name" value={worker.verificationData.extractedFields?.lastName} />
+                                            <OcrItem label="Date of Birth" value={worker.verificationData.extractedFields?.dateOfBirth} />
+                                            <div className="md:col-span-2">
+                                                <OcrItem label="Address" value={worker.verificationData.extractedFields?.address} />
+                                            </div>
                                         </div>
                                         <div className="pt-4 border-t border-white/10">
                                             <p className="text-[9px] font-black uppercase text-white/40 mb-2">Raw Data Dump</p>
@@ -1033,10 +1063,18 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate }: { worker: Skill
                                     {worker.preliminaryVerifiedBy && (
                                         <div className="bg-white p-4 rounded-xl">
                                             <p className="text-[9px] font-black text-text-light/60 uppercase mb-1">Admin Review (Tier 1)</p>
-                                            <p className="text-sm font-bold text-text">Admin ID: {worker.preliminaryVerifiedBy.slice(-6)}</p>
+                                            <p className="text-sm font-bold text-text">Verify by: {adminNames[worker.preliminaryVerifiedBy] || `ID: ${worker.preliminaryVerifiedBy.slice(-6)}`}</p>
                                             {worker.preliminaryVerifiedAt && (
                                                 <p className="text-xs text-text-light mt-1">
-                                                    {new Date(worker.preliminaryVerifiedAt.toDate()).toLocaleString()}
+                                                    {(() => {
+                                                        try {
+                                                            const d = worker.preliminaryVerifiedAt.toDate ? worker.preliminaryVerifiedAt.toDate() : new Date(worker.preliminaryVerifiedAt);
+                                                            if (isNaN(d.getTime())) return "Just now";
+                                                            return d.toLocaleString();
+                                                        } catch (e) {
+                                                            return "Just now";
+                                                        }
+                                                    })()}
                                                 </p>
                                             )}
                                         </div>
@@ -1044,10 +1082,18 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate }: { worker: Skill
                                     {worker.finalVerifiedBy && (
                                         <div className="bg-white p-4 rounded-xl">
                                             <p className="text-[9px] font-black text-text-light/60 uppercase mb-1">PESO Verification (Final)</p>
-                                            <p className="text-sm font-bold text-text">Admin ID: {worker.finalVerifiedBy.slice(-6)}</p>
+                                            <p className="text-sm font-bold text-text">Verify by: {adminNames[worker.finalVerifiedBy] || `ID: ${worker.finalVerifiedBy.slice(-6)}`}</p>
                                             {worker.finalVerifiedAt && (
                                                 <p className="text-xs text-text-light mt-1">
-                                                    {new Date(worker.finalVerifiedAt.toDate()).toLocaleString()}
+                                                    {(() => {
+                                                        try {
+                                                            const d = worker.finalVerifiedAt.toDate ? worker.finalVerifiedAt.toDate() : new Date(worker.finalVerifiedAt);
+                                                            if (isNaN(d.getTime())) return "Just now";
+                                                            return d.toLocaleString();
+                                                        } catch (e) {
+                                                            return "Just now";
+                                                        }
+                                                    })()}
                                                 </p>
                                             )}
                                         </div>
@@ -1207,7 +1253,7 @@ function OcrItem({ label, value }: any) {
     return (
         <div>
             <p className="text-[9px] font-black text-white/40 uppercase mb-1">{label}</p>
-            <p className="text-sm font-bold text-white bg-white/5 border border-white/10 p-2.5 rounded-xl truncate">{value || "Unrecognized"}</p>
+            <p className="text-sm font-bold text-white bg-white/5 border border-white/10 p-2.5 rounded-xl break-words">{value || "Unrecognized"}</p>
         </div>
     );
 }
