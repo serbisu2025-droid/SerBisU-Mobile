@@ -1,0 +1,14 @@
+{
+    "hosting": {
+        "site": "serbisuofficial",
+        "source": ".",
+        "frameworksBackend": {
+            "region": "us-central1"
+        },
+        "ignore": [
+            "firebase.json",
+            "**/.*",
+            "**/node_modules/**"
+        ]
+    }
+}
