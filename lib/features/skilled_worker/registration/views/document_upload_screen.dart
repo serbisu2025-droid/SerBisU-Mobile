@@ -475,11 +475,11 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       final imageFileObj = File(imageFile.path);
       final result = await _documentAIService.processPhilippineID(imageFileObj);
 
-      // Run comprehensive validation
+      // Run comprehensive validation: do not proceed unless all 5 fields are extracted
       final validation = _documentAIService.validateID(
         result,
         minConfidence: 0.70,
-        requiredFields: ['fullName', 'dateOfBirth'],
+        requiredFields: DocumentAIService.skilledWorkerRequiredFields,
       );
 
       if (validation.isValid) {

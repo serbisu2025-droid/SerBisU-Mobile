@@ -7,6 +7,8 @@ import 'package:shimmer/shimmer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:serbisu/core/utils/distance_utils.dart';
+import 'package:serbisu/features/homeowner/search/views/search_filter_view.dart';
 import 'dart:convert';
 import 'worker_details_view.dart';
 import 'service_details_view.dart';
@@ -37,10 +39,14 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   bool _isLoading = true;
   List<Map<String, dynamic>> _filteredWorkers = [];
   List<Map<String, dynamic>> _unsortedWorkers =
-      []; // Store original unsorted list
+      []; // Current list for sort (filtered from base)
+  /// Workers matching the search query only; never overwritten by filter. Used when opening filter.
+  List<Map<String, dynamic>> _baseSearchWorkers = [];
   List<String> _matchedServices = [];
-  SortOption _currentSort = SortOption.available;
+  final SortOption _currentSort = SortOption.available;
   Position? _userPosition;
+  /// Last applied filter state; passed back when reopening the filter screen.
+  SearchFilterState? _lastFilterState;
 
   // Dynamic service icons map that will be populated from Firestore
   Map<String, String> _serviceIcons = {};
@@ -86,14 +92,21 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
         if (doc.exists) {
           final data = doc.data()!;
-          final coords = _extractHomeownerCoordinates(data);
+          final coords = DistanceUtils.extractHomeownerCoordinates(data);
           if (coords != null && mounted) {
-            // Create a Position-like object from coordinates
-            // We'll store as Position for consistency
-            final position = await Geolocator.getCurrentPosition(
-                desiredAccuracy: LocationAccuracy.high);
             setState(() {
-              _userPosition = position;
+              _userPosition = Position(
+                latitude: coords['lat']!,
+                longitude: coords['lng']!,
+                timestamp: DateTime.now(),
+                accuracy: 0,
+                altitude: 0,
+                altitudeAccuracy: 0,
+                heading: 0,
+                headingAccuracy: 0,
+                speed: 0,
+                speedAccuracy: 0,
+              );
             });
           }
         }
@@ -127,170 +140,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       return position;
     } catch (e) {
       debugPrint('Error getting current position: $e');
-      return null;
-    }
-  }
-
-  // Extract coordinates from homeowner data (same as home_dashboard.dart)
-  Map<String, double>? _extractHomeownerCoordinates(Map<String, dynamic> data) {
-    try {
-      // Try coordinates field first (GeoPoint)
-      final coords = data['coordinates'];
-      if (coords is GeoPoint) {
-        return {
-          'lat': coords.latitude,
-          'lng': coords.longitude,
-        };
-      }
-
-      // Try location field
-      final loc = data['location'];
-      if (loc is Map) {
-        final lat = loc['latitude'] ?? loc['lat'];
-        final lng = loc['longitude'] ?? loc['lng'] ?? loc['long'];
-
-        if (lat is num && lng is num) {
-          return {
-            'lat': lat.toDouble(),
-            'lng': lng.toDouble(),
-          };
-        } else if (lat is String && lng is String) {
-          final latDouble = double.tryParse(lat);
-          final lngDouble = double.tryParse(lng);
-          if (latDouble != null && lngDouble != null) {
-            return {
-              'lat': latDouble,
-              'lng': lngDouble,
-            };
-          }
-        }
-      }
-
-      return null;
-    } catch (e) {
-      debugPrint('Error extracting homeowner coordinates: $e');
-      return null;
-    }
-  }
-
-  // Calculate distance between two coordinates in kilometers
-  double _calculateDistance(
-      double fromLat, double fromLng, double toLat, double toLng) {
-    return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
-  }
-
-  // Extract coordinates from Skilled Worker data (same comprehensive logic as home_dashboard.dart)
-  Map<String, double>? _extractWorkerLocation(Map<String, dynamic> worker) {
-    try {
-      // 1) Try coordinates field (GeoPoint)
-      final coords = worker['coordinates'];
-      if (coords is GeoPoint) {
-        return {
-          'lat': coords.latitude,
-          'lng': coords.longitude,
-        };
-      }
-
-      // 2) Try location field (most common for Skilled Workers)
-      final loc = worker['location'];
-      if (loc is Map) {
-        // Check for lat/lng format (Skilled Worker format)
-        final lat = loc['lat'];
-        final lng = loc['lng'];
-
-        if (lat is num && lng is num) {
-          return {
-            'lat': lat.toDouble(),
-            'lng': lng.toDouble(),
-          };
-        }
-
-        // Check for latitude/longitude format
-        final latitude = loc['latitude'];
-        final longitude = loc['longitude'] ?? loc['long'];
-
-        if (latitude is num && longitude is num) {
-          return {
-            'lat': latitude.toDouble(),
-            'lng': longitude.toDouble(),
-          };
-        }
-
-        // Check for nested coordinates
-        final nestedCoords = loc['coordinates'];
-        if (nestedCoords is GeoPoint) {
-          return {
-            'lat': nestedCoords.latitude,
-            'lng': nestedCoords.longitude,
-          };
-        }
-      }
-
-      // 3) Try serviceInfo.coordinates
-      final serviceInfo = worker['serviceInfo'];
-      if (serviceInfo is Map) {
-        final siCoords = serviceInfo['coordinates'];
-        if (siCoords is GeoPoint) {
-          return {
-            'lat': siCoords.latitude,
-            'lng': siCoords.longitude,
-          };
-        }
-
-        final siLoc = serviceInfo['location'];
-        if (siLoc is Map) {
-          final lat = siLoc['lat'] ?? siLoc['latitude'];
-          final lng = siLoc['lng'] ?? siLoc['longitude'] ?? siLoc['long'];
-
-          if (lat is num && lng is num) {
-            return {
-              'lat': lat.toDouble(),
-              'lng': lng.toDouble(),
-            };
-          }
-        }
-      }
-
-      // 4) Try businessInfo.coordinates
-      final businessInfo = worker['businessInfo'];
-      if (businessInfo is Map) {
-        final biCoords = businessInfo['coordinates'];
-        if (biCoords is GeoPoint) {
-          return {
-            'lat': biCoords.latitude,
-            'lng': biCoords.longitude,
-          };
-        }
-
-        final biLoc = businessInfo['location'];
-        if (biLoc is Map) {
-          final lat = biLoc['lat'] ?? biLoc['latitude'];
-          final lng = biLoc['lng'] ?? biLoc['longitude'] ?? biLoc['long'];
-
-          if (lat is num && lng is num) {
-            return {
-              'lat': lat.toDouble(),
-              'lng': lng.toDouble(),
-            };
-          }
-        }
-      }
-
-      // 5) Try serviceArea.center
-      final serviceArea = worker['serviceArea'];
-      if (serviceArea is Map) {
-        final center = serviceArea['center'];
-        if (center is GeoPoint) {
-          return {
-            'lat': center.latitude,
-            'lng': center.longitude,
-          };
-        }
-      }
-
-      return null;
-    } catch (e) {
-      debugPrint('Error extracting worker location: $e');
       return null;
     }
   }
@@ -530,9 +379,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               continue; // Skip unavailable workers
             }
 
-            final location = _extractWorkerLocation(worker);
+            final location = DistanceUtils.extractWorkerCoordinates(worker);
             if (location != null) {
-              final distance = _calculateDistance(
+              final distance = DistanceUtils.distanceInKm(
                 _userPosition!.latitude,
                 _userPosition!.longitude,
                 location['lat']!,
@@ -599,20 +448,20 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         // Sort by distance (nearest first)
         if (_userPosition != null) {
           sortedList.sort((a, b) {
-            final aLoc = _extractWorkerLocation(a);
-            final bLoc = _extractWorkerLocation(b);
+            final aLoc = DistanceUtils.extractWorkerCoordinates(a);
+            final bLoc = DistanceUtils.extractWorkerCoordinates(b);
 
             if (aLoc == null && bLoc == null) return 0;
             if (aLoc == null) return 1; // Put workers without location at end
             if (bLoc == null) return -1;
 
-            final aDistance = _calculateDistance(
+            final aDistance = DistanceUtils.distanceInKm(
               _userPosition!.latitude,
               _userPosition!.longitude,
               aLoc['lat']!,
               aLoc['lng']!,
             );
-            final bDistance = _calculateDistance(
+            final bDistance = DistanceUtils.distanceInKm(
               _userPosition!.latitude,
               _userPosition!.longitude,
               bLoc['lat']!,
@@ -711,15 +560,16 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         // Calculate distance if user location is available
         double? distanceKm;
         if (_userPosition != null) {
-          final workerCoords = _extractWorkerLocation({
+          final workerCoords = DistanceUtils.extractWorkerCoordinates({
             'location': data['location'],
             'coordinates': data['coordinates'],
             'serviceInfo': data['serviceInfo'],
             'businessInfo': data['businessInfo'],
             'serviceArea': data['serviceArea'],
+            'locationInfo': data['locationInfo'],
           });
           if (workerCoords != null) {
-            distanceKm = _calculateDistance(
+            distanceKm = DistanceUtils.distanceInKm(
               _userPosition!.latitude,
               _userPosition!.longitude,
               workerCoords['lat']!,
@@ -881,7 +731,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             'First worker serviceType: ${filteredWorkers.first['serviceType']}');
       }
 
-      // Store unsorted list for re-filtering and re-sorting
+      // Store base list (search-matched only); never overwrite when applying filter
+      _baseSearchWorkers = List.from(filteredWorkers);
       _unsortedWorkers = List.from(filteredWorkers);
 
       // Apply filtering based on sort option
@@ -933,11 +784,35 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           ),
         ),
         actions: [
-          // Only show sort button if there are workers to sort
-          if (!_isLoading && _filteredWorkers.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: _buildSortButtonForAppBar(),
+          if (!_isLoading && (widget.workers.isNotEmpty || _baseSearchWorkers.isNotEmpty || _unsortedWorkers.isNotEmpty || _filteredWorkers.isNotEmpty))
+            IconButton(
+              icon: const Icon(Icons.tune_rounded, color: Colors.white),
+              tooltip: 'Filter & sort',
+                onPressed: () {
+                // Always use search-matched list so filters respect the search query (e.g. Deep Cleaning).
+                final workersToFilter = _baseSearchWorkers.isNotEmpty
+                    ? _baseSearchWorkers
+                    : _unsortedWorkers.isNotEmpty
+                        ? _unsortedWorkers
+                        : _filteredWorkers.isNotEmpty
+                            ? _filteredWorkers
+                            : widget.workers;
+                if (workersToFilter.isEmpty) return;
+                showSearchFilterDropdown(
+                  context,
+                  workers: workersToFilter,
+                  initialFilterState: _lastFilterState,
+                  onApplyFilters: (filtered, state) {
+                    if (mounted) {
+                      setState(() {
+                        _lastFilterState = state;
+                        _unsortedWorkers = filtered;
+                        _filteredWorkers = List.from(filtered);
+                      });
+                    }
+                  },
+                );
+              },
             ),
         ],
       ),
@@ -1211,157 +1086,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         fontWeight: FontWeight.w600,
         color: Colors.black87,
       ),
-    );
-  }
-
-  // Sort button for AppBar
-  Widget _buildSortButtonForAppBar() {
-    String sortLabel;
-    switch (_currentSort) {
-      case SortOption.available:
-        sortLabel = 'Available';
-        break;
-      case SortOption.mostRated:
-        sortLabel = 'Most Rated';
-        break;
-      case SortOption.nearby:
-        sortLabel = 'Nearby';
-        break;
-    }
-
-    return PopupMenuButton<SortOption>(
-      icon: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.3),
-            width: 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.sort, color: Colors.white, size: 18),
-            const SizedBox(width: 6),
-            Text(
-              sortLabel,
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 4),
-            const Icon(Icons.arrow_drop_down, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-      offset: const Offset(0, 50),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      color: Colors.white,
-      itemBuilder: (context) => [
-        PopupMenuItem<SortOption>(
-          value: SortOption.available,
-          child: Row(
-            children: [
-              Icon(
-                Icons.check_circle_outline,
-                size: 20,
-                color: _currentSort == SortOption.available
-                    ? const Color(0xFF1e40af)
-                    : Colors.grey,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'Available',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: _currentSort == SortOption.available
-                      ? FontWeight.w600
-                      : FontWeight.normal,
-                  color: _currentSort == SortOption.available
-                      ? const Color(0xFF1e40af)
-                      : Colors.black87,
-                ),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem<SortOption>(
-          value: SortOption.mostRated,
-          child: Row(
-            children: [
-              Icon(
-                Icons.star_outline,
-                size: 20,
-                color: _currentSort == SortOption.mostRated
-                    ? const Color(0xFF1e40af)
-                    : Colors.grey,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'Most Rated',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: _currentSort == SortOption.mostRated
-                      ? FontWeight.w600
-                      : FontWeight.normal,
-                  color: _currentSort == SortOption.mostRated
-                      ? const Color(0xFF1e40af)
-                      : Colors.black87,
-                ),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem<SortOption>(
-          value: SortOption.nearby,
-          child: Row(
-            children: [
-              Icon(
-                Icons.location_on_outlined,
-                size: 20,
-                color: _currentSort == SortOption.nearby
-                    ? const Color(0xFF1e40af)
-                    : Colors.grey,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'Nearby',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: _currentSort == SortOption.nearby
-                      ? FontWeight.w600
-                      : FontWeight.normal,
-                  color: _currentSort == SortOption.nearby
-                      ? const Color(0xFF1e40af)
-                      : Colors.black87,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-      onSelected: (SortOption option) {
-        setState(() {
-          _currentSort = option;
-          // Re-filter and re-sort from the original unsorted list
-          if (_unsortedWorkers.isNotEmpty) {
-            // First filter based on the new sort option
-            final filtered = _filterWorkers(_unsortedWorkers);
-            // Then sort the filtered results
-            _filteredWorkers = _sortWorkers(filtered);
-          } else {
-            // Fallback: filter and sort the current list if unsorted list is empty
-            final filtered = _filterWorkers(_filteredWorkers);
-            _filteredWorkers = _sortWorkers(filtered);
-          }
-        });
-      },
     );
   }
 

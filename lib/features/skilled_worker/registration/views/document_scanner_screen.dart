@@ -346,13 +346,13 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       final imageFile = File(frontFile.path);
       final result = await _documentAIService.processPhilippineID(imageFile);
 
-      // Run comprehensive validation with document type matching
+      // Run comprehensive validation: do not proceed unless all 5 fields are extracted
       final validation = _documentAIService.validateID(
         result,
         minConfidence: 0.70,
         expectedDocumentType:
             widget.documentType, // Verify document type matches expected type
-        requiredFields: ['fullName', 'dateOfBirth'],
+        requiredFields: DocumentAIService.skilledWorkerRequiredFields,
       );
 
       if (!validation.isValid) {

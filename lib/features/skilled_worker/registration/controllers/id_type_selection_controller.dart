@@ -19,11 +19,6 @@ class IdTypeSelectionController extends GetxController {
       'icon': Icons.badge,
       'description': 'Philippine National ID (PhilID)',
     },
-    {
-      'type': 'UMID',
-      'icon': Icons.card_membership,
-      'description': 'Unified Multi-Purpose ID',
-    },
   ];
 
   /// Select an ID type

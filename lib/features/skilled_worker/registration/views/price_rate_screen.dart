@@ -413,20 +413,24 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
         platform = 'ios';
       }
       completeUserData['platform'] = platform;
-      
-      // Handle timestamps based on whether it's a new registration or re-application
+
+      // Handle timestamps and default fields based on new registration vs re-application
       if (isReapplication) {
-        // Re-application: clear flags and don't overwrite createdAt
+        // Re-application: clear flags and don't overwrite createdAt or rating stats
         completeUserData['reapplyStarted'] = false;
         completeUserData['reapplyCompletedAt'] = FieldValue.serverTimestamp();
-        // Keep original createdAt, only update updatedAt
         completeUserData['updatedAt'] = FieldValue.serverTimestamp();
         debugPrint('🔄 Re-application detected - clearing reapply flags');
       } else {
-        // New registration: set both timestamps
+        // New registration: set timestamps and required default fields for new skilled worker docs
         completeUserData['createdAt'] = FieldValue.serverTimestamp();
         completeUserData['updatedAt'] = FieldValue.serverTimestamp();
-        debugPrint('✨ New registration - setting createdAt');
+        completeUserData['rating'] = 0.0;
+        completeUserData['totalRatings'] = 0;
+        completeUserData['orders'] = 0;
+        completeUserData['profileImage'] = '';
+        completeUserData['isAvailable'] = true;
+        debugPrint('✨ New registration - setting createdAt and default fields (rating, totalRatings, orders, profileImage, isAvailable)');
       }
 
       // DEBUG: Print final data being uploaded

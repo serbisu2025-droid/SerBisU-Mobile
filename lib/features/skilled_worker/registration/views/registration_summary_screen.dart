@@ -156,13 +156,14 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'status': 'pending',
         'rating': 0.0,
         'totalRatings': 0,
+        'orders': 0,
+        'profileImage': '', // Default empty - will show default icon
+        'isAvailable': true,
         'skills': widget.userData['skills'] ?? [],
         'priceRate': widget.userData['priceRate'] ?? {},
         'servicePricing': widget.userData['servicePricing'] ?? {},
         'location': widget.userData['location'] ?? {},
         'coordinates': widget.userData['coordinates'],
-        'orders': 0,
-        'profileImage': '', // Default empty - will show default icon
         'idFrontUrl': idFrontUrl,
         'idBackUrl': idBackUrl,
         'faceScanUrl': faceScanUrl,

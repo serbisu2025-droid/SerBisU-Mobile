@@ -436,11 +436,22 @@ class DocumentAIService {
 
   /// Comprehensive validation of ID document
   /// Validates format, required fields, fraud detection, and confidence
+  /// Required fields for Skilled Worker registration: all must be extracted or flow does not proceed.
+  static const List<String> skilledWorkerRequiredFields = [
+    'firstName',
+    'middleName',
+    'lastName',
+    'dateOfBirth',
+    'idNumber',
+  ];
+
   IDValidationResult validateID(Map<String, dynamic> response, {
     double minConfidence = 0.70,
     String? expectedDocumentType,
-    List<String> requiredFields = const ['fullName', 'dateOfBirth'],
+    List<String>? requiredFields,
   }) {
+    final effectiveRequiredFields =
+        requiredFields ?? skilledWorkerRequiredFields;
     // Ensure response is properly typed (handle _Map<dynamic, dynamic>)
     // Always convert to ensure type safety, even if it's already Map<String, dynamic>
     final typedResponse = Map<String, dynamic>.from(response);
@@ -500,9 +511,16 @@ class DocumentAIService {
     }
 
     // 4. Required fields validation
+    // For Skilled Worker registration we require: First Name, Middle Name, Last Name, Date of Birth, ID Number.
+    // ID Number is satisfied by either idNumber (National ID) or licenseNumber (Driver's License).
     final missingFields = <String>[];
-    for (final field in requiredFields) {
-      final value = entities[field];
+    for (final field in effectiveRequiredFields) {
+      Object? value;
+      if (field == 'idNumber') {
+        value = entities['idNumber'] ?? entities['licenseNumber'];
+      } else {
+        value = entities[field];
+      }
       if (value == null || value.toString().trim().isEmpty) {
         missingFields.add(field);
       }
@@ -511,6 +529,10 @@ class DocumentAIService {
     if (missingFields.isNotEmpty) {
       final missingFieldNames = missingFields.map(_getFieldDisplayName).join(', ');
       errors.add('Unable to read ${missingFieldNames.toLowerCase()} from your document.\n\n'
+          'All of the following must be clearly visible and readable:\n'
+          '• First Name, Middle Name, Last Name\n'
+          '• Date of Birth\n'
+          '• ID Number (or License Number for Driver\'s License)\n\n'
           'Please ensure:\n'
           '• The document is clearly visible\n'
           '• All text is readable (not blurry or cut off)\n'

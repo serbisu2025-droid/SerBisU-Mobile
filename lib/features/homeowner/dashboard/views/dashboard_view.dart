@@ -26,6 +26,7 @@ import 'package:serbisu/features/homeowner/search/views/worker_details_view.dart
 import 'package:serbisu/features/homeowner/search/views/service_details_view.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:serbisu/core/services/cache_service.dart';
+import 'package:serbisu/core/utils/distance_utils.dart';
 
 class HomeDashboard extends StatefulWidget {
   final int initialIndex;
@@ -306,11 +307,6 @@ class Worker extends State<HomeContent> {
     }
   }
 
-  double _distanceKm(
-      double fromLat, double fromLng, double toLat, double toLng) {
-    return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
-  }
-
   Future<void> _loadNearestWorkers() async {
     try {
       setState(() {
@@ -353,8 +349,8 @@ class Worker extends State<HomeContent> {
           continue;
         }
 
-        // Extract worker coordinates using improved logic
-        final workerCoords = _extractWorkerCoordinates(data);
+        // Extract worker coordinates using shared logic (rejects 0,0 and invalid)
+        final workerCoords = DistanceUtils.extractWorkerCoordinates(data);
 
         if (workerCoords == null) {
           debugPrint('No valid coordinates for worker ${doc.id}');
@@ -363,8 +359,8 @@ class Worker extends State<HomeContent> {
 
         withValidCoords++;
 
-        // Calculate distance
-        final distanceKm = _distanceKm(
+        // Calculate distance (single shared function)
+        final distanceKm = DistanceUtils.distanceInKm(
             homeownerLocation['lat']!,
             homeownerLocation['lng']!,
             workerCoords['lat']!,
@@ -438,171 +434,13 @@ class Worker extends State<HomeContent> {
 
         if (doc.exists) {
           final data = doc.data()!;
-          return _extractHomeownerCoordinates(data);
+          return DistanceUtils.extractHomeownerCoordinates(data);
         }
       }
 
       return null;
     } catch (e) {
       debugPrint('Error getting homeowner location: $e');
-      return null;
-    }
-  }
-
-  /// Extract coordinates from homeowner data
-  Map<String, double>? _extractHomeownerCoordinates(Map<String, dynamic> data) {
-    try {
-      // Try coordinates field first (GeoPoint)
-      final coords = data['coordinates'];
-      if (coords is GeoPoint) {
-        return {
-          'lat': coords.latitude,
-          'lng': coords.longitude,
-        };
-      }
-
-      // Try location field
-      final loc = data['location'];
-      if (loc is Map) {
-        final lat = loc['latitude'] ?? loc['lat'];
-        final lng = loc['longitude'] ?? loc['lng'] ?? loc['long'];
-
-        if (lat is num && lng is num) {
-          return {
-            'lat': lat.toDouble(),
-            'lng': lng.toDouble(),
-          };
-        } else if (lat is String && lng is String) {
-          final latDouble = double.tryParse(lat);
-          final lngDouble = double.tryParse(lng);
-          if (latDouble != null && lngDouble != null) {
-            return {
-              'lat': latDouble,
-              'lng': lngDouble,
-            };
-          }
-        }
-      }
-
-      return null;
-    } catch (e) {
-      debugPrint('Error extracting homeowner coordinates: $e');
-      return null;
-    }
-  }
-
-  /// Extract coordinates from Skilled Worker data
-  Map<String, double>? _extractWorkerCoordinates(Map<String, dynamic> data) {
-    try {
-      // 1) Try coordinates field (GeoPoint)
-      final coords = data['coordinates'];
-      if (coords is GeoPoint) {
-        return {
-          'lat': coords.latitude,
-          'lng': coords.longitude,
-        };
-      }
-
-      // 2) Try location field (most common for Skilled Workers)
-      final loc = data['location'];
-      if (loc is Map) {
-        // Check for lat/lng format (Skilled Worker format)
-        final lat = loc['lat'];
-        final lng = loc['lng'];
-
-        if (lat is num && lng is num) {
-          return {
-            'lat': lat.toDouble(),
-            'lng': lng.toDouble(),
-          };
-        }
-
-        // Check for latitude/longitude format
-        final latitude = loc['latitude'];
-        final longitude = loc['longitude'] ?? loc['long'];
-
-        if (latitude is num && longitude is num) {
-          return {
-            'lat': latitude.toDouble(),
-            'lng': longitude.toDouble(),
-          };
-        }
-
-        // Check for nested coordinates
-        final nestedCoords = loc['coordinates'];
-        if (nestedCoords is GeoPoint) {
-          return {
-            'lat': nestedCoords.latitude,
-            'lng': nestedCoords.longitude,
-          };
-        }
-      }
-
-      // 3) Try serviceInfo.coordinates
-      final serviceInfo = data['serviceInfo'];
-      if (serviceInfo is Map) {
-        final siCoords = serviceInfo['coordinates'];
-        if (siCoords is GeoPoint) {
-          return {
-            'lat': siCoords.latitude,
-            'lng': siCoords.longitude,
-          };
-        }
-
-        final siLoc = serviceInfo['location'];
-        if (siLoc is Map) {
-          final lat = siLoc['lat'] ?? siLoc['latitude'];
-          final lng = siLoc['lng'] ?? siLoc['longitude'] ?? siLoc['long'];
-
-          if (lat is num && lng is num) {
-            return {
-              'lat': lat.toDouble(),
-              'lng': lng.toDouble(),
-            };
-          }
-        }
-      }
-
-      // 4) Try businessInfo.coordinates
-      final businessInfo = data['businessInfo'];
-      if (businessInfo is Map) {
-        final biCoords = businessInfo['coordinates'];
-        if (biCoords is GeoPoint) {
-          return {
-            'lat': biCoords.latitude,
-            'lng': biCoords.longitude,
-          };
-        }
-
-        final biLoc = businessInfo['location'];
-        if (biLoc is Map) {
-          final lat = biLoc['lat'] ?? biLoc['latitude'];
-          final lng = biLoc['lng'] ?? biLoc['longitude'] ?? biLoc['long'];
-
-          if (lat is num && lng is num) {
-            return {
-              'lat': lat.toDouble(),
-              'lng': lng.toDouble(),
-            };
-          }
-        }
-      }
-
-      // 5) Try serviceArea.center
-      final serviceArea = data['serviceArea'];
-      if (serviceArea is Map) {
-        final center = serviceArea['center'];
-        if (center is GeoPoint) {
-          return {
-            'lat': center.latitude,
-            'lng': center.longitude,
-          };
-        }
-      }
-
-      return null;
-    } catch (e) {
-      debugPrint('Error extracting worker coordinates: $e');
       return null;
     }
   }
@@ -772,9 +610,9 @@ class Worker extends State<HomeContent> {
           // Calculate distance if homeowner location is available
           double? distanceKm;
           if (homeownerLocation != null) {
-            final workerCoords = _extractWorkerCoordinates(data);
+            final workerCoords = DistanceUtils.extractWorkerCoordinates(data);
             if (workerCoords != null) {
-              distanceKm = _distanceKm(
+              distanceKm = DistanceUtils.distanceInKm(
                   homeownerLocation['lat']!,
                   homeownerLocation['lng']!,
                   workerCoords['lat']!,
