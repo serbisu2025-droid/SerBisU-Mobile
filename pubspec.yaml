@@ -121,7 +121,8 @@ flutter:
     - assets/banners/
     - assets/splash.json
     - assets/sounds/
-    - assets/animations/circular_loader.json
+    # LottieFiles animations — any .json added under assets/animations/ is included
+    - assets/animations/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
