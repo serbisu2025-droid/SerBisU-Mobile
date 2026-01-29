@@ -33,29 +33,34 @@ const Topbar = () => {
     const profileRef = useRef<HTMLDivElement>(null);
     const router = useRouter();
 
+    const [notificationLimit, setNotificationLimit] = useState(10);
+    const [hasMore, setHasMore] = useState(true);
+
     useEffect(() => {
         if (!user) return;
 
-        // Real-time listener for notifications filtered by role or broadcast
+        // Fetch all notifications for admins (removed targetRole filter to include legacy docs)
         const q = query(
             collection(db, "admin_notifications"),
-            where("targetRole", "in", [user.role, "all"]),
             orderBy("createdAt", "desc"),
-            limit(10)
+            limit(notificationLimit + 1) // Fetch one extra to check for more
         );
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data = snapshot.docs.map(doc => ({
+            const docs = snapshot.docs;
+            const more = docs.length > notificationLimit;
+            const data = (more ? docs.slice(0, notificationLimit) : docs).map(doc => ({
                 id: doc.id,
                 ...doc.data()
             })) as Notification[];
+
             setNotifications(data);
             setUnreadCount(data.filter(n => !n.read).length);
+            setHasMore(more);
         }, (error) => {
             console.warn("Notification listener error:", error);
         });
 
-        // Click outside listener
         const handleClickOutside = (event: MouseEvent) => {
             if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
                 setShowNotifications(false);
@@ -70,7 +75,7 @@ const Topbar = () => {
             unsubscribe();
             document.removeEventListener("mousedown", handleClickOutside);
         };
-    }, []);
+    }, [user, notificationLimit]);
 
     const seedWelcome = async () => {
         try {
@@ -81,6 +86,7 @@ const Topbar = () => {
                     message: "System monitoring initialized. Real-time updates active.",
                     type: "success",
                     read: false,
+                    targetRole: "all",
                     createdAt: serverTimestamp()
                 });
             }
@@ -184,29 +190,39 @@ const Topbar = () => {
                             </div>
                             <div className="max-h-[400px] overflow-y-auto">
                                 {notifications.length > 0 ? (
-                                    notifications.map((n) => (
-                                        <div
-                                            key={n.id}
-                                            onClick={() => markAsRead(n.id)}
-                                            className={`p-4 border-b border-border/30 hover:bg-background/50 transition-colors cursor-pointer group ${!n.read ? 'bg-primary/5' : ''}`}
-                                        >
-                                            <div className="flex gap-3">
-                                                <div className={`mt-0.5 w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${!n.read ? 'bg-white shadow-sm' : 'bg-background'}`}>
-                                                    {getIcon(n.type)}
-                                                </div>
-                                                <div className="flex-1">
-                                                    <div className="flex items-center justify-between mb-1">
-                                                        <p className={`text-xs font-bold ${!n.read ? 'text-text' : 'text-text-light'}`}>{n.title}</p>
-                                                        <span className="text-[9px] font-bold text-text-light/60">{getTimeAgo(n.createdAt)}</span>
+                                    <>
+                                        {notifications.map((n) => (
+                                            <div
+                                                key={n.id}
+                                                onClick={() => markAsRead(n.id)}
+                                                className={`p-4 border-b border-border/30 hover:bg-background/50 transition-colors cursor-pointer group ${!n.read ? 'bg-primary/5' : ''}`}
+                                            >
+                                                <div className="flex gap-3">
+                                                    <div className={`mt-0.5 w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${!n.read ? 'bg-white shadow-sm' : 'bg-background'}`}>
+                                                        {getIcon(n.type)}
                                                     </div>
-                                                    <p className="text-[11px] text-text-light leading-relaxed line-clamp-2">{n.message}</p>
+                                                    <div className="flex-1">
+                                                        <div className="flex items-center justify-between mb-1">
+                                                            <p className={`text-xs font-bold ${!n.read ? 'text-text' : 'text-text-light'}`}>{n.title}</p>
+                                                            <span className="text-[9px] font-bold text-text-light/60">{getTimeAgo(n.createdAt)}</span>
+                                                        </div>
+                                                        <p className="text-[11px] text-text-light leading-relaxed whitespace-pre-wrap">{n.message}</p>
+                                                    </div>
+                                                    {!n.read && (
+                                                        <div className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0"></div>
+                                                    )}
                                                 </div>
-                                                {!n.read && (
-                                                    <div className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0"></div>
-                                                )}
                                             </div>
-                                        </div>
-                                    ))
+                                        ))}
+                                        {hasMore && (
+                                            <button
+                                                onClick={() => setNotificationLimit(prev => prev + 10)}
+                                                className="w-full p-3 text-[10px] font-black text-primary uppercase hover:bg-background transition-all"
+                                            >
+                                                View Older Notifications
+                                            </button>
+                                        )}
+                                    </>
                                 ) : (
                                     <div className="p-8 text-center text-text-light/50 text-xs">
                                         No notifications

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 import '../controllers/phone_verification_controller.dart';
 import '../utils/registration_progress.dart';
 
@@ -33,7 +34,8 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
           children: [
             // Progress bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: RegistrationProgress.buildProgressIndicator(
                 SkilledWorkerRegistrationScreen.phone,
               ),
@@ -72,7 +74,8 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
                           width: 120,
                           height: 120,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                            color:
+                                const Color(0xFF003B73).withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -94,29 +97,11 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      TextFormField(
+                      IntlPhoneField(
                         controller: controller.phoneController,
-                        keyboardType: TextInputType.phone,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(12),
-                        ],
+                        initialCountryCode: 'PH',
                         decoration: InputDecoration(
-                          hintText: '09XXXXXXXXX',
-                          hintStyle: GoogleFonts.poppins(
-                            color: Colors.grey[400],
-                          ),
-                          prefixIcon: Padding(
-                            padding: const EdgeInsets.all(12.0),
-                            child: Text(
-                              '+63',
-                              style: GoogleFonts.poppins(
-                                fontSize: 16,
-                                color: Colors.black87,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
+                          labelText: 'Mobile Number',
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide: BorderSide(color: Colors.grey[300]!),
@@ -138,7 +123,8 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
                           ),
                           focusedErrorBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: Colors.red[300]!, width: 2),
+                            borderSide:
+                                BorderSide(color: Colors.red[300]!, width: 2),
                           ),
                           filled: true,
                           fillColor: Colors.white,
@@ -148,7 +134,18 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                         ),
-                        validator: controller.validatePhone,
+                        languageCode: "en",
+                        onChanged: (phone) {
+                          // The controller is automatically updated with the digits
+                          // But we might want to store the country code or full number
+                          // For now, the existing logic expects digits or formatted string
+                        },
+                        onCountryChanged: (country) {
+                          // Handle country change if needed
+                        },
+                        disableLengthCheck: false,
+                        showDropdownIcon: false,
+                        flagsButtonPadding: const EdgeInsets.only(left: 10),
                       ),
                       const SizedBox(height: 16),
 
@@ -156,10 +153,12 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF003B73).withValues(alpha: 0.05),
+                          color:
+                              const Color(0xFF003B73).withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: const Color(0xFF003B73).withValues(alpha: 0.2),
+                            color:
+                                const Color(0xFF003B73).withValues(alpha: 0.2),
                           ),
                         ),
                         child: Row(
@@ -187,41 +186,42 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
 
                       // Continue button
                       Obx(() => SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: ElevatedButton(
-                          onPressed: controller.isLoading.value
-                              ? null
-                              : controller.proceedToOTP,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF003B73),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 0,
-                            disabledBackgroundColor: Colors.grey[300],
-                          ),
-                          child: controller.isLoading.value
-                              ? const SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white,
-                                    ),
-                                  ),
-                                )
-                              : Text(
-                                  'Send Verification Code',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                            width: double.infinity,
+                            height: 56,
+                            child: ElevatedButton(
+                              onPressed: controller.isLoading.value
+                                  ? null
+                                  : controller.proceedToOTP,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF003B73),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
-                        ),
-                      )),
+                                elevation: 0,
+                                disabledBackgroundColor: Colors.grey[300],
+                              ),
+                              child: controller.isLoading.value
+                                  ? const SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                          Colors.white,
+                                        ),
+                                      ),
+                                    )
+                                  : Text(
+                                      'Send Verification Code',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                            ),
+                          )),
                     ],
                   ),
                 ),

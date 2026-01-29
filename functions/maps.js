@@ -47,6 +47,11 @@ function getApiKeys() {
   }
 }
 
+// Health check / Root route
+app.get("/", (req, res) => {
+  res.json({ status: "Maps service is active", timestamp: new Date().toISOString() });
+});
+
 // ✅ Updated: Restrict Search to the Philippines
 app.get("/places", async (req, res) => {
   try {
@@ -57,6 +62,7 @@ app.get("/places", async (req, res) => {
     }
 
     const apiKeys = getApiKeys();
+    console.log("Searching places for:", input);
 
     // Google Places API request with Philippines restriction
     const response = await axios.get(
@@ -72,7 +78,7 @@ app.get("/places", async (req, res) => {
 
     res.json(response.data); // Send API response back to client
   } catch (error) {
-    console.error("Error fetching places:", error);
+    console.error("Error fetching places:", error.response?.data || error.message);
     res.status(500).json({ error: error.message });
   }
 });
@@ -98,8 +104,12 @@ app.get("/geocode", async (req, res) => {
       }
     );
 
-    if (!response.data || !Array.isArray(response.data.results) || response.data.results.length === 0) {
-      return res.status(404).json({ success: false, error: "No results" });
+    if (!response.data || response.data.status !== "OK") {
+      return res.status(400).json({
+        success: false,
+        error: response.data?.status || "No results",
+        details: response.data?.error_message
+      });
     }
 
     const best = response.data.results[0];
@@ -136,7 +146,7 @@ app.get("/place-details", async (req, res) => {
     );
 
     if (!response.data || response.data.status !== "OK") {
-      return res.status(404).json({
+      return res.status(400).json({
         success: false,
         error: response.data?.status || "No results"
       });
@@ -156,6 +166,8 @@ app.get("/place-details", async (req, res) => {
 app.get("/reverse-geocode", async (req, res) => {
   try {
     const { lat, lng } = req.query;
+    console.log(`Reverse geocoding: ${lat}, ${lng}`);
+
     if (!lat || !lng) {
       return res.status(400).json({ success: false, error: "lat and lng are required" });
     }
@@ -172,10 +184,13 @@ app.get("/reverse-geocode", async (req, res) => {
       }
     );
 
+    console.log("Google Geocode Response Status:", response.data.status);
+
     if (!response.data || response.data.status !== "OK") {
-      return res.status(404).json({
+      return res.status(400).json({
         success: false,
-        error: response.data?.status || "No results"
+        error: response.data?.status || "No results",
+        details: response.data?.error_message
       });
     }
 

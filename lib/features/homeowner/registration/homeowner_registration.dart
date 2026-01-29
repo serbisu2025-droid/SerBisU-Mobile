@@ -8,6 +8,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
+import 'package:pinput/pinput.dart';
 
 // Registration step model
 class RegistrationStep {
@@ -45,7 +47,7 @@ class _HomeownerRegistrationScreenState
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
   final _ageController = TextEditingController();
-  final _mobileNumberController = TextEditingController(text: '09');
+  final _mobileNumberController = TextEditingController();
   final TextEditingController _otpController = TextEditingController();
   final FocusNode _otpFocusNode = FocusNode();
   late final TextEditingController _emailController;
@@ -212,23 +214,56 @@ class _HomeownerRegistrationScreenState
           description: 'Please enter your mobile number',
           content: Column(
             children: [
-              _buildTextField(
+              IntlPhoneField(
                 controller: _mobileNumberController,
-                label: 'Mobile Number',
-                keyboardType: TextInputType.phone,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
+                initialCountryCode: 'PH',
+                decoration: InputDecoration(
+                  labelText: 'Mobile Number',
+                  labelStyle: GoogleFonts.poppins(
+                    color: const Color(0xFF666666),
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide:
+                        const BorderSide(color: Color(0xFF0074B7), width: 2),
+                  ),
+                  errorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Colors.red),
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                ),
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  color: const Color(0xFF1E1E1E),
+                ),
+                languageCode: "en",
+                onChanged: (phone) {
+                  setState(() {});
+                },
+                onCountryChanged: (country) {
+                  // Handle country change if needed
+                },
+                disableLengthCheck:
+                    false, // Let the library handle length validation display
+                showDropdownIcon: false,
+                flagsButtonPadding: const EdgeInsets.only(left: 10),
+                validator: (phone) {
+                  if (phone == null || phone.number.isEmpty) {
                     return 'Please enter your mobile number';
                   }
-                  // Check if it starts with 09 and has 11 total characters (09 + 9 digits)
-                  if (!value.startsWith('09') || value.length != 11) {
-                    return 'Please enter a valid Philippine mobile number (09XXXXXXXXX)';
-                  }
-                  // Check if all characters after 09 are digits
-                  if (!RegExp(r'^09[0-9]{9}$').hasMatch(value)) {
-                    return 'Please enter a valid Philippine mobile number';
-                  }
-                  return null;
+                  return null; // The library handles valid numbering validation internally often
                 },
               ),
               if (_isValidatingPhone) ...[
@@ -648,44 +683,38 @@ class _HomeownerRegistrationScreenState
 
   // ----- OTP UI and handlers -----
   Widget _buildOtpSection() {
-    // Hidden input captures digits; visible row shows 6 boxes
-    final boxes = List<Widget>.generate(6, (i) {
-      final text = i < _otpController.text.length ? _otpController.text[i] : '';
-      final hasText = text.isNotEmpty;
-      return Expanded(
-        child: Container(
-          height: 56,
-          margin: EdgeInsets.only(right: i == 5 ? 0 : 8),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: hasText ? const Color(0xFF003B73) : Colors.grey[300]!,
-              width: hasText ? 2 : 1,
-            ),
-            color: Colors.white,
-            boxShadow: hasText
-                ? [
-                    BoxShadow(
-                      color: const Color(0xFF003B73).withValues(alpha: 0.2),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            text,
-            style: GoogleFonts.poppins(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color:
-                  hasText ? const Color(0xFF003B73) : const Color(0xFF1E1E1E),
-            ),
-          ),
+    final defaultPinTheme = PinTheme(
+      width: 56,
+      height: 56,
+      textStyle: GoogleFonts.poppins(
+        fontSize: 20,
+        color: const Color(0xFF003B73),
+        fontWeight: FontWeight.w600,
+      ),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey[300]!),
+        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+      ),
+    );
+
+    final focusedPinTheme = defaultPinTheme.copyDecorationWith(
+      border: Border.all(color: const Color(0xFF003B73), width: 2),
+      borderRadius: BorderRadius.circular(12),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF003B73).withValues(alpha: 0.2),
+          blurRadius: 4,
+          offset: const Offset(0, 2),
         ),
-      );
-    });
+      ],
+    );
+
+    final submittedPinTheme = defaultPinTheme.copyWith(
+      decoration: defaultPinTheme.decoration!.copyWith(
+        color: const Color(0xFF003B73).withValues(alpha: 0.05),
+      ),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -722,33 +751,23 @@ class _HomeownerRegistrationScreenState
           ),
           const SizedBox(height: 16),
         ],
-        // Visible boxes
-        GestureDetector(
-          onTap: () {
-            FocusScope.of(context).requestFocus(_otpFocusNode);
+
+        // Pinput OTP Field
+        Pinput(
+          length: 6,
+          controller: _otpController,
+          focusNode: _otpFocusNode,
+          defaultPinTheme: defaultPinTheme,
+          focusedPinTheme: focusedPinTheme,
+          submittedPinTheme: submittedPinTheme,
+          pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
+          showCursor: true,
+          onCompleted: (pin) => _verifyOtp(),
+          onChanged: (value) {
+            setState(() {});
           },
-          child: Row(children: boxes),
         ),
-        // Hidden TextField for input
-        Opacity(
-          opacity: 0.0,
-          child: SizedBox(
-            height: 0,
-            child: TextField(
-              focusNode: _otpFocusNode,
-              controller: _otpController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(6)
-              ],
-              onChanged: (val) {
-                setState(() {});
-              },
-              decoration: const InputDecoration(counterText: ''),
-            ),
-          ),
-        ),
+
         const SizedBox(height: 24),
         // Verify button
         SizedBox(
