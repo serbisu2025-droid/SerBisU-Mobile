@@ -977,6 +977,9 @@ app.use('*', (req, res) => {
 // Export maps function
 exports.maps = require('./maps').maps;
 
+// Export Document AI function
+exports.processDocument = require('./documentai').processDocument;
+
 // Function to send push notification when a new notification is created
 exports.sendPushNotification = onDocumentCreated('notifications/{notificationId}', async (event) => {
   try {

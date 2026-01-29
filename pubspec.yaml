@@ -31,7 +31,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.1.0
-  google_mlkit_text_recognition: ^0.11.0
+  google_mlkit_text_recognition: ^0.15.0
   google_maps_flutter: ^2.5.0
   geolocator: ^10.1.0
   google_generative_ai: ^0.2.0
@@ -40,6 +40,7 @@ dependencies:
   firebase_core: ^3.12.1
   firebase_auth: ^5.5.1
   cloud_firestore: ^5.6.5
+  cloud_functions: ^5.1.7
   firebase_messaging: ^15.2.5
   flutter_local_notifications: ^19.1.0
   image_picker: ^1.1.2
@@ -72,7 +73,8 @@ dependencies:
   device_info_plus: ^11.3.0
   cached_network_image: ^3.3.1  # For caching network images
   share_plus: ^7.2.1  # For sharing content
-  google_mlkit_face_detection: ^0.9.0
+  google_mlkit_face_detection: ^0.13.1
+  flutter_liveness_detection: ^0.0.6
   flutter_svg: ^1.1.6
   crypto: ^3.0.6
   carousel_slider: ^5.0.0
@@ -95,6 +97,11 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
+
+# Local override: face scan moments in fixed order (Look Right → Look Left → Blink → Smile)
+dependency_overrides:
+  flutter_liveness_detection:
+    path: packages/flutter_liveness_detection
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

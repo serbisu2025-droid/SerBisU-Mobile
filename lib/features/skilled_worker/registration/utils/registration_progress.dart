@@ -3,50 +3,55 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// A utility class to manage and display the registration progress for skilled workers
 class RegistrationProgress {
-  // Define steps for registration
+  // Define steps for NEW registration order
   static const List<String> registrationSteps = [
-    'Location',
-    'Service Offers',
-    'Working Hours',
-    'Bio',
-    'Skills',
-    'Price Rate',
-    'Document Upload',
-    'Face Verification',
-    'Phone Number',
-    'OTP Verification',
+    'Phone Verification',     // Step 1
+    'OTP Verification',       // Step 2
+    'Personal Information',   // Step 3
+    'Location',               // Step 4
+    'Face Scan',              // Step 5
+    'ID Type Selection',      // Step 6
+    'ID Verification',        // Step 7
+    'Service Offers',         // Step 8
+    'Skills',                 // Step 9
+    'Working Hours',          // Step 10
+    'Price Rate',             // Step 11
   ];
 
   /// Get the step index for the given screen type
   static int getStepIndex(SkilledWorkerRegistrationScreen screen) {
     switch (screen) {
-      case SkilledWorkerRegistrationScreen.location:
+      case SkilledWorkerRegistrationScreen.phone:
         return 0;
-      case SkilledWorkerRegistrationScreen.offerSelection:
+      case SkilledWorkerRegistrationScreen.otp:
         return 1;
-      case SkilledWorkerRegistrationScreen.workingHours:
+      case SkilledWorkerRegistrationScreen.personalInfo:
         return 2;
-      case SkilledWorkerRegistrationScreen.bio:
+      case SkilledWorkerRegistrationScreen.location:
         return 3;
-      case SkilledWorkerRegistrationScreen.skills:
+      case SkilledWorkerRegistrationScreen.faceScan:
         return 4;
-      case SkilledWorkerRegistrationScreen.priceRate:
+      case SkilledWorkerRegistrationScreen.idTypeSelection:
         return 5;
       case SkilledWorkerRegistrationScreen.documentUpload:
         return 6;
-      case SkilledWorkerRegistrationScreen.faceScan:
+      case SkilledWorkerRegistrationScreen.offerSelection:
         return 7;
-      case SkilledWorkerRegistrationScreen.phone:
+      case SkilledWorkerRegistrationScreen.skills:
         return 8;
-      case SkilledWorkerRegistrationScreen.otp:
+      case SkilledWorkerRegistrationScreen.workingHours:
         return 9;
+      case SkilledWorkerRegistrationScreen.priceRate:
+        return 10;
       case SkilledWorkerRegistrationScreen.summary:
         // Summary is not shown in the progress steps
-        return 9;
+        return 10;
+      // Legacy/deprecated screens
+      case SkilledWorkerRegistrationScreen.bio:
+        return 2; // Map to personalInfo
       case SkilledWorkerRegistrationScreen.businessInfo:
-        return 9;
       case SkilledWorkerRegistrationScreen.serviceType:
-        return 9;
+        return 10;
     }
   }
 
@@ -119,17 +124,21 @@ class RegistrationProgress {
 
 /// Enum representing the different screens in the skilled worker registration flow
 enum SkilledWorkerRegistrationScreen {
-  location,
-  offerSelection,
-  workingHours,
+  phone,              // Step 1
+  otp,                // Step 2
+  personalInfo,       // Step 3 (NEW - combines bio + personal details)
+  location,           // Step 4
+  faceScan,           // Step 5
+  idTypeSelection,    // Step 6 (NEW)
+  documentUpload,     // Step 7
+  offerSelection,     // Step 8
+  skills,             // Step 9
+  workingHours,       // Step 10
+  priceRate,          // Step 11
+  summary,            // Final submission screen
+  
+  // Legacy/deprecated (for backward compatibility)
   bio,
-  skills,
-  priceRate,
-  documentUpload,
-  faceScan,
-  phone,
-  otp,
-  summary,
   businessInfo,
   serviceType,
 }

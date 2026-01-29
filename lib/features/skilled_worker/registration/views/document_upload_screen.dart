@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'dart:io';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:serbisu/services/document_ai_service.dart';
 import 'document_scanner_screen.dart';
 import '../utils/registration_progress.dart';
-import 'face_scan_screen.dart';
+import '../controllers/registration_controller.dart';
 
 class DocumentUploadScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -30,7 +31,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   String? _brgyClearancePath;
   final List<String> _proofOfWorkPaths = [];
   bool _isProcessing = false;
-  final _textRecognizer = TextRecognizer();
+  final DocumentAIService _documentAIService = DocumentAIService();
   Map<String, String> extractedInfo = {};
   bool _isFreelancer = false;
 
@@ -41,16 +42,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     _isFreelancer = true;
   }
 
-  Future<String> _extractTextFromImage(String imagePath) async {
-    try {
-      final inputImage = InputImage.fromFilePath(imagePath);
-      final recognizedText = await _textRecognizer.processImage(inputImage);
-      return recognizedText.text;
-    } catch (e) {
-      return '';
-    }
-  }
-
+  // DEPRECATED: Replaced by Document AI - kept for reference only
+  // This method is no longer used. Document AI handles all extraction automatically.
+  /*
   Future<void> _processAndStoreDocumentData(
       String text, String documentType) async {
     extractedInfo = {};
@@ -315,7 +309,11 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       // Silently handle error
     }
   }
+  */
 
+  // DEPRECATED: Replaced by Document AI validation - kept for reference only
+  // This method is no longer used. Document AI handles all validation automatically.
+  /*
   bool _verifyIdTextCharacteristics(String text,
       {bool isBackSide = false, String? idType}) {
     // Back side of IDs often have less text or different patterns
@@ -441,7 +439,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
     return isBackSide ? criteriaMatched >= 0 : criteriaMatched >= 1;
   }
+  */
 
+  // Note: _processDocumentWithType and _getDetectedIdType are still used
   Future<Map<String, dynamic>> _processDocumentWithType(XFile imageFile,
       {bool isBackSide = false}) async {
     final result = await _processDocument(imageFile, isBackSide: isBackSide);
@@ -464,65 +464,87 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   Future<Map<String, dynamic>> _processDocument(XFile imageFile,
       {bool isBackSide = false}) async {
     try {
-      // Placeholder validation: Use text recognition to verify ID characteristics
-      final extractedText = await _extractTextFromImage(imageFile.path);
-
-      // Check if the extracted text contains common ID document patterns
-      final hasIdCharacteristics =
-          _verifyIdTextCharacteristics(extractedText, isBackSide: isBackSide);
-
-      if (hasIdCharacteristics) {
-        // Try to detect ID type from text patterns
-        String? detectedIdType = 'Government ID';
-
-        // Simple pattern matching to detect ID type
-        final textLower = extractedText.toLowerCase();
-        if (textLower.contains('driver') ||
-            textLower.contains('license') ||
-            textLower.contains('lto')) {
-          detectedIdType = 'Driver\'s License';
-        } else if (textLower.contains('national') ||
-            textLower.contains('philid') ||
-            textLower.contains('psa')) {
-          detectedIdType = 'National ID';
-        } else if (textLower.contains('umid') ||
-            textLower.contains('sss') ||
-            textLower.contains('gsis') ||
-            textLower.contains('pagibig')) {
-          detectedIdType = 'UMID';
-        }
-
-        debugPrint(
-            'ID validation passed: Text verification successful, Detected type: $detectedIdType');
-
-        // Only process data from front side
-        if (!isBackSide) {
-          await _processAndStoreDocumentData(
-            extractedText,
-            detectedIdType,
-          );
-
-          // Check if required personal info was extracted
-          final hasName = extractedInfo['fullName']?.isNotEmpty ?? false;
-          final hasDob = extractedInfo['dateOfBirth']?.isNotEmpty ?? false;
-
-          if (!hasName || !hasDob) {
-            // Silently handle the missing data
-          }
-        }
-
-        return {'isValid': true, 'idType': detectedIdType};
-      } else if (isBackSide) {
-        // More permissive for back side
-        debugPrint('Back side validation passed (permissive mode)');
+      // For back side, skip validation (already validated front side)
+      if (isBackSide) {
+        debugPrint('Back side - skipping validation');
         return {'isValid': true, 'idType': 'Government ID'};
+      }
+
+      // Use Document AI for front side validation
+      debugPrint('Processing document with Document AI...');
+      final imageFileObj = File(imageFile.path);
+      final result = await _documentAIService.processPhilippineID(imageFileObj);
+
+      // Run comprehensive validation
+      final validation = _documentAIService.validateID(
+        result,
+        minConfidence: 0.70,
+        requiredFields: ['fullName', 'dateOfBirth'],
+      );
+
+      if (validation.isValid) {
+        // Extract and store document data
+        // Use safe converter to handle all entity formats consistently
+        final entities =
+            DocumentAIService.safeConvertEntities(result['entities']);
+        final documentType =
+            result['documentType']?.toString() ?? 'Government ID';
+        final rawText = _documentAIService.getRawText(result) ?? '';
+
+        // Store extracted information
+        extractedInfo = {
+          'rawOcrText': rawText,
+          'fullName': entities['fullName']?.toString() ?? '',
+          'firstName': entities['firstName']?.toString() ?? '',
+          'middleName': entities['middleName']?.toString() ?? '',
+          'lastName': entities['lastName']?.toString() ?? '',
+          'dateOfBirth': entities['dateOfBirth']?.toString() ?? '',
+          'gender': entities['gender']?.toString() ?? '',
+          'address': entities['address']?.toString() ?? '',
+          'idNumber': entities['idNumber']?.toString() ?? '',
+          'licenseNumber': entities['licenseNumber']?.toString() ?? '',
+          'bloodType': entities['bloodType']?.toString() ?? '',
+          'placeOfBirth': entities['placeOfBirth']?.toString() ?? '',
+          'nationality': entities['nationality']?.toString() ?? '',
+          'expiryDate': entities['expiryDate']?.toString() ?? '',
+          'issueDate': entities['issueDate']?.toString() ?? '',
+        };
+
+        // Store in verificationData
+        if (widget.userData['verificationData'] == null) {
+          widget.userData['verificationData'] = {};
+        }
+        widget.userData['verificationData']['rawOcrText'] = rawText;
+        widget.userData['verificationData']['detectedIdType'] = documentType;
+        widget.userData['verificationData']['extractedFields'] = extractedInfo;
+
+        debugPrint('✅ Document AI validation passed');
+        debugPrint('   Document Type: $documentType');
+        debugPrint(
+            '   Confidence: ${validation.details['confidencePercentage']}');
+        debugPrint('   Extracted Fields: ${entities.keys.length}');
+
+        return {'isValid': true, 'idType': documentType};
       } else {
-        debugPrint('Text verification failed - document may not be a valid ID');
-        return {'isValid': false, 'idType': 'Failed Text Verification'};
+        // Validation failed
+        debugPrint('❌ Document validation failed:');
+        for (final error in validation.errors) {
+          debugPrint('   - $error');
+        }
+
+        return {
+          'isValid': false,
+          'idType': 'Validation Failed',
+          'errors': validation.errors,
+        };
       }
     } catch (e) {
-      debugPrint('Error processing document: $e');
-      return {'isValid': false, 'idType': 'Processing Error'};
+      debugPrint('Error processing document with Document AI: $e');
+      return {
+        'isValid': false,
+        'idType': 'Processing Error',
+        'error': e.toString()
+      };
     }
   }
 
@@ -557,11 +579,31 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     setState(() => _isProcessing = true);
 
     try {
+      // Get the selected ID type from RegistrationController
+      String documentType = 'Government ID'; // Default fallback
+      try {
+        final registrationController = Get.find<RegistrationController>();
+        final selectedIdType = registrationController.selectedIdType.value;
+        if (selectedIdType.isNotEmpty) {
+          documentType = selectedIdType;
+          debugPrint(
+              '📋 Using selected ID type from controller: $documentType');
+        } else {
+          // Fallback to old logic if no ID type selected
+          documentType = isLicense ? 'Driver\'s License' : 'National ID';
+          debugPrint('⚠️ No ID type selected, using fallback: $documentType');
+        }
+      } catch (e) {
+        debugPrint('⚠️ Could not get RegistrationController: $e');
+        // Fallback to old logic
+        documentType = isLicense ? 'Driver\'s License' : 'National ID';
+      }
+
       final result = await Navigator.push<(XFile, XFile?)?>(
         context,
         MaterialPageRoute(
           builder: (context) => DocumentScannerScreen(
-            documentType: isLicense ? 'License' : 'Certification',
+            documentType: documentType,
             requiresBackScan: true,
             onDocumentScanned: (front, back) => (front, back),
           ),
@@ -571,53 +613,61 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       if (result != null) {
         final (frontFile, backFile) = result;
 
-        // Process only the front side for data extraction
+        // Validation and comparison already done in scanner
+        // Just store the file paths and extract data for storage
         if (mounted) {
-          final frontResult = await _processDocument(frontFile);
-          final frontValid = frontResult['isValid'] ?? false;
-
-          if (frontValid) {
-            // Update state with new images only after validation passes
-            setState(() {
-              if (isLicense) {
-                _licenseFrontPath = frontFile.path;
-                _licenseBackPath = backFile?.path;
-              }
-            });
-
-            final frontText = await _extractTextFromImage(frontFile.path);
-            // Use the detected ID type from the ML model
-            final detectedIdType = frontResult['idType'] ?? 'Government ID';
-            await _processAndStoreDocumentData(frontText, detectedIdType);
-
-            // If there's a back image, validate it separately but don't block progress
-            if (backFile != null) {
-              // Remove this snackbar notification for invalid back sides
-              // Users don't need to know that the back side failed validation
+          // Update state with new images
+          setState(() {
+            if (isLicense) {
+              _licenseFrontPath = frontFile.path;
+              _licenseBackPath = backFile?.path;
             }
-          } else {
-            // Show error message for invalid ID
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Please scan a valid Driver\'s License, National ID, or UMID',
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      color: Colors.white,
-                    ),
-                  ),
-                  backgroundColor: Colors.red[700],
-                  duration: const Duration(seconds: 3),
-                  behavior: SnackBarBehavior.floating,
-                  action: SnackBarAction(
-                    label: 'Try Again',
-                    textColor: Colors.white,
-                    onPressed: () => _uploadDocument(isLicense),
-                  ),
-                ),
-              );
+          });
+
+          // Extract and store data from front image (for storage in verificationData)
+          // This is just for storing the extracted fields, validation already passed
+          try {
+            final imageFile = File(frontFile.path);
+            final aiResult =
+                await _documentAIService.processPhilippineID(imageFile);
+
+            // Store extracted data in verificationData
+            // Use safe converter to handle all entity formats consistently
+            final entities =
+                DocumentAIService.safeConvertEntities(aiResult['entities']);
+            final documentType =
+                aiResult['documentType']?.toString() ?? 'Government ID';
+            final rawText = _documentAIService.getRawText(aiResult) ?? '';
+
+            // Store in verificationData
+            if (widget.userData['verificationData'] == null) {
+              widget.userData['verificationData'] = {};
             }
+            widget.userData['verificationData']['rawOcrText'] = rawText;
+            widget.userData['verificationData']['detectedIdType'] =
+                documentType;
+            widget.userData['verificationData']['extractedFields'] = {
+              'fullName': entities['fullName']?.toString() ?? '',
+              'firstName': entities['firstName']?.toString() ?? '',
+              'middleName': entities['middleName']?.toString() ?? '',
+              'lastName': entities['lastName']?.toString() ?? '',
+              'dateOfBirth': entities['dateOfBirth']?.toString() ?? '',
+              'gender': entities['gender']?.toString() ?? '',
+              'address': entities['address']?.toString() ?? '',
+              'idNumber': entities['idNumber']?.toString() ?? '',
+              'licenseNumber': entities['licenseNumber']?.toString() ?? '',
+            };
+
+            debugPrint('✅ Document validated and data extracted');
+            debugPrint('   Document Type: $documentType');
+            debugPrint('   Extracted Fields: ${entities.keys.length}');
+          } catch (e) {
+            debugPrint('⚠️ Error extracting data for storage: $e');
+            // Don't block user - validation already passed in scanner
+          }
+
+          if (backFile != null) {
+            debugPrint('Back side image captured: ${backFile.path}');
           }
         }
       }
@@ -844,7 +894,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       // Upload image to Firebase Storage
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final storageRef = FirebaseStorage.instance.ref().child(
-          'skilled_worker/${user.uid}/gallery/proof_of_work_$timestamp.jpg');
+          'skilled_workers/${user.uid}/gallery/proof_of_work_$timestamp.jpg');
 
       await storageRef.putFile(File(imagePath));
       final imageUrl = await storageRef.getDownloadURL();
@@ -856,7 +906,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
       // Add to Firestore gallery collection
       await FirebaseFirestore.instance
-          .collection('skilled_worker')
+          .collection('skilled_workers')
           .doc(user.uid)
           .collection('gallery')
           .add({
@@ -869,39 +919,22 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       debugPrint('Added to gallery subcollection');
 
       // Add to main document's gallery array for easy access
+      // Use set with merge:true instead of update() to handle non-existent documents
+      // Note: Cannot use FieldValue.serverTimestamp() inside arrayUnion, use Timestamp instead
       await FirebaseFirestore.instance
-          .collection('skilled_worker')
+          .collection('skilled_workers')
           .doc(user.uid)
-          .update({
+          .set({
         'gallery': FieldValue.arrayUnion([
           {
             'imageUrl': imageUrl,
             'caption': caption,
-            'timestamp': FieldValue.serverTimestamp(),
-            'isProofOfWork': true,
+            'timestamp': Timestamp.now(),
           }
         ]),
-      });
+      }, SetOptions(merge: true));
 
       debugPrint('Proof of work saved to gallery successfully');
-
-      // Show success message to user
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Proof of work added to your gallery',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: Colors.white,
-              ),
-            ),
-            backgroundColor: Colors.green[700],
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
     } catch (e) {
       debugPrint('Error saving proof of work to gallery: $e');
 
@@ -943,7 +976,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'skilled worker Setup',
+          'Skilled Worker Setup',
           style: GoogleFonts.poppins(
             color: const Color(0xFF003B73),
             fontWeight: FontWeight.w600,
@@ -981,9 +1014,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          _isFreelancer
-                              ? 'Please upload your Driver\'s License, National ID, or UMID'
-                              : 'Please upload your required documents',
+                          'Please upload your Driver\'s License or National ID',
                           style: GoogleFonts.poppins(
                             fontSize: 16,
                             color: Colors.grey[600],
@@ -1011,7 +1042,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  'Accepted IDs: Driver\'s License, National ID (PhilID), and UMID',
+                                  'Accepted IDs: Driver\'s License and National ID (PhilID)',
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
                                     color: const Color(0xFF003B73),
@@ -1102,28 +1133,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
                             return ElevatedButton(
                               onPressed: canContinue
-                                  ? () {
-                                      final updatedUserData = {
-                                        ...widget.userData,
-                                        'idFrontPath': _licenseFrontPath,
-                                        'idBackPath': _licenseBackPath,
-                                        'brgyClearancePath': _brgyClearancePath,
-                                        'proofOfWorkPaths': _proofOfWorkPaths,
-                                        'businessPermitPath':
-                                            null, // Not required
-                                        'sectRegistrationPath':
-                                            null, // Not required
-                                      };
-
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => FaceScanScreen(
-                                            userData: updatedUserData,
-                                          ),
-                                        ),
-                                      );
-                                    }
+                                  ? () => _uploadDocumentsAndProceed()
                                   : null,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF003B73),
@@ -1166,6 +1176,107 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         ),
       ),
     );
+  }
+
+  /// Upload all documents to Firebase Storage and proceed
+  Future<void> _uploadDocumentsAndProceed() async {
+    setState(() => _isProcessing = true);
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        throw Exception('No authenticated user found');
+      }
+
+      // Upload ID Front
+      String? idFrontUrl;
+      if (_licenseFrontPath != null) {
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final storageRef = FirebaseStorage.instance.ref().child(
+            'skilled_workers/${user.uid}/documents/id_front_$timestamp.jpg');
+        await storageRef.putFile(File(_licenseFrontPath!));
+        idFrontUrl = await storageRef.getDownloadURL();
+        debugPrint('ID Front uploaded: $idFrontUrl');
+      }
+
+      // Upload ID Back (optional)
+      String? idBackUrl;
+      if (_licenseBackPath != null) {
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final storageRef = FirebaseStorage.instance.ref().child(
+            'skilled_workers/${user.uid}/documents/id_back_$timestamp.jpg');
+        await storageRef.putFile(File(_licenseBackPath!));
+        idBackUrl = await storageRef.getDownloadURL();
+        debugPrint('ID Back uploaded: $idBackUrl');
+      }
+
+      // Upload Barangay Clearance
+      String? brgyClearanceUrl;
+      if (_brgyClearancePath != null) {
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final storageRef = FirebaseStorage.instance.ref().child(
+            'skilled_workers/${user.uid}/documents/brgy_clearance_$timestamp.jpg');
+        await storageRef.putFile(File(_brgyClearancePath!));
+        brgyClearanceUrl = await storageRef.getDownloadURL();
+        debugPrint('Brgy Clearance uploaded: $brgyClearanceUrl');
+      }
+
+      // Upload Proof of Work images
+      List<String> proofOfWorkUrls = [];
+      if (_proofOfWorkPaths != [] && _proofOfWorkPaths.isNotEmpty) {
+        for (int i = 0; i < _proofOfWorkPaths.length; i++) {
+          final path = _proofOfWorkPaths[i];
+          final timestamp = DateTime.now().millisecondsSinceEpoch;
+          final storageRef = FirebaseStorage.instance.ref().child(
+              'skilled_workers/${user.uid}/documents/proof_of_work_${timestamp}_$i.jpg');
+          await storageRef.putFile(File(path));
+          final url = await storageRef.getDownloadURL();
+          proofOfWorkUrls.add(url);
+          debugPrint('Proof of Work $i uploaded: $url');
+        }
+      }
+
+      // Save document URLs to RegistrationController
+      final regController = Get.find<RegistrationController>();
+      regController.setDocuments(
+        idFront: idFrontUrl ?? '',
+        idBack: idBackUrl ?? '',
+        brgyClearance: brgyClearanceUrl ?? '',
+        proofOfWork: proofOfWorkUrls,
+      );
+
+      // DEBUG: Print what's being passed
+      debugPrint('═══════════════════════════════════════');
+      debugPrint('📄 DOCUMENT UPLOAD - URLs uploaded:');
+      debugPrint('   ID Front URL: $idFrontUrl');
+      debugPrint('   ID Back URL: $idBackUrl');
+      debugPrint('   Brgy Clearance URL: $brgyClearanceUrl');
+      debugPrint('   Proof of Work URLs: $proofOfWorkUrls');
+      debugPrint('   UserData: ${regController.userData}');
+      debugPrint('═══════════════════════════════════════');
+
+      // Navigate to Service Offers screen (Step 8)
+      await Get.toNamed('/registration/services');
+    } catch (e) {
+      debugPrint('❌ Error uploading documents: $e');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Failed to upload documents. Please try again.',
+              style: GoogleFonts.poppins(color: Colors.white),
+            ),
+            backgroundColor: Colors.red[700],
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
   }
 
   Widget _buildUploadButton({
@@ -1684,7 +1795,6 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
   @override
   void dispose() {
-    _textRecognizer.close();
     super.dispose();
   }
 }

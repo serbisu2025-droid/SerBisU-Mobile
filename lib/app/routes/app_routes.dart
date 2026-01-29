@@ -53,7 +53,26 @@ abstract class AppRoutes {
   static const termsOfService = '/terms_of_service';
   static const supportSW = '/support_sw';
 
-  //Auth - Skilled Worker Flow
+  //Auth - Skilled Worker Flow (NEW ORDER)
+  static const registrationStart = '/registration/start';
+  static const registrationPhoneVerification = '/registration/phone';
+  static const registrationOtpVerification = '/registration/otp';
+  static const registrationPersonalInfo = '/registration/personal-info';
+  static const registrationLocation = '/registration/location';
+  static const registrationFaceScan = '/registration/face-scan';
+  static const registrationIdTypeSelection = '/registration/id-type';
+  static const registrationDocumentUpload = '/registration/document-upload';
+  static const registrationServiceSelection = '/registration/services';
+  static const registrationSkillsSelection = '/registration/skills';
+  static const registrationWorkingHours = '/registration/working-hours';
+  static const registrationPriceRate = '/registration/pricing';
+  static const registrationSummary = '/registration/summary';
+  static const registrationSuccess = '/registration/success';
+  
+  // Test/Debug routes
+  static const documentAITest = '/test/document-ai';
+  
+  // Legacy/backward compatibility routes (deprecated)
   static const skilledWorkerSelection = '/skilled_worker_selection';
   static const serviceOfferSelection = '/service_offer_selection';
   static const serviceWorkingHours = '/service_working_hours';
@@ -67,8 +86,6 @@ abstract class AppRoutes {
   static const faceScan = '/face_scan';
   static const otpVerification = '/otp_verification';
   static const phoneVerification = '/phone_verification';
-  static const registrationSummary = '/registration_summary';
-  static const registrationSuccess = '/registration_success';
   static const businessInfo = '/business_info';
 
   //Auth - Homeowner Flow

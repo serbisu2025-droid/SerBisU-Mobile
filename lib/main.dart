@@ -2,7 +2,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:serbisu/features/common/splash/splash_view.dart';
+import 'package:serbisu/app/routes/app_pages.dart';
 import 'firebase_options.dart';
 import 'package:serbisu/core/services/notification_service.dart';
 import 'package:serbisu/core/services/connectivity_service.dart';
@@ -55,7 +57,7 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return GetMaterialApp(
       title: 'SerBisU',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -67,7 +69,14 @@ class _MyAppState extends State<MyApp> {
         textTheme: GoogleFonts.poppinsTextTheme(Theme.of(context).textTheme),
         useMaterial3: true,
       ),
-      home: const SplashScreen(),
+      // Use GetX routing
+      initialRoute: AppPages.initial,
+      getPages: AppPages.routes,
+      // Fallback to splash screen if route not found
+      unknownRoute: GetPage(
+        name: '/not-found',
+        page: () => const SplashScreen(),
+      ),
     );
   }
 }
