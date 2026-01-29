@@ -485,7 +485,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       if (validation.isValid) {
         // Extract and store document data
         // Use safe converter to handle all entity formats consistently
-        final entities = DocumentAIService.safeConvertEntities(result['entities']);
+        final entities =
+            DocumentAIService.safeConvertEntities(result['entities']);
         final documentType =
             result['documentType']?.toString() ?? 'Government ID';
         final rawText = _documentAIService.getRawText(result) ?? '';
@@ -527,7 +528,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       } else {
         // Validation failed
         debugPrint('❌ Document validation failed:');
-        validation.errors.forEach((error) => debugPrint('   - $error'));
+        for (final error in validation.errors) {
+          debugPrint('   - $error');
+        }
 
         return {
           'isValid': false,
@@ -583,7 +586,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         final selectedIdType = registrationController.selectedIdType.value;
         if (selectedIdType.isNotEmpty) {
           documentType = selectedIdType;
-          debugPrint('📋 Using selected ID type from controller: $documentType');
+          debugPrint(
+              '📋 Using selected ID type from controller: $documentType');
         } else {
           // Fallback to old logic if no ID type selected
           documentType = isLicense ? 'Driver\'s License' : 'National ID';
@@ -629,7 +633,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
             // Store extracted data in verificationData
             // Use safe converter to handle all entity formats consistently
-            final entities = DocumentAIService.safeConvertEntities(aiResult['entities']);
+            final entities =
+                DocumentAIService.safeConvertEntities(aiResult['entities']);
             final documentType =
                 aiResult['documentType']?.toString() ?? 'Government ID';
             final rawText = _documentAIService.getRawText(aiResult) ?? '';

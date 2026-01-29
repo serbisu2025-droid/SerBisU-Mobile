@@ -608,7 +608,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     required String extractedFullName,
   }) {
     // Normalize names (uppercase, remove extra spaces)
-    final normalize = (String name) =>
+    String normalize(String name) =>
         name.toUpperCase().trim().replaceAll(RegExp(r'\s+'), ' ');
 
     final userFirst = normalize(userFirstName);

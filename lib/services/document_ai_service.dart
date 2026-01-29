@@ -31,8 +31,8 @@ class IDValidationResult {
 /// Service for processing documents using Google Document AI
 /// Specifically designed for Philippine National ID and Driver's License
 class DocumentAIService {
-  /// Helper function to safely convert entities from any format to Map<String, dynamic>
-  /// Handles _Map<dynamic, dynamic>, Map<Object?, Object?>, null, and already converted maps
+  /// Helper function to safely convert entities from any format to
+  /// Handles, null, and already converted maps
   /// This ensures consistent entity conversion across all access points
   static Map<String, dynamic> safeConvertEntities(dynamic entitiesRaw) {
     // Return empty map if null
@@ -467,12 +467,12 @@ class DocumentAIService {
     // 2. Confidence check
     final confidence = _getConfidenceValue(typedResponse);
     details['confidence'] = confidence;
-    details['confidencePercentage'] = (confidence * 100).toStringAsFixed(1) + '%';
+    details['confidencePercentage'] = '${(confidence * 100).toStringAsFixed(1)}%';
     details['confidenceRating'] = getConfidenceRating(typedResponse);
 
     if (confidence < minConfidence) {
       final confidencePercent = (confidence * 100).toStringAsFixed(0);
-      errors.add('Document quality is too low to verify (${confidencePercent}% readable).\n\n'
+      errors.add('Document quality is too low to verify ($confidencePercent% readable).\n\n'
           'Please try:\n'
           '• Ensuring good lighting (avoid shadows and glare)\n'
           '• Holding the camera steady\n'
