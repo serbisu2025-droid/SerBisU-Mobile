@@ -7,7 +7,7 @@ import 'package:serbisu/test/document_ai_test_screen.dart';
 
 /// Standalone test app for Document AI
 /// Run this to test Document AI functionality without running the full app
-/// 
+///
 /// To run: flutter run -t lib/test/document_ai_test_main.dart
 void main() {
   runApp(const DocumentAITestApp());
@@ -85,7 +85,7 @@ class _AuthenticationWrapperState extends State<AuthenticationWrapper> {
       });
     } catch (e) {
       debugPrint('❌ Authentication error: $e');
-      
+
       String errorMessage = 'Failed to authenticate';
       String solution = '';
 
@@ -113,6 +113,7 @@ class _AuthenticationWrapperState extends State<AuthenticationWrapper> {
         _isInitializing = false;
         _isAuthenticated = false;
       });
+      debugPrint("$_isAuthenticated + $solution");
     }
   }
 
@@ -193,7 +194,8 @@ class _AuthenticationWrapperState extends State<AuthenticationWrapper> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                if (_error!.contains('Anonymous authentication is not enabled')) ...[
+                if (_error!
+                    .contains('Anonymous authentication is not enabled')) ...[
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -206,7 +208,8 @@ class _AuthenticationWrapperState extends State<AuthenticationWrapper> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.lightbulb_outline, color: Colors.blue.shade700),
+                            Icon(Icons.lightbulb_outline,
+                                color: Colors.blue.shade700),
                             const SizedBox(width: 8),
                             const Text(
                               'Solution:',

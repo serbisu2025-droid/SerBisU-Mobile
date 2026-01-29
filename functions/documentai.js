@@ -1,6 +1,15 @@
 const { onCall } = require("firebase-functions/v2/https");
 const { processDocument: processDocumentAI } = require("./helpers/documentai-processor");
 
+// Load environment variables from .env file (for local development)
+// In production, these should be set in Firebase Console
+try {
+  require('dotenv').config();
+  console.log('✅ Loaded .env file (if exists)');
+} catch (e) {
+  console.log('ℹ️ dotenv not available, using environment variables from Firebase');
+}
+
 /**
  * Cloud Function: Process document using Google Document AI
  * 
@@ -55,11 +64,18 @@ exports.processDocument = onCall(
       const config = {
         projectId: process.env.DOCUMENT_AI_PROJECT_ID,
         processorId: process.env.DOCUMENT_AI_PROCESSOR_ID,
-        location: process.env.DOCUMENT_AI_LOCATION || "asia-southeast1",
+        location: process.env.DOCUMENT_AI_LOCATION || "us",
         version: process.env.DOCUMENT_AI_PROCESSOR_VERSION,
       };
 
-      // Process the document using Document AI
+      // Debug logging for configuration
+      console.log('📋 Document AI Configuration:');
+      console.log(`   Project ID: ${config.projectId || 'NOT SET'}`);
+      console.log(`   OCR Processor ID: ${config.processorId || 'NOT SET'}`);
+      console.log(`   Location: ${config.location || 'NOT SET'}`);
+      console.log(`   Version: ${config.version || 'NOT SET'}`);
+
+      // Process the document using Document AI (OCR only)
       const result = await processDocumentAI(data.imageBase64, config);
 
       console.log(`✅ Document processed successfully for user: ${auth.uid}`);

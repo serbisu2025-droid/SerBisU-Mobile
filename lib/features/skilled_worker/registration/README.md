@@ -95,7 +95,7 @@ lib/features/skilled_worker/registration/
    - Form validation
 
 5. **ID Type Selection (Step 6 - NEW)**
-   - Three ID types: Driver's License, National ID, UMID
+   - Three ID types: Driver's License, National ID
    - Visual card selection UI
    - Icon and description for each type
    - Saves selection to registration data
