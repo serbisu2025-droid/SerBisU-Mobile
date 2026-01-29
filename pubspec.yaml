@@ -98,6 +98,11 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
 
+# Local override: face scan moments in fixed order (Look Right → Look Left → Blink → Smile)
+dependency_overrides:
+  flutter_liveness_detection:
+    path: packages/flutter_liveness_detection
+
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 

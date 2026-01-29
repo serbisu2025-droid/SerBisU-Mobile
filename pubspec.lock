@@ -617,10 +617,9 @@ packages:
   flutter_liveness_detection:
     dependency: "direct main"
     description:
-      name: flutter_liveness_detection
-      sha256: fd6c8f8078241e1c1975cc1d010b0581ceb6bfab929f8a58aa62e86492a9f9d7
-      url: "https://pub.dev"
-    source: hosted
+      path: "packages/flutter_liveness_detection"
+      relative: true
+    source: path
     version: "0.0.6"
   flutter_local_notifications:
     dependency: "direct main"

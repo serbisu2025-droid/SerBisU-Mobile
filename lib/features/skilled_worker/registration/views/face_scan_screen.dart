@@ -118,50 +118,69 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
                           ),
                           const SizedBox(height: 16),
                           _buildInstruction(Icons.face, 'Look directly at the camera'),
+                          _buildInstruction(Icons.screen_rotation, 'Look right, then left (in that order)'),
                           _buildInstruction(Icons.visibility, 'Blink your eyes when prompted'),
                           _buildInstruction(Icons.sentiment_satisfied_alt, 'Smile when asked'),
-                          _buildInstruction(Icons.screen_rotation, 'Turn your head left and right'),
                           _buildInstruction(Icons.wb_sunny, 'Ensure good lighting'),
                         ],
                       ),
                     ),
                     const SizedBox(height: 32),
 
-                    // Preview if captured
+                    // After liveness check: show processing message (no captured image)
                     if (_capturedImagePath != null) ...[
                       Container(
                         width: double.infinity,
-                        height: 300,
+                        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
                         decoration: BoxDecoration(
+                          color: const Color(0xFFF5F9FC),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.grey[300]!),
+                          border: Border.all(color: const Color(0xFFE6F0F7)),
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.file(
-                            File(_capturedImagePath!),
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.check_circle,
-                            color: Colors.green,
-                            size: 24,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Liveness check passed!',
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.green,
+                        child: Column(
+                          children: [
+                            // TODO: Replace with custom animation when provided
+                            const CircularProgressIndicator(
+                              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF003B73)),
+                              strokeWidth: 2.5,
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 24),
+                            Text(
+                              'Processing your photo...',
+                              style: GoogleFonts.poppins(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF003B73),
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Your image is being verified. Tap Continue when ready.',
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                color: Colors.grey[600],
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 24),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.check_circle, color: Colors.green, size: 20),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Liveness check passed',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.green,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 24),
                     ],
@@ -313,15 +332,16 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
   Future<void> _startLivenessDetection() async {
     try {
       // Navigate to liveness detection screen
+      // Fixed order: Look Right → Look Left → Blink → Smile (do not shuffle)
       final result = await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => FlutterLivenessDetection(
             moments: [
-              Moment.smile,      // Smile challenge
-              Moment.eyeblink,   // Eye blink challenge
-              Moment.leftPose,   // Turn head left
-              Moment.rightPose,  // Turn head right
+              Moment.rightPose,  // 1. Look Right
+              Moment.leftPose,   // 2. Look Left
+              Moment.eyeblink,   // 3. Blink
+              Moment.smile,      // 4. Smile
             ],
           ),
         ),
