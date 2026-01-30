@@ -1,7 +1,23 @@
 import 'dart:async';
+
 import 'package:bottom_picker/bottom_picker.dart';
 import 'package:bottom_picker/resources/arrays.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart'
+    show
+        BoxDecoration,
+        BorderRadius,
+        Color,
+        Colors,
+        EdgeInsets,
+        FontWeight,
+        MediaQuery,
+        Padding,
+        Text,
+        TextStyle;
+
+/// Primary blue used for the picker button (matches app primary buttons).
+const Color _kPickerButtonColor = Color(0xFF003B73);
 
 /// Shows a bottom sheet date picker for date of birth selection using
 /// [bottom_picker]. Returns the selected [DateTime] (date only) or null if
@@ -9,6 +25,10 @@ import 'package:flutter/cupertino.dart';
 ///
 /// Use for date-of-birth fields only. For bookings and other calendar
 /// flows, use [showCleanCalendarDatePicker] from [clean_calendar_date_picker].
+///
+/// Note: bottom_picker supports [buttonContent], [buttonStyle], [buttonSingleColor],
+/// and [buttonWidth]. Its default button width is 100px; we pass full width so
+/// the button matches other app buttons.
 Future<DateTime?> showDateOfBirthPicker(
   BuildContext context, {
   required DateTime initialDate,
@@ -21,16 +41,14 @@ Future<DateTime?> showDateOfBirthPicker(
   final max = maxDate ?? DateTime(now.year, now.month, now.day);
 
   final completer = Completer<DateTime?>();
+  final screenWidth = MediaQuery.of(context).size.width;
 
   BottomPicker.date(
     headerBuilder: (context) => Padding(
       padding: const EdgeInsets.all(16),
       child: Text(
         title,
-        style: const TextStyle(
-          fontWeight: FontWeight.bold,
-          fontSize: 18,
-        ),
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
       ),
     ),
     initialDateTime: initialDate.isBefore(min)
@@ -50,6 +68,23 @@ Future<DateTime?> showDateOfBirthPicker(
       }
     },
     bottomPickerTheme: BottomPickerTheme.blue,
+    buttonSingleColor: _kPickerButtonColor,
+    buttonStyle: BoxDecoration(
+      color: _kPickerButtonColor,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    buttonWidth: screenWidth - 48,
+    buttonPadding: 16,
+    buttonContent: Text(
+      'Select',
+      style: TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w600,
+        fontSize: 16,
+      ),
+      textAlign: TextAlign.center,
+    ),
+    height: 340,
   ).show(context);
 
   return completer.future;
