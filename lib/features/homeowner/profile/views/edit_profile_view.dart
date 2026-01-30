@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:io';
+import 'package:serbisu/core/widgets/dob_bottom_picker.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:babstrap_settings_screen/babstrap_settings_screen.dart';
@@ -221,8 +222,8 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                 'age': int.tryParse(_ageController.text.trim()) ?? 0,
                 'location': _locationController.text.trim(),
                 'profileImageUpdated': imageUrl != null,
-              }
-            }
+              },
+            },
           });
         } catch (e) {
           debugPrint('Error logging profile update: $e');
@@ -367,12 +368,14 @@ class _EditProfileScreenState extends State<EditProfileScreen>
 
                                   if (value.startsWith('+63') &&
                                       value.length == 12) {
-                                    isValidPhFormat = RegExp(r'^\+63[0-9]{9}$')
-                                        .hasMatch(value);
+                                    isValidPhFormat = RegExp(
+                                      r'^\+63[0-9]{9}$',
+                                    ).hasMatch(value);
                                   } else if (value.startsWith('09') &&
                                       value.length == 11) {
-                                    isValidPhFormat =
-                                        RegExp(r'^09[0-9]{9}$').hasMatch(value);
+                                    isValidPhFormat = RegExp(
+                                      r'^09[0-9]{9}$',
+                                    ).hasMatch(value);
                                   }
 
                                   if (!isValidPhFormat) {
@@ -491,21 +494,11 @@ class _EditProfileScreenState extends State<EditProfileScreen>
       controller: controller,
       keyboardType: keyboardType,
       validator: validator,
-      style: GoogleFonts.poppins(
-        fontSize: 15,
-        color: const Color(0xFF1E1E1E),
-      ),
+      style: GoogleFonts.poppins(fontSize: 15, color: const Color(0xFF1E1E1E)),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: GoogleFonts.poppins(
-          color: Colors.grey[600],
-          fontSize: 14,
-        ),
-        prefixIcon: Icon(
-          prefixIcon,
-          color: const Color(0xFF003B73),
-          size: 20,
-        ),
+        labelStyle: GoogleFonts.poppins(color: Colors.grey[600], fontSize: 14),
+        prefixIcon: Icon(prefixIcon, color: const Color(0xFF003B73), size: 20),
         filled: true,
         fillColor: Colors.grey[50],
         border: OutlineInputBorder(
@@ -528,8 +521,10 @@ class _EditProfileScreenState extends State<EditProfileScreen>
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Colors.red, width: 1),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
       ),
     );
   }

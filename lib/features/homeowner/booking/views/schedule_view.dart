@@ -3,7 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
-import 'package:table_calendar/table_calendar.dart';
+import 'package:scrollable_clean_calendar/controllers/clean_calendar_controller.dart';
+import 'package:scrollable_clean_calendar/scrollable_clean_calendar.dart';
+import 'package:scrollable_clean_calendar/utils/enums.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 
@@ -20,15 +22,34 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   List<Map<String, dynamic>> _schedules = [];
   bool _isLoading = true;
   bool _showCalendarView = false;
-  CalendarFormat _calendarFormat = CalendarFormat.month;
-  DateTime _focusedDay = DateTime.now();
   DateTime _selectedDay = DateTime.now();
   Map<DateTime, List<Map<String, dynamic>>> _events = {};
+  late CleanCalendarController _calendarController;
 
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    _calendarController = CleanCalendarController(
+      minDate: now.subtract(const Duration(days: 365)),
+      maxDate: now.add(const Duration(days: 365)),
+      rangeMode: false,
+      initialDateSelected: _selectedDay,
+      initialFocusDate: _selectedDay, // scroll to this month when opened
+      onDayTapped: (date) {
+        setState(() {
+          _selectedDay = DateTime(date.year, date.month, date.day);
+        });
+      },
+      weekdayStart: DateTime.monday,
+    );
     _loadSchedules();
+  }
+
+  @override
+  void dispose() {
+    _calendarController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadSchedules() async {
@@ -49,20 +70,26 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       Query filteredQuery;
       switch (_selectedFilter) {
         case 'Upcoming':
-          filteredQuery = baseQuery.where('status',
-              whereIn: ['Pending', 'Confirmed', 'Completion Requested']);
+          filteredQuery = baseQuery.where(
+            'status',
+            whereIn: ['Pending', 'Confirmed', 'Completion Requested'],
+          );
           break;
         case 'Completed':
           filteredQuery = baseQuery.where('status', isEqualTo: 'Completed');
           break;
         case 'Cancelled':
-          filteredQuery =
-              baseQuery.where('status', whereIn: ['Cancelled', 'Declined']);
+          filteredQuery = baseQuery.where(
+            'status',
+            whereIn: ['Cancelled', 'Declined'],
+          );
           break;
         default:
           // Default to Upcoming if filter is not recognized
-          filteredQuery = baseQuery.where('status',
-              whereIn: ['Pending', 'Confirmed', 'Completion Requested']);
+          filteredQuery = baseQuery.where(
+            'status',
+            whereIn: ['Pending', 'Confirmed', 'Completion Requested'],
+          );
       }
 
       final snapshot = await filteredQuery.get();
@@ -102,7 +129,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             };
           })
           .where(
-              (item) => item != null) // Filter out null items (hidden bookings)
+            (item) => item != null,
+          ) // Filter out null items (hidden bookings)
           .cast<Map<String, dynamic>>() // Cast to the correct type
           .toList();
 
@@ -144,8 +172,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
             if (eventDate != null) {
               // Normalize date to remove time component
-              final normalizedDate =
-                  DateTime(eventDate.year, eventDate.month, eventDate.day);
+              final normalizedDate = DateTime(
+                eventDate.year,
+                eventDate.month,
+                eventDate.day,
+              );
 
               if (eventsMap[normalizedDate] == null) {
                 eventsMap[normalizedDate] = [];
@@ -186,9 +217,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           .collection('bookings')
           .doc(scheduleId)
           .update({
-        'hiddenSections': FieldValue.arrayUnion([_selectedFilter]),
-        'hiddenAt': FieldValue.serverTimestamp(),
-      });
+            'hiddenSections': FieldValue.arrayUnion([_selectedFilter]),
+            'hiddenAt': FieldValue.serverTimestamp(),
+          });
 
       Fluttertoast.showToast(
         msg: 'Removed from ${_selectedFilter.toLowerCase()} section',
@@ -219,9 +250,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
             Icon(
@@ -243,10 +272,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         ),
         content: Text(
           'This will remove the booking from the $sectionName section only, while preserving all ratings and reviews. You will still be able to see it in other sections if applicable. Continue?',
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            height: 1.5,
-          ),
+          style: GoogleFonts.poppins(fontSize: 14, height: 1.5),
         ),
         actions: [
           TextButton(
@@ -259,9 +285,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ),
             child: Text(
               'Cancel',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w500,
-              ),
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
             ),
           ),
           ElevatedButton(
@@ -278,9 +302,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ),
             child: Text(
               'Hide',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w500,
-              ),
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
             ),
           ),
         ],
@@ -348,23 +370,26 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             color: Colors.white,
             child: Column(
               children: [
-                Container(
-                  height: 1,
-                  color: Colors.grey[200],
-                ),
+                Container(height: 1, color: Colors.grey[200]),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       _buildTabButton(
-                          'Upcoming', _selectedFilter == 'Upcoming'),
+                        'Upcoming',
+                        _selectedFilter == 'Upcoming',
+                      ),
                       const SizedBox(width: 16),
                       _buildTabButton(
-                          'Completed', _selectedFilter == 'Completed'),
+                        'Completed',
+                        _selectedFilter == 'Completed',
+                      ),
                       const SizedBox(width: 16),
                       _buildTabButton(
-                          'Cancelled', _selectedFilter == 'Cancelled'),
+                        'Cancelled',
+                        _selectedFilter == 'Cancelled',
+                      ),
                     ],
                   ),
                 ),
@@ -373,20 +398,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           ),
 
           // Divider
-          Container(
-            height: 4,
-            color: Colors.grey[100],
-          ),
+          Container(height: 4, color: Colors.grey[100]),
 
           // Calendar or list view
           Expanded(
             child: _isLoading
                 ? _buildLoadingIndicator()
                 : _showCalendarView
-                    ? _buildCalendarView()
-                    : _schedules.isEmpty
-                        ? _buildEmptyState()
-                        : _buildScheduleList(),
+                ? _buildCalendarView()
+                : _schedules.isEmpty
+                ? _buildEmptyState()
+                : _buildScheduleList(),
           ),
         ],
       ),
@@ -407,8 +429,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color:
-                    isSelected ? const Color(0xFF003B73) : Colors.transparent,
+                color: isSelected
+                    ? const Color(0xFF003B73)
+                    : Colors.transparent,
                 width: 3,
               ),
             ),
@@ -470,90 +493,27 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   ],
                 ),
               ),
-              TableCalendar(
-                firstDay: DateTime.now().subtract(const Duration(days: 365)),
-                lastDay: DateTime.now().add(const Duration(days: 365)),
-                focusedDay: _focusedDay,
-                calendarFormat: _calendarFormat,
-                eventLoader: _getEventsForDay,
-                selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-                onDaySelected: (selectedDay, focusedDay) {
-                  setState(() {
-                    _selectedDay = selectedDay;
-                    _focusedDay = focusedDay;
-                  });
-                },
-                onFormatChanged: (format) {
-                  setState(() {
-                    _calendarFormat = format;
-                  });
-                },
-                onPageChanged: (focusedDay) {
-                  _focusedDay = focusedDay;
-                },
-                calendarStyle: CalendarStyle(
-                  outsideDaysVisible: false,
-                  weekendTextStyle: GoogleFonts.poppins(color: Colors.red[300]),
-                  holidayTextStyle: GoogleFonts.poppins(color: Colors.red[300]),
-                  markerDecoration: const BoxDecoration(
-                    color: Color(0xFF003B73),
-                    shape: BoxShape.circle,
-                  ),
-                  markersMaxCount: 3,
-                  markerSize: 6,
-                  markerMargin: const EdgeInsets.symmetric(horizontal: 0.5),
-                  selectedDecoration: const BoxDecoration(
-                    color: Color(0xFF003B73),
-                    shape: BoxShape.circle,
-                  ),
-                  todayDecoration: BoxDecoration(
-                    color: const Color(0xFF003B73).withValues(alpha: 0.5),
-                    shape: BoxShape.circle,
-                  ),
-                  defaultTextStyle: GoogleFonts.poppins(),
-                  selectedTextStyle: GoogleFonts.poppins(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  todayTextStyle: GoogleFonts.poppins(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                headerStyle: HeaderStyle(
-                  formatButtonVisible: true,
-                  titleCentered: true,
-                  formatButtonDecoration: BoxDecoration(
-                    color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  formatButtonTextStyle: GoogleFonts.poppins(
-                    color: const Color(0xFF003B73),
-                    fontWeight: FontWeight.w500,
-                  ),
-                  titleTextStyle: GoogleFonts.poppins(
-                    color: const Color(0xFF003B73),
-                    fontWeight: FontWeight.w600,
+              SizedBox(
+                height: 320,
+                child: ScrollableCleanCalendar(
+                  calendarController: _calendarController,
+                  layout: Layout.BEAUTY,
+                  daySelectedBackgroundColor: const Color(0xFF003B73),
+                  dayBackgroundColor: Colors.white,
+                  dayRadius: 8,
+                  monthTextStyle: GoogleFonts.poppins(
                     fontSize: 16,
-                  ),
-                  leftChevronIcon: Icon(
-                    Icons.chevron_left,
+                    fontWeight: FontWeight.w600,
                     color: const Color(0xFF003B73),
                   ),
-                  rightChevronIcon: Icon(
-                    Icons.chevron_right,
-                    color: const Color(0xFF003B73),
-                  ),
-                ),
-                daysOfWeekStyle: DaysOfWeekStyle(
-                  weekdayStyle: GoogleFonts.poppins(
-                    fontWeight: FontWeight.w500,
+                  weekdayTextStyle: GoogleFonts.poppins(
                     fontSize: 12,
-                  ),
-                  weekendStyle: GoogleFonts.poppins(
                     fontWeight: FontWeight.w500,
-                    fontSize: 12,
-                    color: Colors.red[300],
+                    color: Colors.grey[700],
+                  ),
+                  dayTextStyle: GoogleFonts.poppins(
+                    fontSize: 14,
+                    color: Colors.black87,
                   ),
                 ),
               ),
@@ -572,11 +532,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           ),
           child: Row(
             children: [
-              Icon(
-                Icons.today,
-                color: Colors.white,
-                size: 18,
-              ),
+              Icon(Icons.today, color: Colors.white, size: 18),
               const SizedBox(width: 8),
               Text(
                 'Appointments for ${DateFormat('MMMM d, y').format(_selectedDay)}',
@@ -591,9 +547,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         ),
 
         // Events for selected day
-        Expanded(
-          child: _buildSelectedDayEvents(),
-        ),
+        Expanded(child: _buildSelectedDayEvents()),
       ],
     );
   }
@@ -621,11 +575,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.event_busy,
-                  size: 40,
-                  color: Colors.grey[400],
-                ),
+                Icon(Icons.event_busy, size: 40, color: Colors.grey[400]),
                 const SizedBox(height: 12),
                 Text(
                   'No Appointments',
@@ -823,11 +773,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       color: const Color(0xFF003B73).withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      emptyIcon,
-                      size: 48,
-                      color: Color(0xFF003B73),
-                    ),
+                    child: Icon(emptyIcon, size: 48, color: Color(0xFF003B73)),
                   ),
             const SizedBox(height: 24),
             Text(
@@ -850,10 +796,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ),
             const SizedBox(height: 24),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 16,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               decoration: BoxDecoration(
                 color: const Color(0xFFF5F9FC),
                 borderRadius: BorderRadius.circular(12),
@@ -975,7 +918,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         color: _getAvatarColor(schedule['jobType']),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: schedule['workerImage'] != null &&
+                      child:
+                          schedule['workerImage'] != null &&
                               schedule['workerImage'].toString().isNotEmpty
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(12),
@@ -989,7 +933,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                     child: Text(
                                       schedule['workerName'].isNotEmpty
                                           ? schedule['workerName'][0]
-                                              .toUpperCase()
+                                                .toUpperCase()
                                           : '?',
                                       style: const TextStyle(
                                         color: Colors.white,
@@ -1048,7 +992,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     // Status pill
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF003B73).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(20),
@@ -1069,8 +1015,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: statusColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(4),
@@ -1135,10 +1083,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           .collection('bookings')
           .doc(jobId)
           .update({
-        'status': 'Completion Requested',
-        'updatedAt': FieldValue.serverTimestamp(),
-        'completionRequestedAt': FieldValue.serverTimestamp(),
-      });
+            'status': 'Completion Requested',
+            'updatedAt': FieldValue.serverTimestamp(),
+            'completionRequestedAt': FieldValue.serverTimestamp(),
+          });
 
       // Create notification for the Skilled Worker
       final currentUser = FirebaseAuth.instance.currentUser;
@@ -1210,16 +1158,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            Icon(
-              Icons.check_circle_outline,
-              color: Colors.green,
-              size: 24,
-            ),
+            Icon(Icons.check_circle_outline, color: Colors.green, size: 24),
             const SizedBox(width: 10),
             Text(
               'Mark as Complete',
@@ -1232,10 +1174,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         ),
         content: Text(
           'Are you sure this service has been completed? This will notify the Skilled Worker to verify completion before the job is finalized.',
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            height: 1.5,
-          ),
+          style: GoogleFonts.poppins(fontSize: 14, height: 1.5),
         ),
         actions: [
           TextButton(
@@ -1248,9 +1187,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ),
             child: Text(
               'Cancel',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w500,
-              ),
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
             ),
           ),
           ElevatedButton(
@@ -1267,9 +1204,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ),
             child: Text(
               'Confirm',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w500,
-              ),
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
             ),
           ),
         ],
@@ -1344,7 +1279,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       color: avatarColor,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: schedule['workerImage'] != null &&
+                    child:
+                        schedule['workerImage'] != null &&
                             schedule['workerImage'].toString().isNotEmpty
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(16),
@@ -1356,7 +1292,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                   child: Text(
                                     schedule['workerName'].isNotEmpty
                                         ? schedule['workerName'][0]
-                                            .toUpperCase()
+                                              .toUpperCase()
                                         : '?',
                                     style: const TextStyle(
                                       color: Colors.white,
@@ -1409,7 +1345,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: statusColor.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(4),
@@ -1435,8 +1373,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             // Booking details
             Expanded(
               child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 20,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1499,7 +1439,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           onPressed: () => {
                             Navigator.of(context).pop(),
                             _showCompleteConfirmation(
-                                schedule['id'], schedule['workerId'])
+                              schedule['id'],
+                              schedule['workerId'],
+                            ),
                           },
                           icon: const Icon(Icons.check_circle_outline),
                           label: Text(
@@ -1579,11 +1521,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               color: iconColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(
-              icon,
-              size: 20,
-              color: iconColor,
-            ),
+            child: Icon(icon, size: 20, color: iconColor),
           ),
           const SizedBox(width: 16),
           Expanded(

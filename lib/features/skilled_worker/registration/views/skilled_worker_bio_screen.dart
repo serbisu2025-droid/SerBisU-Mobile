@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/core/widgets/dob_bottom_picker.dart';
 import 'skills_selection_screen.dart';
 import '../utils/registration_progress.dart';
 
 class SkilledWorkerBioScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
 
-  const SkilledWorkerBioScreen({
-    super.key,
-    required this.userData,
-  });
+  const SkilledWorkerBioScreen({super.key, required this.userData});
 
   @override
   State<SkilledWorkerBioScreen> createState() => _SkilledWorkerBioScreenState();
@@ -53,11 +51,14 @@ class _SkilledWorkerBioScreenState extends State<SkilledWorkerBioScreen> {
           children: [
             // Progress bar
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 16.0,
+              ),
               child: RegistrationProgress.buildProgressIndicator(
                 SkilledWorkerRegistrationScreen.bio,
-                isFreelancer: widget.userData['serviceInfo']?['workerType'] ==
+                isFreelancer:
+                    widget.userData['serviceInfo']?['workerType'] ==
                     'Freelancer',
               ),
             ),
@@ -117,7 +118,9 @@ class _SkilledWorkerBioScreenState extends State<SkilledWorkerBioScreen> {
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide: const BorderSide(
-                                color: Color(0xFF003B73), width: 2),
+                              color: Color(0xFF003B73),
+                              width: 2,
+                            ),
                           ),
                           filled: true,
                           fillColor: Colors.white,
@@ -144,15 +147,22 @@ class _SkilledWorkerBioScreenState extends State<SkilledWorkerBioScreen> {
                       const SizedBox(height: 8),
                       InkWell(
                         onTap: () async {
-                          final DateTime? picked = await showDatePicker(
-                            context: context,
-                            initialDate: DateTime.now().subtract(
-                                const Duration(days: 6570)), // 18 years ago
-                            firstDate: DateTime.now().subtract(
-                                const Duration(days: 36500)), // 100 years ago
-                            lastDate: DateTime.now().subtract(
-                                const Duration(days: 6570)), // 18 years ago
-                          );
+                          final now = DateTime.now();
+                          final initial =
+                              _selectedDate ??
+                              now.subtract(const Duration(days: 6570));
+                          final DateTime? picked =
+                              await showDateOfBirthPicker(
+                                context,
+                                initialDate: initial,
+                                minDate: now.subtract(
+                                  const Duration(days: 36500),
+                                ), // 100 years ago
+                                maxDate: now.subtract(
+                                  const Duration(days: 6570),
+                                ), // 18 years ago
+                                title: 'Date of Birth',
+                              );
                           if (picked != null && picked != _selectedDate) {
                             setState(() {
                               _selectedDate = picked;
@@ -236,7 +246,9 @@ class _SkilledWorkerBioScreenState extends State<SkilledWorkerBioScreen> {
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide: const BorderSide(
-                                color: Color(0xFF003B73), width: 2),
+                              color: Color(0xFF003B73),
+                              width: 2,
+                            ),
                           ),
                           filled: true,
                           fillColor: Colors.white,
@@ -273,16 +285,16 @@ class _SkilledWorkerBioScreenState extends State<SkilledWorkerBioScreen> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => SkillsSelectionScreen(
-                                  userData: userData,
-                                ),
+                                builder: (context) =>
+                                    SkillsSelectionScreen(userData: userData),
                               ),
                             );
                           } else if (_selectedDate == null) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content:
-                                    Text('Please select your date of birth'),
+                                content: Text(
+                                  'Please select your date of birth',
+                                ),
                                 backgroundColor: Colors.red,
                               ),
                             );

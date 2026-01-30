@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:table_calendar/table_calendar.dart';
+import 'package:scrollable_clean_calendar/controllers/clean_calendar_controller.dart';
+import 'package:scrollable_clean_calendar/scrollable_clean_calendar.dart';
+import 'package:scrollable_clean_calendar/utils/enums.dart';
 import 'booking_address_view.dart';
 import '../widgets/booking_timeline.dart';
 
 class BookingDateTimeScreen extends StatefulWidget {
   final Map<String, dynamic> worker;
 
-  const BookingDateTimeScreen({
-    super.key,
-    required this.worker,
-  });
+  const BookingDateTimeScreen({super.key, required this.worker});
 
   @override
   State<BookingDateTimeScreen> createState() => _BookingDateTimeScreenState();
@@ -22,6 +21,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
   String? _selectedTime;
   String? _selectedService;
   final TextEditingController _notesController = TextEditingController();
+  late CleanCalendarController _calendarController;
   final List<String> _timeSlots = [
     '9:00 AM',
     '10:00 AM',
@@ -45,18 +45,34 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    _calendarController = CleanCalendarController(
+      minDate: now,
+      maxDate: now.add(const Duration(days: 90)),
+      rangeMode: false,
+      initialDateSelected: _selectedDate,
+      initialFocusDate: _selectedDate, // scroll to this month when opened
+      onDayTapped: (date) {
+        setState(() {
+          _selectedDate = DateTime(date.year, date.month, date.day);
+        });
+      },
+      weekdayStart: DateTime.monday,
+    );
     _ensureServicePricing().then((_) => _loadWorkerServices());
   }
 
   @override
   void dispose() {
+    _calendarController.dispose();
     _notesController.dispose();
     super.dispose();
   }
 
   Future<void> _ensureServicePricing() async {
     try {
-      final hasPricing = widget.worker.containsKey('servicePricing') &&
+      final hasPricing =
+          widget.worker.containsKey('servicePricing') &&
           widget.worker['servicePricing'] is Map<String, dynamic>;
       final String? workerId = widget.worker['uid']?.toString();
       if (!hasPricing && workerId != null && workerId.isNotEmpty) {
@@ -93,14 +109,12 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
           double? base;
           if (baseAny is num) base = baseAny.toDouble();
           if (baseAny is String) base = double.tryParse(baseAny);
-          final String rateType = (entry['rateType'] as String?) ??
+          final String rateType =
+              (entry['rateType'] as String?) ??
               (widget.worker['priceRate']?['rateType'] as String? ??
                   'Per Hour');
           if (base != null) {
-            return {
-              'baseRate': base,
-              'rateType': rateType,
-            };
+            return {'baseRate': base, 'rateType': rateType};
           }
         }
       }
@@ -115,10 +129,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
       if (baseAny is String) base = double.tryParse(baseAny);
       final String rateType = (fallback['rateType'] as String?) ?? 'Per Hour';
       if (base != null) {
-        return {
-          'baseRate': base,
-          'rateType': rateType,
-        };
+        return {'baseRate': base, 'rateType': rateType};
       }
     }
 
@@ -148,8 +159,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
     } catch (_) {}
 
     // Add primary/fallback service type fields
-    final String? primaryA =
-        widget.worker['serviceInfo']?['serviceType']?.toString();
+    final String? primaryA = widget.worker['serviceInfo']?['serviceType']
+        ?.toString();
     final String? primaryB = widget.worker['serviceType']?.toString();
     for (final p in [primaryA, primaryB]) {
       if (p != null && p.isNotEmpty) names.add(p);
@@ -262,8 +273,9 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                         ),
                         if (_loadingServices) ...[
                           Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 16.0),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16.0,
+                            ),
                             child: LinearProgressIndicator(
                               minHeight: 2,
                               color: const Color(0xFF003B73),
@@ -285,7 +297,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                                       _selectedService = svc;
                                       _selectedPriceRate =
                                           _resolvePriceRateForService(
-                                              _selectedService);
+                                            _selectedService,
+                                          );
                                     });
                                   },
                                   child: Container(
@@ -341,36 +354,29 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: Colors.grey[200]!),
                         ),
-                        child: TableCalendar(
-                          firstDay: DateTime.now(),
-                          lastDay: DateTime.now().add(const Duration(days: 90)),
-                          focusedDay: _selectedDate,
-                          selectedDayPredicate: (day) =>
-                              isSameDay(_selectedDate, day),
-                          calendarFormat: CalendarFormat.month,
-                          headerStyle: HeaderStyle(
-                            titleTextStyle: GoogleFonts.poppins(
+                        child: SizedBox(
+                          height: 320,
+                          child: ScrollableCleanCalendar(
+                            calendarController: _calendarController,
+                            layout: Layout.BEAUTY,
+                            daySelectedBackgroundColor: const Color(0xFF003B73),
+                            dayBackgroundColor: Colors.white,
+                            dayRadius: 8,
+                            monthTextStyle: GoogleFonts.poppins(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
+                              color: const Color(0xFF003B73),
                             ),
-                            formatButtonVisible: false,
-                          ),
-                          calendarStyle: CalendarStyle(
-                            selectedDecoration: const BoxDecoration(
-                              color: Color(0xFF003B73),
-                              shape: BoxShape.circle,
+                            weekdayTextStyle: GoogleFonts.poppins(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.grey[700],
                             ),
-                            todayDecoration: BoxDecoration(
-                              color: const Color(0xFF003B73)
-                                  .withValues(alpha: 0.2),
-                              shape: BoxShape.circle,
+                            dayTextStyle: GoogleFonts.poppins(
+                              fontSize: 14,
+                              color: Colors.black87,
                             ),
                           ),
-                          onDaySelected: (selectedDay, focusedDay) {
-                            setState(() {
-                              _selectedDate = selectedDay;
-                            });
-                          },
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -537,7 +543,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                   SizedBox(
                     height: 44,
                     child: ElevatedButton(
-                      onPressed: _selectedTime == null ||
+                      onPressed:
+                          _selectedTime == null ||
                               _selectedService == null ||
                               _selectedPriceRate == null
                           ? null
@@ -563,7 +570,9 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                         backgroundColor: const Color(0xFF003B73),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 24, vertical: 0),
+                          horizontal: 24,
+                          vertical: 0,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),

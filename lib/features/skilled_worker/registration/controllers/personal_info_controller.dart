@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:serbisu/core/widgets/dob_bottom_picker.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/registration_controller.dart';
 
 /// Controller for Personal Information (Step 3 of registration)
@@ -25,7 +26,7 @@ class PersonalInfoController extends GetxController {
     final firstName = firstNameController.text.trim();
     final middleName = middleNameController.text.trim();
     final lastName = lastNameController.text.trim();
-    
+
     if (middleName.isNotEmpty) {
       return '$firstName $middleName $lastName';
     } else {
@@ -33,36 +34,22 @@ class PersonalInfoController extends GetxController {
     }
   }
 
-  /// Select date of birth
+  /// Select date of birth (uses app calendar picker)
   Future<void> selectDateOfBirth(BuildContext context) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now().subtract(
-        const Duration(days: 6570), // 18 years ago
-      ),
-      firstDate: DateTime.now().subtract(
-        const Duration(days: 36500), // 100 years ago
-      ),
-      lastDate: DateTime.now().subtract(
-        const Duration(days: 6570), // 18 years ago (minimum age)
-      ),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF003B73),
-              onPrimary: Colors.white,
-              onSurface: Colors.black,
-            ),
-          ),
-          child: child!,
-        );
-      },
+    final now = DateTime.now();
+    final initial =
+        selectedDate.value ??
+        now.subtract(const Duration(days: 6570)); // 18 years ago
+    final DateTime? picked = await showDateOfBirthPicker(
+      context,
+      initialDate: initial,
+      minDate: now.subtract(const Duration(days: 36500)), // 100 years ago
+      maxDate: now.subtract(const Duration(days: 6570)), // 18 years ago
+      title: 'Date of Birth',
     );
 
     if (picked != null && picked != selectedDate.value) {
       selectedDate.value = picked;
-      // Calculate age automatically
       _calculateAge();
     }
   }
@@ -76,30 +63,27 @@ class PersonalInfoController extends GetxController {
 
     final today = DateTime.now();
     final birthDate = selectedDate.value!;
-    
+
     int age = today.year - birthDate.year;
-    
+
     // Adjust if birthday hasn't occurred this year
     if (today.month < birthDate.month ||
         (today.month == birthDate.month && today.day < birthDate.day)) {
       age--;
     }
-    
+
     calculatedAge.value = age;
   }
 
   /// Validate that user is at least 18 years old
   bool isAtLeast18YearsOld(DateTime? date) {
     if (date == null) return false;
-    
+
     final today = DateTime.now();
-    final eighteenYearsAgo = DateTime(
-      today.year - 18,
-      today.month,
-      today.day,
-    );
-    
-    return date.isBefore(eighteenYearsAgo) || date.isAtSameMomentAs(eighteenYearsAgo);
+    final eighteenYearsAgo = DateTime(today.year - 18, today.month, today.day);
+
+    return date.isBefore(eighteenYearsAgo) ||
+        date.isAtSameMomentAs(eighteenYearsAgo);
   }
 
   /// Format date for display
@@ -140,10 +124,10 @@ class PersonalInfoController extends GetxController {
     try {
       // Get the registration controller from GetX
       final registrationController = Get.find<RegistrationController>();
-      
+
       // Combine names into full name
       final fullName = getFullName();
-      
+
       // Save personal information (without bio - bio moved to service offers)
       registrationController.setPersonalInfo(
         name: fullName,
