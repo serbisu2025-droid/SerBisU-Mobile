@@ -60,12 +60,15 @@ class _HomeownerRegistrationScreenState
   bool _isValidatingPhone = false;
   int _resendSeconds = 0;
   Timer? _resendTimer;
+  String _completePhoneNumber = '';
   static const String _apiBase =
       'https://us-central1-serbisu-d3fef.cloudfunctions.net/api';
 
   Future<void> _notifyHomeownerSms() async {
     try {
-      final String phone = _mobileNumberController.text.trim();
+      final String phone = _completePhoneNumber.isNotEmpty
+          ? _completePhoneNumber
+          : _mobileNumberController.text.trim();
       if (phone.isEmpty) return;
       final String name = (_firstNameController.text.trim().isNotEmpty ||
               _lastNameController.text.trim().isNotEmpty)
@@ -250,7 +253,9 @@ class _HomeownerRegistrationScreenState
                 ),
                 languageCode: "en",
                 onChanged: (phone) {
-                  setState(() {});
+                  setState(() {
+                    _completePhoneNumber = phone.completeNumber;
+                  });
                 },
                 onCountryChanged: (country) {
                   // Handle country change if needed
@@ -317,7 +322,9 @@ class _HomeownerRegistrationScreenState
       case 3:
         return _ageController.text.trim().isNotEmpty;
       case 4:
-        return _mobileNumberController.text.trim().length == 11;
+        final digits =
+            _mobileNumberController.text.trim().replaceAll(RegExp(r'\D'), '');
+        return digits.length >= 10;
       case 5:
         return _otpController.text.trim().length == 6;
       default:
@@ -343,9 +350,10 @@ class _HomeownerRegistrationScreenState
         return age != null && age >= 18;
       },
       (value) {
-        return _mobileNumberController.text.trim().length == 11 &&
-            RegExp(r'^09[0-9]{9}$')
-                .hasMatch(_mobileNumberController.text.trim());
+        // Accept 10 digits (9xxxxxxxxx) or 11 digits (09xxxxxxxxx)
+        final digits =
+            _mobileNumberController.text.trim().replaceAll(RegExp(r'\D'), '');
+        return digits.length >= 10;
       },
       (value) {
         return _otpController.text.trim().length == 6;
@@ -365,7 +373,11 @@ class _HomeownerRegistrationScreenState
         _lastNameController.text.trim().isNotEmpty &&
         _emailController.text.trim().isNotEmpty &&
         _ageController.text.trim().isNotEmpty &&
-        _mobileNumberController.text.trim().length == 11 &&
+        _mobileNumberController.text
+                .trim()
+                .replaceAll(RegExp(r'\D'), '')
+                .length >=
+            10 &&
         _otpVerified;
   }
 
@@ -402,7 +414,9 @@ class _HomeownerRegistrationScreenState
         'lastName': _lastNameController.text.trim(),
         'email': _emailController.text.trim(),
         'age': int.parse(_ageController.text.trim()),
-        'mobileNumber': _mobileNumberController.text.trim(),
+        'mobileNumber': _completePhoneNumber.isNotEmpty
+            ? _completePhoneNumber
+            : _mobileNumberController.text.trim(),
         'location': widget.location,
         'coordinates': widget.coordinates,
         'profileImageUrl': '', // Default empty - will show default icon
@@ -721,7 +735,9 @@ class _HomeownerRegistrationScreenState
       children: [
         // Phone display
         Text(
-          _mobileNumberController.text.trim(),
+          _completePhoneNumber.isNotEmpty
+              ? _completePhoneNumber
+              : _mobileNumberController.text.trim(),
           style:
               GoogleFonts.poppins(fontSize: 14, color: const Color(0xFF666666)),
         ),
@@ -879,7 +895,9 @@ class _HomeownerRegistrationScreenState
         _otpSent = false;
       });
 
-      final mobile = _mobileNumberController.text.trim();
+      final mobile = _completePhoneNumber.isNotEmpty
+          ? _completePhoneNumber
+          : _mobileNumberController.text.trim();
 
       // Check if phone number is already in use
       final isAvailable = await _isPhoneNumberAvailable(mobile);
@@ -929,7 +947,9 @@ class _HomeownerRegistrationScreenState
 
   Future<void> _verifyOtp() async {
     try {
-      final mobile = _mobileNumberController.text.trim();
+      final mobile = _completePhoneNumber.isNotEmpty
+          ? _completePhoneNumber
+          : _mobileNumberController.text.trim();
       final code = _otpController.text.trim();
       final uri = Uri.parse('$_apiBase/otp/verify');
       final resp = await http.post(
@@ -1006,8 +1026,13 @@ class _HomeownerRegistrationScreenState
   Future<void> _handleContinue() async {
     // If just finished phone step, initiate OTP
     if (_currentStepIndex == 4) {
-      final phone = _mobileNumberController.text.trim();
-      if (phone.length == 11 && RegExp(r'^09[0-9]{9}$').hasMatch(phone)) {
+      final phone = _completePhoneNumber.isNotEmpty
+          ? _completePhoneNumber
+          : _mobileNumberController.text.trim();
+      // Check if we have enough digits (at least 10)
+      final phoneDigits =
+          _mobileNumberController.text.trim().replaceAll(RegExp(r'\D'), '');
+      if (phoneDigits.length >= 10) {
         setState(() {
           _isValidatingPhone = true;
         });

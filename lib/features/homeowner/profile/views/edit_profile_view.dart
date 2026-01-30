@@ -8,6 +8,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:io';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
+import 'package:babstrap_settings_screen/babstrap_settings_screen.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -354,30 +355,19 @@ class _EditProfileScreenState extends State<EditProfileScreen>
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(UniconsLine.angle_left_b, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
         title: Text(
           'Edit Profile',
           style: GoogleFonts.poppins(
-            color: Colors.white,
+            color: Colors.black,
             fontWeight: FontWeight.w600,
           ),
+        ),
+        centerTitle: true,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(UniconsLine.angle_left_b, color: Colors.black),
+          onPressed: () => Navigator.pop(context),
         ),
       ),
       body: _isLoading && !_hasLoadedInitialData
@@ -385,9 +375,8 @@ class _EditProfileScreenState extends State<EditProfileScreen>
           : SingleChildScrollView(
               child: Column(
                 children: [
-                  Container(
-                    color: Colors.white,
-                    padding: const EdgeInsets.all(24),
+                  Padding(
+                    padding: const EdgeInsets.all(10),
                     child: Column(
                       children: [
                         GestureDetector(
