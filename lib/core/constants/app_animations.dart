@@ -9,8 +9,16 @@ class AppAnimations {
   static const String animationsPath = 'assets/animations';
 
   /// Loading / spinner — use for loading states, submitting, etc.
-  static const String circularBookingLoader = '$animationsPath/circular_booking_loader.json';
-  static const String loadingAnimation = '$animationsPath/loading_animation.json';
+  static const String circularBookingLoader =
+      '$animationsPath/circular_booking_loader.json';
+  static const String loadingAnimation =
+      '$animationsPath/loading_animation.json';
+
+  /// Skilled Worker registration — face verification success.
+  static const String faceScan = '$animationsPath/face_scan.json';
+
+  /// Skilled Worker registration — transition from front ID to back ID scan.
+  static const String flipId = '$animationsPath/flip_id.json';
 
   /// Splash / intro animation (root assets).
   static const String splash = 'assets/splash.json';

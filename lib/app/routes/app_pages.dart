@@ -52,6 +52,7 @@ import 'package:serbisu/features/skilled_worker/registration/views/registration_
 import 'package:serbisu/features/skilled_worker/registration/controllers/phone_verification_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/otp_verification_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/personal_info_controller.dart';
+import 'package:serbisu/features/skilled_worker/registration/controllers/face_scan_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/id_type_selection_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/service_offer_controller.dart';
 import 'app_routes.dart';
@@ -253,14 +254,10 @@ class AppPages {
     ),
     GetPage(
       name: AppRoutes.registrationFaceScan,
-      page: () {
-        // Get userData from RegistrationController when the page is accessed
-        final registrationController = Get.find<RegistrationController>();
-        return FaceScanScreen(userData: registrationController.userData());
-      },
+      page: () => const FaceScanScreen(),
       binding: BindingsBuilder(() {
-        // Ensure RegistrationController exists (with fenix to persist it)
         Get.lazyPut(() => RegistrationController(), fenix: true);
+        Get.lazyPut(() => FaceScanController());
       }),
     ),
     GetPage(

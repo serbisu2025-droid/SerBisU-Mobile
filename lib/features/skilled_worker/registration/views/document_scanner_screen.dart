@@ -3,8 +3,10 @@ import 'package:camera/camera.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 import 'dart:io';
+import 'package:serbisu/core/constants/app_animations.dart';
 import 'package:serbisu/core/services/document_ai_service.dart';
 import 'package:serbisu/core/widgets/lottie_loading.dart';
+import 'package:serbisu/features/skilled_worker/registration/controllers/document_scanner_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/registration_controller.dart';
 
 class DocumentScannerScreen extends StatefulWidget {
@@ -29,17 +31,17 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
   bool _isProcessing = false;
   String? _validationMessage;
   bool? _isValid;
-  bool _isScanningFront = true;
   XFile? _frontImage;
   XFile? _backImage;
   final DocumentAIService _documentAIService = DocumentAIService();
   RegistrationController? _registrationController;
+  late final DocumentScannerController _scannerController;
 
   @override
   void initState() {
     super.initState();
+    _scannerController = Get.put(DocumentScannerController(), permanent: false);
     _initializeCamera();
-    // Try to get RegistrationController, but don't fail if not available
     try {
       _registrationController = Get.find<RegistrationController>();
     } catch (e) {
@@ -115,6 +117,40 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     );
   }
 
+  Widget _buildFlipIdOverlay() {
+    return Container(
+      color: Colors.black.withValues(alpha: 0.85),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 200,
+              height: 200,
+              child: AppLottie.asset(AppAnimations.flipId, repeat: false),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Now scan the back side',
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Flip your ID and position it in the frame',
+              style: GoogleFonts.poppins(color: Colors.white70, fontSize: 16),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildScanOverlay() {
     return Stack(
       children: [
@@ -124,32 +160,35 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
           child: Container(color: Colors.black.withValues(alpha: 0.7)),
         ),
 
-        // Header text
+        // Header text (reactive via GetX)
         Positioned(
           top: MediaQuery.of(context).padding.top + 60,
           left: 24,
           right: 24,
-          child: Column(
-            children: [
-              Text(
-                _isScanningFront
-                    ? 'Please scan the front side'
-                    : 'Please scan the back side',
-                style: GoogleFonts.poppins(
-                  color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
+          child: Obx(() {
+            final isFront = _scannerController.isScanningFront.value;
+            return Column(
+              children: [
+                Text(
+                  isFront
+                      ? 'Please scan the front side'
+                      : 'Please scan the back side',
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Place your document in the rectangle',
-                style: GoogleFonts.poppins(color: Colors.white70, fontSize: 16),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
+                const SizedBox(height: 8),
+                Text(
+                  'Place your document in the rectangle',
+                  style: GoogleFonts.poppins(color: Colors.white70, fontSize: 16),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            );
+          }),
         ),
 
         // Scanning area outline
@@ -217,10 +256,10 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          _isScanningFront ? 'Scan Front Side' : 'Scan Back Side',
+        title: Obx(() => Text(
+          _scannerController.isScanningFront.value ? 'Scan Front Side' : 'Scan Back Side',
           style: GoogleFonts.poppins(),
-        ),
+        )),
       ),
       body: Stack(
         children: [
@@ -228,6 +267,9 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
 
           // Scanning overlay
           _buildScanOverlay(),
+
+          // Flip ID animation overlay (after front scan, before back scan) — GetX
+          Obx(() => _scannerController.showFlipIdAnimation.value ? _buildFlipIdOverlay() : const SizedBox.shrink()),
 
           // Processing/validation overlay
           if (_isProcessing || _validationMessage != null)
@@ -270,7 +312,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       final XFile file = await _controller!.takePicture();
       debugPrint('Picture taken: ${file.path}');
 
-      if (_isScanningFront) {
+      if (_scannerController.isScanningFront.value) {
         // Store front image without validation
         _frontImage = file;
 
@@ -284,16 +326,18 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
         await Future.delayed(const Duration(milliseconds: 500));
 
         if (!widget.requiresBackScan) {
-          // If back scan not required, validate now and return
           await _validateAndCompare(_frontImage!, null);
         } else {
-          // Switch to back side scanning
           setState(() {
-            _isScanningFront = false;
             _validationMessage = null;
             _isValid = null;
-            _isProcessing = false;
           });
+          await _scannerController.showFlipThenSwitchToBack(
+            duration: const Duration(milliseconds: 2500),
+          );
+          if (mounted) {
+            setState(() => _isProcessing = false);
+          }
         }
       } else {
         // Back image captured - now validate both front and back
@@ -361,13 +405,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
           }
         }
 
+        _scannerController.resetToFrontScan();
         setState(() {
           _isProcessing = false;
-          _validationMessage =
-              null; // Clear overlay message since we're showing dialog
+          _validationMessage = null;
           _isValid = false;
-          // Reset to front scanning on validation failure
-          _isScanningFront = true;
           _frontImage = null;
           _backImage = null;
         });
@@ -543,13 +585,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
           );
         }
 
+        _scannerController.resetToFrontScan();
         setState(() {
           _isProcessing = false;
-          _validationMessage =
-              null; // Clear overlay message since we're showing dialog
+          _validationMessage = null;
           _isValid = false;
-          // Reset to front scanning on mismatch
-          _isScanningFront = true;
           _frontImage = null;
           _backImage = null;
         });
@@ -575,13 +615,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       debugPrint('   Stack Trace:');
       debugPrint('   $stackTrace');
 
+      _scannerController.resetToFrontScan();
       setState(() {
         _isProcessing = false;
-        _validationMessage =
-            null; // Clear overlay message since we're showing dialog
+        _validationMessage = null;
         _isValid = false;
-        // Reset to front scanning on error
-        _isScanningFront = true;
         _frontImage = null;
         _backImage = null;
       });
@@ -916,9 +954,8 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              // Reset to allow retry
+              _scannerController.resetToFrontScan();
               setState(() {
-                _isScanningFront = true;
                 _frontImage = null;
                 _backImage = null;
                 _validationMessage = null;
@@ -1013,6 +1050,9 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
   @override
   void dispose() {
     _controller?.dispose();
+    if (Get.isRegistered<DocumentScannerController>()) {
+      Get.delete<DocumentScannerController>();
+    }
     super.dispose();
   }
 }
