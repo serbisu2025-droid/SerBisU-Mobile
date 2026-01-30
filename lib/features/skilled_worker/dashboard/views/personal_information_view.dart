@@ -14,6 +14,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:settings_ui/settings_ui.dart';
+import 'package:unicons/unicons.dart';
 import 'phone_verification_view.dart';
 
 class PersonalInformationScreen extends StatefulWidget {
@@ -118,8 +120,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
               );
             } else if (locationData is Map) {
               final lat = locationData['lat'] ?? locationData['latitude'];
-              final lng =
-                  locationData['lng'] ??
+              final lng = locationData['lng'] ??
                   locationData['longitude'] ??
                   locationData['long'];
               if (lat is num && lng is num) {
@@ -133,11 +134,9 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
               _addressController.text =
                   personalInfo['address'] ?? locationData['address'] ?? '';
               _emailController.text = user.email ?? '';
-              final String loadedMobile =
-                  (personalInfo['mobileNumber'] ??
-                          personalInfo['phoneNumber'] ??
-                          '')
-                      as String;
+              final String loadedMobile = (personalInfo['mobileNumber'] ??
+                  personalInfo['phoneNumber'] ??
+                  '') as String;
               _mobileController.text = loadedMobile;
               _originalPhoneNumber = loadedMobile;
               _verifiedPhoneNumber = loadedMobile;
@@ -967,123 +966,59 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         ),
       ),
       body: _isLoading
-          ? SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Profile image skeleton
-                  Center(
+          ? _buildSkeletonLoading()
+          : Form(
+              key: _formKey,
+              child: SettingsList(
+                physics: const AlwaysScrollableScrollPhysics(),
+                lightTheme: const SettingsThemeData(
+                  settingsListBackground: Color(0xFFF8F9FA),
+                  settingsSectionBackground: Colors.white,
+                ),
+                sections: [
+                  CustomSettingsSection(
                     child: Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        color: Colors.grey[200],
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Section header skeleton
-                  Container(width: 180, height: 22, color: Colors.grey[200]),
-                  const SizedBox(height: 16),
-
-                  // Form fields skeletons
-                  ...List.generate(
-                    6,
-                    (index) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 80,
-                          height: 16,
-                          color: Colors.grey[200],
-                          margin: const EdgeInsets.only(bottom: 8),
-                        ),
-                        Container(
-                          width: double.infinity,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey[300]!),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                    ),
-                  ),
-
-                  // Bio section skeleton
-                  Container(
-                    width: 80,
-                    height: 16,
-                    color: Colors.grey[200],
-                    margin: const EdgeInsets.only(bottom: 8),
-                  ),
-                  Container(
-                    width: double.infinity,
-                    height: 180,
-                    decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey[300]!),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Save button skeleton
-                  Container(
-                    width: double.infinity,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : SafeArea(
-              child: Form(
-                key: _formKey,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
                         child: GestureDetector(
                           onTap: _pickImage,
                           child: Stack(
                             children: [
-                              CircleAvatar(
-                                radius: 50,
-                                backgroundColor: Colors.grey[200],
-                                backgroundImage: _imageFile != null
-                                    ? FileImage(_imageFile!)
-                                    : _profileImageUrl.isNotEmpty
-                                    ? NetworkImage(_profileImageUrl)
-                                          as ImageProvider
-                                    : null,
-                                child:
-                                    (_imageFile == null &&
-                                        _profileImageUrl.isEmpty)
-                                    ? Icon(
-                                        _isFreelancer
-                                            ? Icons.person
-                                            : Icons.business,
-                                        size: 40,
-                                        color: const Color(0xFF003B73),
-                                      )
-                                    : null,
+                              Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.black.withValues(alpha: 0.1),
+                                    width: 2,
+                                  ),
+                                ),
+                                child: CircleAvatar(
+                                  radius: 50,
+                                  backgroundColor: Colors.grey[200],
+                                  backgroundImage: _imageFile != null
+                                      ? FileImage(_imageFile!)
+                                      : (_profileImageUrl.isNotEmpty
+                                          ? NetworkImage(_profileImageUrl)
+                                          : null) as ImageProvider?,
+                                  child: (_imageFile == null &&
+                                          _profileImageUrl.isEmpty)
+                                      ? Icon(
+                                          _isFreelancer
+                                              ? Icons.person
+                                              : Icons.business,
+                                          size: 40,
+                                          color: const Color(0xFF003B73),
+                                        )
+                                      : null,
+                                ),
                               ),
                               Positioned(
                                 bottom: 0,
                                 right: 0,
                                 child: Container(
-                                  padding: const EdgeInsets.all(4),
+                                  padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF003B73),
                                     shape: BoxShape.circle,
@@ -1103,278 +1038,379 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 32),
-                      Text(
-                        _isFreelancer
-                            ? 'Personal Information'
-                            : 'Representative Information',
-                        style: GoogleFonts.poppins(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF003B73),
+                    ),
+                  ),
+                  SettingsSection(
+                    title: Text(
+                      _isFreelancer
+                          ? 'Personal Information'
+                          : 'Representative Information',
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF003B73),
+                      ),
+                    ),
+                    tiles: [
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: _buildTextField(
+                            'Full Name',
+                            _fullNameController,
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please enter your full name';
+                              }
+                              return null;
+                            },
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      _buildTextField(
-                        'Full Name',
-                        _fullNameController,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter your full name';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _dateOfBirthController,
-                        readOnly: true,
-                        decoration: InputDecoration(
-                          labelText: 'Date of Birth',
-                          labelStyle: GoogleFonts.poppins(
-                            color: const Color(0xFF666666),
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE0E0E0),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE0E0E0),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: Color(0xFF0074B7),
-                              width: 2,
-                            ),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Colors.red),
-                          ),
-                          filled: true,
-                          fillColor: Colors.white,
-                          suffixIcon: IconButton(
-                            icon: const Icon(Icons.calendar_today),
-                            onPressed: () async {
-                              DateTime initial = DateTime.now();
-                              if (_dateOfBirthController.text
-                                  .trim()
-                                  .isNotEmpty) {
-                                final p = _dateOfBirthController.text
-                                    .trim()
-                                    .split('/');
-                                if (p.length == 3) {
-                                  final y = int.tryParse(p[0]);
-                                  final m = int.tryParse(p[1]);
-                                  final d = int.tryParse(p[2]);
-                                  if (y != null && m != null && d != null) {
-                                    initial = DateTime(y, m, d);
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: TextFormField(
+                            controller: _dateOfBirthController,
+                            readOnly: true,
+                            decoration: InputDecoration(
+                              labelText: 'Date of Birth',
+                              labelStyle: GoogleFonts.poppins(
+                                color: const Color(0xFF666666),
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide:
+                                    const BorderSide(color: Color(0xFFE0E0E0)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide:
+                                    const BorderSide(color: Color(0xFFE0E0E0)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF0074B7),
+                                  width: 2,
+                                ),
+                              ),
+                              errorBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(color: Colors.red),
+                              ),
+                              filled: true,
+                              fillColor: Colors.grey[50], // Match other inputs
+                              suffixIcon: IconButton(
+                                icon: const Icon(UniconsLine.calendar_alt,
+                                    color: Color(0xFF003B73)),
+                                onPressed: () async {
+                                  DateTime initial = DateTime.now();
+                                  if (_dateOfBirthController.text
+                                      .trim()
+                                      .isNotEmpty) {
+                                    final p = _dateOfBirthController.text
+                                        .trim()
+                                        .split('/');
+                                    if (p.length == 3) {
+                                      final y = int.tryParse(p[0]);
+                                      final m = int.tryParse(p[1]);
+                                      final d = int.tryParse(p[2]);
+                                      if (y != null && m != null && d != null) {
+                                        initial = DateTime(y, m, d);
+                                      }
+                                    }
                                   }
-                                }
-                              }
-                              final DateTime? pickedDate =
-                                  await showDateOfBirthPicker(
+                                  final DateTime? pickedDate =
+                                      await showDateOfBirthPicker(
                                     context,
                                     initialDate: initial,
                                     minDate: DateTime(1900),
                                     maxDate: DateTime.now(),
                                     title: 'Date of Birth',
                                   );
-                              if (pickedDate != null) {
-                                setState(() {
-                                  _dateOfBirthController.text =
-                                      "${pickedDate.year}/${pickedDate.month.toString().padLeft(2, '0')}/${pickedDate.day.toString().padLeft(2, '0')}";
-                                });
+                                  if (pickedDate != null) {
+                                    setState(() {
+                                      _dateOfBirthController.text =
+                                          "${pickedDate.year}/${pickedDate.month.toString().padLeft(2, '0')}/${pickedDate.day.toString().padLeft(2, '0')}";
+                                    });
+                                  }
+                                },
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 16,
+                              ),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please select your date of birth';
                               }
+                              return null;
                             },
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 16,
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please select your date of birth';
-                          }
-                          return null;
-                        },
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          color: const Color(0xFF1E1E1E),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      _buildAddressField(),
-                      const SizedBox(height: 16),
-                      _buildTextField(
-                        'Email',
-                        _emailController,
-                        enabled: false,
-                      ),
-                      const SizedBox(height: 16),
-                      _buildPhoneNumberField(),
-                      const SizedBox(height: 16),
-                      _buildTextField(
-                        'Service Type',
-                        _serviceTypeController,
-                        enabled: false,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'About You',
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _bioController,
-                        maxLength: 150,
-                        maxLines: 8,
-                        decoration: InputDecoration(
-                          hintText:
-                              'Share your professional background, skills, and what makes you unique...',
-                          hintStyle: GoogleFonts.poppins(
-                            color: Colors.grey[400],
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE0E0E0),
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              color: const Color(0xFF1E1E1E),
                             ),
                           ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE0E0E0),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: Color(0xFF0074B7),
-                              width: 2,
-                            ),
-                          ),
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding: const EdgeInsets.all(16),
                         ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please write a bio';
-                          }
-                          if (value.isEmpty) {
-                            return 'Bio should not be empty';
-                          }
-                          return null;
-                        },
                       ),
-                      const SizedBox(height: 32),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: _isSaving ? null : _saveChanges,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF003B73),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 0,
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: _buildAddressField(),
+                        ),
+                      ),
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: _buildTextField(
+                            'Email',
+                            _emailController,
+                            enabled: false,
                           ),
-                          child: _isSaving
-                              ? Shimmer.fromColors(
-                                  baseColor: Colors.grey[300]!,
-                                  highlightColor: Colors.grey[100]!,
-                                  child: Container(
-                                    width: double.infinity,
-                                    height: 20,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                  ),
-                                )
-                              : Text(
-                                  'Save Changes',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                        ),
+                      ),
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: _buildPhoneNumberField(),
                         ),
                       ),
                     ],
                   ),
+                  SettingsSection(
+                    title: Text(
+                      'About You',
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF003B73),
+                      ),
+                    ),
+                    tiles: [
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: _buildTextField(
+                            'Service Type',
+                            _serviceTypeController,
+                            enabled: false,
+                          ),
+                        ),
+                      ),
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: TextFormField(
+                            controller: _bioController,
+                            maxLength: 150,
+                            maxLines: 8,
+                            decoration: InputDecoration(
+                              labelText: 'Bio',
+                              labelStyle: GoogleFonts.poppins(
+                                color: const Color(0xFF666666),
+                              ),
+                              hintText:
+                                  'Share your professional background, skills, and what makes you unique...',
+                              hintStyle: GoogleFonts.poppins(
+                                color: Colors.grey[400],
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide:
+                                    const BorderSide(color: Color(0xFFE0E0E0)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide:
+                                    const BorderSide(color: Color(0xFFE0E0E0)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF0074B7),
+                                  width: 2,
+                                ),
+                              ),
+                              filled: true,
+                              fillColor: Colors.grey[50],
+                              contentPadding: const EdgeInsets.all(16),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please write a bio';
+                              }
+                              return null;
+                            },
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              color: const Color(0xFF1E1E1E),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  // Spacing
+                  CustomSettingsSection(
+                    child: const SizedBox(height: 100),
+                  ),
+                ],
+              ),
+            ),
+      bottomNavigationBar: _isLoading
+          ? null
+          : Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, -5),
+                  ),
+                ],
+              ),
+              child: ElevatedButton(
+                onPressed: _isSaving ? null : _saveChanges,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF003B73),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 0,
                 ),
+                child: _isSaving
+                    ? SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : Text(
+                        'Save Changes',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               ),
             ),
     );
   }
 
+  Widget _buildSkeletonLoading() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Shimmer.fromColors(
+              baseColor: Colors.grey[300]!,
+              highlightColor: Colors.grey[100]!,
+              child: Container(
+                width: 100,
+                height: 100,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 32),
+          ...List.generate(
+            6,
+            (index) => Padding(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Shimmer.fromColors(
+                    baseColor: Colors.grey[300]!,
+                    highlightColor: Colors.grey[100]!,
+                    child: Container(
+                      width: 120,
+                      height: 16,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Shimmer.fromColors(
+                    baseColor: Colors.grey[300]!,
+                    highlightColor: Colors.grey[100]!,
+                    child: Container(
+                      width: double.infinity,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildAddressField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Service Address',
-          style: GoogleFonts.poppins(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-            color: const Color(0xFF666666),
-          ),
+    return TextFormField(
+      controller: _addressController,
+      validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+      decoration: InputDecoration(
+        labelText: 'Service Address',
+        labelStyle: GoogleFonts.poppins(color: const Color(0xFF666666)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
         ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _addressController,
-          validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
-          decoration: InputDecoration(
-            hintText: 'Enter your service address',
-            hintStyle: GoogleFonts.poppins(color: Colors.grey[400]),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFF0074B7), width: 2),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Colors.red),
-            ),
-            filled: true,
-            fillColor: Colors.white,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 16,
-            ),
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.location_on),
-              onPressed: _showLocationPicker,
-              tooltip: 'Pick Location',
-            ),
-          ),
-          style: GoogleFonts.poppins(
-            fontSize: 16,
-            color: const Color(0xFF1E1E1E),
-          ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
         ),
-      ],
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF0074B7), width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Colors.red),
+        ),
+        filled: true,
+        fillColor: Colors.grey[50], // Consistent
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+        suffixIcon: IconButton(
+          icon:
+              const Icon(UniconsLine.location_point, color: Color(0xFF003B73)),
+          onPressed: _showLocationPicker,
+          tooltip: 'Pick Location',
+        ),
+      ),
+      style: GoogleFonts.poppins(
+        fontSize: 16,
+        color: const Color(0xFF1E1E1E),
+      ),
     );
   }
 
@@ -1386,15 +1422,6 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Mobile Number',
-          style: GoogleFonts.poppins(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-            color: const Color(0xFF666666),
-          ),
-        ),
-        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
@@ -1411,8 +1438,9 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                   return null;
                 },
                 decoration: InputDecoration(
-                  hintText: 'Enter your mobile number',
-                  hintStyle: GoogleFonts.poppins(color: Colors.grey[400]),
+                  labelText: 'Mobile Number',
+                  labelStyle:
+                      GoogleFonts.poppins(color: const Color(0xFF666666)),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
@@ -1433,7 +1461,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                     borderSide: const BorderSide(color: Colors.red),
                   ),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: Colors.grey[50],
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 16,
@@ -1449,25 +1477,25 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
               ),
             ),
             if (needsVerification) ...[
-              const SizedBox(width: 12),
-              ElevatedButton(
-                onPressed: _handlePhoneNumberChange,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF003B73),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 54, // Match text field height generally
+                child: ElevatedButton(
+                  onPressed: _handlePhoneNumberChange,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF003B73),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 16,
-                  ),
-                ),
-                child: Text(
-                  'Verify',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                  child: Text(
+                    'Verify',
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -1476,20 +1504,23 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         ),
         if (needsVerification) ...[
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Icons.info_outline, size: 16, color: Colors.orange[600]),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Phone number changed. Please verify to update.',
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: Colors.orange[600],
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline, size: 14, color: Colors.orange[800]),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Phone number changed. Please verify to update.',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: Colors.orange[800],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ],
@@ -1528,7 +1559,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
           borderSide: const BorderSide(color: Colors.red),
         ),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: Colors.grey[50], // Consistent
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,

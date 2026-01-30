@@ -4,8 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:serbisu/app/routes/app_routes.dart';
 import 'package:serbisu/core/utils/app_lifecycle_observer.dart';
 import 'package:serbisu/core/widgets/lottie_loading.dart';
-import 'package:serbisu/features/common/login/sign_in_screen.dart'
-    hide AppLifecycleObserver;
 import 'package:serbisu/features/homeowner/booking/views/booking_history_view.dart';
 import 'package:serbisu/features/homeowner/favorites/views/favorites_view.dart';
 import 'package:serbisu/features/homeowner/profile/views/edit_profile_view.dart';
@@ -16,7 +14,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:unicons/unicons.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:babstrap_settings_screen/babstrap_settings_screen.dart';
+import 'package:settings_ui/settings_ui.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -109,16 +107,14 @@ class _ProfileScreenState extends State<ProfileScreen>
         setState(() => _email = user.email ?? '');
 
         // Use _firestore to get user's name and profile image
-        final userDoc = await _firestore
-            .collection('homeowners')
-            .doc(user.uid)
-            .get();
+        final userDoc =
+            await _firestore.collection('homeowners').doc(user.uid).get();
         if (userDoc.exists) {
           final data = userDoc.data();
           if (data != null) {
             setState(() {
-              _fullName = '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}'
-                  .trim();
+              _fullName =
+                  '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}'.trim();
               _profileImageUrl = data['profileImageUrl'] ?? '';
             });
           }
@@ -158,181 +154,327 @@ class _ProfileScreenState extends State<ProfileScreen>
       ),
       body: _isLoading
           ? _buildSkeletonUI()
-          : Padding(
-              padding: const EdgeInsets.all(10),
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  BigUserCard(
-                    backgroundColor: const Color(0xFF003B73),
-                    userName: _fullName.isNotEmpty ? _fullName : "Homeowner",
-                    userMoreInfo: Text(
-                      _email,
-                      style: GoogleFonts.poppins(
-                        color: Colors.white,
-                        fontSize: 14,
-                      ),
-                    ),
-                    userProfilePic: _profileImageUrl.isNotEmpty
-                        ? NetworkImage(_profileImageUrl)
-                        : const AssetImage("assets/SerBisU.png")
-                              as ImageProvider,
-                    cardActionWidget: SettingsItem(
-                      icons: UniconsLine.edit_alt,
-                      iconStyle: IconStyle(
-                        withBackground: true,
-                        borderRadius: 50,
-                        backgroundColor: Colors.amber,
-                      ),
-                      title: "Edit Profile",
-                      subtitle: "Tap to change your data",
-                      onTap: () async {
-                        final currentContext = context;
-                        final user = _auth.currentUser;
-                        if (user != null) {
-                          try {
-                            await _firestore
-                                .collection('homeowners')
-                                .doc(user.uid)
-                                .get();
-                          } catch (e) {
-                            debugPrint('Error pre-fetching user data: $e');
-                          }
-                        }
-
-                        if (!mounted || !currentContext.mounted) return;
-
-                        Navigator.push(
-                          currentContext,
-                          MaterialPageRoute(
-                            builder: (context) => const EditProfileScreen(),
+          : SettingsList(
+              physics: const AlwaysScrollableScrollPhysics(),
+              lightTheme: const SettingsThemeData(
+                settingsListBackground: Color(0xFFF8F9FA),
+                settingsSectionBackground: Colors.white,
+                dividerColor: Colors.transparent,
+              ),
+              sections: [
+                // User Profile Header
+                CustomSettingsSection(
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    color: Colors.white,
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF003B73),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF003B73)
+                                    .withValues(alpha: 0.3),
+                                blurRadius: 20,
+                                offset: const Offset(0, 10),
+                              ),
+                            ],
                           ),
-                        ).then((_) => _loadUserData());
-                      },
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: CircleAvatar(
+                                  radius: 35,
+                                  backgroundColor: Colors.grey[200],
+                                  backgroundImage: _profileImageUrl.isNotEmpty
+                                      ? NetworkImage(_profileImageUrl)
+                                      : null,
+                                  child: _profileImageUrl.isEmpty
+                                      ? Icon(
+                                          UniconsLine.user,
+                                          size: 35,
+                                          color: const Color(0xFF003B73),
+                                        )
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _fullName.isNotEmpty
+                                          ? _fullName
+                                          : "Homeowner",
+                                      style: GoogleFonts.poppins(
+                                        color: Colors.white,
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      _email,
+                                      style: GoogleFonts.poppins(
+                                        color:
+                                            Colors.white.withValues(alpha: 0.8),
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.amber,
+                                  borderRadius: BorderRadius.circular(50),
+                                ),
+                                child: IconButton(
+                                  icon: const Icon(UniconsLine.edit_alt,
+                                      color: Colors.white),
+                                  onPressed: () async {
+                                    final currentContext = context;
+                                    final user = _auth.currentUser;
+                                    if (user != null) {
+                                      try {
+                                        await _firestore
+                                            .collection('homeowners')
+                                            .doc(user.uid)
+                                            .get();
+                                      } catch (e) {
+                                        debugPrint(
+                                            'Error pre-fetching user data: $e');
+                                      }
+                                    }
+                                    if (!mounted || !currentContext.mounted)
+                                      return;
+                                    Navigator.push(
+                                      currentContext,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            const EditProfileScreen(),
+                                      ),
+                                    ).then((_) => _loadUserData());
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  SettingsGroup(
-                    settingsGroupTitle: "Account Settings",
-                    items: [
-                      SettingsItem(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  const BookingHistoryScreen(),
-                            ),
-                          );
-                        },
-                        icons: UniconsLine.history,
-                        iconStyle: IconStyle(backgroundColor: Colors.purple),
-                        title: 'Booking History',
-                        subtitle: "View your past bookings",
-                      ),
-                      SettingsItem(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const FavoritesScreen(),
-                            ),
-                          );
-                        },
-                        icons: UniconsLine.heart,
-                        iconStyle: IconStyle(backgroundColor: Colors.pink),
-                        title: 'My Favorites',
-                        subtitle: "View your favorite workers",
-                      ),
-                    ],
+                ),
+
+                // Account Settings
+                SettingsSection(
+                  title: Text(
+                    'Account Settings',
+                    style: GoogleFonts.poppins(
+                      color: const Color(0xFF003B73),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  SettingsGroup(
-                    settingsGroupTitle: "Skilled Worker",
-                    items: [
-                      SettingsItem(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  const ScanVerificationScreen(),
-                            ),
-                          );
-                        },
-                        icons: UniconsLine.qrcode_scan,
-                        iconStyle: IconStyle(backgroundColor: Colors.black),
-                        title: 'Scan Verification',
-                        subtitle: "Verify worker QR code",
-                      ),
-                    ],
-                  ),
-                  SettingsGroup(
-                    settingsGroupTitle: "Support",
-                    items: [
-                      SettingsItem(
-                        onTap: () async {
-                          final Uri url = Uri.parse(
-                            'https://serbisu-playstore.web.app/',
-                          );
-                          if (await canLaunchUrl(url)) {
-                            await launchUrl(url);
-                          }
-                        },
-                        icons: UniconsLine.globe,
-                        iconStyle: IconStyle(backgroundColor: Colors.blue),
-                        title: 'Visit Our Website',
-                        subtitle: "Check our latest updates",
-                      ),
-                      SettingsItem(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  const ContactSupportScreen(),
-                            ),
-                          );
-                        },
-                        icons: UniconsLine.comment_dots,
-                        iconStyle: IconStyle(backgroundColor: Colors.orange),
-                        title: 'Contact Support',
-                        subtitle: "Get help with your issues",
-                      ),
-                    ],
-                  ),
-                  SettingsGroup(
-                    settingsGroupTitle: "Account",
-                    items: [
-                      SettingsItem(
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            builder: (context) => _buildLogoutDialog(context),
-                          );
-                        },
-                        icons: UniconsLine.signout,
-                        iconStyle: IconStyle(backgroundColor: Colors.red),
-                        title: "Sign Out",
-                        subtitle: "Log out from the app",
-                        titleStyle: GoogleFonts.poppins(
-                          color: Colors.red,
-                          fontWeight: FontWeight.bold,
+                  tiles: [
+                    SettingsTile.navigation(
+                      leading: _buildIcon(UniconsLine.history, Colors.purple),
+                      title: Text(
+                        'Booking History',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          color: const Color(0xFF1E1E1E),
                         ),
                       ),
-                    ],
+                      description: Text(
+                        'View your past bookings',
+                        style: GoogleFonts.poppins(fontSize: 12),
+                      ),
+                      onPressed: (context) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const BookingHistoryScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    SettingsTile.navigation(
+                      leading: _buildIcon(UniconsLine.heart, Colors.pink),
+                      title: Text(
+                        'My Favorites',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          color: const Color(0xFF1E1E1E),
+                        ),
+                      ),
+                      description: Text(
+                        'View your favorite workers',
+                        style: GoogleFonts.poppins(fontSize: 12),
+                      ),
+                      onPressed: (context) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const FavoritesScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+
+                // Skilled Worker
+                SettingsSection(
+                  title: Text(
+                    'Skilled Worker',
+                    style: GoogleFonts.poppins(
+                      color: const Color(0xFF003B73),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  const SizedBox(height: 20),
-                  Center(
-                    child: Text(
-                      'Version 1.0.0',
-                      style: GoogleFonts.poppins(
-                        color: Colors.grey,
-                        fontSize: 12,
+                  tiles: [
+                    SettingsTile.navigation(
+                      leading:
+                          _buildIcon(UniconsLine.qrcode_scan, Colors.black),
+                      title: Text(
+                        'Scan Verification',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          color: const Color(0xFF1E1E1E),
+                        ),
+                      ),
+                      description: Text(
+                        'Verify worker QR code',
+                        style: GoogleFonts.poppins(fontSize: 12),
+                      ),
+                      onPressed: (context) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                const ScanVerificationScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+
+                // Support
+                SettingsSection(
+                  title: Text(
+                    'Support',
+                    style: GoogleFonts.poppins(
+                      color: const Color(0xFF003B73),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  tiles: [
+                    SettingsTile.navigation(
+                      leading: _buildIcon(UniconsLine.globe, Colors.blue),
+                      title: Text(
+                        'Visit Our Website',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          color: const Color(0xFF1E1E1E),
+                        ),
+                      ),
+                      description: Text(
+                        'Check our latest updates',
+                        style: GoogleFonts.poppins(fontSize: 12),
+                      ),
+                      onPressed: (context) async {
+                        final Uri url =
+                            Uri.parse('https://serbisu-playstore.web.app/');
+                        if (await canLaunchUrl(url)) {
+                          await launchUrl(url);
+                        }
+                      },
+                    ),
+                    SettingsTile.navigation(
+                      leading:
+                          _buildIcon(UniconsLine.comment_dots, Colors.orange),
+                      title: Text(
+                        'Contact Support',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          color: const Color(0xFF1E1E1E),
+                        ),
+                      ),
+                      description: Text(
+                        'Get help with your issues',
+                        style: GoogleFonts.poppins(fontSize: 12),
+                      ),
+                      onPressed: (context) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ContactSupportScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+
+                // Account
+                SettingsSection(
+                  title: Text(
+                    'Account',
+                    style: GoogleFonts.poppins(
+                      color: const Color(0xFF003B73),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  tiles: [
+                    SettingsTile.navigation(
+                      leading: _buildIcon(UniconsLine.signout, Colors.red),
+                      title: Text(
+                        'Sign Out',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          color: Colors.red,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      description: Text(
+                        'Log out from the app',
+                        style: GoogleFonts.poppins(fontSize: 12),
+                      ),
+                      onPressed: (context) {
+                        showDialog(
+                          context: context,
+                          builder: (context) => _buildLogoutDialog(context),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+
+                CustomSettingsSection(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 20, bottom: 50),
+                    child: Center(
+                      child: Text(
+                        'Version 1.0.0',
+                        style: GoogleFonts.poppins(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 50),
-                ],
-              ),
+                ),
+              ],
             ),
     );
   }
@@ -603,6 +745,21 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildIcon(IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        icon,
+        color: color,
+        size: 20,
       ),
     );
   }

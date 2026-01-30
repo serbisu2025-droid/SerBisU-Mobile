@@ -6,10 +6,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:io';
-import 'package:serbisu/core/widgets/dob_bottom_picker.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
-import 'package:babstrap_settings_screen/babstrap_settings_screen.dart';
+import 'package:settings_ui/settings_ui.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -279,147 +278,242 @@ class _EditProfileScreenState extends State<EditProfileScreen>
       ),
       body: _isLoading && !_hasLoadedInitialData
           ? _buildLoadingShimmer()
-          : SingleChildScrollView(
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      children: [
-                        BigUserCard(
-                          backgroundColor: const Color(0xFF003B73),
-                          userName:
-                              "${_firstNameController.text} ${_lastNameController.text}",
-                          userMoreInfo: Text(
+          : Form(
+              key: _formKey,
+              child: SettingsList(
+                physics: const AlwaysScrollableScrollPhysics(),
+                lightTheme: const SettingsThemeData(
+                  settingsListBackground: Color(0xFFF8F9FA),
+                  settingsSectionBackground: Colors.white,
+                ),
+                sections: [
+                  CustomSettingsSection(
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      color: Colors.white, // Match section background
+                      child: Column(
+                        children: [
+                          GestureDetector(
+                            onTap: _pickImage,
+                            child: Stack(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black12,
+                                        blurRadius: 10,
+                                        offset: Offset(0, 5),
+                                      ),
+                                    ],
+                                  ),
+                                  child: CircleAvatar(
+                                    radius: 50,
+                                    backgroundColor: Colors.grey[200],
+                                    backgroundImage: _imageFile != null
+                                        ? FileImage(_imageFile!)
+                                        : (_profileImageUrl.isNotEmpty
+                                            ? NetworkImage(_profileImageUrl)
+                                            : null) as ImageProvider?,
+                                    child: _imageFile == null &&
+                                            _profileImageUrl.isEmpty
+                                        ? Icon(
+                                            UniconsLine.user,
+                                            size: 50,
+                                            color: const Color(0xFF003B73),
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.amber,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      UniconsLine.camera_plus,
+                                      color: Colors.white,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            "${_firstNameController.text} ${_lastNameController.text}",
+                            style: GoogleFonts.poppins(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF003B73),
+                            ),
+                          ),
+                          Text(
                             _mobileNumberController.text.isNotEmpty
                                 ? _mobileNumberController.text
                                 : "No number provided",
                             style: GoogleFonts.poppins(
-                              color: Colors.white,
                               fontSize: 14,
+                              color: Colors.grey[600],
                             ),
                           ),
-                          userProfilePic: _imageFile != null
-                              ? FileImage(_imageFile!)
-                              : (_profileImageUrl.isNotEmpty
-                                      ? NetworkImage(_profileImageUrl)
-                                      : const AssetImage("assets/SerBisU.png"))
-                                  as ImageProvider,
-                          cardActionWidget: SettingsItem(
-                            icons: UniconsLine.camera_plus,
-                            iconStyle: IconStyle(
-                              withBackground: true,
-                              borderRadius: 50,
-                              backgroundColor: Colors.amber,
-                            ),
-                            title: "Change Photo",
-                            subtitle: "Tap to upload",
-                            onTap: _pickImage,
-                          ),
-                        ),
-                        const SizedBox(height: 32),
-                        Form(
-                          key: _formKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildSectionTitle('Personal Information'),
-                              const SizedBox(height: 16),
-                              _buildTextField(
-                                controller: _firstNameController,
-                                label: 'First Name',
-                                prefixIcon: UniconsLine.user,
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Please enter your first name';
-                                  }
-                                  return null;
-                                },
-                              ),
-                              const SizedBox(height: 16),
-                              _buildTextField(
-                                controller: _lastNameController,
-                                label: 'Last Name',
-                                prefixIcon: UniconsLine.user,
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Please enter your last name';
-                                  }
-                                  return null;
-                                },
-                              ),
-                              const SizedBox(height: 24),
-                              _buildSectionTitle('Contact Information'),
-                              const SizedBox(height: 16),
-                              _buildTextField(
-                                controller: _mobileNumberController,
-                                label: 'Mobile Number',
-                                prefixIcon: UniconsLine.phone,
-                                keyboardType: TextInputType.phone,
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Please enter your mobile number';
-                                  }
-
-                                  // Check for Philippine mobile number format
-                                  // Accept both +639XXXXXXXXX (12 chars) and 09XXXXXXXXX (11 chars)
-                                  bool isValidPhFormat = false;
-
-                                  if (value.startsWith('+63') &&
-                                      value.length == 12) {
-                                    isValidPhFormat = RegExp(
-                                      r'^\+63[0-9]{9}$',
-                                    ).hasMatch(value);
-                                  } else if (value.startsWith('09') &&
-                                      value.length == 11) {
-                                    isValidPhFormat = RegExp(
-                                      r'^09[0-9]{9}$',
-                                    ).hasMatch(value);
-                                  }
-
-                                  if (!isValidPhFormat) {
-                                    return 'Please enter a valid Philippine mobile number\n(09XXXXXXXXX or +639XXXXXXXXX)';
-                                  }
-
-                                  return null;
-                                },
-                              ),
-                              const SizedBox(height: 24),
-                              _buildSectionTitle('Additional Information'),
-                              const SizedBox(height: 16),
-                              _buildTextField(
-                                controller: _ageController,
-                                label: 'Age',
-                                prefixIcon: UniconsLine.calendar_alt,
-                                keyboardType: TextInputType.number,
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Please enter your age';
-                                  }
-                                  final age = int.tryParse(value);
-                                  if (age == null || age < 18) {
-                                    return 'You must be at least 18 years old';
-                                  }
-                                  return null;
-                                },
-                              ),
-                              const SizedBox(height: 16),
-                              _buildTextField(
-                                controller: _locationController,
-                                label: 'Location',
-                                prefixIcon: UniconsLine.location_point,
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Please enter your location';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
+                  ),
+                  SettingsSection(
+                    title: Text(
+                      'Personal Information',
+                      style: GoogleFonts.poppins(
+                        color: const Color(0xFF003B73),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    tiles: [
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: _buildTextField(
+                            controller: _firstNameController,
+                            label: 'First Name',
+                            prefixIcon: UniconsLine.user,
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please enter your first name';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ),
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: _buildTextField(
+                            controller: _lastNameController,
+                            label: 'Last Name',
+                            prefixIcon: UniconsLine.user,
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please enter your last name';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SettingsSection(
+                    title: Text(
+                      'Contact Information',
+                      style: GoogleFonts.poppins(
+                        color: const Color(0xFF003B73),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    tiles: [
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: _buildTextField(
+                            controller: _mobileNumberController,
+                            label: 'Mobile Number',
+                            prefixIcon: UniconsLine.phone,
+                            keyboardType: TextInputType.phone,
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please enter your mobile number';
+                              }
+                              bool isValidPhFormat = false;
+                              if (value.startsWith('+63') &&
+                                  value.length == 12) {
+                                isValidPhFormat =
+                                    RegExp(r'^\+63[0-9]{9}$').hasMatch(value);
+                              } else if (value.startsWith('09') &&
+                                  value.length == 11) {
+                                isValidPhFormat =
+                                    RegExp(r'^09[0-9]{9}$').hasMatch(value);
+                              }
+                              if (!isValidPhFormat) {
+                                return 'Please enter a valid Philippine mobile number\n(09XXXXXXXXX or +639XXXXXXXXX)';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SettingsSection(
+                    title: Text(
+                      'Additional Information',
+                      style: GoogleFonts.poppins(
+                        color: const Color(0xFF003B73),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    tiles: [
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: _buildTextField(
+                            controller: _ageController,
+                            label: 'Age',
+                            prefixIcon: UniconsLine.calendar_alt,
+                            keyboardType: TextInputType.number,
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please enter your age';
+                              }
+                              final age = int.tryParse(value);
+                              if (age == null || age < 18) {
+                                return 'You must be at least 18 years old';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ),
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: _buildTextField(
+                            controller: _locationController,
+                            label: 'Location',
+                            prefixIcon: UniconsLine.location_point,
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please enter your location';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  // Add extra space at the bottom for the FAB/BottomBar
+                  CustomSettingsSection(
+                    child: const SizedBox(height: 100),
                   ),
                 ],
               ),
@@ -468,17 +562,6 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                       ),
               ),
             ),
-    );
-  }
-
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: GoogleFonts.poppins(
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-        color: const Color(0xFF003B73),
-      ),
     );
   }
 

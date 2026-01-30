@@ -23,6 +23,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:serbisu/core/utils/back_button_handler.dart';
 import 'package:serbisu/core/widgets/lottie_loading.dart';
+import 'package:settings_ui/settings_ui.dart';
 
 class SWProfileScreen extends StatefulWidget {
   const SWProfileScreen({super.key});
@@ -68,10 +69,8 @@ class _SWProfileScreenState extends State<SWProfileScreen>
         // Set email from auth
         setState(() => _email = user.email ?? '');
 
-        final doc = await _firestore
-            .collection('skilled_workers')
-            .doc(user.uid)
-            .get();
+        final doc =
+            await _firestore.collection('skilled_workers').doc(user.uid).get();
         if (doc.exists) {
           setState(() {
             _userData = doc.data() ?? {};
@@ -148,475 +147,475 @@ class _SWProfileScreenState extends State<SWProfileScreen>
         ),
         body: _isLoading
             ? _buildSkeletonUI()
-            : SingleChildScrollView(
+            : SettingsList(
                 physics: const AlwaysScrollableScrollPhysics(),
-                child: Column(
-                  children: [
-                    // Profile header section
-                    Container(
-                      color: Colors.white,
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        children: [
-                          Row(
+                lightTheme: const SettingsThemeData(
+                  settingsListBackground: Color(0xFFF8F9FA),
+                  settingsSectionBackground: Colors.white,
+                  dividerColor: Colors.transparent,
+                ),
+                sections: [
+                  // Profile Header & Stats
+                  CustomSettingsSection(
+                    child: Column(
+                      children: [
+                        Container(
+                          color: Colors.white,
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.black.withValues(alpha: 0.1),
-                                    width: 2,
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color:
+                                            Colors.black.withValues(alpha: 0.1),
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: CircleAvatar(
+                                      radius: 35,
+                                      backgroundColor: Colors.grey[200],
+                                      backgroundImage:
+                                          _userData['profileImage'] != null &&
+                                                  _userData['profileImage']
+                                                      .toString()
+                                                      .isNotEmpty
+                                              ? NetworkImage(
+                                                  _userData['profileImage'])
+                                              : null,
+                                      child: _userData['profileImage'] ==
+                                                  null ||
+                                              _userData['profileImage']
+                                                  .toString()
+                                                  .isEmpty
+                                          ? Icon(
+                                              _userData['serviceInfo']
+                                                          ?['workerType'] ==
+                                                      'Freelancer'
+                                                  ? Icons.person
+                                                  : Icons.business,
+                                              size: 40,
+                                              color: const Color(0xFF003B73),
+                                            )
+                                          : null,
+                                    ),
                                   ),
-                                ),
-                                child: CircleAvatar(
-                                  radius: 35,
-                                  backgroundColor: Colors.grey[200],
-                                  backgroundImage:
-                                      _userData['profileImage'] != null &&
-                                          _userData['profileImage']
-                                              .toString()
-                                              .isNotEmpty
-                                      ? NetworkImage(_userData['profileImage'])
-                                            as ImageProvider
-                                      : null,
-                                  child:
-                                      _userData['profileImage'] == null ||
-                                          _userData['profileImage']
-                                              .toString()
-                                              .isEmpty
-                                      ? Icon(
-                                          _userData['serviceInfo']?['workerType'] ==
-                                                  'Freelancer'
-                                              ? Icons.person
-                                              : Icons.business,
-                                          size: 40,
-                                          color: const Color(0xFF003B73),
-                                        )
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(width: 20),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _userData['personalInfo']?['fullName'] ??
-                                          'Skilled Worker',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      _email,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 14,
-                                        color: Colors.grey[600],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    // Verification status badge
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _isVerified(_userData)
-                                            ? const Color(0xFFE6F4EA)
-                                            : const Color(0xFFFFF8E1),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: _isVerified(_userData)
-                                              ? const Color(0xFF34A853)
-                                              : const Color(0xFFFFA000),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            _isVerified(_userData)
-                                                ? Icons.verified_user
-                                                : Icons.pending,
-                                            size: 14,
-                                            color: _isVerified(_userData)
-                                                ? const Color(0xFF34A853)
-                                                : const Color(0xFFFFA000),
+                                  const SizedBox(width: 20),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          _userData['personalInfo']
+                                                  ?['fullName'] ??
+                                              'Skilled Worker',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.black,
                                           ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            _isVerified(_userData)
-                                                ? 'Verified Account'
-                                                : 'Verification Pending',
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w500,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          _email,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 14,
+                                            color: Colors.grey[600],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        // Verification status badge
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: _isVerified(_userData)
+                                                ? const Color(0xFFE6F4EA)
+                                                : const Color(0xFFFFF8E1),
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                            border: Border.all(
                                               color: _isVerified(_userData)
                                                   ? const Color(0xFF34A853)
                                                   : const Color(0xFFFFA000),
+                                              width: 1,
                                             ),
                                           ),
-                                        ],
-                                      ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                _isVerified(_userData)
+                                                    ? Icons.verified_user
+                                                    : Icons.pending,
+                                                size: 14,
+                                                color: _isVerified(_userData)
+                                                    ? const Color(0xFF34A853)
+                                                    : const Color(0xFFFFA000),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                _isVerified(_userData)
+                                                    ? 'Verified Account'
+                                                    : 'Verification Pending',
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: _isVerified(_userData)
+                                                      ? const Color(0xFF34A853)
+                                                      : const Color(0xFFFFA000),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                        ],
+                        ),
+                        // Stats row
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 16,
+                          ),
+                          color: Colors.white, // Keep background consistent
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                            children: [
+                              _buildStatItem(
+                                'Orders',
+                                _userData['orders']?.toString() ?? '0',
+                              ),
+                              _buildRatingItem(
+                                'Rating',
+                                _getFormattedRating(_userData),
+                                _getFormattedTotalRatings(_userData),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Account Settings
+                  SettingsSection(
+                    title: Text(
+                      'Account Settings',
+                      style: GoogleFonts.poppins(
+                        fontSize: 16, // Matched size to previous
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF003B73),
                       ),
                     ),
-                    const SizedBox(height: 24),
-
-                    // Stats row
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 16,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _buildStatItem(
-                            'Orders',
-                            _userData['orders']?.toString() ?? '0',
-                          ),
-                          _buildRatingItem(
-                            'Rating',
-                            _getFormattedRating(_userData),
-                            _getFormattedTotalRatings(_userData),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    // Account Settings Section
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Account Settings',
-                            style: GoogleFonts.poppins(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Account Settings Menu Items
-                    _buildMenuItem(
-                      icon: UniconsLine.edit_alt,
-                      title: 'Edit Profile',
-                      onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                const PersonalInformationScreen(),
-                          ),
-                        );
-                        if (result == true) {
-                          _loadUserData();
-                        }
-                      },
-                      showDivider: true,
-                    ),
-
-                    if (_userData['serviceInfo']?['workerType'] != 'Freelancer')
-                      _buildMenuItem(
-                        icon: UniconsLine.building,
-                        title: 'Business Information',
-                        onTap: () async {
+                    tiles: [
+                      SettingsTile.navigation(
+                        leading:
+                            _buildIcon(UniconsLine.edit_alt, Colors.blueAccent),
+                        title: Text(
+                          'Edit Profile',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) async {
                           final result = await Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) =>
-                                  const BusinessInformationScreen(),
+                                  const PersonalInformationScreen(),
                             ),
                           );
                           if (result == true) {
                             _loadUserData();
                           }
                         },
-                        showDivider: true,
                       ),
-
-                    _buildMenuItem(
-                      icon: UniconsLine.history,
-                      title: 'Booking History',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                const SWBookingHistoryScreen(),
+                      if (_userData['serviceInfo']?['workerType'] !=
+                          'Freelancer')
+                        SettingsTile.navigation(
+                          leading:
+                              _buildIcon(UniconsLine.building, Colors.orange),
+                          title: Text(
+                            'Business Information',
+                            style: GoogleFonts.poppins(fontSize: 16),
                           ),
-                        );
-                      },
-                      showDivider: true,
-                    ),
-
-                    _buildMenuItem(
-                      icon: UniconsLine.star,
-                      title: 'Reviews & Ratings',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ReviewsScreen(),
-                          ),
-                        );
-                      },
-                      showDivider: true,
-                    ),
-
-                    _buildMenuItem(
-                      icon: UniconsLine.qrcode_scan,
-                      title: 'My QR Code',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                QRCodeScreen(userData: _userData),
-                          ),
-                        );
-                      },
-                      showDivider: true,
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    // Skilled Worker Section
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Skilled Worker',
-                            style: GoogleFonts.poppins(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Skilled Worker Menu Items
-                    _buildMenuItem(
-                      icon: UniconsLine.wrench,
-                      title: 'My Services',
-                      onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const MyServicesScreen(),
-                          ),
-                        );
-                        if (result == true) {
-                          _loadUserData();
-                        }
-                      },
-                      showDivider: true,
-                    ),
-
-                    _buildMenuItem(
-                      icon: UniconsLine.clock,
-                      title: 'Availability',
-                      onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const WorkingHoursScreen(),
-                          ),
-                        );
-                        if (result == true) {
-                          _loadUserData();
-                        }
-                      },
-                      showDivider: true,
-                    ),
-
-                    _buildMenuItem(
-                      icon: UniconsLine.map_marker,
-                      title: 'Service Area',
-                      onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ServiceAreaScreen(),
-                          ),
-                        );
-                        if (result == true) {
-                          _loadUserData();
-                        }
-                      },
-                      showDivider: true,
-                    ),
-
-                    _buildMenuItem(
-                      icon: UniconsLine.dollar_alt,
-                      title: 'Pricing',
-                      onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const PricingScreen(),
-                          ),
-                        );
-                        if (result == true) {
-                          _loadUserData();
-                        }
-                      },
-                      showDivider: true,
-                    ),
-
-                    _buildMenuItem(
-                      icon: UniconsLine.image,
-                      title: 'Gallery',
-                      onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const GalleryScreen(),
-                          ),
-                        );
-                        if (result == true) {
-                          _loadUserData();
-                        }
-                      },
-                      showDivider: true,
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    // Support Section
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Support',
-                            style: GoogleFonts.poppins(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Support Menu Items
-                    _buildMenuItem(
-                      icon: UniconsLine.comment_dots,
-                      title: 'Contact Support',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ContactSupportScreen(),
-                          ),
-                        );
-                      },
-                      showDivider: true,
-                    ),
-
-                    _buildMenuItem(
-                      icon: UniconsLine.info_circle,
-                      title: 'Privacy Policy',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const PrivacyPolicyScreen(),
-                          ),
-                        );
-                      },
-                      showDivider: true,
-                    ),
-
-                    _buildMenuItem(
-                      icon: UniconsLine.file_alt,
-                      title: 'Terms of Service',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const TermsOfServiceScreen(),
-                          ),
-                        );
-                      },
-                      showDivider: true,
-                    ),
-
-                    // Logout Button
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
-                      ),
-                      child: Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.black, width: 1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: TextButton(
-                          onPressed: () {
-                            _showLogoutConfirmationDialog();
+                          onPressed: (context) async {
+                            final result = await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const BusinessInformationScreen(),
+                              ),
+                            );
+                            if (result == true) {
+                              _loadUserData();
+                            }
                           },
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          child: Text(
-                            'Log out',
-                            style: GoogleFonts.poppins(
-                              color: Colors.black,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
                         ),
+                      SettingsTile.navigation(
+                        leading: _buildIcon(UniconsLine.history, Colors.purple),
+                        title: Text(
+                          'Booking History',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const SWBookingHistoryScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      SettingsTile.navigation(
+                        leading: _buildIcon(UniconsLine.star, Colors.amber),
+                        title: Text(
+                          'Reviews & Ratings',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const ReviewsScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      SettingsTile.navigation(
+                        leading:
+                            _buildIcon(UniconsLine.qrcode_scan, Colors.black),
+                        title: Text(
+                          'My QR Code',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  QRCodeScreen(userData: _userData),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+
+                  // Skilled Worker
+                  SettingsSection(
+                    title: Text(
+                      'Skilled Worker',
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF003B73),
                       ),
                     ),
+                    tiles: [
+                      SettingsTile.navigation(
+                        leading: _buildIcon(UniconsLine.wrench, Colors.teal),
+                        title: Text(
+                          'My Services',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) async {
+                          final result = await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const MyServicesScreen(),
+                            ),
+                          );
+                          if (result == true) {
+                            _loadUserData();
+                          }
+                        },
+                      ),
+                      SettingsTile.navigation(
+                        leading: _buildIcon(UniconsLine.clock, Colors.indigo),
+                        title: Text(
+                          'Availability',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) async {
+                          final result = await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const WorkingHoursScreen(),
+                            ),
+                          );
+                          if (result == true) {
+                            _loadUserData();
+                          }
+                        },
+                      ),
+                      SettingsTile.navigation(
+                        leading: _buildIcon(UniconsLine.map_marker, Colors.red),
+                        title: Text(
+                          'Service Area',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) async {
+                          final result = await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const ServiceAreaScreen(),
+                            ),
+                          );
+                          if (result == true) {
+                            _loadUserData();
+                          }
+                        },
+                      ),
+                      SettingsTile.navigation(
+                        leading:
+                            _buildIcon(UniconsLine.dollar_alt, Colors.green),
+                        title: Text(
+                          'Pricing',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) async {
+                          final result = await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const PricingScreen(),
+                            ),
+                          );
+                          if (result == true) {
+                            _loadUserData();
+                          }
+                        },
+                      ),
+                      SettingsTile.navigation(
+                        leading:
+                            _buildIcon(UniconsLine.image, Colors.deepPurple),
+                        title: Text(
+                          'Gallery',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) async {
+                          final result = await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const GalleryScreen(),
+                            ),
+                          );
+                          if (result == true) {
+                            _loadUserData();
+                          }
+                        },
+                      ),
+                    ],
+                  ),
 
-                    // Version Text
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
+                  // Support
+                  SettingsSection(
+                    title: Text(
+                      'Support',
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF003B73),
+                      ),
+                    ),
+                    tiles: [
+                      SettingsTile.navigation(
+                        leading:
+                            _buildIcon(UniconsLine.comment_dots, Colors.cyan),
+                        title: Text(
+                          'Contact Support',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const ContactSupportScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      SettingsTile.navigation(
+                        leading:
+                            _buildIcon(UniconsLine.info_circle, Colors.grey),
+                        title: Text(
+                          'Privacy Policy',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const PrivacyPolicyScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      SettingsTile.navigation(
+                        leading:
+                            _buildIcon(UniconsLine.file_alt, Colors.blueGrey),
+                        title: Text(
+                          'Terms of Service',
+                          style: GoogleFonts.poppins(fontSize: 16),
+                        ),
+                        onPressed: (context) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const TermsOfServiceScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+
+                  // Logout
+                  SettingsSection(
+                    title: Text(
+                      'Account',
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF003B73),
+                      ),
+                    ),
+                    tiles: [
+                      SettingsTile.navigation(
+                        leading: _buildIcon(UniconsLine.signout, Colors.red),
+                        title: Text(
+                          'Log out',
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            color: Colors.red,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onPressed: (context) {
+                          _showLogoutConfirmationDialog();
+                        },
+                      ),
+                    ],
+                  ),
+
+                  // Version
+                  CustomSettingsSection(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 20, bottom: 50),
                       child: Center(
                         child: Text(
                           'Version 1.0.0',
@@ -627,12 +626,24 @@ class _SWProfileScreenState extends State<SWProfileScreen>
                         ),
                       ),
                     ),
-
-                    // Extra space at bottom to ensure scrollability
-                    const SizedBox(height: 100),
-                  ],
-                ),
+                  ),
+                ],
               ),
+      ),
+    );
+  }
+
+  Widget _buildIcon(IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        icon,
+        color: color,
+        size: 20,
       ),
     );
   }
@@ -941,47 +952,5 @@ class _SWProfileScreenState extends State<SWProfileScreen>
 
     // Return true if status is 'verified', false for any other status (pending, rejected, etc.)
     return status == 'verified';
-  }
-
-  // Add the _buildMenuItem method
-  Widget _buildMenuItem({
-    required IconData icon,
-    required String title,
-    required VoidCallback onTap,
-    bool showDivider = false,
-  }) {
-    return Column(
-      children: [
-        InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Row(
-              children: [
-                Icon(icon, size: 24, color: Colors.black),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      color: Colors.black,
-                    ),
-                  ),
-                ),
-                Icon(Icons.chevron_right, color: Colors.grey[400]),
-              ],
-            ),
-          ),
-        ),
-        if (showDivider)
-          Divider(
-            height: 1,
-            color: Colors.grey[200],
-            indent: 20,
-            endIndent: 20,
-          ),
-      ],
-    );
   }
 }
