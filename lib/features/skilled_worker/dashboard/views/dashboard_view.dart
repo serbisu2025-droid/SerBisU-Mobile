@@ -6,6 +6,7 @@ import 'package:serbisu/core/services/notification_service.dart';
 import 'package:serbisu/core/utils/ui_mode_service.dart';
 import 'package:serbisu/features/skilled_worker/dashboard/views/tips_view.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/registration_controller.dart';
+import 'package:serbisu/core/widgets/location_picker_screen.dart';
 import 'package:serbisu/core/widgets/skilled_worker_nav_bar.dart';
 import 'package:serbisu/features/skilled_worker/jobs/views/sw_jobs_view.dart';
 import 'package:serbisu/features/skilled_worker/messages/views/sw_messages_view.dart';
@@ -919,6 +920,46 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
     }
   }
 
+  void _navigateToChangeLocation() {
+    final initialAddress =
+        _userAddress.isEmpty || _userAddress == 'Set your address'
+            ? null
+            : _userAddress;
+    Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LocationPickerScreen(
+          initialAddress: initialAddress,
+        ),
+      ),
+    ).then((result) async {
+      if (result == null || !mounted) return;
+      final address = result['address'] as String?;
+      final lat = result['lat'] as double?;
+      final lng = result['lng'] as double?;
+      if (address == null || lat == null || lng == null) return;
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+      try {
+        await FirebaseFirestore.instance
+            .collection('skilled_workers')
+            .doc(user.uid)
+            .update({
+          'coordinates': GeoPoint(lat, lng),
+          'location.address': address,
+        });
+        if (!mounted) return;
+        _loadUserData();
+        Fluttertoast.showToast(msg: 'Location updated');
+      } catch (e) {
+        if (mounted) {
+          Fluttertoast.showToast(msg: 'Failed to update location');
+        }
+        debugPrint('Error updating skilled worker location: $e');
+      }
+    });
+  }
+
   Future<void> _updateJobStatus(String jobId, String status,
       {String? reason}) async {
     // Set the current job as processing
@@ -1269,93 +1310,96 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
         ),
         title: Row(
           children: [
-            // User profile and location info
+            // User profile and location info (tappable to change location)
             Expanded(
-              child: Row(
-                children: [
-                  // Profile image
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.3),
-                        width: 2,
+              child: GestureDetector(
+                onTap: _navigateToChangeLocation,
+                child: Row(
+                  children: [
+                    // Profile image
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.3),
+                          width: 2,
+                        ),
+                        color: _profileImageUrl.isEmpty
+                            ? Colors.white.withValues(alpha: 0.2)
+                            : null,
                       ),
-                      color: _profileImageUrl.isEmpty
-                          ? Colors.white.withValues(alpha: 0.2)
-                          : null,
-                    ),
-                    child: _profileImageUrl.isNotEmpty
-                        ? Center(
-                            child: ClipOval(
-                              child: SizedBox(
-                                width: 36,
-                                height: 36,
-                                child: Image.network(
-                                  _profileImageUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return Icon(
-                                      Icons.person,
-                                      color: Colors.white,
-                                      size: 20,
-                                    );
-                                  },
+                      child: _profileImageUrl.isNotEmpty
+                          ? Center(
+                              child: ClipOval(
+                                child: SizedBox(
+                                  width: 36,
+                                  height: 36,
+                                  child: Image.network(
+                                    _profileImageUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return Icon(
+                                        Icons.person,
+                                        color: Colors.white,
+                                        size: 20,
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
+                            )
+                          : Center(
+                              child: Icon(
+                                Icons.person,
+                                color: Colors.white,
+                                size: 20,
+                              ),
                             ),
-                          )
-                        : Center(
-                            child: Icon(
-                              Icons.person,
+                    ),
+                    const SizedBox(width: 12),
+                    // User name and location
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _userName.isNotEmpty ? _userName : 'Skilled Worker',
+                            style: GoogleFonts.poppins(
                               color: Colors.white,
-                              size: 20,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
                             ),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                  ),
-                  const SizedBox(width: 12),
-                  // User name and location
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _userName.isNotEmpty ? _userName : 'Skilled Worker',
-                          style: GoogleFonts.poppins(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.location_on_outlined,
-                              size: 14,
-                              color: Colors.white.withValues(alpha: 0.9),
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                _userAddress,
-                                style: GoogleFonts.poppins(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                                overflow: TextOverflow.ellipsis,
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.location_on_outlined,
+                                size: 14,
+                                color: Colors.white.withValues(alpha: 0.9),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  _userAddress,
+                                  style: GoogleFonts.poppins(
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],

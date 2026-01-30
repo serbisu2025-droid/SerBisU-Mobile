@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/app/routes/app_routes.dart';
 import 'package:serbisu/core/utils/app_lifecycle_observer.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import 'package:serbisu/features/common/login/sign_in_screen.dart'
     hide AppLifecycleObserver;
 import 'package:serbisu/features/homeowner/booking/views/booking_history_view.dart';
@@ -57,33 +60,37 @@ class _ProfileScreenState extends State<ProfileScreen>
     _loadUserData();
 
     // Add app lifecycle observer
-    WidgetsBinding.instance.addObserver(AppLifecycleObserver(
-      onBackground: () async {
-        await _updateUserOfflineStatus();
-      },
-      onForeground: () async {
-        final user = _auth.currentUser;
-        if (user != null) {
-          try {
-            await _firestore.collection('homeowners').doc(user.uid).update({
-              'isOnline': true,
-              'lastSeen': FieldValue.serverTimestamp(),
-            });
-          } catch (e) {
-            debugPrint('Error updating online status: $e');
+    WidgetsBinding.instance.addObserver(
+      AppLifecycleObserver(
+        onBackground: () async {
+          await _updateUserOfflineStatus();
+        },
+        onForeground: () async {
+          final user = _auth.currentUser;
+          if (user != null) {
+            try {
+              await _firestore.collection('homeowners').doc(user.uid).update({
+                'isOnline': true,
+                'lastSeen': FieldValue.serverTimestamp(),
+              });
+            } catch (e) {
+              debugPrint('Error updating online status: $e');
+            }
           }
-        }
-      },
-    ));
+        },
+      ),
+    );
   }
 
   @override
   void dispose() {
     // Remove app lifecycle observer
-    WidgetsBinding.instance.removeObserver(AppLifecycleObserver(
-      onBackground: () async {},
-      onForeground: () async {},
-    ));
+    WidgetsBinding.instance.removeObserver(
+      AppLifecycleObserver(
+        onBackground: () async {},
+        onForeground: () async {},
+      ),
+    );
     super.dispose();
   }
 
@@ -102,14 +109,16 @@ class _ProfileScreenState extends State<ProfileScreen>
         setState(() => _email = user.email ?? '');
 
         // Use _firestore to get user's name and profile image
-        final userDoc =
-            await _firestore.collection('homeowners').doc(user.uid).get();
+        final userDoc = await _firestore
+            .collection('homeowners')
+            .doc(user.uid)
+            .get();
         if (userDoc.exists) {
           final data = userDoc.data();
           if (data != null) {
             setState(() {
-              _fullName =
-                  '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}'.trim();
+              _fullName = '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}'
+                  .trim();
               _profileImageUrl = data['profileImageUrl'] ?? '';
             });
           }
@@ -167,7 +176,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     userProfilePic: _profileImageUrl.isNotEmpty
                         ? NetworkImage(_profileImageUrl)
                         : const AssetImage("assets/SerBisU.png")
-                            as ImageProvider,
+                              as ImageProvider,
                     cardActionWidget: SettingsItem(
                       icons: UniconsLine.edit_alt,
                       iconStyle: IconStyle(
@@ -216,9 +225,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           );
                         },
                         icons: UniconsLine.history,
-                        iconStyle: IconStyle(
-                          backgroundColor: Colors.purple,
-                        ),
+                        iconStyle: IconStyle(backgroundColor: Colors.purple),
                         title: 'Booking History',
                         subtitle: "View your past bookings",
                       ),
@@ -232,9 +239,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           );
                         },
                         icons: UniconsLine.heart,
-                        iconStyle: IconStyle(
-                          backgroundColor: Colors.pink,
-                        ),
+                        iconStyle: IconStyle(backgroundColor: Colors.pink),
                         title: 'My Favorites',
                         subtitle: "View your favorite workers",
                       ),
@@ -254,9 +259,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           );
                         },
                         icons: UniconsLine.qrcode_scan,
-                        iconStyle: IconStyle(
-                          backgroundColor: Colors.black,
-                        ),
+                        iconStyle: IconStyle(backgroundColor: Colors.black),
                         title: 'Scan Verification',
                         subtitle: "Verify worker QR code",
                       ),
@@ -267,16 +270,15 @@ class _ProfileScreenState extends State<ProfileScreen>
                     items: [
                       SettingsItem(
                         onTap: () async {
-                          final Uri url =
-                              Uri.parse('https://serbisu-playstore.web.app/');
+                          final Uri url = Uri.parse(
+                            'https://serbisu-playstore.web.app/',
+                          );
                           if (await canLaunchUrl(url)) {
                             await launchUrl(url);
                           }
                         },
                         icons: UniconsLine.globe,
-                        iconStyle: IconStyle(
-                          backgroundColor: Colors.blue,
-                        ),
+                        iconStyle: IconStyle(backgroundColor: Colors.blue),
                         title: 'Visit Our Website',
                         subtitle: "Check our latest updates",
                       ),
@@ -291,9 +293,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           );
                         },
                         icons: UniconsLine.comment_dots,
-                        iconStyle: IconStyle(
-                          backgroundColor: Colors.orange,
-                        ),
+                        iconStyle: IconStyle(backgroundColor: Colors.orange),
                         title: 'Contact Support',
                         subtitle: "Get help with your issues",
                       ),
@@ -310,9 +310,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           );
                         },
                         icons: UniconsLine.signout,
-                        iconStyle: IconStyle(
-                          backgroundColor: Colors.red,
-                        ),
+                        iconStyle: IconStyle(backgroundColor: Colors.red),
                         title: "Sign Out",
                         subtitle: "Log out from the app",
                         titleStyle: GoogleFonts.poppins(
@@ -341,9 +339,7 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   Widget _buildLogoutDialog(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
@@ -374,10 +370,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             Text(
               'Are you sure you want to logout?',
               textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: Colors.grey[600],
-              ),
+              style: GoogleFonts.poppins(fontSize: 14, color: Colors.grey[600]),
             ),
             const SizedBox(height: 24),
             Row(
@@ -405,7 +398,22 @@ class _ProfileScreenState extends State<ProfileScreen>
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () async {
-                      final currentContext = context;
+                      Get.back();
+                      Get.dialog(
+                        PopScope(
+                          canPop: false,
+                          child: Scaffold(
+                            backgroundColor: Colors.white,
+                            body: Center(
+                              child: LottieLoading(
+                                size: 160,
+                                message: 'Logging out...',
+                              ),
+                            ),
+                          ),
+                        ),
+                        barrierDismissible: false,
+                      );
                       try {
                         final user = _auth.currentUser;
                         if (user != null) {
@@ -414,7 +422,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                               .doc(user.uid)
                               .get();
 
-                          // First log the logout event
                           await _firestore.collection('logs').add({
                             'userId': user.uid,
                             'event': 'User Logout',
@@ -430,37 +437,21 @@ class _ProfileScreenState extends State<ProfileScreen>
                                   ? '${userData.data()?['firstName'] ?? ''} ${userData.data()?['lastName'] ?? ''}'
                                   : '',
                               'userType': 'Homeowner',
-                              'deviceInfo': 'Mobile Device'
-                            }
+                              'deviceInfo': 'Mobile Device',
+                            },
                           });
 
-                          // Then update status to offline
                           await _updateUserOfflineStatus();
                         }
-
-                        // Finally sign out
                         await _auth.signOut();
-
-                        if (currentContext.mounted) {
-                          Navigator.of(currentContext).pushAndRemoveUntil(
-                            MaterialPageRoute(
-                              builder: (context) => const SignInScreen(),
-                            ),
-                            (route) => false,
-                          );
-                        }
                       } catch (e) {
                         debugPrint('Error during logout: $e');
-                        // Still try to sign out even if logging failed
                         await _auth.signOut();
-                        if (currentContext.mounted) {
-                          Navigator.of(currentContext).pushAndRemoveUntil(
-                            MaterialPageRoute(
-                              builder: (context) => const SignInScreen(),
-                            ),
-                            (route) => false,
-                          );
+                      } finally {
+                        if (Get.isDialogOpen == true) {
+                          Get.back(closeOverlays: true);
                         }
+                        Get.offAllNamed(AppRoutes.signIn);
                       }
                     },
                     style: ElevatedButton.styleFrom(
@@ -474,9 +465,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     ),
                     child: Text(
                       'Logout',
-                      style: GoogleFonts.poppins(
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
                     ),
                   ),
                 ),

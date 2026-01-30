@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
 
 import '../constants/app_animations.dart';
@@ -49,8 +48,7 @@ class LottieLoading extends StatelessWidget {
           SizedBox(height: size * 0.12),
           Text(
             message!,
-            style: GoogleFonts.poppins(
-              fontSize: 16,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
               fontWeight: FontWeight.w500,
               color: Colors.black87,
             ),
@@ -61,10 +59,9 @@ class LottieLoading extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             submessage!,
-            style: GoogleFonts.poppins(
-              fontSize: 14,
-              color: Colors.black54,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: Colors.black54),
             textAlign: TextAlign.center,
           ),
         ],

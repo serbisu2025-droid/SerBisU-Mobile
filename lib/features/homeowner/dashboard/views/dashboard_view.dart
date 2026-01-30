@@ -5,6 +5,7 @@ import 'package:serbisu/features/homeowner/booking/views/schedule_view.dart';
 import 'package:serbisu/features/homeowner/favorites/widget/favorite_button.dart';
 import 'package:serbisu/features/homeowner/messages/views/messages_view.dart';
 import 'package:serbisu/features/homeowner/notifications/views/notifications_view.dart';
+import 'package:serbisu/core/widgets/location_picker_screen.dart';
 import 'package:serbisu/features/homeowner/profile/views/edit_profile_view.dart';
 import 'package:serbisu/features/homeowner/search/views/all_services_view.dart';
 import 'package:serbisu/features/homeowner/search/views/search_view.dart';
@@ -148,17 +149,17 @@ class Worker extends State<HomeContent> {
     {
       'image': 'assets/banners/banner1.png',
       'title': 'Home Services',
-      'description': 'Get professional home services at your doorstep'
+      'description': 'Get professional home services at your doorstep',
     },
     {
       'image': 'assets/banners/banner1.png',
       'title': 'Special Offers',
-      'description': 'Exclusive discounts on popular services'
+      'description': 'Exclusive discounts on popular services',
     },
     {
       'image': 'assets/banners/banner1.png',
       'title': 'Top Professionals',
-      'description': 'Connect with verified service experts'
+      'description': 'Connect with verified service experts',
     },
   ];
   bool _isLoading = true;
@@ -266,11 +267,7 @@ class Worker extends State<HomeContent> {
   // Original data loading method as fallback
   Future<void> _loadData() async {
     try {
-      await Future.wait([
-        _loadBannerImages(),
-        _loadWorkers(),
-        _loadUserData(),
-      ]);
+      await Future.wait([_loadBannerImages(), _loadWorkers(), _loadUserData()]);
     } finally {
       if (mounted) {
         setState(() {
@@ -300,7 +297,8 @@ class Worker extends State<HomeContent> {
       }
 
       final position = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high);
+        desiredAccuracy: LocationAccuracy.high,
+      );
       return position;
     } catch (e) {
       debugPrint('Error getting current position: $e');
@@ -327,7 +325,8 @@ class Worker extends State<HomeContent> {
       }
 
       debugPrint(
-          'Homeowner location: ${homeownerLocation['lat']}, ${homeownerLocation['lng']}');
+        'Homeowner location: ${homeownerLocation['lat']}, ${homeownerLocation['lng']}',
+      );
 
       // Fetch verified and available Skilled Workers
       final snapshot = await FirebaseFirestore.instance
@@ -362,10 +361,11 @@ class Worker extends State<HomeContent> {
 
         // Calculate distance (single shared function)
         final distanceKm = DistanceUtils.distanceInKm(
-            homeownerLocation['lat']!,
-            homeownerLocation['lng']!,
-            workerCoords['lat']!,
-            workerCoords['lng']!);
+          homeownerLocation['lat']!,
+          homeownerLocation['lng']!,
+          workerCoords['lat']!,
+          workerCoords['lng']!,
+        );
 
         // Only include workers within reasonable distance (e.g., 50km)
         if (distanceKm <= 50.0) {
@@ -387,11 +387,14 @@ class Worker extends State<HomeContent> {
       }
 
       debugPrint(
-          'Processed $processed workers, with valid coords: $withValidCoords, within 50km: ${workersWithDistance.length}');
+        'Processed $processed workers, with valid coords: $withValidCoords, within 50km: ${workersWithDistance.length}',
+      );
 
       // Sort by distance (nearest first)
-      workersWithDistance.sort((a, b) =>
-          (a['distanceKm'] as double).compareTo(b['distanceKm'] as double));
+      workersWithDistance.sort(
+        (a, b) =>
+            (a['distanceKm'] as double).compareTo(b['distanceKm'] as double),
+      );
 
       // Take top 10 nearest workers
       final nearestWorkers = workersWithDistance.take(10).toList();
@@ -419,10 +422,7 @@ class Worker extends State<HomeContent> {
       // First try to get current GPS location
       final currentPos = await _getCurrentPosition();
       if (currentPos != null) {
-        return {
-          'lat': currentPos.latitude,
-          'lng': currentPos.longitude,
-        };
+        return {'lat': currentPos.latitude, 'lng': currentPos.longitude};
       }
 
       // Fallback to stored homeowner location
@@ -552,21 +552,26 @@ class Worker extends State<HomeContent> {
       if (snapshot.docs.isNotEmpty && mounted) {
         // Convert to list of banner objects with position
         final List<Map<String, dynamic>> loadedBanners = snapshot.docs
-            .map((doc) => {
-                  'id': doc.id,
-                  'image': doc.data()['image'] ?? 'assets/banners/banner1.png',
-                  'title': doc.data()['title'] ?? 'Home Services',
-                  'description': doc.data()['description'] ??
-                      'Get professional home services at your doorstep',
-                  'link': doc.data()['link'] ?? '',
-                  'position': doc.data()['position'] ??
-                      999, // Default to high number if no position
-                })
+            .map(
+              (doc) => {
+                'id': doc.id,
+                'image': doc.data()['image'] ?? 'assets/banners/banner1.png',
+                'title': doc.data()['title'] ?? 'Home Services',
+                'description':
+                    doc.data()['description'] ??
+                    'Get professional home services at your doorstep',
+                'link': doc.data()['link'] ?? '',
+                'position':
+                    doc.data()['position'] ??
+                    999, // Default to high number if no position
+              },
+            )
             .toList();
 
         // Sort banners by position
         loadedBanners.sort(
-            (a, b) => (a['position'] as num).compareTo(b['position'] as num));
+          (a, b) => (a['position'] as num).compareTo(b['position'] as num),
+        );
 
         // If we have banners from Firestore, use them
         if (loadedBanners.isNotEmpty) {
@@ -614,10 +619,11 @@ class Worker extends State<HomeContent> {
             final workerCoords = DistanceUtils.extractWorkerCoordinates(data);
             if (workerCoords != null) {
               distanceKm = DistanceUtils.distanceInKm(
-                  homeownerLocation['lat']!,
-                  homeownerLocation['lng']!,
-                  workerCoords['lat']!,
-                  workerCoords['lng']!);
+                homeownerLocation['lat']!,
+                homeownerLocation['lng']!,
+                workerCoords['lat']!,
+                workerCoords['lng']!,
+              );
             }
           }
 
@@ -686,18 +692,41 @@ class Worker extends State<HomeContent> {
     }
   }
 
-  // Add method to navigate to edit profile screen
+  // Open map picker to change location; on confirm update Firestore and refresh.
   void _navigateToEditAddress() {
-    Navigator.push(
+    final initialAddress =
+        _userAddress.isEmpty || _userAddress == 'Set your address'
+        ? null
+        : _userAddress;
+    Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
-        builder: (context) => const EditProfileScreen(),
+        builder: (context) =>
+            LocationPickerScreen(initialAddress: initialAddress),
       ),
-    ).then((_) {
-      // Clear user data cache and reload when returning from edit profile
-      _cacheService.clearUserDataCache().then((_) {
+    ).then((result) async {
+      if (result == null || !mounted) return;
+      final address = result['address'] as String?;
+      final lat = result['lat'] as double?;
+      final lng = result['lng'] as double?;
+      if (address == null || lat == null || lng == null) return;
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+      try {
+        await FirebaseFirestore.instance
+            .collection('homeowners')
+            .doc(user.uid)
+            .update({'location': address, 'coordinates': GeoPoint(lat, lng)});
+        if (!mounted) return;
+        await _cacheService.clearUserDataCache();
         _loadUserData();
-      });
+        Fluttertoast.showToast(msg: 'Location updated');
+      } catch (e) {
+        if (mounted) {
+          Fluttertoast.showToast(msg: 'Failed to update location');
+        }
+        debugPrint('Error updating homeowner location: $e');
+      }
     });
   }
 
@@ -781,7 +810,8 @@ class Worker extends State<HomeContent> {
             }
 
             // Check if the iconUrl is valid
-            bool isValidUrl = iconUrl.isNotEmpty &&
+            bool isValidUrl =
+                iconUrl.isNotEmpty &&
                 (iconUrl.startsWith('http://') ||
                     iconUrl.startsWith('https://'));
 
@@ -853,9 +883,9 @@ class Worker extends State<HomeContent> {
           final descriptionWords = service.description!
               .split(' ')
               .where((word) => word.length > 3) // Only add meaningful words
-              .map((word) => word
-                  .replaceAll(RegExp(r'[^\w\s]'), '')
-                  .trim()) // Remove punctuation
+              .map(
+                (word) => word.replaceAll(RegExp(r'[^\w\s]'), '').trim(),
+              ) // Remove punctuation
               .where((word) => word.isNotEmpty);
           searchTerms.addAll(descriptionWords);
         }
@@ -868,25 +898,27 @@ class Worker extends State<HomeContent> {
     });
 
     // Also fetch skills from Skilled Workers to ensure comprehensive search
-    _fetchServiceWorkerSkills().then((workerSkills) {
-      searchTerms.addAll(workerSkills);
+    _fetchServiceWorkerSkills()
+        .then((workerSkills) {
+          searchTerms.addAll(workerSkills);
 
-      // Update state with the new search terms
-      if (mounted) {
-        setState(() {
-          _allServicesMap = servicesMap;
-          _allServices = searchTerms.toList()..sort();
+          // Update state with the new search terms
+          if (mounted) {
+            setState(() {
+              _allServicesMap = servicesMap;
+              _allServices = searchTerms.toList()..sort();
+            });
+          }
+        })
+        .catchError((e) {
+          // If fetching worker skills fails, still update with what we have
+          if (mounted) {
+            setState(() {
+              _allServicesMap = servicesMap;
+              _allServices = searchTerms.toList()..sort();
+            });
+          }
         });
-      }
-    }).catchError((e) {
-      // If fetching worker skills fails, still update with what we have
-      if (mounted) {
-        setState(() {
-          _allServicesMap = servicesMap;
-          _allServices = searchTerms.toList()..sort();
-        });
-      }
-    });
   }
 
   // Fetch skills from Skilled Workers to include in search
@@ -947,22 +979,25 @@ class Worker extends State<HomeContent> {
 
   // Cache services map for search functionality
   Future<void> _cacheServicesMap(
-      Map<String, List<ServiceItem>> servicesMap) async {
+    Map<String, List<ServiceItem>> servicesMap,
+  ) async {
     try {
       // Convert services to a format that can be stored in SharedPreferences
       final Map<String, List<Map<String, dynamic>>> serializableServices = {};
 
       servicesMap.forEach((category, items) {
         serializableServices[category] = items
-            .map((item) => {
-                  'name': item.name,
-                  'iconPath': item.iconPath,
-                  'isNetworkImage': item.isNetworkImage,
-                  'id': item.id ?? '',
-                  'description': item.description ?? '',
-                  'skills': item.skills ?? [],
-                  'iconBgColor': item.iconBgColor,
-                })
+            .map(
+              (item) => {
+                'name': item.name,
+                'iconPath': item.iconPath,
+                'isNetworkImage': item.isNetworkImage,
+                'id': item.id ?? '',
+                'description': item.description ?? '',
+                'skills': item.skills ?? [],
+                'iconBgColor': item.iconBgColor,
+              },
+            )
             .toList();
       });
 
@@ -1023,7 +1058,7 @@ class Worker extends State<HomeContent> {
       if (link.startsWith('service/')) {
         // Navigate to service details
         final serviceName = link.substring('service/'.length);
-          Get.toNamed(
+        Get.toNamed(
           AppRoutes.serviceDetails,
           arguments: {
             'serviceName': serviceName,
@@ -1091,9 +1126,7 @@ class Worker extends State<HomeContent> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => WorkerDetailsScreen(
-              worker: workerDetails,
-            ),
+            builder: (context) => WorkerDetailsScreen(worker: workerDetails),
           ),
         );
       }
@@ -1153,7 +1186,9 @@ class Worker extends State<HomeContent> {
                       title:
                           _buildSearchBarForTitle(), // Use original search bar as title
                       titlePadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 8),
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       expandedTitleScale: 1.0,
                     ),
                   ),
@@ -1201,10 +1236,13 @@ class Worker extends State<HomeContent> {
                             _buildCategoriesRow(),
 
                             // Popular Services
-                            _buildSectionHeader('Popular Services',
-                                icon: UniconsLine.star, onViewAll: () {
-                              _navigateToAllServices(context);
-                            }),
+                            _buildSectionHeader(
+                              'Popular Services',
+                              icon: UniconsLine.star,
+                              onViewAll: () {
+                                _navigateToAllServices(context);
+                              },
+                            ),
 
                             // Services list with shimmer
                             _isLoading
@@ -1212,10 +1250,13 @@ class Worker extends State<HomeContent> {
                                 : _buildServicesList(),
 
                             // Top Rated Skilled Workers
-                            _buildSectionHeader('Top Rated Skilled Workers',
-                                icon: UniconsLine.users_alt, onViewAll: () {
-                              _navigateToAllWorkers(context);
-                            }),
+                            _buildSectionHeader(
+                              'Top Rated Skilled Workers',
+                              icon: UniconsLine.users_alt,
+                              onViewAll: () {
+                                _navigateToAllWorkers(context);
+                              },
+                            ),
 
                             //  list with shimmer
                             _isLoading
@@ -1230,8 +1271,8 @@ class Worker extends State<HomeContent> {
 
                             // Bottom spacing
                             SizedBox(
-                                height:
-                                    MediaQuery.of(context).size.height * 0.15),
+                              height: MediaQuery.of(context).size.height * 0.15,
+                            ),
                           ],
                         ),
                       ),
@@ -1299,10 +1340,7 @@ class Worker extends State<HomeContent> {
       child: Column(
         children: [
           // Status bar area (simulated)
-          Container(
-            height: 24,
-            color: Colors.transparent,
-          ),
+          Container(height: 24, color: Colors.transparent),
 
           // User info and actions row
           Padding(
@@ -1322,8 +1360,9 @@ class Worker extends State<HomeContent> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: const Color(0xFF003B73)
-                                  .withValues(alpha: 0.2),
+                              color: const Color(
+                                0xFF003B73,
+                              ).withValues(alpha: 0.2),
                               width: 2,
                             ),
                             color: _profileImageUrl.isEmpty
@@ -1341,12 +1380,12 @@ class Worker extends State<HomeContent> {
                                         fit: BoxFit.cover,
                                         errorBuilder:
                                             (context, error, stackTrace) {
-                                          return Icon(
-                                            UniconsLine.user,
-                                            color: Colors.white,
-                                            size: 20,
-                                          );
-                                        },
+                                              return Icon(
+                                                UniconsLine.user,
+                                                color: Colors.white,
+                                                size: 20,
+                                              );
+                                            },
                                       ),
                                     ),
                                   ),
@@ -1386,8 +1425,9 @@ class Worker extends State<HomeContent> {
                                     child: Text(
                                       _userAddress,
                                       style: GoogleFonts.poppins(
-                                        color:
-                                            Colors.white.withValues(alpha: 0.9),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.9,
+                                        ),
                                         fontSize: 12,
                                         fontWeight: FontWeight.w400,
                                       ),
@@ -1410,7 +1450,8 @@ class Worker extends State<HomeContent> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (context) => const ChatScreen()),
+                        builder: (context) => const ChatScreen(),
+                      ),
                     );
                   },
                   icon: Icon(
@@ -1462,10 +1503,7 @@ class Worker extends State<HomeContent> {
         child: Center(
           child: Text(
             'No categories available',
-            style: GoogleFonts.poppins(
-              color: Colors.grey[600],
-              fontSize: 14,
-            ),
+            style: GoogleFonts.poppins(color: Colors.grey[600], fontSize: 14),
           ),
         ),
       );
@@ -1498,96 +1536,95 @@ class Worker extends State<HomeContent> {
     if (!isActive) return const SizedBox.shrink();
 
     return Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _navigateToCategoryServices(name),
-          borderRadius: BorderRadius.circular(16),
-          splashColor: Colors.white.withValues(alpha: 0.3),
-          highlightColor: Colors.white.withValues(alpha: 0.1),
-          child: Container(
-            decoration: BoxDecoration(
-              color: _parseColor(color),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.1),
-                  blurRadius: 8,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Category Icon
-                Container(
-                  width: 48,
-                  height: 48,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  child: iconUrl.isNotEmpty
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.network(
-                            iconUrl,
-                            width: 48,
-                            height: 48,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Icon(
-                                UniconsLine.wrench,
-                                color: Colors.white,
-                                size: 32,
-                              );
-                            },
-                          ),
-                        )
-                      : Icon(
-                          UniconsLine.wrench,
-                          color: Colors.white,
-                          size: 32,
-                        ),
-                ),
-                // Category Name
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(
-                    name,
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _navigateToCategoryServices(name),
+        borderRadius: BorderRadius.circular(16),
+        splashColor: Colors.white.withValues(alpha: 0.3),
+        highlightColor: Colors.white.withValues(alpha: 0.1),
+        child: Container(
+          decoration: BoxDecoration(
+            color: _parseColor(color),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.1),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-        ));
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Category Icon
+              Container(
+                width: 48,
+                height: 48,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+                child: iconUrl.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          iconUrl,
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Icon(
+                              UniconsLine.wrench,
+                              color: Colors.white,
+                              size: 32,
+                            );
+                          },
+                        ),
+                      )
+                    : Icon(UniconsLine.wrench, color: Colors.white, size: 32),
+              ),
+              // Category Name
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  name,
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   // Helper method to parse hex color string to Color
   Color _parseColor(String colorString) {
     try {
       // Remove # if present
-      String hexColor =
-          colorString.startsWith('#') ? colorString : '#$colorString';
+      String hexColor = colorString.startsWith('#')
+          ? colorString
+          : '#$colorString';
       // Parse hex color
       return Color(
-          int.parse(hexColor.replaceAll('#', ''), radix: 16) + 0xFF000000);
+        int.parse(hexColor.replaceAll('#', ''), radix: 16) + 0xFF000000,
+      );
     } catch (e) {
       // Return default blue color if parsing fails
       return const Color(0xFF3B82F6);
@@ -1655,23 +1692,22 @@ class Worker extends State<HomeContent> {
   }
 
   void _navigateToAllServices(BuildContext context) {
-    Navigator.of(context).push(
-      SlideUpPageRoute(
-        page: const AllServicesScreen(),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(SlideUpPageRoute(page: const AllServicesScreen()));
   }
 
   void _navigateToAllWorkers(BuildContext context) {
-    Navigator.of(context).push(
-      SlideUpPageRoute(
-        page: const AllWorkersScreen(),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(SlideUpPageRoute(page: const AllWorkersScreen()));
   }
 
-  Widget _buildSectionHeader(String title,
-      {required VoidCallback onViewAll, IconData? icon}) {
+  Widget _buildSectionHeader(
+    String title, {
+    required VoidCallback onViewAll,
+    IconData? icon,
+  }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
       child: Row(
@@ -1704,8 +1740,10 @@ class Worker extends State<HomeContent> {
                 onTap: onViewAll,
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1743,8 +1781,11 @@ class Worker extends State<HomeContent> {
           Expanded(
             child: Row(
               children: [
-                Icon(UniconsLine.map_marker,
-                    size: 20, color: Color(0xFF003B73)),
+                Icon(
+                  UniconsLine.map_marker,
+                  size: 20,
+                  color: Color(0xFF003B73),
+                ),
                 SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -1768,8 +1809,10 @@ class Worker extends State<HomeContent> {
                 onTap: () => _navigateToAllWorkers(context),
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1825,37 +1868,37 @@ class Worker extends State<HomeContent> {
               'name': 'Maintenance',
               'icon': '',
               'color': '#10b981',
-              'active': true
+              'active': true,
             },
             {
               'name': 'Cleaning',
               'icon': '',
               'color': '#3b82f6',
-              'active': true
+              'active': true,
             },
             {
               'name': 'Home Improvement',
               'icon': '',
               'color': '#f59e0b',
-              'active': true
+              'active': true,
             },
             {
               'name': 'Handyman Services',
               'icon': '',
               'color': '#8b5cf6',
-              'active': true
+              'active': true,
             },
             {
               'name': 'Painting Services',
               'icon': '',
               'color': '#ef4444',
-              'active': true
+              'active': true,
             },
             {
               'name': 'Other Services',
               'icon': '',
               'color': '#6b7280',
-              'active': true
+              'active': true,
             },
           ];
           _categoriesLoading = false;
@@ -1875,15 +1918,18 @@ class Worker extends State<HomeContent> {
           .collection('categories')
           .where('active', isEqualTo: true)
           .snapshots()
-          .listen((snapshot) {
-        if (mounted) {
-          _handleCategoriesSnapshot(snapshot);
-        }
-      }, onError: (error) {
-        debugPrint('Error in categories listener: $error');
-        // Fallback to one-time fetch on error
-        _fetchCategoriesOnce();
-      });
+          .listen(
+            (snapshot) {
+              if (mounted) {
+                _handleCategoriesSnapshot(snapshot);
+              }
+            },
+            onError: (error) {
+              debugPrint('Error in categories listener: $error');
+              // Fallback to one-time fetch on error
+              _fetchCategoriesOnce();
+            },
+          );
     } catch (error) {
       debugPrint('Error setting up categories listener: $error');
       // Fallback to one-time fetch
@@ -1907,8 +1953,9 @@ class Worker extends State<HomeContent> {
       }).toList();
 
       // Filter active categories manually if needed
-      final activeCategories =
-          categories.where((cat) => cat['active'] != false).toList();
+      final activeCategories = categories
+          .where((cat) => cat['active'] != false)
+          .toList();
 
       if (mounted) {
         setState(() {
@@ -1929,32 +1976,32 @@ class Worker extends State<HomeContent> {
             'name': 'Maintenance',
             'icon': '',
             'color': '#10b981',
-            'active': true
+            'active': true,
           },
           {'name': 'Cleaning', 'icon': '', 'color': '#3b82f6', 'active': true},
           {
             'name': 'Home Improvement',
             'icon': '',
             'color': '#f59e0b',
-            'active': true
+            'active': true,
           },
           {
             'name': 'Handyman Services',
             'icon': '',
             'color': '#8b5cf6',
-            'active': true
+            'active': true,
           },
           {
             'name': 'Painting Services',
             'icon': '',
             'color': '#ef4444',
-            'active': true
+            'active': true,
           },
           {
             'name': 'Other Services',
             'icon': '',
             'color': '#6b7280',
-            'active': true
+            'active': true,
           },
         ];
         _categoriesLoading = false;
@@ -1974,8 +2021,9 @@ class Worker extends State<HomeContent> {
       } catch (e) {
         // If that fails, try without the where clause
         debugPrint('Error with active filter, trying without: $e');
-        snapshot =
-            await FirebaseFirestore.instance.collection('categories').get();
+        snapshot = await FirebaseFirestore.instance
+            .collection('categories')
+            .get();
       }
 
       if (snapshot.docs.isNotEmpty) {
@@ -2014,35 +2062,35 @@ class Worker extends State<HomeContent> {
               'iconPath': 'assets/icons/plumbing.png',
               'isNetworkImage': false,
               'category': 'Maintenance',
-              'iconBgColor': '#10b981'
+              'iconBgColor': '#10b981',
             },
             {
               'name': 'Electric',
               'iconPath': 'assets/icons/electrical.png',
               'isNetworkImage': false,
               'category': 'Maintenance',
-              'iconBgColor': '#3b82f6'
+              'iconBgColor': '#3b82f6',
             },
             {
               'name': 'Cleaning',
               'iconPath': 'assets/icons/cleaning.png',
               'isNetworkImage': false,
               'category': 'Cleaning',
-              'iconBgColor': '#f59e0b'
+              'iconBgColor': '#f59e0b',
             },
             {
               'name': 'Painting',
               'iconPath': 'assets/icons/painting.png',
               'isNetworkImage': false,
               'category': 'Home Improvement',
-              'iconBgColor': '#ef4444'
+              'iconBgColor': '#ef4444',
             },
             {
               'name': 'Carpentry',
               'iconPath': 'assets/icons/carpentry.png',
               'isNetworkImage': false,
               'category': 'Handyman Services',
-              'iconBgColor': '#8b5cf6'
+              'iconBgColor': '#8b5cf6',
             },
           ];
           _servicesLoading = false;
@@ -2063,15 +2111,18 @@ class Worker extends State<HomeContent> {
           .where('active', isEqualTo: true)
           .limit(10)
           .snapshots()
-          .listen((snapshot) {
-        if (mounted) {
-          _handleServicesSnapshot(snapshot);
-        }
-      }, onError: (error) {
-        debugPrint('Error in services listener: $error');
-        // Fallback to one-time fetch on error
-        _fetchServicesOnce();
-      });
+          .listen(
+            (snapshot) {
+              if (mounted) {
+                _handleServicesSnapshot(snapshot);
+              }
+            },
+            onError: (error) {
+              debugPrint('Error in services listener: $error');
+              // Fallback to one-time fetch on error
+              _fetchServicesOnce();
+            },
+          );
     } catch (error) {
       debugPrint('Error setting up services listener: $error');
       // Fallback to one-time fetch
@@ -2088,7 +2139,8 @@ class Worker extends State<HomeContent> {
         // Check if icon URL is valid - services use their own icons, not category icons
         String iconPath;
         final iconUrl = data['icon'] ?? '';
-        final bool isNetworkImage = iconUrl.isNotEmpty &&
+        final bool isNetworkImage =
+            iconUrl.isNotEmpty &&
             (iconUrl.startsWith('http://') || iconUrl.startsWith('https://'));
 
         if (isNetworkImage) {
@@ -2107,7 +2159,7 @@ class Worker extends State<HomeContent> {
             'sliding.png',
             'flooring.png',
             'gutter.png',
-            'laundry.png'
+            'laundry.png',
           ].contains(iconPath.split('/').last)) {
             iconPath = 'assets/icons/service_default.png';
           }
@@ -2146,35 +2198,35 @@ class Worker extends State<HomeContent> {
             'iconPath': 'assets/icons/plumbing.png',
             'isNetworkImage': false,
             'category': 'Maintenance',
-            'iconBgColor': '#10b981'
+            'iconBgColor': '#10b981',
           },
           {
             'name': 'Electric',
             'iconPath': 'assets/icons/electrical.png',
             'isNetworkImage': false,
             'category': 'Maintenance',
-            'iconBgColor': '#3b82f6'
+            'iconBgColor': '#3b82f6',
           },
           {
             'name': 'Cleaning',
             'iconPath': 'assets/icons/cleaning.png',
             'isNetworkImage': false,
             'category': 'Cleaning',
-            'iconBgColor': '#f59e0b'
+            'iconBgColor': '#f59e0b',
           },
           {
             'name': 'Painting',
             'iconPath': 'assets/icons/painting.png',
             'isNetworkImage': false,
             'category': 'Home Improvement',
-            'iconBgColor': '#ef4444'
+            'iconBgColor': '#ef4444',
           },
           {
             'name': 'Carpentry',
             'iconPath': 'assets/icons/carpentry.png',
             'isNetworkImage': false,
             'category': 'Handyman Services',
-            'iconBgColor': '#8b5cf6'
+            'iconBgColor': '#8b5cf6',
           },
         ];
         _servicesLoading = false;
@@ -2235,11 +2287,16 @@ class Worker extends State<HomeContent> {
     );
   }
 
-  Widget _buildServiceCard(String title, String iconPath,
-      {bool isNetworkImage = false, String? id, String? iconBgColor}) {
+  Widget _buildServiceCard(
+    String title,
+    String iconPath, {
+    bool isNetworkImage = false,
+    String? id,
+    String? iconBgColor,
+  }) {
     return GestureDetector(
       onTap: () {
-          Get.toNamed(
+        Get.toNamed(
           AppRoutes.serviceDetails,
           arguments: {
             'serviceName': title,
@@ -2374,10 +2431,12 @@ class Worker extends State<HomeContent> {
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                   colors: [
-                                    const Color(0xFF003B73)
-                                        .withValues(alpha: 0.1),
-                                    const Color(0xFF3b82f6)
-                                        .withValues(alpha: 0.1),
+                                    const Color(
+                                      0xFF003B73,
+                                    ).withValues(alpha: 0.1),
+                                    const Color(
+                                      0xFF3b82f6,
+                                    ).withValues(alpha: 0.1),
                                   ],
                                 ),
                                 borderRadius: const BorderRadius.vertical(
@@ -2393,8 +2452,9 @@ class Worker extends State<HomeContent> {
                                     shape: BoxShape.circle,
                                     boxShadow: [
                                       BoxShadow(
-                                        color:
-                                            Colors.black.withValues(alpha: 0.1),
+                                        color: Colors.black.withValues(
+                                          alpha: 0.1,
+                                        ),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
                                       ),
@@ -2407,15 +2467,16 @@ class Worker extends State<HomeContent> {
                                             fit: BoxFit.cover,
                                             errorBuilder:
                                                 (context, error, stackTrace) {
-                                              return Center(
-                                                child: Icon(
-                                                  UniconsLine.user,
-                                                  color:
-                                                      const Color(0xFF003B73),
-                                                  size: 28,
-                                                ),
-                                              );
-                                            },
+                                                  return Center(
+                                                    child: Icon(
+                                                      UniconsLine.user,
+                                                      color: const Color(
+                                                        0xFF003B73,
+                                                      ),
+                                                      size: 28,
+                                                    ),
+                                                  );
+                                                },
                                           ),
                                         )
                                       : Center(
@@ -2494,8 +2555,7 @@ class Worker extends State<HomeContent> {
                                         Expanded(
                                           child: Text(
                                             worker['location']?['address'] ??
-                                                worker['personalInfo']
-                                                    ?['address'] ??
+                                                worker['personalInfo']?['address'] ??
                                                 'Location not available',
                                             style: GoogleFonts.poppins(
                                               fontSize: 11,
@@ -2544,8 +2604,8 @@ class Worker extends State<HomeContent> {
 
                                         if (workerDoc.exists &&
                                             currentContext.mounted) {
-                                          final completeWorkerData =
-                                              workerDoc.data()!;
+                                          final completeWorkerData = workerDoc
+                                              .data()!;
 
                                           // Create a properly structured worker object
                                           final workerDetails = {
@@ -2556,36 +2616,36 @@ class Worker extends State<HomeContent> {
                                             'profileImage':
                                                 worker['profileImage'],
                                             'rating': worker['rating'],
-                                            'serviceInfo': completeWorkerData[
-                                                    'serviceInfo'] ??
+                                            'serviceInfo':
+                                                completeWorkerData['serviceInfo'] ??
                                                 {},
                                             'skills': List<String>.from(
-                                                completeWorkerData['skills'] ??
-                                                    []),
-                                            'experience': completeWorkerData[
-                                                        'serviceInfo']
-                                                    ?['experience'] ??
+                                              completeWorkerData['skills'] ??
+                                                  [],
+                                            ),
+                                            'experience':
+                                                completeWorkerData['serviceInfo']?['experience'] ??
                                                 'Beginner',
                                             'priceRate':
                                                 completeWorkerData['priceRate'],
-                                            'location': completeWorkerData[
-                                                    'location'] ??
+                                            'location':
+                                                completeWorkerData['location'] ??
                                                 {},
-                                            'personalInfo': completeWorkerData[
-                                                    'personalInfo'] ??
+                                            'personalInfo':
+                                                completeWorkerData['personalInfo'] ??
                                                 {},
-                                            'businessInfo': completeWorkerData[
-                                                    'businessInfo'] ??
+                                            'businessInfo':
+                                                completeWorkerData['businessInfo'] ??
                                                 {},
                                             'orders':
                                                 completeWorkerData['orders'] ??
-                                                    0,
+                                                0,
                                             'gallery':
                                                 completeWorkerData['gallery'] ??
-                                                    [],
+                                                [],
                                             'isVerified':
                                                 completeWorkerData['status'] ==
-                                                    'verified',
+                                                'verified',
                                           };
 
                                           Navigator.push(
@@ -2593,8 +2653,8 @@ class Worker extends State<HomeContent> {
                                             MaterialPageRoute(
                                               builder: (context) =>
                                                   WorkerDetailsScreen(
-                                                worker: workerDetails,
-                                              ),
+                                                    worker: workerDetails,
+                                                  ),
                                             ),
                                           );
                                         }
@@ -2616,7 +2676,8 @@ class Worker extends State<HomeContent> {
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       padding: const EdgeInsets.symmetric(
-                                          vertical: 10),
+                                        vertical: 10,
+                                      ),
                                       minimumSize: const Size(0, 40),
                                     ),
                                     child: Text(
@@ -2654,10 +2715,7 @@ class Worker extends State<HomeContent> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Text(
           'No nearby workers found',
-          style: GoogleFonts.poppins(
-            color: Colors.grey[600],
-            fontSize: 13,
-          ),
+          style: GoogleFonts.poppins(color: Colors.grey[600], fontSize: 13),
         ),
       );
     }
@@ -2705,10 +2763,12 @@ class Worker extends State<HomeContent> {
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                   colors: [
-                                    const Color(0xFF003B73)
-                                        .withValues(alpha: 0.1),
-                                    const Color(0xFF3b82f6)
-                                        .withValues(alpha: 0.1),
+                                    const Color(
+                                      0xFF003B73,
+                                    ).withValues(alpha: 0.1),
+                                    const Color(
+                                      0xFF3b82f6,
+                                    ).withValues(alpha: 0.1),
                                   ],
                                 ),
                                 borderRadius: const BorderRadius.vertical(
@@ -2724,14 +2784,16 @@ class Worker extends State<HomeContent> {
                                     shape: BoxShape.circle,
                                     boxShadow: [
                                       BoxShadow(
-                                        color:
-                                            Colors.black.withValues(alpha: 0.1),
+                                        color: Colors.black.withValues(
+                                          alpha: 0.1,
+                                        ),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
                                       ),
                                     ],
                                   ),
-                                  child: worker['profileImage']
+                                  child:
+                                      worker['profileImage']
                                           .toString()
                                           .isNotEmpty
                                       ? ClipOval(
@@ -2740,15 +2802,16 @@ class Worker extends State<HomeContent> {
                                             fit: BoxFit.cover,
                                             errorBuilder:
                                                 (context, error, stackTrace) {
-                                              return Center(
-                                                child: Icon(
-                                                  UniconsLine.user,
-                                                  color:
-                                                      const Color(0xFF003B73),
-                                                  size: 28,
-                                                ),
-                                              );
-                                            },
+                                                  return Center(
+                                                    child: Icon(
+                                                      UniconsLine.user,
+                                                      color: const Color(
+                                                        0xFF003B73,
+                                                      ),
+                                                      size: 28,
+                                                    ),
+                                                  );
+                                                },
                                           ),
                                         )
                                       : Center(
@@ -2824,8 +2887,7 @@ class Worker extends State<HomeContent> {
                                         Expanded(
                                           child: Text(
                                             worker['location']?['address'] ??
-                                                worker['personalInfo']
-                                                    ?['address'] ??
+                                                worker['personalInfo']?['address'] ??
                                                 'Location not available',
                                             style: GoogleFonts.poppins(
                                               fontSize: 11,
@@ -2873,8 +2935,8 @@ class Worker extends State<HomeContent> {
 
                                         if (workerDoc.exists &&
                                             currentContext.mounted) {
-                                          final completeWorkerData =
-                                              workerDoc.data()!;
+                                          final completeWorkerData = workerDoc
+                                              .data()!;
                                           final workerDetails = {
                                             'uid': worker['id'],
                                             'name': worker['name'],
@@ -2883,36 +2945,36 @@ class Worker extends State<HomeContent> {
                                             'profileImage':
                                                 worker['profileImage'],
                                             'rating': worker['rating'],
-                                            'serviceInfo': completeWorkerData[
-                                                    'serviceInfo'] ??
+                                            'serviceInfo':
+                                                completeWorkerData['serviceInfo'] ??
                                                 {},
                                             'skills': List<String>.from(
-                                                completeWorkerData['skills'] ??
-                                                    []),
-                                            'experience': completeWorkerData[
-                                                        'serviceInfo']
-                                                    ?['experience'] ??
+                                              completeWorkerData['skills'] ??
+                                                  [],
+                                            ),
+                                            'experience':
+                                                completeWorkerData['serviceInfo']?['experience'] ??
                                                 'Beginner',
                                             'priceRate':
                                                 completeWorkerData['priceRate'],
-                                            'location': completeWorkerData[
-                                                    'location'] ??
+                                            'location':
+                                                completeWorkerData['location'] ??
                                                 {},
-                                            'personalInfo': completeWorkerData[
-                                                    'personalInfo'] ??
+                                            'personalInfo':
+                                                completeWorkerData['personalInfo'] ??
                                                 {},
-                                            'businessInfo': completeWorkerData[
-                                                    'businessInfo'] ??
+                                            'businessInfo':
+                                                completeWorkerData['businessInfo'] ??
                                                 {},
                                             'orders':
                                                 completeWorkerData['orders'] ??
-                                                    0,
+                                                0,
                                             'gallery':
                                                 completeWorkerData['gallery'] ??
-                                                    [],
+                                                [],
                                             'isVerified':
                                                 completeWorkerData['status'] ==
-                                                    'verified',
+                                                'verified',
                                           };
 
                                           Navigator.push(
@@ -2920,8 +2982,8 @@ class Worker extends State<HomeContent> {
                                             MaterialPageRoute(
                                               builder: (context) =>
                                                   WorkerDetailsScreen(
-                                                worker: workerDetails,
-                                              ),
+                                                    worker: workerDetails,
+                                                  ),
                                             ),
                                           );
                                         }
@@ -2943,7 +3005,8 @@ class Worker extends State<HomeContent> {
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       padding: const EdgeInsets.symmetric(
-                                          vertical: 10),
+                                        vertical: 10,
+                                      ),
                                       minimumSize: const Size(0, 40),
                                     ),
                                     child: Text(
@@ -3023,7 +3086,8 @@ class Worker extends State<HomeContent> {
                                 fit: BoxFit.cover,
                                 errorBuilder: (context, error, stackTrace) {
                                   debugPrint(
-                                      'Error loading banner image: $error');
+                                    'Error loading banner image: $error',
+                                  );
                                   return Image.asset(
                                     'assets/banners/banner1.png',
                                     height: 200,
@@ -3078,8 +3142,9 @@ class Worker extends State<HomeContent> {
                                   shadows: [
                                     Shadow(
                                       blurRadius: 3.0,
-                                      color:
-                                          Colors.black.withValues(alpha: 0.3),
+                                      color: Colors.black.withValues(
+                                        alpha: 0.3,
+                                      ),
                                       offset: const Offset(1, 1),
                                     ),
                                   ],
@@ -3094,8 +3159,9 @@ class Worker extends State<HomeContent> {
                                   shadows: [
                                     Shadow(
                                       blurRadius: 3.0,
-                                      color:
-                                          Colors.black.withValues(alpha: 0.3),
+                                      color: Colors.black.withValues(
+                                        alpha: 0.3,
+                                      ),
                                       offset: const Offset(1, 1),
                                     ),
                                   ],
@@ -3106,7 +3172,9 @@ class Worker extends State<HomeContent> {
                                 Container(
                                   margin: const EdgeInsets.only(top: 8),
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 4),
+                                    horizontal: 12,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.white.withValues(alpha: 0.3),
                                     borderRadius: BorderRadius.circular(12),

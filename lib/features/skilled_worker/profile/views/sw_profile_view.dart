@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:serbisu/app/routes/app_routes.dart';
 import 'package:serbisu/features/skilled_worker/support/views/support_view.dart';
 import 'package:serbisu/features/common/login/sign_in_screen.dart';
 import 'package:serbisu/features/skilled_worker/dashboard/views/personal_information_view.dart';
@@ -20,6 +22,7 @@ import 'package:serbisu/core/services/auth_service.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:serbisu/core/utils/back_button_handler.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 
 class SWProfileScreen extends StatefulWidget {
   const SWProfileScreen({super.key});
@@ -65,8 +68,10 @@ class _SWProfileScreenState extends State<SWProfileScreen>
         // Set email from auth
         setState(() => _email = user.email ?? '');
 
-        final doc =
-            await _firestore.collection('skilled_workers').doc(user.uid).get();
+        final doc = await _firestore
+            .collection('skilled_workers')
+            .doc(user.uid)
+            .get();
         if (doc.exists) {
           setState(() {
             _userData = doc.data() ?? {};
@@ -81,18 +86,28 @@ class _SWProfileScreenState extends State<SWProfileScreen>
   }
 
   Future<void> _signOut() async {
+    if (!mounted) return;
+    Get.dialog(
+      PopScope(
+        canPop: false,
+        child: Scaffold(
+          backgroundColor: Colors.white,
+          body: Center(
+            child: LottieLoading(size: 160, message: 'Logging out...'),
+          ),
+        ),
+      ),
+      barrierDismissible: false,
+    );
     try {
-      // Use AuthService to sign out
       await _authService.signOut();
-      if (mounted) {
-        // Replace pushAndRemoveUntil with pushReplacement to maintain navigation stack
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const SignInScreen()),
-        );
-      }
     } catch (e) {
-      // Handle error silently
+      // Still navigate to sign-in on error
+    } finally {
+      if (Get.isDialogOpen == true) {
+        Get.back(closeOverlays: true);
+      }
+      Get.offAllNamed(AppRoutes.signIn);
     }
   }
 
@@ -157,21 +172,21 @@ class _SWProfileScreenState extends State<SWProfileScreen>
                                 child: CircleAvatar(
                                   radius: 35,
                                   backgroundColor: Colors.grey[200],
-                                  backgroundImage: _userData['profileImage'] !=
-                                              null &&
+                                  backgroundImage:
+                                      _userData['profileImage'] != null &&
                                           _userData['profileImage']
                                               .toString()
                                               .isNotEmpty
                                       ? NetworkImage(_userData['profileImage'])
-                                          as ImageProvider
+                                            as ImageProvider
                                       : null,
-                                  child: _userData['profileImage'] == null ||
+                                  child:
+                                      _userData['profileImage'] == null ||
                                           _userData['profileImage']
                                               .toString()
                                               .isEmpty
                                       ? Icon(
-                                          _userData['serviceInfo']
-                                                      ?['workerType'] ==
+                                          _userData['serviceInfo']?['workerType'] ==
                                                   'Freelancer'
                                               ? Icons.person
                                               : Icons.business,
@@ -207,7 +222,9 @@ class _SWProfileScreenState extends State<SWProfileScreen>
                                     // Verification status badge
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 4),
+                                        horizontal: 12,
+                                        vertical: 4,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: _isVerified(_userData)
                                             ? const Color(0xFFE6F4EA)
@@ -261,12 +278,16 @@ class _SWProfileScreenState extends State<SWProfileScreen>
                     // Stats row
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 16),
+                        horizontal: 24,
+                        vertical: 16,
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
                           _buildStatItem(
-                              'Orders', _userData['orders']?.toString() ?? '0'),
+                            'Orders',
+                            _userData['orders']?.toString() ?? '0',
+                          ),
                           _buildRatingItem(
                             'Rating',
                             _getFormattedRating(_userData),
@@ -282,7 +303,9 @@ class _SWProfileScreenState extends State<SWProfileScreen>
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 16),
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -386,7 +409,9 @@ class _SWProfileScreenState extends State<SWProfileScreen>
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 16),
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -494,7 +519,9 @@ class _SWProfileScreenState extends State<SWProfileScreen>
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 16),
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -556,7 +583,9 @@ class _SWProfileScreenState extends State<SWProfileScreen>
                     // Logout Button
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 16),
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
                       child: Container(
                         width: double.infinity,
                         decoration: BoxDecoration(
@@ -742,9 +771,7 @@ class _SWProfileScreenState extends State<SWProfileScreen>
 
   Widget _buildLogoutDialog(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
@@ -775,10 +802,7 @@ class _SWProfileScreenState extends State<SWProfileScreen>
             Text(
               'Are you sure you want to logout?',
               textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: Colors.grey[600],
-              ),
+              style: GoogleFonts.poppins(fontSize: 14, color: Colors.grey[600]),
             ),
             const SizedBox(height: 24),
             Row(
@@ -821,9 +845,7 @@ class _SWProfileScreenState extends State<SWProfileScreen>
                     ),
                     child: Text(
                       'Logout',
-                      style: GoogleFonts.poppins(
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
                     ),
                   ),
                 ),
@@ -849,10 +871,7 @@ class _SWProfileScreenState extends State<SWProfileScreen>
         ),
         Text(
           label,
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            color: Colors.grey[600],
-          ),
+          style: GoogleFonts.poppins(fontSize: 14, color: Colors.grey[600]),
         ),
       ],
     );
@@ -873,19 +892,12 @@ class _SWProfileScreenState extends State<SWProfileScreen>
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(
-              Icons.star,
-              color: Colors.amber,
-              size: 20,
-            ),
+            const Icon(Icons.star, color: Colors.amber, size: 20),
           ],
         ),
         Text(
           '$label (${totalRatings > 0 ? '$totalRatings ${totalRatings == 1 ? 'review' : 'reviews'}' : 'No reviews yet'})',
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            color: Colors.grey[600],
-          ),
+          style: GoogleFonts.poppins(fontSize: 14, color: Colors.grey[600]),
         ),
       ],
     );
@@ -946,11 +958,7 @@ class _SWProfileScreenState extends State<SWProfileScreen>
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: Row(
               children: [
-                Icon(
-                  icon,
-                  size: 24,
-                  color: Colors.black,
-                ),
+                Icon(icon, size: 24, color: Colors.black),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Text(
@@ -961,10 +969,7 @@ class _SWProfileScreenState extends State<SWProfileScreen>
                     ),
                   ),
                 ),
-                Icon(
-                  Icons.chevron_right,
-                  color: Colors.grey[400],
-                ),
+                Icon(Icons.chevron_right, color: Colors.grey[400]),
               ],
             ),
           ),

@@ -219,7 +219,6 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                 'firstName': _firstNameController.text.trim(),
                 'lastName': _lastNameController.text.trim(),
                 'mobileNumber': _mobileNumberController.text.trim(),
-                'age': int.tryParse(_ageController.text.trim()) ?? 0,
                 'location': _locationController.text.trim(),
                 'profileImageUpdated': imageUrl != null,
               },
