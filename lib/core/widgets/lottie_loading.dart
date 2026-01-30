@@ -40,7 +40,7 @@ class LottieLoading extends StatelessWidget {
           width: size,
           height: size,
           child: Lottie.asset(
-            AppAnimations.circularLoader,
+            AppAnimations.loadingAnimation,
             fit: BoxFit.contain,
             repeat: repeat,
           ),

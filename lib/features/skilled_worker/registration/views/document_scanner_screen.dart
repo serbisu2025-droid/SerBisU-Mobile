@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 import 'dart:io';
 import 'package:serbisu/core/services/document_ai_service.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/registration_controller.dart';
 
 class DocumentScannerScreen extends StatefulWidget {
@@ -90,9 +91,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (_isProcessing) ...[
-                const CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF003B73)),
-                ),
+                LottieLoading(size: 80, message: 'Processing...'),
                 const SizedBox(height: 24),
               ],
               if (_validationMessage != null)
@@ -104,8 +103,8 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
                     color: _isValid == null
                         ? Colors.black87
                         : _isValid!
-                            ? Colors.green
-                            : Colors.red,
+                        ? Colors.green
+                        : Colors.red,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -146,10 +145,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
               const SizedBox(height: 8),
               Text(
                 'Place your document in the rectangle',
-                style: GoogleFonts.poppins(
-                  color: Colors.white70,
-                  fontSize: 16,
-                ),
+                style: GoogleFonts.poppins(color: Colors.white70, fontSize: 16),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -181,26 +177,10 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
 
   List<Widget> buildCornerIndicators() {
     return [
-      Positioned(
-        top: 0,
-        left: 0,
-        child: _buildCorner(true, true),
-      ),
-      Positioned(
-        top: 0,
-        right: 0,
-        child: _buildCorner(true, false),
-      ),
-      Positioned(
-        bottom: 0,
-        left: 0,
-        child: _buildCorner(false, true),
-      ),
-      Positioned(
-        bottom: 0,
-        right: 0,
-        child: _buildCorner(false, false),
-      ),
+      Positioned(top: 0, left: 0, child: _buildCorner(true, true)),
+      Positioned(top: 0, right: 0, child: _buildCorner(true, false)),
+      Positioned(bottom: 0, left: 0, child: _buildCorner(false, true)),
+      Positioned(bottom: 0, right: 0, child: _buildCorner(false, false)),
     ];
   }
 
@@ -221,9 +201,9 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
   @override
   Widget build(BuildContext context) {
     if (!_isCameraInitialized) {
-      return const Scaffold(
+      return Scaffold(
         body: Center(
-          child: CircularProgressIndicator(),
+          child: LottieLoading(size: 120, message: 'Loading camera...'),
         ),
       );
     }
@@ -322,9 +302,9 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error taking picture: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error taking picture: $e')));
         setState(() {
           _isProcessing = false;
           _validationMessage = "Failed to capture image. Please try again.";
@@ -358,10 +338,18 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       if (!validation.isValid) {
         // Log validation failure details for debugging
         debugPrint('❌ Document validation failed:');
-        debugPrint('   Confidence: ${validation.details['confidencePercentage'] ?? 'N/A'}');
-        debugPrint('   Document Type: ${validation.details['documentType'] ?? 'unknown'}');
-        debugPrint('   Entities Count: ${validation.details['entitiesCount'] ?? 0}');
-        debugPrint('   Missing Fields: ${validation.details['missingFields'] ?? []}');
+        debugPrint(
+          '   Confidence: ${validation.details['confidencePercentage'] ?? 'N/A'}',
+        );
+        debugPrint(
+          '   Document Type: ${validation.details['documentType'] ?? 'unknown'}',
+        );
+        debugPrint(
+          '   Entities Count: ${validation.details['entitiesCount'] ?? 0}',
+        );
+        debugPrint(
+          '   Missing Fields: ${validation.details['missingFields'] ?? []}',
+        );
         debugPrint('   Errors (${validation.errors.length}):');
         for (int i = 0; i < validation.errors.length; i++) {
           debugPrint('     ${i + 1}. ${validation.errors[i]}');
@@ -375,7 +363,8 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
 
         setState(() {
           _isProcessing = false;
-          _validationMessage = null; // Clear overlay message since we're showing dialog
+          _validationMessage =
+              null; // Clear overlay message since we're showing dialog
           _isValid = false;
           // Reset to front scanning on validation failure
           _isScanningFront = true;
@@ -389,11 +378,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
             validation.errors.isNotEmpty
                 ? validation.errors.join('\n\n')
                 : 'The document could not be validated.\n\n'
-                    'Please ensure:\n'
-                    '• You scanned a valid Philippine ID or Driver\'s License\n'
-                    '• The image is clear and well-lit\n'
-                    '• The entire document is visible\n'
-                    '• Try capturing the image again',
+                      'Please ensure:\n'
+                      '• You scanned a valid Philippine ID or Driver\'s License\n'
+                      '• The image is clear and well-lit\n'
+                      '• The entire document is visible\n'
+                      '• Try capturing the image again',
           );
         }
         return;
@@ -401,12 +390,14 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
 
       // Extract fields from Document AI result
       // Use the safe converter from DocumentAIService to ensure consistent conversion
-      final entities = DocumentAIService.safeConvertEntities(result['entities']);
+      final entities = DocumentAIService.safeConvertEntities(
+        result['entities'],
+      );
 
-      final extractedFirstName =
-          (entities['firstName']?.toString() ?? '').trim();
-      final extractedMiddleName =
-          (entities['middleName']?.toString() ?? '').trim();
+      final extractedFirstName = (entities['firstName']?.toString() ?? '')
+          .trim();
+      final extractedMiddleName = (entities['middleName']?.toString() ?? '')
+          .trim();
       final extractedLastName = (entities['lastName']?.toString() ?? '').trim();
       final extractedFullName = (entities['fullName']?.toString() ?? '').trim();
       final extractedDob = entities['dateOfBirth']?.toString() ?? '';
@@ -465,12 +456,16 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       }
 
       // Split user full name into parts
-      final userNameParts =
-          userFullName.split(' ').where((p) => p.isNotEmpty).toList();
-      final userFirstName =
-          userNameParts.isNotEmpty ? userNameParts.first.trim() : '';
-      final userLastName =
-          userNameParts.length > 1 ? userNameParts.last.trim() : '';
+      final userNameParts = userFullName
+          .split(' ')
+          .where((p) => p.isNotEmpty)
+          .toList();
+      final userFirstName = userNameParts.isNotEmpty
+          ? userNameParts.first.trim()
+          : '';
+      final userLastName = userNameParts.length > 1
+          ? userNameParts.last.trim()
+          : '';
       final userMiddleName = userNameParts.length > 2
           ? userNameParts.sublist(1, userNameParts.length - 1).join(' ').trim()
           : '';
@@ -526,25 +521,32 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
         debugPrint('     First: $userFirstName');
         debugPrint('     Middle: $userMiddleName');
         debugPrint('     Last: $userLastName');
-        debugPrint('     DOB: ${userDob != null ? _formatDate(userDob) : 'Not provided'}');
+        debugPrint(
+          '     DOB: ${userDob != null ? _formatDate(userDob) : 'Not provided'}',
+        );
         debugPrint('   Extracted from ID:');
         debugPrint('     First: $extractedFirstName');
         debugPrint('     Middle: $extractedMiddleName');
         debugPrint('     Last: $extractedLastName');
         debugPrint('     Full: $extractedFullName');
         debugPrint('     DOB: $extractedDob');
-        
+
         final mismatches = <String>[];
         if (!nameMatches) {
-          mismatches.add('The name on your ID doesn\'t match the name you entered');
+          mismatches.add(
+            'The name on your ID doesn\'t match the name you entered',
+          );
         }
         if (!dateMatches) {
-          mismatches.add('The date of birth on your ID doesn\'t match what you entered');
+          mismatches.add(
+            'The date of birth on your ID doesn\'t match what you entered',
+          );
         }
 
         setState(() {
           _isProcessing = false;
-          _validationMessage = null; // Clear overlay message since we're showing dialog
+          _validationMessage =
+              null; // Clear overlay message since we're showing dialog
           _isValid = false;
           // Reset to front scanning on mismatch
           _isScanningFront = true;
@@ -572,10 +574,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       debugPrint('   Error Message: $e');
       debugPrint('   Stack Trace:');
       debugPrint('   $stackTrace');
-      
+
       setState(() {
         _isProcessing = false;
-        _validationMessage = null; // Clear overlay message since we're showing dialog
+        _validationMessage =
+            null; // Clear overlay message since we're showing dialog
         _isValid = false;
         // Reset to front scanning on error
         _isScanningFront = true;
@@ -628,11 +631,13 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     userFull = normalize(userFull);
 
     // Strategy 1: Compare individual parts
-    bool firstMatches = extractedFirst.isEmpty ||
+    bool firstMatches =
+        extractedFirst.isEmpty ||
         userFirst.contains(extractedFirst) ||
         extractedFirst.contains(userFirst);
 
-    bool lastMatches = extractedLast.isEmpty ||
+    bool lastMatches =
+        extractedLast.isEmpty ||
         userLast.contains(extractedLast) ||
         extractedLast.contains(userLast);
 
@@ -642,7 +647,8 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     // - Both match
     bool middleMatches = true;
     if (userMiddle.isNotEmpty && extractedMiddle.isNotEmpty) {
-      middleMatches = userMiddle.contains(extractedMiddle) ||
+      middleMatches =
+          userMiddle.contains(extractedMiddle) ||
           extractedMiddle.contains(userMiddle);
     } else if (userMiddle.isEmpty && extractedMiddle.isNotEmpty) {
       // User didn't provide middle name, but ID has it - check if it's in full name
@@ -672,8 +678,10 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       DateTime? extractedDate;
 
       // Format 1: "MARCH 09, 2003" or "MARCH 09 2003"
-      final monthDayYearPattern =
-          RegExp(r'([A-Z]+)\s+(\d{1,2})[, ]?\s*(\d{4})', caseSensitive: false);
+      final monthDayYearPattern = RegExp(
+        r'([A-Z]+)\s+(\d{1,2})[, ]?\s*(\d{4})',
+        caseSensitive: false,
+      );
       final match1 = monthDayYearPattern.firstMatch(extractedDob);
       if (match1 != null) {
         final monthName = match1.group(1)!.toUpperCase();
@@ -740,7 +748,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
   void _showErrorDialog(String title, String message) {
     debugPrint('📱 Showing error dialog: $title');
     debugPrint('   Message: $message');
-    
+
     showDialog(
       context: context,
       barrierDismissible: false, // Prevent dismissing by tapping outside
@@ -750,10 +758,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
           style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
         ),
         content: SingleChildScrollView(
-          child: Text(
-            message,
-            style: GoogleFonts.poppins(),
-          ),
+          child: Text(message, style: GoogleFonts.poppins()),
         ),
         actions: [
           TextButton(
@@ -778,7 +783,9 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
 
   /// Show mismatch dialog with comparison details
   void _showMismatchDialog(
-      List<String> mismatches, Map<String, String> comparison) {
+    List<String> mismatches,
+    Map<String, String> comparison,
+  ) {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -805,29 +812,33 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
             children: [
               Text(
                 'The information extracted from your ID doesn\'t match what you entered during registration:',
-                style:
-                    GoogleFonts.poppins(fontSize: 14, color: Colors.grey[700]),
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  color: Colors.grey[700],
+                ),
               ),
               const SizedBox(height: 16),
-              ...mismatches.map((mismatch) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        Icon(Icons.close, color: Colors.red[700], size: 16),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            mismatch,
-                            style: GoogleFonts.poppins(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.red[700],
-                            ),
+              ...mismatches.map(
+                (mismatch) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.close, color: Colors.red[700], size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          mismatch,
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.red[700],
                           ),
                         ),
-                      ],
-                    ),
-                  )),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -848,21 +859,25 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
                     ),
                     const SizedBox(height: 8),
                     _buildComparisonRow(
-                        'First Name',
-                        comparison['userFirstName'] ?? '',
-                        comparison['extractedFirstName'] ?? ''),
+                      'First Name',
+                      comparison['userFirstName'] ?? '',
+                      comparison['extractedFirstName'] ?? '',
+                    ),
                     _buildComparisonRow(
-                        'Middle Name',
-                        comparison['userMiddleName'] ?? '',
-                        comparison['extractedMiddleName'] ?? ''),
+                      'Middle Name',
+                      comparison['userMiddleName'] ?? '',
+                      comparison['extractedMiddleName'] ?? '',
+                    ),
                     _buildComparisonRow(
-                        'Last Name',
-                        comparison['userLastName'] ?? '',
-                        comparison['extractedLastName'] ?? ''),
+                      'Last Name',
+                      comparison['userLastName'] ?? '',
+                      comparison['extractedLastName'] ?? '',
+                    ),
                     _buildComparisonRow(
-                        'Date of Birth',
-                        comparison['userDob'] ?? '',
-                        comparison['extractedDob'] ?? ''),
+                      'Date of Birth',
+                      comparison['userDob'] ?? '',
+                      comparison['extractedDob'] ?? '',
+                    ),
                   ],
                 ),
               ),
@@ -926,8 +941,12 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
 
   /// Build comparison row widget
   Widget _buildComparisonRow(
-      String label, String userValue, String extractedValue) {
-    final matches = _normalizeForComparison(userValue) ==
+    String label,
+    String userValue,
+    String extractedValue,
+  ) {
+    final matches =
+        _normalizeForComparison(userValue) ==
         _normalizeForComparison(extractedValue);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -1015,11 +1034,7 @@ class DashedRectanglePainter extends CustomPainter {
     // Draw dashed lines
     double startX = 0;
     while (startX < width) {
-      canvas.drawLine(
-        Offset(startX, 0),
-        Offset(startX + dashWidth, 0),
-        paint,
-      );
+      canvas.drawLine(Offset(startX, 0), Offset(startX + dashWidth, 0), paint);
       startX += dashWidth + dashSpace;
     }
 
@@ -1035,11 +1050,7 @@ class DashedRectanglePainter extends CustomPainter {
 
     double startY = 0;
     while (startY < height) {
-      canvas.drawLine(
-        Offset(0, startY),
-        Offset(0, startY + dashWidth),
-        paint,
-      );
+      canvas.drawLine(Offset(0, startY), Offset(0, startY + dashWidth), paint);
       startY += dashWidth + dashSpace;
     }
 
@@ -1114,12 +1125,7 @@ class ScanAreaClipper extends CustomClipper<Path> {
     final top = (size.height - scanAreaHeight) / 2;
 
     // Cut out the scanning area
-    path.addRect(Rect.fromLTWH(
-      left,
-      top,
-      scanAreaWidth,
-      scanAreaHeight,
-    ));
+    path.addRect(Rect.fromLTWH(left, top, scanAreaWidth, scanAreaHeight));
 
     // This is the key change - use evenOdd fill type to make the inner rectangle a cutout
     path.fillType = PathFillType.evenOdd;

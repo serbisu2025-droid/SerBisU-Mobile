@@ -8,6 +8,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import '../utils/registration_progress.dart';
 import '../controllers/registration_controller.dart';
 // Import the service selection screen
@@ -15,10 +16,7 @@ import '../controllers/registration_controller.dart';
 class LocationScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
 
-  const LocationScreen({
-    super.key,
-    required this.userData,
-  });
+  const LocationScreen({super.key, required this.userData});
 
   @override
   State<LocationScreen> createState() => _LocationScreenState();
@@ -100,15 +98,17 @@ class _LocationScreenState extends State<LocationScreen> {
       }
 
       Position position = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high);
+        desiredAccuracy: LocationAccuracy.high,
+      );
 
       if (!mounted) return;
 
       setState(() {
         _currentPosition = LatLng(position.latitude, position.longitude);
         _selectedPosition = _currentPosition;
-        mapController
-            ?.animateCamera(CameraUpdate.newLatLngZoom(_currentPosition!, 15));
+        mapController?.animateCamera(
+          CameraUpdate.newLatLngZoom(_currentPosition!, 15),
+        );
       });
     } catch (e) {
       if (!mounted) return;
@@ -127,7 +127,8 @@ class _LocationScreenState extends State<LocationScreen> {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () async {
       final url = Uri.parse(
-          "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/places?input=$query");
+        "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/places?input=$query",
+      );
 
       try {
         final response = await http.get(url);
@@ -138,7 +139,8 @@ class _LocationScreenState extends State<LocationScreen> {
           setState(() => _places = data['predictions'] ?? []);
         } else {
           debugPrint(
-              "Error: ${response.statusCode} - ${response.reasonPhrase}");
+            "Error: ${response.statusCode} - ${response.reasonPhrase}",
+          );
         }
       } catch (e) {
         if (!mounted) return;
@@ -153,7 +155,8 @@ class _LocationScreenState extends State<LocationScreen> {
     _addressController.text = description;
 
     final url = Uri.parse(
-        "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/place-details?place_id=$placeId");
+      "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/place-details?place_id=$placeId",
+    );
 
     try {
       final response = await http.get(url);
@@ -171,8 +174,9 @@ class _LocationScreenState extends State<LocationScreen> {
               _selectedPosition = LatLng(lat, lng);
               _places = [];
             });
-            mapController?.animateCamera(CameraUpdate.newLatLngZoom(
-                _selectedPosition!, 15)); // Zoom into the selected location
+            mapController?.animateCamera(
+              CameraUpdate.newLatLngZoom(_selectedPosition!, 15),
+            ); // Zoom into the selected location
           }
         } else {
           debugPrint("Failed to fetch place details: ${data['error']}");
@@ -233,8 +237,10 @@ class _LocationScreenState extends State<LocationScreen> {
         children: [
           // Progress bar
           Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24.0,
+              vertical: 16.0,
+            ),
             child: RegistrationProgress.buildProgressIndicator(
               SkilledWorkerRegistrationScreen.location,
             ),
@@ -253,7 +259,8 @@ class _LocationScreenState extends State<LocationScreen> {
                           });
                           if (_currentPosition != null) {
                             controller.animateCamera(
-                                CameraUpdate.newLatLngZoom(_currentPosition!, 15));
+                              CameraUpdate.newLatLngZoom(_currentPosition!, 15),
+                            );
                           }
                         },
                         onTap: (LatLng position) {
@@ -268,225 +275,252 @@ class _LocationScreenState extends State<LocationScreen> {
                         mapToolbarEnabled: false,
                       ),
 
-                // My location button
-                Positioned(
-                  bottom: 200,
-                  right: 16,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withAlpha(26),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: IconButton(
-                      icon: const Icon(Icons.my_location, color: Colors.red),
-                      onPressed: _getCurrentLocation,
-                    ),
-                  ),
-                ),
-
-                // Bottom card with location details
-                Positioned(
-                  bottom: 20,
-                  left: 0,
-                  right: 0,
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    margin: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withAlpha(26),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.location_on_outlined,
-                              color: Colors.black54,
-                              size: 32,
+                      // My location button
+                      Positioned(
+                        bottom: 200,
+                        right: 16,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withAlpha(26),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: IconButton(
+                            icon: const Icon(
+                              Icons.my_location,
+                              color: Colors.red,
                             ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                            onPressed: _getCurrentLocation,
+                          ),
+                        ),
+                      ),
+
+                      // Bottom card with location details
+                      Positioned(
+                        bottom: 20,
+                        left: 0,
+                        right: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          margin: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withAlpha(26),
+                                blurRadius: 10,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
                                 children: [
-                                  Text(
-                                    _getLocationName(),
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  const Icon(
+                                    Icons.location_on_outlined,
+                                    color: Colors.black54,
+                                    size: 32,
                                   ),
-                                  Text(
-                                    _addressController.text.isEmpty
-                                        ? 'Select your service location'
-                                        : _addressController.text,
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 14,
-                                      color: Colors.grey[600],
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          _getLocationName(),
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        Text(
+                                          _addressController.text.isEmpty
+                                              ? 'Select your service location'
+                                              : _addressController.text,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 14,
+                                            color: Colors.grey[600],
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.edit,
+                                      color: Colors.grey,
+                                    ),
+                                    onPressed: () => _showAddressEditDialog(),
                                   ),
                                 ],
                               ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.edit, color: Colors.grey),
-                              onPressed: () => _showAddressEditDialog(),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        if (_places.isNotEmpty)
-                          Container(
-                            height: 150,
-                            margin: const EdgeInsets.only(top: 8),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.grey[200]!),
-                            ),
-                            child: ListView.builder(
-                              itemCount: _places.length,
-                              shrinkWrap: true,
-                              padding: EdgeInsets.zero,
-                              itemBuilder: (context, index) {
-                                final place = _places[index];
-                                return ListTile(
-                                  title: Text(
-                                    place['description'] ?? '',
-                                    style: GoogleFonts.poppins(fontSize: 14),
+                              const SizedBox(height: 8),
+                              if (_places.isNotEmpty)
+                                Container(
+                                  height: 150,
+                                  margin: const EdgeInsets.only(top: 8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: Colors.grey[200]!,
+                                    ),
                                   ),
-                                  onTap: () => _selectPlace(
-                                    place['place_id'],
-                                    place['description'],
+                                  child: ListView.builder(
+                                    itemCount: _places.length,
+                                    shrinkWrap: true,
+                                    padding: EdgeInsets.zero,
+                                    itemBuilder: (context, index) {
+                                      final place = _places[index];
+                                      return ListTile(
+                                        title: Text(
+                                          place['description'] ?? '',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        onTap: () => _selectPlace(
+                                          place['place_id'],
+                                          place['description'],
+                                        ),
+                                      );
+                                    },
                                   ),
-                                );
-                              },
-                            ),
-                          ),
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 16,
-                            horizontal: 16,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE3F2FD),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.info,
-                                color: const Color(0xFF2196F3),
-                                size: 24,
+                                ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                  horizontal: 16,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE3F2FD),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.info,
+                                      color: const Color(0xFF2196F3),
+                                      size: 24,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        'This will be your primary service area. You can update this later in your profile.',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 14,
+                                          color: const Color(0xFF2196F3),
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'This will be your primary service area. You can update this later in your profile.',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    color: const Color(0xFF2196F3),
-                                    height: 1.4,
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                height: 52,
+                                width: double.infinity,
+                                child: ElevatedButton(
+                                  onPressed: _isLocationSelected()
+                                      ? () {
+                                          // Save location to RegistrationController
+                                          Get.find<RegistrationController>()
+                                              .setLocation(
+                                                address:
+                                                    _addressController.text,
+                                                lat:
+                                                    _selectedPosition!.latitude,
+                                                lng: _selectedPosition!
+                                                    .longitude,
+                                              );
+
+                                          // DEBUG: Print what's being passed
+                                          final regController =
+                                              Get.find<
+                                                RegistrationController
+                                              >();
+                                          debugPrint(
+                                            '═══════════════════════════════════════',
+                                          );
+                                          debugPrint(
+                                            '📍 LOCATION - Data being passed:',
+                                          );
+                                          debugPrint(
+                                            '   Address: ${_addressController.text}',
+                                          );
+                                          debugPrint(
+                                            '   Latitude: ${_selectedPosition!.latitude}',
+                                          );
+                                          debugPrint(
+                                            '   Longitude: ${_selectedPosition!.longitude}',
+                                          );
+                                          debugPrint(
+                                            '   UserData: ${regController.userData}',
+                                          );
+                                          debugPrint(
+                                            '═══════════════════════════════════════',
+                                          );
+
+                                          // Navigate to Face Scan screen (Step 5)
+                                          Get.toNamed(
+                                            '/registration/face-scan',
+                                          );
+                                        }
+                                      : null,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: _isLocationSelected()
+                                        ? const Color(0xFF003B73)
+                                        : Colors.grey[300],
+                                    foregroundColor: _isLocationSelected()
+                                        ? Colors.white
+                                        : Colors.grey[600],
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 0,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    elevation: 0,
+                                  ),
+                                  child: Text(
+                                    'Continue',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 52,
-                          width: double.infinity,
-                          child: ElevatedButton(
-                              onPressed: _isLocationSelected()
-                                  ? () {
-                                      // Save location to RegistrationController
-                                      Get.find<RegistrationController>().setLocation(
-                                        address: _addressController.text,
-                                        lat: _selectedPosition!.latitude,
-                                        lng: _selectedPosition!.longitude,
-                                      );
-
-                                      // DEBUG: Print what's being passed
-                                      final regController = Get.find<RegistrationController>();
-                                      debugPrint('═══════════════════════════════════════');
-                                      debugPrint('📍 LOCATION - Data being passed:');
-                                      debugPrint('   Address: ${_addressController.text}');
-                                      debugPrint('   Latitude: ${_selectedPosition!.latitude}');
-                                      debugPrint('   Longitude: ${_selectedPosition!.longitude}');
-                                      debugPrint('   UserData: ${regController.userData}');
-                                      debugPrint('═══════════════════════════════════════');
-
-                                      // Navigate to Face Scan screen (Step 5)
-                                      Get.toNamed('/registration/face-scan');
-                                    }
-                                  : null,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _isLocationSelected()
-                                    ? const Color(0xFF003B73)
-                                    : Colors.grey[300],
-                                foregroundColor: _isLocationSelected()
-                                    ? Colors.white
-                                    : Colors.grey[600],
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 0),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                elevation: 0,
-                              ),
-                              child: Text(
-                                'Continue',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              )),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            )
+                      ),
+                    ],
+                  )
                 : Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF003B73)),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Loading map...',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: LottieLoading(
+                        size: 120,
+                        message: 'Loading map...',
+                      ),
                     ),
                   ),
           ),
@@ -503,8 +537,9 @@ class _LocationScreenState extends State<LocationScreen> {
         Marker(
           markerId: const MarkerId('selected'),
           position: _selectedPosition!,
-          icon:
-              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+          icon: BitmapDescriptor.defaultMarkerWithHue(
+            BitmapDescriptor.hueAzure,
+          ),
         ),
       );
     }
@@ -539,7 +574,11 @@ class _LocationScreenState extends State<LocationScreen> {
             // Top search bar
             Container(
               padding: const EdgeInsets.only(
-                  top: 20, left: 16, right: 16, bottom: 16),
+                top: 20,
+                left: 16,
+                right: 16,
+                bottom: 16,
+              ),
               decoration: BoxDecoration(
                 color: const Color(0xFF87CEEB),
                 borderRadius: const BorderRadius.only(
@@ -603,8 +642,10 @@ class _LocationScreenState extends State<LocationScreen> {
                     child: Row(
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.arrow_back,
-                              color: Colors.black54),
+                          icon: const Icon(
+                            Icons.arrow_back,
+                            color: Colors.black54,
+                          ),
                           onPressed: () => Navigator.pop(context),
                         ),
                         Expanded(
@@ -617,12 +658,11 @@ class _LocationScreenState extends State<LocationScreen> {
                                 color: Colors.grey[600],
                               ),
                               border: InputBorder.none,
-                              contentPadding:
-                                  const EdgeInsets.symmetric(vertical: 16),
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 16,
+                              ),
                             ),
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                            ),
+                            style: GoogleFonts.poppins(fontSize: 16),
                             autofocus: true,
                           ),
                         ),
@@ -648,7 +688,9 @@ class _LocationScreenState extends State<LocationScreen> {
                         final place = _places[index];
                         return ListTile(
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 12),
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
                           leading: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(

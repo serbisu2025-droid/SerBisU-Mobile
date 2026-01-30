@@ -9,7 +9,8 @@ class AppAnimations {
   static const String animationsPath = 'assets/animations';
 
   /// Loading / spinner — use for loading states, submitting, etc.
-  static const String circularLoader = '$animationsPath/circular_loader.json';
+  static const String circularBookingLoader = '$animationsPath/circular_booking_loader.json';
+  static const String loadingAnimation = '$animationsPath/loading_animation.json';
 
   /// Splash / intro animation (root assets).
   static const String splash = 'assets/splash.json';

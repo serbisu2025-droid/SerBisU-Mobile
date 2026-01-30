@@ -3,16 +3,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import 'service_working_hours.dart';
 import '../utils/registration_progress.dart';
 
 class SkillsSelectionScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
 
-  const SkillsSelectionScreen({
-    super.key,
-    required this.userData,
-  });
+  const SkillsSelectionScreen({super.key, required this.userData});
 
   @override
   State<SkillsSelectionScreen> createState() => _SkillsSelectionScreenState();
@@ -31,16 +29,18 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
   @override
   void initState() {
     super.initState();
-    
+
     // DEBUG: Print received userData
     debugPrint('═══════════════════════════════════════');
     debugPrint('📥 SKILLS SELECTION - Received userData:');
     debugPrint('   Full UserData: ${widget.userData}');
     debugPrint('   Services: ${widget.userData['services']}');
     debugPrint('   Service Info: ${widget.userData['serviceInfo']}');
-    debugPrint('   Service Type: ${widget.userData['serviceInfo']?['serviceType']}');
+    debugPrint(
+      '   Service Type: ${widget.userData['serviceInfo']?['serviceType']}',
+    );
     debugPrint('═══════════════════════════════════════');
-    
+
     _loadServiceSkills();
     // Load bio if it exists
     if (widget.userData['personalInfo']?['bioText'] != null) {
@@ -160,7 +160,9 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
     debugPrint('═══════════════════════════════════════');
     debugPrint('🔍 SKILLS SELECTION - Build:');
     debugPrint('   Looking for Service Type: $serviceType');
-    debugPrint('   All Service Types in Skills Map: ${_serviceTypeSkills.keys.toList()}');
+    debugPrint(
+      '   All Service Types in Skills Map: ${_serviceTypeSkills.keys.toList()}',
+    );
     debugPrint('   Available Skills: $availableSkills');
     debugPrint('   Skills Map Count: ${_serviceTypeSkills.length}');
     debugPrint('═══════════════════════════════════════');
@@ -188,11 +190,14 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
           children: [
             // Progress bar
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 16.0,
+              ),
               child: RegistrationProgress.buildProgressIndicator(
                 SkilledWorkerRegistrationScreen.skills,
-                isFreelancer: widget.userData['serviceInfo']?['workerType'] ==
+                isFreelancer:
+                    widget.userData['serviceInfo']?['workerType'] ==
                     'Freelancer',
               ),
             ),
@@ -233,94 +238,82 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
                         children: [
                           _loadingSkills
                               ? Center(
-                                  child: Column(
-                                    children: [
-                                      const SizedBox(height: 20),
-                                      CircularProgressIndicator(
-                                        strokeWidth: 3,
-                                        valueColor: AlwaysStoppedAnimation<Color>(
-                                          const Color(0xFF003B73),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        'Loading skills...',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 14,
-                                          color: Colors.grey[600],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 20),
-                                    ],
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(24.0),
+                                    child: LottieLoading(
+                                      size: 120,
+                                      message: 'Loading skills...',
+                                    ),
                                   ),
                                 )
                               : availableSkills.isEmpty
-                                  ? Center(
-                                      child: Column(
-                                        children: [
-                                          Icon(
-                                            Icons.construction,
-                                            size: 64,
-                                            color: Colors.grey[400],
-                                          ),
-                                          const SizedBox(height: 16),
-                                          Text(
-                                            'No skills available for this service',
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 16,
-                                              color: Colors.grey[600],
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            'Skills will be loaded based on your selected service',
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 14,
-                                              color: Colors.grey[500],
-                                            ),
-                                            textAlign: TextAlign.center,
-                                          ),
-                                        ],
+                              ? Center(
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Icons.construction,
+                                        size: 64,
+                                        color: Colors.grey[400],
                                       ),
-                                    )
-                                  : Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: availableSkills.map((skill) {
-                                        final isSelected =
-                                            _selectedSkills.contains(skill);
-                                        return FilterChip(
-                                          selected: isSelected,
-                                          label: Text(skill),
-                                          onSelected: (selected) {
-                                            setState(() {
-                                              if (selected) {
-                                                _selectedSkills.add(skill);
-                                              } else {
-                                                _selectedSkills.remove(skill);
-                                              }
-                                            });
-                                          },
-                                          backgroundColor: Colors.grey[100],
-                                          selectedColor: const Color(0xFF003B73),
-                                          checkmarkColor: Colors.white,
-                                          labelStyle: GoogleFonts.poppins(
-                                            color: isSelected
-                                                ? Colors.white
-                                                : Colors.black87,
-                                            fontSize: 14,
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 8,
-                                          ),
-                                        );
-                                      }).toList(),
-                                    ),
-                          
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'No skills available for this service',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 16,
+                                          color: Colors.grey[600],
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Skills will be loaded based on your selected service',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 14,
+                                          color: Colors.grey[500],
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: availableSkills.map((skill) {
+                                    final isSelected = _selectedSkills.contains(
+                                      skill,
+                                    );
+                                    return FilterChip(
+                                      selected: isSelected,
+                                      label: Text(skill),
+                                      onSelected: (selected) {
+                                        setState(() {
+                                          if (selected) {
+                                            _selectedSkills.add(skill);
+                                          } else {
+                                            _selectedSkills.remove(skill);
+                                          }
+                                        });
+                                      },
+                                      backgroundColor: Colors.grey[100],
+                                      selectedColor: const Color(0xFF003B73),
+                                      checkmarkColor: Colors.white,
+                                      labelStyle: GoogleFonts.poppins(
+                                        color: isSelected
+                                            ? Colors.white
+                                            : Colors.black87,
+                                        fontSize: 14,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+
                           const SizedBox(height: 32),
-                          
+
                           // Bio field
                           Text(
                             'Your Professional Bio',
@@ -352,11 +345,15 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(color: Colors.grey[300]!),
+                                borderSide: BorderSide(
+                                  color: Colors.grey[300]!,
+                                ),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(color: Colors.grey[300]!),
+                                borderSide: BorderSide(
+                                  color: Colors.grey[300]!,
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -427,7 +424,9 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
                         // DEBUG: Print what's being passed
                         debugPrint('═══════════════════════════════════════');
                         debugPrint('✅ SKILLS SELECTION - Data being passed:');
-                        debugPrint('   Selected Skills: ${_selectedSkills.toList()}');
+                        debugPrint(
+                          '   Selected Skills: ${_selectedSkills.toList()}',
+                        );
                         debugPrint('   Bio Text: $bioText');
                         debugPrint('   Updated UserData: $updatedUserData');
                         debugPrint('═══════════════════════════════════════');

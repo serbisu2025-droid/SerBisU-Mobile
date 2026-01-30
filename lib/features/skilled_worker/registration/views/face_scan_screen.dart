@@ -5,15 +5,13 @@ import 'package:flutter_liveness_detection/flutter_liveness_detection.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:io';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import '../controllers/registration_controller.dart';
 
 class FaceScanScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
 
-  const FaceScanScreen({
-    super.key,
-    required this.userData,
-  });
+  const FaceScanScreen({super.key, required this.userData});
 
   @override
   State<FaceScanScreen> createState() => _FaceScanScreenState();
@@ -45,9 +43,11 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
       ),
       body: SafeArea(
         child: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF003B73)),
+            ? Center(
+                child: LottieLoading(
+                  size: 140,
+                  message: 'Uploading...',
+                  submessage: 'Please wait',
                 ),
               )
             : SingleChildScrollView(
@@ -117,11 +117,26 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
                             ],
                           ),
                           const SizedBox(height: 16),
-                          _buildInstruction(Icons.face, 'Look directly at the camera'),
-                          _buildInstruction(Icons.screen_rotation, 'Look right, then left (in that order)'),
-                          _buildInstruction(Icons.visibility, 'Blink your eyes when prompted'),
-                          _buildInstruction(Icons.sentiment_satisfied_alt, 'Smile when asked'),
-                          _buildInstruction(Icons.wb_sunny, 'Ensure good lighting'),
+                          _buildInstruction(
+                            Icons.face,
+                            'Look directly at the camera',
+                          ),
+                          _buildInstruction(
+                            Icons.screen_rotation,
+                            'Look right, then left (in that order)',
+                          ),
+                          _buildInstruction(
+                            Icons.visibility,
+                            'Blink your eyes when prompted',
+                          ),
+                          _buildInstruction(
+                            Icons.sentiment_satisfied_alt,
+                            'Smile when asked',
+                          ),
+                          _buildInstruction(
+                            Icons.wb_sunny,
+                            'Ensure good lighting',
+                          ),
                         ],
                       ),
                     ),
@@ -131,43 +146,33 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
                     if (_capturedImagePath != null) ...[
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 48,
+                          horizontal: 24,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF5F9FC),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: const Color(0xFFE6F0F7)),
                         ),
                         child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            // TODO: Replace with custom animation when provided
-                            const CircularProgressIndicator(
-                              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF003B73)),
-                              strokeWidth: 2.5,
-                            ),
-                            const SizedBox(height: 24),
-                            Text(
-                              'Processing your photo...',
-                              style: GoogleFonts.poppins(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF003B73),
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Your image is being verified. Tap Continue when ready.',
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                color: Colors.grey[600],
-                              ),
-                              textAlign: TextAlign.center,
+                            LottieLoading(
+                              size: 120,
+                              message: 'Processing your photo...',
+                              submessage:
+                                  'Your image is being verified. Tap Continue when ready.',
                             ),
                             const SizedBox(height: 24),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.check_circle, color: Colors.green, size: 20),
+                                const Icon(
+                                  Icons.check_circle,
+                                  color: Colors.green,
+                                  size: 20,
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
                                   'Liveness check passed',
@@ -308,20 +313,13 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(6),
             ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: const Color(0xFF003B73),
-            ),
+            child: Icon(icon, size: 18, color: const Color(0xFF003B73)),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               text,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: Colors.grey[700],
-              ),
+              style: GoogleFonts.poppins(fontSize: 14, color: Colors.grey[700]),
             ),
           ),
         ],
@@ -338,10 +336,10 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
         MaterialPageRoute(
           builder: (context) => FlutterLivenessDetection(
             moments: [
-              Moment.rightPose,  // 1. Look Right
-              Moment.leftPose,   // 2. Look Left
-              Moment.eyeblink,   // 3. Blink
-              Moment.smile,      // 4. Smile
+              Moment.rightPose, // 1. Look Right
+              Moment.leftPose, // 2. Look Left
+              Moment.eyeblink, // 3. Blink
+              Moment.smile, // 4. Smile
             ],
           ),
         ),
@@ -357,7 +355,7 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
       } else {
         // User cancelled or failed
         debugPrint('❌ Liveness check failed or cancelled');
-        
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -372,7 +370,7 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
       }
     } catch (e) {
       debugPrint('❌ Error during liveness detection: $e');
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -407,7 +405,8 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
       // Upload to Firebase Storage
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final storageRef = FirebaseStorage.instance.ref().child(
-          'skilled_worker/${user.uid}/verification/face_scan_$timestamp.jpg');
+        'skilled_worker/${user.uid}/verification/face_scan_$timestamp.jpg',
+      );
 
       await storageRef.putFile(File(_capturedImagePath!));
       final downloadUrl = await storageRef.getDownloadURL();
@@ -433,7 +432,7 @@ class _FaceScanScreenState extends State<FaceScanScreen> {
       await Get.toNamed('/registration/id-type');
     } catch (e) {
       debugPrint('❌ Error uploading face scan: $e');
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

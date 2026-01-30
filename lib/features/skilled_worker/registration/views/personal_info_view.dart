@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/core/constants/app_animations.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import '../controllers/personal_info_controller.dart';
 import '../utils/registration_progress.dart';
 
@@ -199,43 +201,46 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Obx(() => InkWell(
-                        onTap: () => controller.selectDateOfBirth(context),
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey[300]!),
-                            borderRadius: BorderRadius.circular(12),
-                            color: Colors.white,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.calendar_today,
-                                color: controller.selectedDate.value != null
-                                    ? const Color(0xFF003B73)
-                                    : Colors.grey[400],
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  controller.selectedDate.value != null
-                                      ? controller.formatDate(
-                                          controller.selectedDate.value!,
-                                        )
-                                      : 'Select your date of birth',
-                                  style: GoogleFonts.poppins(
-                                    color: controller.selectedDate.value != null
-                                        ? Colors.black87
-                                        : Colors.grey[400],
-                                    fontSize: 16,
+                      Obx(
+                        () => InkWell(
+                          onTap: () => controller.selectDateOfBirth(context),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey[300]!),
+                              borderRadius: BorderRadius.circular(12),
+                              color: Colors.white,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.calendar_today,
+                                  color: controller.selectedDate.value != null
+                                      ? const Color(0xFF003B73)
+                                      : Colors.grey[400],
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    controller.selectedDate.value != null
+                                        ? controller.formatDate(
+                                            controller.selectedDate.value!,
+                                          )
+                                        : 'Select your date of birth',
+                                    style: GoogleFonts.poppins(
+                                      color:
+                                          controller.selectedDate.value != null
+                                          ? Colors.black87
+                                          : Colors.grey[400],
+                                      fontSize: 16,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      )),
+                      ),
                       Obx(() {
                         if (controller.selectedDate.value == null) {
                           return Padding(
@@ -302,40 +307,42 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                       }),
                       const SizedBox(height: 8),
 
-                      Obx(() => ElevatedButton(
-                        onPressed: controller.isLoading.value
-                            ? null
-                            : controller.proceedToLocation,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF003B73),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      Obx(
+                        () => ElevatedButton(
+                          onPressed: controller.isLoading.value
+                              ? null
+                              : controller.proceedToLocation,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF003B73),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            elevation: 0,
+                            minimumSize: const Size(double.infinity, 56),
+                            disabledBackgroundColor: Colors.grey[300],
                           ),
-                          elevation: 0,
-                          minimumSize: const Size(double.infinity, 56),
-                          disabledBackgroundColor: Colors.grey[300],
-                        ),
-                        child: controller.isLoading.value
-                            ? const SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.white,
+                          child: controller.isLoading.value
+                              ? SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: AppLottie.asset(
+                                    AppAnimations.loadingAnimation,
+                                    width: 24,
+                                    height: 24,
+                                    repeat: true,
+                                  ),
+                                )
+                              : Text(
+                                  'Next',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                              )
-                            : Text(
-                                'Next',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                      )),
+                        ),
+                      ),
                     ],
                   ),
                 ),
