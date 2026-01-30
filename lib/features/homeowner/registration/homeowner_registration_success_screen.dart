@@ -203,7 +203,7 @@ class _HomeownerRegistrationSuccessScreenState
                       child: Column(
                         children: [
                           Text(
-                            'Welcome to Fix Up!',
+                            'Welcome to SerBisU!',
                             style: GoogleFonts.poppins(
                               fontSize: 28,
                               fontWeight: FontWeight.w700,
