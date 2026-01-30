@@ -1,197 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+import 'package:serbisu/features/homeowner/search/views/search_filter_view.dart';
+import 'package:serbisu/features/homeowner/search/controllers/service_details_controller.dart';
 import 'package:unicons/unicons.dart';
-import 'worker_details_view.dart';
 
-class ServiceDetailsScreen extends StatefulWidget {
-  final String serviceName;
-  final String iconPath;
-  final bool isNetworkImage;
-  final String? serviceId;
-  final String? description;
-
-  const ServiceDetailsScreen({
-    super.key,
-    required this.serviceName,
-    required this.iconPath,
-    this.isNetworkImage = false,
-    this.serviceId,
-    this.description,
-  });
-
-  @override
-  State<ServiceDetailsScreen> createState() => _ServiceDetailsScreenState();
-}
-
-class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
-  bool _isLoadingWorkers = true;
-  List<Map<String, dynamic>> _workers = [];
-  bool _isLoadingDescription = true;
-  String? _serviceDescription;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadWorkersForService();
-    _loadServiceDescription();
-  }
-
-  Map<String, dynamic>? _getPriceRateForService(
-      Map<String, dynamic> workerData, String serviceName) {
-    try {
-      final dynamic sp = workerData['servicePricing'];
-      if (sp is Map<String, dynamic>) {
-        final dynamic entry = sp[serviceName];
-        if (entry is Map<String, dynamic>) {
-          final dynamic baseRateAny = entry['baseRate'];
-          double? baseRate;
-          if (baseRateAny is num) {
-            baseRate = baseRateAny.toDouble();
-          } else if (baseRateAny is String) {
-            baseRate = double.tryParse(baseRateAny);
-          }
-          final String rateType = (entry['rateType'] as String?) ??
-              (workerData['priceRate']?['rateType'] as String? ?? 'Per Hour');
-          if (baseRate != null) {
-            return {
-              'baseRate': baseRate,
-              'rateType': rateType,
-            };
-          }
-        }
-      }
-    } catch (_) {}
-
-    final dynamic fallback = workerData['priceRate'];
-    if (fallback is Map<String, dynamic>) {
-      final dynamic baseRateAny = fallback['baseRate'];
-      double? baseRate;
-      if (baseRateAny is num) {
-        baseRate = baseRateAny.toDouble();
-      } else if (baseRateAny is String) {
-        baseRate = double.tryParse(baseRateAny);
-      }
-      final String rateType = (fallback['rateType'] as String?) ?? 'Per Hour';
-      if (baseRate != null) {
-        return {
-          'baseRate': baseRate,
-          'rateType': rateType,
-        };
-      }
-    }
-    return null;
-  }
-
-  Future<void> _loadWorkersForService() async {
-    setState(() {
-      _isLoadingWorkers = true;
-    });
-
-    try {
-      // Build a merged set of workers that match by primary serviceType OR services array
-      final Map<String, Map<String, dynamic>> idToWorker = {};
-
-      // Query A: primary service type in nested serviceInfo
-      final QuerySnapshot queryA = await FirebaseFirestore.instance
-          .collection('skilled_workers')
-          .where('status', isEqualTo: 'verified')
-          .where('serviceInfo.serviceType', isEqualTo: widget.serviceName)
-          .get();
-
-      for (var doc in queryA.docs) {
-        final data = doc.data() as Map<String, dynamic>;
-        idToWorker[doc.id] = {
-          'id': doc.id,
-          'name': data['personalInfo']?['fullName'] ?? 'Unknown',
-          'serviceType':
-              data['serviceInfo']?['serviceType'] ?? widget.serviceName,
-          'profileImage': data['profileImage'] ?? '',
-          'rating': (data['rating'] ?? 0).toDouble(),
-          'isVerified': data['status'] == 'verified',
-          'location': data['location'] ?? {},
-          'personalInfo': data['personalInfo'] ?? {},
-          'serviceInfo': data['serviceInfo'] ?? {},
-          'servicePricing': data['servicePricing'] ?? {},
-          'priceRate': _getPriceRateForService(data, widget.serviceName),
-        };
-      }
-
-      // Query B: top-level serviceType (kept for compatibility)
-      try {
-        final QuerySnapshot queryB = await FirebaseFirestore.instance
-            .collection('skilled_workers')
-            .where('status', isEqualTo: 'verified')
-            .where('serviceType', isEqualTo: widget.serviceName)
-            .get();
-        for (var doc in queryB.docs) {
-          final data = doc.data() as Map<String, dynamic>;
-          idToWorker.putIfAbsent(
-              doc.id,
-              () => {
-                    'id': doc.id,
-                    'name': data['personalInfo']?['fullName'] ?? 'Unknown',
-                    'serviceType': data['serviceInfo']?['serviceType'] ??
-                        widget.serviceName,
-                    'profileImage': data['profileImage'] ?? '',
-                    'rating': (data['rating'] ?? 0).toDouble(),
-                    'isVerified': data['status'] == 'verified',
-                    'location': data['location'] ?? {},
-                    'personalInfo': data['personalInfo'] ?? {},
-                    'serviceInfo': data['serviceInfo'] ?? {},
-                    'servicePricing': data['servicePricing'] ?? {},
-                    'priceRate':
-                        _getPriceRateForService(data, widget.serviceName),
-                  });
-        }
-      } catch (_) {}
-
-      // Query C: services array contains this service name (workers offering multiple services)
-      try {
-        final QuerySnapshot queryC = await FirebaseFirestore.instance
-            .collection('skilled_workers')
-            .where('status', isEqualTo: 'verified')
-            .where('services', arrayContains: widget.serviceName)
-            .get();
-        for (var doc in queryC.docs) {
-          final data = doc.data() as Map<String, dynamic>;
-          idToWorker.putIfAbsent(
-              doc.id,
-              () => {
-                    'id': doc.id,
-                    'name': data['personalInfo']?['fullName'] ?? 'Unknown',
-                    'serviceType': data['serviceInfo']?['serviceType'] ??
-                        widget.serviceName,
-                    'profileImage': data['profileImage'] ?? '',
-                    'rating': (data['rating'] ?? 0).toDouble(),
-                    'isVerified': data['status'] == 'verified',
-                    'location': data['location'] ?? {},
-                    'personalInfo': data['personalInfo'] ?? {},
-                    'serviceInfo': data['serviceInfo'] ?? {},
-                    'servicePricing': data['servicePricing'] ?? {},
-                    'priceRate':
-                        _getPriceRateForService(data, widget.serviceName),
-                  });
-        }
-      } catch (_) {}
-
-      final List<Map<String, dynamic>> loaded = idToWorker.values.toList();
-
-      if (mounted) {
-        setState(() {
-          _workers = loaded;
-          _isLoadingWorkers = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _workers = [];
-          _isLoadingWorkers = false;
-        });
-      }
-    }
-  }
+class ServiceDetailsView extends GetView<ServiceDetailsController> {
+  const ServiceDetailsView({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -214,135 +30,148 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
-        title: Text(
-          widget.serviceName,
-          style: GoogleFonts.poppins(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        title: Obx(() => Text(
+              controller.serviceName,
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+            )),
+        actions: [
+          Obx(() {
+            if (controller.isLoadingWorkers.value) return const SizedBox.shrink();
+            if (controller.workers.isEmpty &&
+                controller.filteredWorkers.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            return IconButton(
+              icon: const Icon(Icons.tune_rounded, color: Colors.white),
+              tooltip: 'Filter & sort',
+              onPressed: () {
+                final workersToFilter = controller.workersForFilter;
+                if (workersToFilter.isEmpty) return;
+                showSearchFilterDropdown(
+                  context,
+                  workers: workersToFilter,
+                  initialFilterState: controller.lastFilterState.value,
+                  onApplyFilters: controller.applyFilters,
+                );
+              },
+            );
+          }),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          child: Column(
+          child: Obx(() => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Service header with icon
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    // Service icon
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        color: Colors.grey[100],
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: _buildServiceIcon(),
-                    ),
-                    const SizedBox(height: 16),
-                    // Service name
-                    Text(
-                      widget.serviceName,
-                      style: GoogleFonts.poppins(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    if (!_isLoadingDescription &&
-                        (_serviceDescription != null &&
-                            _serviceDescription!.trim().isNotEmpty)) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        _serviceDescription!,
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          color: Colors.grey[700],
-                          height: 1.4,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ]
-                  ],
-                ),
-              ),
-
+              _buildServiceHeader(context),
               const SizedBox(height: 24),
-
-              // Skilled Workers section
+              if (controller.filteredWorkers.isNotEmpty) ...[
+                _buildSectionHeader(context),
+                const SizedBox(height: 16),
+              ],
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'Skilled Workers',
-                  style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildWorkersList(context),
+                    _buildPaginationButtons(context),
+                  ],
                 ),
               ),
-
-              const SizedBox(height: 16),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _buildWorkersList(),
-              ),
-
-              // Removed Book Now button
             ],
-          ),
+          )),
         ),
       ),
     );
   }
 
+  Widget _buildServiceHeader(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: Colors.grey[100],
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: _buildServiceIcon(),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            controller.serviceName,
+            style: GoogleFonts.poppins(
+              fontSize: 24,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          Obx(() {
+            if (controller.isLoadingDescription.value) return const SizedBox.shrink();
+            final desc = controller.serviceDescription.value;
+            if (desc == null || desc.trim().isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                desc,
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  color: Colors.grey[700],
+                  height: 1.4,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   Widget _buildServiceIcon() {
-    if (widget.isNetworkImage) {
+    if (controller.isNetworkImage) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: Image.network(
-          widget.iconPath,
+          controller.iconPath,
           width: 60,
           height: 60,
           fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            return _buildFallbackIcon();
-          },
-        ),
-      );
-    } else {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image.asset(
-          widget.iconPath,
-          width: 60,
-          height: 60,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            return _buildFallbackIcon();
-          },
+          errorBuilder: (context, error, stackTrace) => _buildFallbackIcon(),
         ),
       );
     }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.asset(
+        controller.iconPath,
+        width: 60,
+        height: 60,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _buildFallbackIcon(),
+      ),
+    );
   }
 
   Widget _buildFallbackIcon() {
@@ -361,334 +190,320 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     );
   }
 
-  Future<void> _loadServiceDescription() async {
-    // If description is already provided, use it
-    if (widget.description != null && widget.description!.trim().isNotEmpty) {
-      setState(() {
-        _serviceDescription = widget.description;
-        _isLoadingDescription = false;
-      });
-      return;
-    }
-
-    setState(() {
-      _isLoadingDescription = true;
-    });
-
-    try {
-      Map<String, dynamic>? serviceData;
-
-      // Prefer fetching by ID if available for accuracy
-      if (widget.serviceId != null && widget.serviceId!.isNotEmpty) {
-        final doc = await FirebaseFirestore.instance
-            .collection('services')
-            .doc(widget.serviceId)
-            .get();
-        if (doc.exists) {
-          serviceData = doc.data();
-        }
-      }
-
-      // Fallback: query by service name if ID was not provided or not found
-      if (serviceData == null) {
-        final query = await FirebaseFirestore.instance
-            .collection('services')
-            .where('name', isEqualTo: widget.serviceName)
-            .limit(1)
-            .get();
-        if (query.docs.isNotEmpty) {
-          serviceData = query.docs.first.data();
-        }
-      }
-
-      if (mounted) {
-        setState(() {
-          _serviceDescription = serviceData != null
-              ? (serviceData['description'] as String?)
-              : null;
-          _isLoadingDescription = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoadingDescription = false;
-        });
-      }
-    }
-  }
-
-  Widget _buildWorkersList() {
-    if (_isLoadingWorkers) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: SizedBox(
-            height: 28,
-            width: 28,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.grey[700]!),
-            ),
-          ),
+  Widget _buildSectionHeader(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Text(
+        'Top results',
+        style: GoogleFonts.poppins(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: Colors.black87,
         ),
-      );
-    }
-
-    if (_workers.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.people,
-                size: 64,
-                color: Colors.grey[400],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'No Skilled Workers available',
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  color: Colors.grey[600],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Skilled Workers will appear here once they are added',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  color: Colors.grey[500],
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      children: _workers.map((worker) => _buildWorkerCard(worker)).toList(),
+      ),
     );
   }
 
-  Widget _buildWorkerCard(Map<String, dynamic> worker) {
-    final String name = worker['name'] ?? 'Unknown';
-    final String serviceType = worker['serviceType'] ?? widget.serviceName;
-    final String profileImage = worker['profileImage'] ?? '';
-    final double rating = (worker['rating'] ?? 0).toDouble();
-    final bool isVerified = worker['isVerified'] == true;
-    final String address = worker['location']?['address'] ??
-        worker['personalInfo']?['address'] ??
-        'Address not specified';
-    final Map<String, dynamic>? priceRate =
-        worker['priceRate'] as Map<String, dynamic>?;
+  Widget _buildPaginationButtons(BuildContext context) {
+    return Obx(() {
+      final totalPages = controller.totalPages;
+      if (totalPages <= 1) return const SizedBox.shrink();
+      final canGoPrev = controller.currentPage.value > 0;
+      final canGoNext = controller.currentPage.value < totalPages - 1;
+      final visible = controller.visibleWorkers;
+      final start = controller.currentPage.value * ServiceDetailsController.pageSize + 1;
+      final end = start + visible.length - 1;
 
-    String formatPrice(Map<String, dynamic>? pr) {
-      if (pr == null) return 'Price not set';
-      final dynamic br = pr['baseRate'];
-      double? base;
-      if (br is num) base = br.toDouble();
-      if (br is String) base = double.tryParse(br);
-      final String rt = (pr['rateType'] as String?) ?? 'Per Hour';
-      if (base == null) return 'Price not set';
-      return 'P${base.toStringAsFixed(2)} · $rt';
-    }
+      return Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              '$start–$end of ${controller.filteredWorkers.length}',
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                color: Colors.grey[600],
+              ),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton.icon(
+                  onPressed: canGoPrev ? () => controller.previousPage() : null,
+                  icon: const Icon(Icons.chevron_left, size: 20),
+                  label: Text(
+                    'Previous',
+                    style: GoogleFonts.poppins(
+                        fontSize: 14, fontWeight: FontWeight.w500),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: canGoNext ? () => controller.nextPage() : null,
+                  icon: const Icon(Icons.chevron_right, size: 20),
+                  label: Text(
+                    'Next',
+                    style: GoogleFonts.poppins(
+                        fontSize: 14, fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    });
+  }
 
+  Widget _buildWorkersList(BuildContext context) {
+    return Obx(() {
+      if (controller.isLoadingWorkers.value) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: SizedBox(
+              height: 28,
+              width: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                valueColor: AlwaysStoppedAnimation<Color>(Colors.grey[700]!),
+              ),
+            ),
+          ),
+        );
+      }
+
+      if (controller.filteredWorkers.isEmpty) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.people,
+                  size: 64,
+                  color: Colors.grey[400],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  controller.workers.isEmpty
+                      ? 'No Skilled Workers available'
+                      : 'No workers match the current filters',
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    color: Colors.grey[600],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  controller.workers.isEmpty
+                      ? 'Skilled Workers will appear here once they are added'
+                      : 'Try adjusting your filters',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    color: Colors.grey[500],
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+
+      final visible = controller.visibleWorkers;
+      return AnimationLimiter(
+        child: ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: visible.length,
+          padding: EdgeInsets.zero,
+          itemBuilder: (context, index) {
+            final worker = visible[index];
+            return AnimationConfiguration.staggeredList(
+              position: index,
+              duration: const Duration(milliseconds: 375),
+              child: SlideAnimation(
+                verticalOffset: 50.0,
+                child: FadeInAnimation(
+                  child: _buildWorkerCard(context, worker),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    });
+  }
+
+  Widget _buildWorkerCard(BuildContext context, Map<String, dynamic> worker) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 8,
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
             offset: const Offset(0, 2),
           ),
         ],
       ),
-      child: ListTile(
-        leading: CircleAvatar(
-          radius: 24,
-          backgroundColor: Colors.grey[200],
-          backgroundImage:
-              profileImage.isNotEmpty ? NetworkImage(profileImage) : null,
-          child: profileImage.isEmpty
-              ? Icon(UniconsLine.user, color: Colors.white)
-              : null,
-        ),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                name,
-                style: GoogleFonts.poppins(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF1A1A1A),
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (isVerified) ...[
-              const SizedBox(width: 6),
-              const Icon(Icons.verified, color: Color(0xFF3b82f6), size: 18),
-            ],
-          ],
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 2),
-            Text(
-              serviceType,
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                color: Colors.grey[700],
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            Row(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => controller.openWorkerDetails(worker),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
               children: [
-                const Icon(Icons.payments, size: 16, color: Colors.green),
-                const SizedBox(width: 4),
-                Text(
-                  formatPrice(priceRate),
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.green[700],
-                  ),
+                CircleAvatar(
+                  radius: 30,
+                  backgroundColor: Colors.grey[200],
+                  backgroundImage:
+                      (worker['profileImage']?.toString() ?? '').isNotEmpty
+                          ? NetworkImage(worker['profileImage'].toString())
+                          : null,
+                  child: (worker['profileImage']?.toString() ?? '').isEmpty
+                      ? Icon(
+                          UniconsLine.user,
+                          color: const Color(0xFF003B73),
+                          size: 30,
+                        )
+                      : null,
                 ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(Icons.star, color: Color(0xFFFFD700), size: 16),
-                const SizedBox(width: 4),
-                Text(
-                  rating.toStringAsFixed(1),
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const Icon(Icons.location_on, size: 14, color: Colors.grey),
-                const SizedBox(width: 2),
+                const SizedBox(width: 16),
                 Expanded(
-                  child: Text(
-                    address,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      color: Colors.grey[600],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        worker['name']?.toString() ?? 'Unknown',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      if (worker['businessName']?.toString().trim().isNotEmpty ==
+                          true) ...[
+                        Text(
+                          worker['businessName'].toString(),
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                      ],
+                      Text(
+                        worker['serviceType']?.toString() ??
+                            controller.serviceName,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: const Color(0xFF003B73),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      // Distance (km) - always show; use "— km" when unknown
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.near_me,
+                            color: Color(0xFF003B73),
+                            size: 14,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            worker['distanceKm'] != null &&
+                                    worker['distanceKm'] is num
+                                ? '${(worker['distanceKm'] as num).toStringAsFixed(1)} km away'
+                                : '— km',
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              color: Colors.grey[700],
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.star,
+                                  size: 14,
+                                  color: Color(0xFFFFD700),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  (worker['rating'] ?? 0.0).toStringAsFixed(1),
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF003B73)
+                                    .withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'P${worker['price'] ?? '0'} ${worker['priceType'] ?? 'Per Hour'}',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.black87,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
+                ),
+                Icon(
+                  Icons.arrow_forward_ios,
+                  size: 16,
+                  color: Colors.grey[400],
                 ),
               ],
             ),
-          ],
+          ),
         ),
-        onTap: () async {
-          try {
-            // Try to fetch complete worker document to ensure required fields like uid are present
-            final String workerId = worker['id'] as String? ?? '';
-            Map<String, dynamic> workerDetails = {
-              'uid': workerId,
-              'name': worker['name'] ?? 'Unknown',
-              'serviceType': worker['serviceType'] ?? widget.serviceName,
-              'profileImage': worker['profileImage'] ?? '',
-              'rating': worker['rating'] ?? 0.0,
-              'isVerified': worker['isVerified'] ?? false,
-              'location': worker['location'] ?? {},
-              'personalInfo': worker['personalInfo'] ?? {},
-              'serviceInfo': worker['serviceInfo'] ?? {},
-              'orders': 0,
-              'gallery': const [],
-              'servicePricing': worker['servicePricing'] ?? {},
-              'priceRate': worker['priceRate'],
-            };
-
-            if (workerId.isNotEmpty) {
-              try {
-                final doc = await FirebaseFirestore.instance
-                    .collection('skilled_workers')
-                    .doc(workerId)
-                    .get();
-                if (doc.exists) {
-                  final data = doc.data() ?? {};
-                  workerDetails = {
-                    'uid': workerId,
-                    'name': data['personalInfo']?['fullName'] ??
-                        workerDetails['name'],
-                    'serviceType': data['serviceInfo']?['serviceType'] ??
-                        workerDetails['serviceType'],
-                    'profileImage':
-                        data['profileImage'] ?? workerDetails['profileImage'],
-                    'rating': data['rating'] ?? workerDetails['rating'],
-                    'serviceInfo':
-                        data['serviceInfo'] ?? workerDetails['serviceInfo'],
-                    'skills': List<String>.from(data['skills'] ?? const []),
-                    'experience':
-                        data['serviceInfo']?['experience'] ?? 'Beginner',
-                    'priceRate':
-                        _getPriceRateForService(data, widget.serviceName) ??
-                            data['priceRate'],
-                    'servicePricing': data['servicePricing'] ??
-                        workerDetails['servicePricing'] ??
-                        {},
-                    'location': data['location'] ?? workerDetails['location'],
-                    'personalInfo':
-                        data['personalInfo'] ?? workerDetails['personalInfo'],
-                    'businessInfo': data['businessInfo'] ?? {},
-                    'orders': data['orders'] ?? 0,
-                    'gallery': data['gallery'] ?? const [],
-                    'isVerified': data['status'] == 'verified',
-                  };
-                }
-              } catch (_) {}
-            }
-
-            if (!mounted) return;
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => WorkerDetailsScreen(
-                  worker: workerDetails,
-                ),
-              ),
-            );
-          } catch (_) {
-            // As a last resort, navigate with minimal safe data
-            if (!mounted) return;
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => WorkerDetailsScreen(
-                  worker: {
-                    'uid': worker['id'] ?? '',
-                    'name': worker['name'] ?? 'Unknown',
-                    'serviceType': worker['serviceType'] ?? widget.serviceName,
-                    'profileImage': worker['profileImage'] ?? '',
-                    'rating': worker['rating'] ?? 0.0,
-                    'location': worker['location'] ?? {},
-                    'isVerified': worker['isVerified'] ?? false,
-                    'servicePricing': worker['servicePricing'] ?? {},
-                    'priceRate': worker['priceRate'],
-                  },
-                ),
-              ),
-            );
-          }
-        },
       ),
     );
   }

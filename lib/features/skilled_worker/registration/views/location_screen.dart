@@ -8,16 +8,14 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import '../utils/registration_progress.dart';
 import '../controllers/registration_controller.dart';
 
 class LocationScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
 
-  const LocationScreen({
-    super.key,
-    required this.userData,
-  });
+  const LocationScreen({super.key, required this.userData});
 
   @override
   State<LocationScreen> createState() => _LocationScreenState();
@@ -194,15 +192,17 @@ class _LocationScreenState extends State<LocationScreen> {
       }
 
       Position position = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high);
+        desiredAccuracy: LocationAccuracy.high,
+      );
 
       if (!mounted) return;
 
       setState(() {
         _currentPosition = LatLng(position.latitude, position.longitude);
         _selectedPosition = _currentPosition;
-        mapController
-            ?.animateCamera(CameraUpdate.newLatLngZoom(_currentPosition!, 15));
+        mapController?.animateCamera(
+          CameraUpdate.newLatLngZoom(_currentPosition!, 15),
+        );
       });
 
       // Automatically fetch address for the current location
@@ -326,7 +326,8 @@ class _LocationScreenState extends State<LocationScreen> {
           });
         } else {
           debugPrint(
-              "Error: ${response.statusCode} - ${response.reasonPhrase}");
+            "Error: ${response.statusCode} - ${response.reasonPhrase}",
+          );
         }
       } catch (e) {
         if (!mounted) return;

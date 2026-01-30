@@ -15,6 +15,9 @@ import 'dart:convert';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:serbisu/core/constants/app_animations.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
+
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
 
@@ -941,11 +944,15 @@ class _SignInScreenState extends State<SignInScreen> {
                           elevation: 0,
                         ),
                         child: _isLoading
-                            ? const SizedBox(
+                            ? SizedBox(
                                 height: 20,
                                 width: 20,
-                                child: CircularProgressIndicator(
-                                    color: Colors.white),
+                                child: AppLottie.asset(
+                                  AppAnimations.loadingAnimation,
+                                  width: 20,
+                                  height: 20,
+                                  repeat: true,
+                                ),
                               )
                             : Text(
                                 'Sign In',

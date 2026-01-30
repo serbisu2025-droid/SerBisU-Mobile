@@ -7,6 +7,8 @@ import 'package:unicons/unicons.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:serbisu/core/utils/distance_utils.dart';
+import 'package:serbisu/features/homeowner/search/views/search_filter_view.dart';
 import 'worker_details_view.dart';
 
 class AllWorkersScreen extends StatefulWidget {
@@ -23,23 +25,20 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
 
   bool _isLoading = true;
   List<Map<String, dynamic>> _workers = [];
+  /// Result of applying the 4 filters (Nearby, Availability, Ratings, Experience).
+  List<Map<String, dynamic>> _workersFilteredByFilters = [];
   List<Map<String, dynamic>> _filteredWorkers = [];
   String _errorMessage = '';
   String _currentFilter = 'All';
   List<String> _filterOptions = ['All']; // Will be populated dynamically
+  /// Last applied filter state; passed back when reopening the filter screen.
+  SearchFilterState? _lastFilterState;
 
   final TextEditingController _searchController = TextEditingController();
-
-  // Distance calculation methods
-  double _distanceKm(
-      double fromLat, double fromLng, double toLat, double toLng) {
-    return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
-  }
 
   /// Get homeowner's current location from GPS or stored profile data
   Future<Map<String, double>?> _getHomeownerLocation() async {
     try {
-      // First try to get current GPS location
       final currentPos = await _getCurrentPosition();
       if (currentPos != null) {
         return {
@@ -47,197 +46,20 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
           'lng': currentPos.longitude,
         };
       }
-
-      // Fallback to stored homeowner location
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
         final doc = await FirebaseFirestore.instance
             .collection('homeowners')
             .doc(user.uid)
             .get();
-
         if (doc.exists) {
           final data = doc.data()!;
-          return _extractHomeownerCoordinates(data);
+          return DistanceUtils.extractHomeownerCoordinates(data);
         }
       }
-
       return null;
     } catch (e) {
       debugPrint('Error getting homeowner location: $e');
-      return null;
-    }
-  }
-
-  /// Extract coordinates from homeowner data
-  Map<String, double>? _extractHomeownerCoordinates(Map<String, dynamic> data) {
-    try {
-      // Try coordinates field first (GeoPoint)
-      final coords = data['coordinates'];
-      if (coords is GeoPoint) {
-        return {
-          'lat': coords.latitude,
-          'lng': coords.longitude,
-        };
-      }
-
-      // Try location field
-      final loc = data['location'];
-      if (loc is Map) {
-        final lat = loc['latitude'] ?? loc['lat'];
-        final lng = loc['longitude'] ?? loc['lng'] ?? loc['long'];
-
-        if (lat is num && lng is num) {
-          return {
-            'lat': lat.toDouble(),
-            'lng': lng.toDouble(),
-          };
-        } else if (lat is String && lng is String) {
-          final latDouble = double.tryParse(lat);
-          final lngDouble = double.tryParse(lng);
-          if (latDouble != null && lngDouble != null) {
-            return {
-              'lat': latDouble,
-              'lng': lngDouble,
-            };
-          }
-        }
-      }
-
-      return null;
-    } catch (e) {
-      debugPrint('Error extracting homeowner coordinates: $e');
-      return null;
-    }
-  }
-
-  /// Extract coordinates from Skilled Worker data
-  Map<String, double>? _extractWorkerCoordinates(Map<String, dynamic> data) {
-    try {
-      // 1) Try coordinates field (GeoPoint)
-      final coords = data['coordinates'];
-      if (coords is GeoPoint) {
-        return {
-          'lat': coords.latitude,
-          'lng': coords.longitude,
-        };
-      }
-
-      // 2) Try location field (most common for Skilled Workers)
-      final loc = data['location'];
-      if (loc is Map) {
-        // Check for lat/lng format (Skilled Worker format)
-        final lat = loc['lat'];
-        final lng = loc['lng'];
-
-        if (lat is num && lng is num) {
-          return {
-            'lat': lat.toDouble(),
-            'lng': lng.toDouble(),
-          };
-        }
-
-        // Check for latitude/longitude format
-        final latitude = loc['latitude'];
-        final longitude = loc['longitude'] ?? loc['long'];
-
-        if (latitude is num && longitude is num) {
-          return {
-            'lat': latitude.toDouble(),
-            'lng': longitude.toDouble(),
-          };
-        }
-
-        // Check for nested coordinates
-        final nestedCoords = loc['coordinates'];
-        if (nestedCoords is GeoPoint) {
-          return {
-            'lat': nestedCoords.latitude,
-            'lng': nestedCoords.longitude,
-          };
-        }
-      }
-
-      // 3) Try serviceInfo.coordinates
-      final serviceInfo = data['serviceInfo'];
-      if (serviceInfo is Map) {
-        final siCoords = serviceInfo['coordinates'];
-        if (siCoords is GeoPoint) {
-          return {
-            'lat': siCoords.latitude,
-            'lng': siCoords.longitude,
-          };
-        }
-
-        final siLoc = serviceInfo['location'];
-        if (siLoc is Map) {
-          final lat = siLoc['lat'] ?? siLoc['latitude'];
-          final lng = siLoc['lng'] ?? siLoc['longitude'] ?? siLoc['long'];
-
-          if (lat is num && lng is num) {
-            return {
-              'lat': lat.toDouble(),
-              'lng': lng.toDouble(),
-            };
-          }
-        }
-      }
-
-      // 4) Try businessInfo.coordinates
-      final businessInfo = data['businessInfo'];
-      if (businessInfo is Map) {
-        final biCoords = businessInfo['coordinates'];
-        if (biCoords is GeoPoint) {
-          return {
-            'lat': biCoords.latitude,
-            'lng': biCoords.longitude,
-          };
-        }
-
-        final biLoc = businessInfo['location'];
-        if (biLoc is Map) {
-          final lat = biLoc['lat'] ?? biLoc['latitude'];
-          final lng = biLoc['lng'] ?? biLoc['longitude'] ?? biLoc['long'];
-
-          if (lat is num && lng is num) {
-            return {
-              'lat': lat.toDouble(),
-              'lng': lng.toDouble(),
-            };
-          }
-        }
-      }
-
-      // 5) Try serviceArea.center
-      final serviceArea = data['serviceArea'];
-      if (serviceArea is Map) {
-        final center = serviceArea['center'];
-        if (center is GeoPoint) {
-          return {
-            'lat': center.latitude,
-            'lng': center.longitude,
-          };
-        }
-      }
-
-      // 6) Try locationInfo field (legacy format)
-      final locationInfo = data['locationInfo'];
-      if (locationInfo is Map) {
-        final lat = locationInfo['lat'] ?? locationInfo['latitude'];
-        final lng = locationInfo['lng'] ??
-            locationInfo['longitude'] ??
-            locationInfo['long'];
-        if (lat is num && lng is num) {
-          return {
-            'lat': lat.toDouble(),
-            'lng': lng.toDouble(),
-          };
-        }
-      }
-
-      return null;
-    } catch (e) {
-      debugPrint('Error extracting worker coordinates: $e');
       return null;
     }
   }
@@ -286,13 +108,41 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
     _searchController.addListener(_filterWorkers);
   }
 
+  /// Workers that match current search text and service type chip. Used as input
+  /// to the filter dropdown so applied filters (e.g. Nearest) only narrow this list.
+  List<Map<String, dynamic>> _getWorkersForFilterInput() {
+    final source = _workersFilteredByFilters.isNotEmpty
+        ? _workersFilteredByFilters
+        : _workers;
+    if (_currentFilter == 'All' && _searchController.text.isEmpty) {
+      return List.from(source);
+    }
+    return source.where((worker) {
+      final matchesFilter = _currentFilter == 'All' ||
+          worker['serviceType'] == _currentFilter;
+      final matchesSearch = _searchController.text.isEmpty ||
+          (worker['name'] ?? '')
+              .toString()
+              .toLowerCase()
+              .contains(_searchController.text.toLowerCase()) ||
+          (worker['serviceType'] ?? '')
+              .toString()
+              .toLowerCase()
+              .contains(_searchController.text.toLowerCase());
+      return matchesFilter && matchesSearch;
+    }).toList();
+  }
+
   void _filterWorkers() {
     if (mounted) {
       setState(() {
+        final source = _workersFilteredByFilters.isNotEmpty
+            ? _workersFilteredByFilters
+            : _workers;
         if (_currentFilter == 'All' && _searchController.text.isEmpty) {
-          _filteredWorkers = List.from(_workers);
+          _filteredWorkers = List.from(source);
         } else {
-          _filteredWorkers = _workers.where((worker) {
+          _filteredWorkers = source.where((worker) {
             bool matchesFilter = _currentFilter == 'All' ||
                 worker['serviceType'] == _currentFilter;
 
@@ -334,16 +184,13 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
         for (final doc in snapshot.docs) {
           final data = doc.data();
 
-          // Filter by availability - if isAvailable is not set, consider it available
-          final isAvailable = data['isAvailable'] ?? true;
-          if (!isAvailable) continue;
-
+          // Include all workers; availability filter is applied in filter screen
           // Calculate distance if homeowner location is available
           double? distanceKm;
           if (homeownerLocation != null) {
-            final workerCoords = _extractWorkerCoordinates(data);
+            final workerCoords = DistanceUtils.extractWorkerCoordinates(data);
             if (workerCoords != null) {
-              distanceKm = _distanceKm(
+              distanceKm = DistanceUtils.distanceInKm(
                   homeownerLocation['lat']!,
                   homeownerLocation['lng']!,
                   workerCoords['lat']!,
@@ -360,6 +207,7 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
             'experience': data['serviceInfo']?['experience'] ?? 'Beginner',
             'businessName': data['businessInfo']?['businessName'] ?? '',
             'isVerified': true,
+            'isAvailable': data['isAvailable'] ?? true,
             'address': data['personalInfo']?['address'] ??
                 data['location']?['address'] ??
                 '',
@@ -381,6 +229,7 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
 
         setState(() {
           _workers = workers;
+          _workersFilteredByFilters = List.from(_workers);
           _filteredWorkers = List.from(_workers);
           // Ensure "All" is always first, then sort the rest
           final sortedServiceTypes = serviceTypes.toList()..sort();
@@ -459,21 +308,6 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
             fontWeight: FontWeight.w600,
           ),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(UniconsLine.sliders_v, color: Color(0xFF003B73)),
-            onPressed: () {
-              // Show filter options
-              showModalBottomSheet(
-                context: context,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                ),
-                builder: (context) => _buildFilterBottomSheet(),
-              );
-            },
-          ),
-        ],
       ),
       body: FadeTransition(
         opacity: _fadeAnimation,
@@ -526,173 +360,71 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
     return Container(
       height: 50,
       color: Colors.white,
-      child: ListView.builder(
+      child: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         scrollDirection: Axis.horizontal,
-        itemCount: _filterOptions.length,
-        itemBuilder: (context, index) {
-          final filter = _filterOptions[index];
-          final isSelected = _currentFilter == filter;
-
-          return Padding(
+        children: [
+          Padding(
             padding: const EdgeInsets.only(right: 8.0),
-            child: ChoiceChip(
-              label: Text(filter),
-              selected: isSelected,
-              onSelected: (selected) {
-                if (selected) {
-                  setState(() {
-                    _currentFilter = filter;
-                    _filterWorkers();
-                  });
-                }
-              },
-              backgroundColor: Colors.grey[100],
-              selectedColor: const Color(0xFF003B73),
-              checkmarkColor: Colors.white,
-              labelStyle: GoogleFonts.poppins(
-                color: isSelected ? Colors.white : Colors.grey[700],
-                fontWeight: isSelected ? FontWeight.w500 : FontWeight.normal,
-                fontSize: 12,
+            child: ActionChip(
+              avatar: const Icon(Icons.tune_rounded, size: 18, color: Color(0xFF003B73)),
+              label: Text(
+                'Filter',
+                style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w500),
               ),
+              onPressed: () {
+                // Pass only workers that match current search and chip so filters
+                // (e.g. Nearest) still respect "Deep Cleaning" etc.
+                final workersToFilter = _getWorkersForFilterInput();
+                if (workersToFilter.isEmpty) return;
+                showSearchFilterDropdown(
+                  context,
+                  workers: workersToFilter,
+                  initialFilterState: _lastFilterState,
+                  onApplyFilters: (filtered, state) {
+                    if (mounted) {
+                      setState(() {
+                        _lastFilterState = state;
+                        _workersFilteredByFilters = filtered;
+                        _filterWorkers();
+                      });
+                    }
+                  },
+                );
+              },
+              backgroundColor: const Color(0xFF003B73).withValues(alpha: 0.1),
+              side: BorderSide(color: const Color(0xFF003B73).withValues(alpha: 0.3)),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildFilterBottomSheet() {
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.8,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Header
-          Container(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-            child: Row(
-              children: [
-                Text(
-                  'Filter Workers',
-                  style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.grey[100],
-                    shape: const CircleBorder(),
-                  ),
-                ),
-              ],
-            ),
           ),
-          // Scrollable content
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Service Type',
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  // Use a more compact layout for filter options
-                  Container(
-                    constraints: const BoxConstraints(
-                      maxHeight: 150, // Reduced height to make room for button
-                    ),
-                    child: SingleChildScrollView(
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _filterOptions.map((filter) {
-                          final isSelected = _currentFilter == filter;
-                          return ChoiceChip(
-                            label: Text(
-                              filter,
-                              style: GoogleFonts.poppins(fontSize: 12),
-                            ),
-                            selected: isSelected,
-                            onSelected: (selected) {
-                              if (selected) {
-                                setState(() {
-                                  _currentFilter = filter;
-                                  _filterWorkers();
-                                  Navigator.pop(context);
-                                });
-                              }
-                            },
-                            backgroundColor: Colors.grey[100],
-                            selectedColor: const Color(0xFF003B73),
-                            checkmarkColor: Colors.white,
-                            labelStyle: GoogleFonts.poppins(
-                              color:
-                                  isSelected ? Colors.white : Colors.grey[700],
-                              fontWeight: isSelected
-                                  ? FontWeight.w500
-                                  : FontWeight.normal,
-                              fontSize: 12,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // Fixed Apply button at bottom
-          Container(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(
-                top: BorderSide(
-                  color: Colors.grey[200]!,
-                  width: 1,
+          ...List.generate(_filterOptions.length, (index) {
+            final filter = _filterOptions[index];
+            final isSelected = _currentFilter == filter;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: ChoiceChip(
+                label: Text(filter),
+                selected: isSelected,
+                onSelected: (selected) {
+                  if (selected) {
+                    setState(() {
+                      _currentFilter = filter;
+                      _filterWorkers();
+                    });
+                  }
+                },
+                backgroundColor: Colors.grey[100],
+                selectedColor: const Color(0xFF003B73),
+                checkmarkColor: Colors.white,
+                labelStyle: GoogleFonts.poppins(
+                  color: isSelected ? Colors.white : Colors.grey[700],
+                  fontWeight: isSelected ? FontWeight.w500 : FontWeight.normal,
+                  fontSize: 12,
                 ),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF003B73),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 2,
-                ),
-                child: Text(
-                  'Apply',
-                  style: GoogleFonts.poppins(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ),
+            );
+          }),
         ],
       ),
     );
@@ -933,28 +665,29 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 6),
-                              // Distance display (if available)
-                              if (worker['distanceKm'] != null)
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.near_me,
-                                      color: Color(0xFF003B73),
-                                      size: 14,
+                              // Distance (km) - always show; use "— km" when unknown
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.near_me,
+                                    color: Color(0xFF003B73),
+                                    size: 14,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    worker['distanceKm'] != null &&
+                                            worker['distanceKm'] is num
+                                        ? '${(worker['distanceKm'] as num).toStringAsFixed(1)} km away'
+                                        : '— km',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11,
+                                      color: Colors.grey[700],
+                                      fontWeight: FontWeight.w500,
                                     ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '${(worker['distanceKm'] as double).toStringAsFixed(1)} km away',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 11,
-                                        color: Colors.grey[700],
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              if (worker['distanceKm'] != null)
-                                const SizedBox(height: 4),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
                               // Address display
                               Row(
                                 children: [

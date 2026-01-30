@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/core/constants/app_animations.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import 'package:serbisu/features/skilled_worker/registration/utils/registration_progress.dart';
 
 /// A reusable widget for Skilled Worker registration steps
@@ -53,8 +55,10 @@ class RegistrationStepsWidget extends StatelessWidget {
           children: [
             // Progress bar
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 16.0,
+              ),
               child: RegistrationProgress.buildProgressIndicator(currentScreen),
             ),
 
@@ -113,8 +117,9 @@ class RegistrationStepsWidget extends StatelessWidget {
         child: ElevatedButton(
           onPressed: canContinue && !isLoading ? onContinue : null,
           style: ElevatedButton.styleFrom(
-            backgroundColor:
-                canContinue ? const Color(0xFF003B73) : Colors.grey[300],
+            backgroundColor: canContinue
+                ? const Color(0xFF003B73)
+                : Colors.grey[300],
             foregroundColor: canContinue ? Colors.white : Colors.grey[600],
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(
@@ -123,12 +128,14 @@ class RegistrationStepsWidget extends StatelessWidget {
             elevation: 0,
           ),
           child: isLoading
-              ? const SizedBox(
+              ? SizedBox(
                   height: 20,
                   width: 20,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
+                  child: AppLottie.asset(
+                    AppAnimations.loadingAnimation,
+                    width: 20,
+                    height: 20,
+                    repeat: true,
                   ),
                 )
               : Text(

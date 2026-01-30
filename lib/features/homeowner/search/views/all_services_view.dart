@@ -3,8 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:get/get.dart';
+import 'package:serbisu/app/routes/app_routes.dart';
 import 'dart:convert';
-import 'service_details_view.dart';
 
 class AllServicesScreen extends StatefulWidget {
   final String? selectedCategory;
@@ -527,15 +528,15 @@ class _AllServicesScreenState extends State<AllServicesScreen>
   Widget _buildServiceItem(ServiceItem service) {
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ServiceDetailsScreen(
-              serviceName: service.name,
-              iconPath: service.iconPath,
-              isNetworkImage: service.isNetworkImage,
-            ),
-          ),
+        Get.toNamed(
+          AppRoutes.serviceDetails,
+          arguments: {
+            'serviceName': service.name,
+            'iconPath': service.iconPath,
+            'isNetworkImage': service.isNetworkImage,
+            'serviceId': service.id,
+            'description': service.description,
+          },
         );
       },
       child: Container(

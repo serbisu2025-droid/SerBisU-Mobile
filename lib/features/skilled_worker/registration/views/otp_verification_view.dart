@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/core/constants/app_animations.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import 'package:pinput/pinput.dart';
 import '../controllers/otp_verification_controller.dart';
 import '../controllers/registration_controller.dart';
@@ -68,15 +70,16 @@ class OtpVerificationView extends GetView<OtpVerificationController> {
                       padding: const EdgeInsets.only(top: 8.0),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.grey[600]!,
-                              ),
+                            child: AppLottie.asset(
+                              AppAnimations.loadingAnimation,
+                              width: 16,
+                              height: 16,
+                              repeat: true,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -101,75 +104,78 @@ class OtpVerificationView extends GetView<OtpVerificationController> {
                   valueListenable: controller.otpController,
                   builder: (context, value, child) {
                     final isComplete = value.text.length == 6;
-                    return Obx(() => SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed:
-                                isComplete && !controller.isVerifying.value
-                                    ? controller.verifyOtp
-                                    : null,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF003B73),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              disabledBackgroundColor: Colors.grey[300],
+                    return Obx(
+                      () => SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: isComplete && !controller.isVerifying.value
+                              ? controller.verifyOtp
+                              : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF003B73),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            child: controller.isVerifying.value
-                                ? const SizedBox(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            disabledBackgroundColor: Colors.grey[300],
+                          ),
+                          child: controller.isVerifying.value
+                              ? SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: AppLottie.asset(
+                                    AppAnimations.loadingAnimation,
                                     width: 24,
                                     height: 24,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
-                                      ),
-                                    ),
-                                  )
-                                : Text(
-                                    'Verify',
-                                    style: GoogleFonts.poppins(
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                    repeat: true,
                                   ),
-                          ),
-                        ));
+                                )
+                              : Text(
+                                  'Verify',
+                                  style: GoogleFonts.poppins(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    );
                   },
                 ),
                 const SizedBox(height: 12),
-                Obx(() => Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          "Didn't receive code? ",
+                Obx(
+                  () => Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        "Didn't receive code? ",
+                        style: GoogleFonts.poppins(
+                          color: const Color(0xFF666666),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: controller.canResendOtp()
+                            ? controller.resendOtp
+                            : null,
+                        style: TextButton.styleFrom(
+                          foregroundColor: controller.canResendOtp()
+                              ? const Color(0xFF003B73)
+                              : Colors.grey,
+                        ),
+                        child: Text(
+                          controller.isSending.value
+                              ? 'Sending...'
+                              : controller.resendSeconds.value > 0
+                              ? 'Resend in ${controller.formatSeconds(controller.resendSeconds.value)}'
+                              : 'Resend',
                           style: GoogleFonts.poppins(
-                            color: const Color(0xFF666666),
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                        TextButton(
-                          onPressed: controller.canResendOtp()
-                              ? controller.resendOtp
-                              : null,
-                          style: TextButton.styleFrom(
-                            foregroundColor: controller.canResendOtp()
-                                ? const Color(0xFF003B73)
-                                : Colors.grey,
-                          ),
-                          child: Text(
-                            controller.isSending.value
-                                ? 'Sending...'
-                                : controller.resendSeconds.value > 0
-                                    ? 'Resend in ${controller.formatSeconds(controller.resendSeconds.value)}'
-                                    : 'Resend',
-                            style: GoogleFonts.poppins(
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    )),
+                      ),
+                    ],
+                  ),
+                ),
                 Obx(() {
                   if (controller.otpSent.value &&
                       controller.resendSeconds.value == 0) {

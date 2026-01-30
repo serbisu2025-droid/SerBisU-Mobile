@@ -7,9 +7,11 @@ import 'package:shimmer/shimmer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:serbisu/core/utils/distance_utils.dart';
+import 'package:serbisu/features/homeowner/search/views/search_filter_view.dart';
+import 'package:unicons/unicons.dart';
 import 'dart:convert';
 import 'worker_details_view.dart';
-import 'service_details_view.dart';
 
 class SearchResultsScreen extends StatefulWidget {
   final String searchQuery;
@@ -37,28 +39,45 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   bool _isLoading = true;
   List<Map<String, dynamic>> _filteredWorkers = [];
   List<Map<String, dynamic>> _unsortedWorkers =
-      []; // Store original unsorted list
-  List<String> _matchedServices = [];
-  SortOption _currentSort = SortOption.available;
+      []; // Current list for sort (filtered from base)
+  /// Workers matching the search query only; never overwritten by filter. Used when opening filter.
+  List<Map<String, dynamic>> _baseSearchWorkers = [];
+  final SortOption _currentSort = SortOption.available;
   Position? _userPosition;
+  /// Last applied filter state; passed back when reopening the filter screen.
+  SearchFilterState? _lastFilterState;
+
+  static const int _pageSize = 10;
+  int _currentPage = 0;
 
   // Dynamic service icons map that will be populated from Firestore
   Map<String, String> _serviceIcons = {};
 
+  List<Map<String, dynamic>> get _visibleWorkers {
+    if (_filteredWorkers.isEmpty) return [];
+    final start = _currentPage * _pageSize;
+    if (start >= _filteredWorkers.length) return [];
+    final end = (start + _pageSize).clamp(0, _filteredWorkers.length);
+    return _filteredWorkers.sublist(start, end);
+  }
+
+  int get _totalPages =>
+      _filteredWorkers.isEmpty ? 0 : (_filteredWorkers.length / _pageSize).ceil();
+
   @override
   void initState() {
     super.initState();
-    // Get user location for nearby sorting
-    _getUserLocation();
-    // Load service icons first
-    _loadServiceIcons().then((_) {
-      _searchWorkers();
-
-      // If we have matching services from all_services_screen, use them
-      if (widget.matchingServices != null &&
-          widget.matchingServices!.isNotEmpty) {
-        _processMatchingServices();
-      }
+    // Get user location first (same pattern as dashboard/all_workers) so distanceKm is set when building workers.
+    _getUserLocation().then((_) {
+      if (!mounted) return;
+      _loadServiceIcons().then((_) {
+        if (!mounted) return;
+        _searchWorkers();
+        if (widget.matchingServices != null &&
+            widget.matchingServices!.isNotEmpty) {
+          _processMatchingServices();
+        }
+      });
     });
   }
 
@@ -86,14 +105,21 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
         if (doc.exists) {
           final data = doc.data()!;
-          final coords = _extractHomeownerCoordinates(data);
+          final coords = DistanceUtils.extractHomeownerCoordinates(data);
           if (coords != null && mounted) {
-            // Create a Position-like object from coordinates
-            // We'll store as Position for consistency
-            final position = await Geolocator.getCurrentPosition(
-                desiredAccuracy: LocationAccuracy.high);
             setState(() {
-              _userPosition = position;
+              _userPosition = Position(
+                latitude: coords['lat']!,
+                longitude: coords['lng']!,
+                timestamp: DateTime.now(),
+                accuracy: 0,
+                altitude: 0,
+                altitudeAccuracy: 0,
+                heading: 0,
+                headingAccuracy: 0,
+                speed: 0,
+                speedAccuracy: 0,
+              );
             });
           }
         }
@@ -127,170 +153,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       return position;
     } catch (e) {
       debugPrint('Error getting current position: $e');
-      return null;
-    }
-  }
-
-  // Extract coordinates from homeowner data (same as home_dashboard.dart)
-  Map<String, double>? _extractHomeownerCoordinates(Map<String, dynamic> data) {
-    try {
-      // Try coordinates field first (GeoPoint)
-      final coords = data['coordinates'];
-      if (coords is GeoPoint) {
-        return {
-          'lat': coords.latitude,
-          'lng': coords.longitude,
-        };
-      }
-
-      // Try location field
-      final loc = data['location'];
-      if (loc is Map) {
-        final lat = loc['latitude'] ?? loc['lat'];
-        final lng = loc['longitude'] ?? loc['lng'] ?? loc['long'];
-
-        if (lat is num && lng is num) {
-          return {
-            'lat': lat.toDouble(),
-            'lng': lng.toDouble(),
-          };
-        } else if (lat is String && lng is String) {
-          final latDouble = double.tryParse(lat);
-          final lngDouble = double.tryParse(lng);
-          if (latDouble != null && lngDouble != null) {
-            return {
-              'lat': latDouble,
-              'lng': lngDouble,
-            };
-          }
-        }
-      }
-
-      return null;
-    } catch (e) {
-      debugPrint('Error extracting homeowner coordinates: $e');
-      return null;
-    }
-  }
-
-  // Calculate distance between two coordinates in kilometers
-  double _calculateDistance(
-      double fromLat, double fromLng, double toLat, double toLng) {
-    return Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng) / 1000.0;
-  }
-
-  // Extract coordinates from Skilled Worker data (same comprehensive logic as home_dashboard.dart)
-  Map<String, double>? _extractWorkerLocation(Map<String, dynamic> worker) {
-    try {
-      // 1) Try coordinates field (GeoPoint)
-      final coords = worker['coordinates'];
-      if (coords is GeoPoint) {
-        return {
-          'lat': coords.latitude,
-          'lng': coords.longitude,
-        };
-      }
-
-      // 2) Try location field (most common for Skilled Workers)
-      final loc = worker['location'];
-      if (loc is Map) {
-        // Check for lat/lng format (Skilled Worker format)
-        final lat = loc['lat'];
-        final lng = loc['lng'];
-
-        if (lat is num && lng is num) {
-          return {
-            'lat': lat.toDouble(),
-            'lng': lng.toDouble(),
-          };
-        }
-
-        // Check for latitude/longitude format
-        final latitude = loc['latitude'];
-        final longitude = loc['longitude'] ?? loc['long'];
-
-        if (latitude is num && longitude is num) {
-          return {
-            'lat': latitude.toDouble(),
-            'lng': longitude.toDouble(),
-          };
-        }
-
-        // Check for nested coordinates
-        final nestedCoords = loc['coordinates'];
-        if (nestedCoords is GeoPoint) {
-          return {
-            'lat': nestedCoords.latitude,
-            'lng': nestedCoords.longitude,
-          };
-        }
-      }
-
-      // 3) Try serviceInfo.coordinates
-      final serviceInfo = worker['serviceInfo'];
-      if (serviceInfo is Map) {
-        final siCoords = serviceInfo['coordinates'];
-        if (siCoords is GeoPoint) {
-          return {
-            'lat': siCoords.latitude,
-            'lng': siCoords.longitude,
-          };
-        }
-
-        final siLoc = serviceInfo['location'];
-        if (siLoc is Map) {
-          final lat = siLoc['lat'] ?? siLoc['latitude'];
-          final lng = siLoc['lng'] ?? siLoc['longitude'] ?? siLoc['long'];
-
-          if (lat is num && lng is num) {
-            return {
-              'lat': lat.toDouble(),
-              'lng': lng.toDouble(),
-            };
-          }
-        }
-      }
-
-      // 4) Try businessInfo.coordinates
-      final businessInfo = worker['businessInfo'];
-      if (businessInfo is Map) {
-        final biCoords = businessInfo['coordinates'];
-        if (biCoords is GeoPoint) {
-          return {
-            'lat': biCoords.latitude,
-            'lng': biCoords.longitude,
-          };
-        }
-
-        final biLoc = businessInfo['location'];
-        if (biLoc is Map) {
-          final lat = biLoc['lat'] ?? biLoc['latitude'];
-          final lng = biLoc['lng'] ?? biLoc['longitude'] ?? biLoc['long'];
-
-          if (lat is num && lng is num) {
-            return {
-              'lat': lat.toDouble(),
-              'lng': lng.toDouble(),
-            };
-          }
-        }
-      }
-
-      // 5) Try serviceArea.center
-      final serviceArea = worker['serviceArea'];
-      if (serviceArea is Map) {
-        final center = serviceArea['center'];
-        if (center is GeoPoint) {
-          return {
-            'lat': center.latitude,
-            'lng': center.longitude,
-          };
-        }
-      }
-
-      return null;
-    } catch (e) {
-      debugPrint('Error extracting worker location: $e');
       return null;
     }
   }
@@ -437,42 +299,14 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     }
   }
 
-  // Process matching services loaded directly from Firestore
-  void _processMatchingServicesFromFirestore(List<ServiceItem> services) {
-    if (services.isEmpty) return;
-
-    final List<String> serviceNames = [];
-
-    // Add each service name to the matched services list
-    for (var service in services) {
-      if (!serviceNames.contains(service.name)) {
-        serviceNames.add(service.name);
-      }
-    }
-
-    if (mounted) {
-      setState(() {
-        _matchedServices = serviceNames;
-      });
-    }
+  // Process matching services loaded from Firestore (used for search/filter logic; no UI)
+  void _processMatchingServicesFromFirestore(List<ServiceItem> _services) {
+    // Services from Firestore are used via _serviceIcons in _searchWorkers; no UI state.
   }
 
-  // Process matching services from all_services_screen
+  // Process matching services from all_services_screen (used for search filter logic)
   void _processMatchingServices() {
-    if (widget.matchingServices == null) return;
-
-    final List<String> serviceNames = [];
-
-    // Add each service name to the matched services list
-    for (var service in widget.matchingServices!) {
-      if (!serviceNames.contains(service.name)) {
-        serviceNames.add(service.name);
-      }
-    }
-
-    setState(() {
-      _matchedServices = serviceNames;
-    });
+    // Matching services from parent are used in _searchWorkers; no UI state needed.
   }
 
   // Filter workers based on selected sort option (using same logic as home_dashboard.dart)
@@ -530,9 +364,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               continue; // Skip unavailable workers
             }
 
-            final location = _extractWorkerLocation(worker);
+            final location = DistanceUtils.extractWorkerCoordinates(worker);
             if (location != null) {
-              final distance = _calculateDistance(
+              final distance = DistanceUtils.distanceInKm(
                 _userPosition!.latitude,
                 _userPosition!.longitude,
                 location['lat']!,
@@ -599,20 +433,20 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         // Sort by distance (nearest first)
         if (_userPosition != null) {
           sortedList.sort((a, b) {
-            final aLoc = _extractWorkerLocation(a);
-            final bLoc = _extractWorkerLocation(b);
+            final aLoc = DistanceUtils.extractWorkerCoordinates(a);
+            final bLoc = DistanceUtils.extractWorkerCoordinates(b);
 
             if (aLoc == null && bLoc == null) return 0;
             if (aLoc == null) return 1; // Put workers without location at end
             if (bLoc == null) return -1;
 
-            final aDistance = _calculateDistance(
+            final aDistance = DistanceUtils.distanceInKm(
               _userPosition!.latitude,
               _userPosition!.longitude,
               aLoc['lat']!,
               aLoc['lng']!,
             );
-            final bDistance = _calculateDistance(
+            final bDistance = DistanceUtils.distanceInKm(
               _userPosition!.latitude,
               _userPosition!.longitude,
               bLoc['lat']!,
@@ -646,6 +480,44 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       return double.tryParse(rating) ?? 0.0;
     }
     return 0.0;
+  }
+
+  /// Resolves price and priceType for the given service name from worker's servicePricing.
+  /// Falls back to worker's priceRate if no service-specific rate is found.
+  void _applyServicePriceToWorker(Map<String, dynamic> worker, String searchQuery) {
+    if (searchQuery.trim().isEmpty) return;
+    final sp = worker['servicePricing'];
+    if (sp is! Map<String, dynamic> || sp.isEmpty) return;
+
+    final queryLower = searchQuery.trim().toLowerCase();
+    String? matchedKey;
+    for (final key in sp.keys) {
+      final k = key.toString();
+      final kLower = k.toLowerCase();
+      if (kLower == queryLower) {
+        matchedKey = k;
+        break;
+      }
+      if (kLower.contains(queryLower) || queryLower.contains(kLower)) {
+        matchedKey = k;
+        break;
+      }
+    }
+    if (matchedKey == null) return;
+
+    final entry = sp[matchedKey];
+    if (entry is! Map<String, dynamic>) return;
+    final baseRate = entry['baseRate'];
+    double? rate;
+    if (baseRate is num) {
+      rate = baseRate.toDouble();
+    } else if (baseRate != null) {
+      rate = double.tryParse(baseRate.toString());
+    }
+    if (rate != null) {
+      worker['price'] = rate.toStringAsFixed(0);
+      worker['priceType'] = entry['rateType']?.toString() ?? 'Per Hour';
+    }
   }
 
   Future<void> _searchWorkers() async {
@@ -711,15 +583,16 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         // Calculate distance if user location is available
         double? distanceKm;
         if (_userPosition != null) {
-          final workerCoords = _extractWorkerLocation({
+          final workerCoords = DistanceUtils.extractWorkerCoordinates({
             'location': data['location'],
             'coordinates': data['coordinates'],
             'serviceInfo': data['serviceInfo'],
             'businessInfo': data['businessInfo'],
             'serviceArea': data['serviceArea'],
+            'locationInfo': data['locationInfo'],
           });
           if (workerCoords != null) {
-            distanceKm = _calculateDistance(
+            distanceKm = DistanceUtils.distanceInKm(
               _userPosition!.latitude,
               _userPosition!.longitude,
               workerCoords['lat']!,
@@ -728,21 +601,25 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           }
         }
 
+        final priceRate = data['priceRate'] as Map<String, dynamic>?;
+        final servicePricing = data['servicePricing'] as Map<String, dynamic>? ?? {};
         return {
           'id': doc.id,
           'name': data['personalInfo']?['fullName'] ?? 'Unknown',
           'businessName': businessName,
           'profileImage': data['profileImage'] ?? '',
           'rating': data['rating'] ?? 4.5,
-          'price': data['priceRate']?['baseRate']?.toString() ?? '0',
-          'priceType': data['priceRate']?['rateType'] ?? 'Per Hour',
+          'price': priceRate?['baseRate']?.toString() ?? '0',
+          'priceType': priceRate?['rateType'] ?? 'Per Hour',
+          'servicePricing': servicePricing,
+          'priceRate': priceRate ?? {},
           'experience': data['serviceInfo']?['experience'] ?? 'Beginner',
           'serviceType': serviceType,
           'services': data['services'] ?? [],
           'skills': data['skills'] ?? [],
           'isAvailable': data['isAvailable'] ?? true,
           'location': data['location'] ?? {},
-          'distanceKm': distanceKm, // Add distance to worker data
+          'distanceKm': distanceKm,
         };
       }).toList();
 
@@ -874,6 +751,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         }
       }
 
+      // Apply service-specific pricing for the search query (e.g. Deep Cleaning rate)
+      for (final w in filteredWorkers) {
+        _applyServicePriceToWorker(w, widget.searchQuery);
+      }
+
       // Debug: Print worker data to see what we're getting
       if (filteredWorkers.isNotEmpty) {
         debugPrint('First worker data: ${filteredWorkers.first}');
@@ -881,7 +763,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             'First worker serviceType: ${filteredWorkers.first['serviceType']}');
       }
 
-      // Store unsorted list for re-filtering and re-sorting
+      // Store base list (search-matched only); never overwrite when applying filter
+      _baseSearchWorkers = List.from(filteredWorkers);
       _unsortedWorkers = List.from(filteredWorkers);
 
       // Apply filtering based on sort option
@@ -892,7 +775,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
       setState(() {
         _filteredWorkers = sortedWorkers;
-        _matchedServices = matchedServices;
         _isLoading = false;
       });
     } catch (e) {
@@ -925,42 +807,70 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Search: "${widget.searchQuery}"',
+          widget.searchQuery,
           style: GoogleFonts.poppins(
-            fontSize: 16,
+            fontSize: 17,
             fontWeight: FontWeight.w600,
             color: Colors.white,
+            letterSpacing: 0.2,
           ),
         ),
         actions: [
-          // Only show sort button if there are workers to sort
-          if (!_isLoading && _filteredWorkers.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: _buildSortButtonForAppBar(),
+          if (!_isLoading && (widget.workers.isNotEmpty || _baseSearchWorkers.isNotEmpty || _unsortedWorkers.isNotEmpty || _filteredWorkers.isNotEmpty))
+            IconButton(
+              icon: const Icon(Icons.tune_rounded, color: Colors.white),
+              tooltip: 'Filter & sort',
+                onPressed: () {
+                // Always use search-matched list so filters respect the search query (e.g. Deep Cleaning).
+                final workersToFilter = _baseSearchWorkers.isNotEmpty
+                    ? _baseSearchWorkers
+                    : _unsortedWorkers.isNotEmpty
+                        ? _unsortedWorkers
+                        : _filteredWorkers.isNotEmpty
+                            ? _filteredWorkers
+                            : widget.workers;
+                if (workersToFilter.isEmpty) return;
+                showSearchFilterDropdown(
+                  context,
+                  workers: workersToFilter,
+                  initialFilterState: _lastFilterState,
+                  onApplyFilters: (filtered, state) {
+                    if (mounted) {
+                      setState(() {
+                        _lastFilterState = state;
+                        _unsortedWorkers = filtered;
+                        _filteredWorkers = List.from(filtered);
+                        _currentPage = 0;
+                      });
+                    }
+                  },
+                );
+              },
             ),
         ],
       ),
       body: _isLoading
           ? _buildSkeletonUI()
-          : _filteredWorkers.isEmpty && _matchedServices.isEmpty
+          : _filteredWorkers.isEmpty
               ? _buildNoResultsMessage()
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (_matchedServices.isNotEmpty) ...[
-                        _buildSectionHeader('Matching Services'),
-                        _buildMatchedServicesList(),
-                        const SizedBox(height: 16),
-                      ],
-                      if (_filteredWorkers.isNotEmpty) ...[
-                        _buildSectionHeaderWithSort(
-                            'Found ${_filteredWorkers.length} Skilled Worker${_filteredWorkers.length != 1 ? 's' : ''}'),
-                        const SizedBox(height: 16),
-                        _buildWorkersList(),
-                      ],
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Text(
+                          'Top results',
+                          style: GoogleFonts.poppins(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
+                      _buildWorkersList(),
+                      if (_totalPages > 1) _buildPaginationButtons(),
                     ],
                   ),
                 ),
@@ -969,543 +879,201 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
   Widget _buildSkeletonUI() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Services section skeleton
-          Shimmer.fromColors(
-            baseColor: Colors.grey[300]!,
-            highlightColor: Colors.grey[100]!,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 150,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(4),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+      child: Shimmer.fromColors(
+        baseColor: Colors.grey[300]!,
+        highlightColor: Colors.grey[100]!,
+        child: ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: 4,
+          itemBuilder: (context, index) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(28),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    childAspectRatio: 1.0,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 140,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          width: 100,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              width: 72,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  itemCount: 6,
-                  itemBuilder: (context, index) {
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            width: 60,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 32),
-
-          // Workers section skeleton
-          Shimmer.fromColors(
-            baseColor: Colors.grey[300]!,
-            highlightColor: Colors.grey[100]!,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 200,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: 3,
-                  itemBuilder: (context, index) {
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 60,
-                            height: 60,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 120,
-                                  height: 16,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Container(
-                                  width: 100,
-                                  height: 14,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 60,
-                                      height: 24,
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      width: 80,
-                                      height: 24,
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        ],
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
 
   Widget _buildNoResultsMessage() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.search_off_rounded,
-            size: 80,
-            color: Colors.grey[400],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No results found',
-            style: GoogleFonts.poppins(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey[700],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.search_off_rounded,
+              size: 64,
+              color: Colors.grey[400],
             ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(
-              'We couldn\'t find any Skilled Workers matching "${widget.searchQuery}"',
+            const SizedBox(height: 20),
+            Text(
+              'No results',
+              style: GoogleFonts.poppins(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey[800],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'No skilled workers match your search. Try a different term or adjust your filters.',
               textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
                 fontSize: 14,
                 color: Colors.grey[600],
+                height: 1.4,
               ),
+            ),
+            const SizedBox(height: 28),
+            TextButton.icon(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.arrow_back, size: 18, color: Color(0xFF1e40af)),
+              label: Text(
+                'Back to search',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF1e40af),
+                ),
+              ),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaginationButtons() {
+    final canGoPrev = _currentPage > 0;
+    final canGoNext = _currentPage < _totalPages - 1;
+    final start = _currentPage * _pageSize + 1;
+    final end = (start + _visibleWorkers.length - 1).clamp(0, _filteredWorkers.length);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            '$start–$end of ${_filteredWorkers.length}',
+            style: GoogleFonts.poppins(
+              fontSize: 13,
+              color: Colors.grey[600],
             ),
           ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF003B73),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton.icon(
+                onPressed: canGoPrev
+                    ? () => setState(() => _currentPage--)
+                    : null,
+                icon: const Icon(Icons.chevron_left, size: 20),
+                label: Text(
+                  'Previous',
+                  style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w500),
+                ),
               ),
-            ),
-            child: Text(
-              'Try a different search',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: canGoNext
+                    ? () => setState(() => _currentPage++)
+                    : null,
+                icon: const Icon(Icons.chevron_right, size: 20),
+                label: Text(
+                  'Next',
+                  style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w500),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        title,
-        style: GoogleFonts.poppins(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          color: Colors.black87,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionHeaderWithSort(String title) {
-    return Text(
-      title,
-      style: GoogleFonts.poppins(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        color: Colors.black87,
-      ),
-    );
-  }
-
-  // Sort button for AppBar
-  Widget _buildSortButtonForAppBar() {
-    String sortLabel;
-    switch (_currentSort) {
-      case SortOption.available:
-        sortLabel = 'Available';
-        break;
-      case SortOption.mostRated:
-        sortLabel = 'Most Rated';
-        break;
-      case SortOption.nearby:
-        sortLabel = 'Nearby';
-        break;
-    }
-
-    return PopupMenuButton<SortOption>(
-      icon: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.3),
-            width: 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.sort, color: Colors.white, size: 18),
-            const SizedBox(width: 6),
-            Text(
-              sortLabel,
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 4),
-            const Icon(Icons.arrow_drop_down, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-      offset: const Offset(0, 50),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      color: Colors.white,
-      itemBuilder: (context) => [
-        PopupMenuItem<SortOption>(
-          value: SortOption.available,
-          child: Row(
-            children: [
-              Icon(
-                Icons.check_circle_outline,
-                size: 20,
-                color: _currentSort == SortOption.available
-                    ? const Color(0xFF1e40af)
-                    : Colors.grey,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'Available',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: _currentSort == SortOption.available
-                      ? FontWeight.w600
-                      : FontWeight.normal,
-                  color: _currentSort == SortOption.available
-                      ? const Color(0xFF1e40af)
-                      : Colors.black87,
-                ),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem<SortOption>(
-          value: SortOption.mostRated,
-          child: Row(
-            children: [
-              Icon(
-                Icons.star_outline,
-                size: 20,
-                color: _currentSort == SortOption.mostRated
-                    ? const Color(0xFF1e40af)
-                    : Colors.grey,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'Most Rated',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: _currentSort == SortOption.mostRated
-                      ? FontWeight.w600
-                      : FontWeight.normal,
-                  color: _currentSort == SortOption.mostRated
-                      ? const Color(0xFF1e40af)
-                      : Colors.black87,
-                ),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem<SortOption>(
-          value: SortOption.nearby,
-          child: Row(
-            children: [
-              Icon(
-                Icons.location_on_outlined,
-                size: 20,
-                color: _currentSort == SortOption.nearby
-                    ? const Color(0xFF1e40af)
-                    : Colors.grey,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'Nearby',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: _currentSort == SortOption.nearby
-                      ? FontWeight.w600
-                      : FontWeight.normal,
-                  color: _currentSort == SortOption.nearby
-                      ? const Color(0xFF1e40af)
-                      : Colors.black87,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-      onSelected: (SortOption option) {
-        setState(() {
-          _currentSort = option;
-          // Re-filter and re-sort from the original unsorted list
-          if (_unsortedWorkers.isNotEmpty) {
-            // First filter based on the new sort option
-            final filtered = _filterWorkers(_unsortedWorkers);
-            // Then sort the filtered results
-            _filteredWorkers = _sortWorkers(filtered);
-          } else {
-            // Fallback: filter and sort the current list if unsorted list is empty
-            final filtered = _filterWorkers(_filteredWorkers);
-            _filteredWorkers = _sortWorkers(filtered);
-          }
-        });
-      },
-    );
-  }
-
-  Widget _buildMatchedServicesList() {
-    return Container(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          childAspectRatio: 1.0,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-        ),
-        itemCount: _matchedServices.length,
-        itemBuilder: (context, index) {
-          final service = _matchedServices[index];
-
-          // Try to find the service in the matching services list first
-          bool isNetworkImage = false;
-          String iconPath = 'assets/icons/service_default.png';
-          String? serviceId;
-
-          // First check if we have this service in the matching services from all_services_screen
-          if (widget.matchingServices != null) {
-            for (var item in widget.matchingServices!) {
-              if (item.name == service) {
-                iconPath = item.iconPath;
-                isNetworkImage = item.isNetworkImage;
-                serviceId = item.id;
-                break;
-              }
-            }
-          }
-
-          // If not found in matching services, check our dynamic service icons map
-          if (iconPath == 'assets/icons/service_default.png' &&
-              _serviceIcons.containsKey(service)) {
-            String iconUrl = _serviceIcons[service]!;
-            if (iconUrl.startsWith('http://') ||
-                iconUrl.startsWith('https://')) {
-              iconPath = iconUrl;
-              isNetworkImage = true;
-            } else {
-              // For local assets from the service icons map
-              iconPath = 'assets/icons/${iconUrl.split('/').last}';
-            }
-          }
-
-          return GestureDetector(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => ServiceDetailsScreen(
-                    serviceName: service,
-                    iconPath: iconPath,
-                    isNetworkImage: isNetworkImage,
-                    serviceId: serviceId,
-                  ),
-                ),
-              );
-            },
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: isNetworkImage
-                        ? Image.network(
-                            iconPath,
-                            width: 32,
-                            height: 32,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Icon(
-                                Icons.handyman,
-                                size: 32,
-                                color: const Color(0xFF003B73),
-                              );
-                            },
-                          )
-                        : Image.asset(
-                            iconPath,
-                            width: 32,
-                            height: 32,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Icon(
-                                Icons.handyman,
-                                size: 32,
-                                color: const Color(0xFF003B73),
-                              );
-                            },
-                          ),
-                  ),
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      service,
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   Widget _buildWorkersList() {
+    final visible = _visibleWorkers;
     return AnimationLimiter(
       child: ListView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        itemCount: _filteredWorkers.length,
+        itemCount: visible.length,
         padding: EdgeInsets.zero,
         itemBuilder: (context, index) {
-          final worker = _filteredWorkers[index];
+          final worker = visible[index];
           return AnimationConfiguration.staggeredList(
             position: index,
             duration: const Duration(milliseconds: 375),
@@ -1542,6 +1110,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                           if (doc.exists && mounted && currentContext.mounted) {
                             final data = doc.data()!;
 
+                            // Use service-specific price when available (e.g. Deep Cleaning rate)
+                            final displayPrice = worker['price'];
+                            final displayPriceType = worker['priceType'];
+                            final Map<String, dynamic> priceRateForDetails =
+                                (displayPrice != null && displayPriceType != null)
+                                    ? {
+                                        'baseRate': double.tryParse(displayPrice.toString()) ?? 0,
+                                        'rateType': displayPriceType.toString(),
+                                      }
+                                    : (data['priceRate'] ?? {});
+
                             Navigator.push(
                               currentContext,
                               MaterialPageRoute(
@@ -1556,7 +1135,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                     'skills':
                                         List<String>.from(data['skills'] ?? []),
                                     'experience': worker['experience'],
-                                    'priceRate': data['priceRate'] ?? {},
+                                    'priceRate': priceRateForDetails,
+                                    'servicePricing': data['servicePricing'] ?? {},
                                     'location': data['location'] ?? {},
                                     'businessInfo': data['businessInfo'] ?? {},
                                     'personalInfo': data['personalInfo'] ?? {},
@@ -1584,12 +1164,21 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                               backgroundColor: Colors.grey[200],
                               backgroundImage:
                                   (worker['profileImage']?.toString() ?? '')
+                                          .trim()
                                           .isNotEmpty
                                       ? NetworkImage(
                                           worker['profileImage'].toString())
-                                      : const AssetImage(
-                                              'assets/default_profile.png')
-                                          as ImageProvider,
+                                      : null,
+                              child:
+                                  (worker['profileImage']?.toString() ?? '')
+                                          .trim()
+                                          .isEmpty
+                                      ? Icon(
+                                          UniconsLine.user,
+                                          color: const Color(0xFF003B73),
+                                          size: 30,
+                                        )
+                                      : null,
                             ),
                             const SizedBox(width: 16),
                             Expanded(
@@ -1627,28 +1216,29 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
-                                  // Distance display (if available) - same as home dashboard
-                                  if (worker['distanceKm'] != null) ...[
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.near_me,
-                                          color: Color(0xFF003B73),
-                                          size: 14,
+                                  // Distance (km) - always show; use "— km" when unknown
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.near_me,
+                                        color: Color(0xFF003B73),
+                                        size: 14,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        worker['distanceKm'] != null &&
+                                                worker['distanceKm'] is num
+                                            ? '${(worker['distanceKm'] as num).toStringAsFixed(1)} km away'
+                                            : '— km',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 11,
+                                          color: Colors.grey[700],
+                                          fontWeight: FontWeight.w500,
                                         ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${(worker['distanceKm'] as double).toStringAsFixed(1)} km away',
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 11,
-                                            color: Colors.grey[700],
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                                      ),
+                                    ],
+                                  ),
                                   const SizedBox(height: 8),
                                   Row(
                                     mainAxisSize: MainAxisSize.min,

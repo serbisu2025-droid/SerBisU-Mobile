@@ -13,7 +13,7 @@ import 'dart:typed_data';
 import '../widgets/booking_timeline.dart';
 import 'booking_address_view.dart';
 import 'booking_confirmation_view.dart';
-import 'package:lottie/lottie.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 
 class BookingSummaryScreen extends StatefulWidget {
   final Map<String, dynamic> worker;
@@ -569,36 +569,10 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                 ),
               ],
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 180,
-                  height: 180,
-                  child: Lottie.asset(
-                    'assets/animations/circular_loader.json',
-                    fit: BoxFit.contain,
-                    repeat: true,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Submitting your booking...',
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Please wait a moment',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    color: Colors.grey[600],
-                  ),
-                ),
-              ],
+            child: LottieLoading(
+              size: 180,
+              message: 'Submitting your booking...',
+              submessage: 'Please wait a moment',
             ),
           ),
         ),

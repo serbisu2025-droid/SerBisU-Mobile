@@ -880,22 +880,26 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
           };
         }
 
+        // Use dot notation so only these fields are updated; other personalInfo
+        // fields (e.g. age, gender) are preserved and not replaced.
+        final Map<String, dynamic> updateData = {
+          'personalInfo.fullName': _fullNameController.text,
+          'personalInfo.dateOfBirth': dateOfBirthToSave,
+          'personalInfo.address': _addressController.text,
+          'personalInfo.mobileNumber': _mobileController.text,
+          'serviceInfo.bio': _bioController.text.trim(),
+          'serviceInfo.serviceType': _serviceTypeController.text.trim(),
+        };
+        if (imageUrl != null && imageUrl.isNotEmpty) {
+          updateData['profileImage'] = imageUrl;
+        }
+        updateData.addAll(locationData);
+        updateData.addAll(coordinatesData);
+
         await FirebaseFirestore.instance
             .collection('skilled_workers')
             .doc(user.uid)
-            .update({
-          'personalInfo': {
-            'fullName': _fullNameController.text,
-            'dateOfBirth': dateOfBirthToSave,
-            'address': _addressController.text,
-            'mobileNumber': _mobileController.text,
-          },
-          'serviceInfo.bio': _bioController.text.trim(),
-          'serviceInfo.serviceType': _serviceTypeController.text.trim(),
-          'profileImage': imageUrl,
-          ...locationData,
-          ...coordinatesData,
-        });
+            .update(updateData);
 
         if (mounted) {
           Fluttertoast.showToast(

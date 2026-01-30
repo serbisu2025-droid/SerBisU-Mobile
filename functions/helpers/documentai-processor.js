@@ -383,9 +383,96 @@ function detectDocumentType(text) {
   }
 }
 
+/** Garbage words to strip from end of name/value lines (physical & digital ID noise) */
+const NAME_TRAILING_GARBAGE = /[\s,]*\b(STATISTICS|AUTHORITY|REPUBLIKA|PILIPINAS|PHILIPPINES|PHL|TIRAHAN|ADDRESS|ESTATIS|TISTICSA|AUTHORIT|REPUBL|LIPINAS|PPINESTATIST|PETS|DATE|BIRTH|NATIONALITY|NACIONALIDAD)\b.*$/i;
+
+/**
+ * Clean and validate a name part (last/first/middle). Allows letters, spaces, hyphens, apostrophes.
+ * @param {string} raw - Raw string from OCR
+ * @returns {string|null} Cleaned name or null if invalid
+ */
+function cleanNamePart(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  let s = raw
+    .replace(NAME_TRAILING_GARBAGE, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (s.length < 2 || s.length > 80) return null;
+  // Allow letters, spaces, hyphens, apostrophes, periods (e.g. JR., SR.)
+  if (!/^[A-Za-z\s\-'.]+$/.test(s)) return null;
+  return s;
+}
+
+/**
+ * Extract value from "Label: Value" or "Label  Value" on same line (for digital ID layout).
+ * Handles colon or space-separated label-value pairs.
+ * @param {string} line - Single line
+ * @param {RegExp} labelPattern - Pattern for label (e.g. /last\s+name/i)
+ * @returns {string|null} Value after label or null
+ */
+function extractSameLineLabelValue(line, labelPattern) {
+  // Match "Label : Value" or "Label   Value" (colon optional for digital PDFs)
+  const withColon = line.match(new RegExp(`(?:${labelPattern.source})\\s*[:\\s]+(.+)`, 'i'));
+  if (withColon) return cleanNamePart(withColon[1]);
+  // Match "Label" followed by space and value (no colon)
+  const noColon = line.match(new RegExp(`(?:${labelPattern.source})\\s{2,}([A-Za-z][A-Za-z\\s\\-'.]{1,78})`, 'i'));
+  if (noColon) return cleanNamePart(noColon[1]);
+  return null;
+}
+
+/**
+ * Infer last name from raw text context (e.g. line immediately after "Last Name" / "Apelyido")
+ * Used when label-based extraction missed the value (digital ID odd layout).
+ * @param {string} fullText - Full OCR text
+ * @param {string[]} lines - Non-empty trimmed lines
+ * @returns {string|null} Inferred last name or null
+ */
+function inferLastNameFromContext(fullText, lines) {
+  const lastNameLabel = /(?:apelyido|aplevido|last\s+name|surname|family\s+name)/i;
+  for (let i = 0; i < lines.length; i++) {
+    if (!lastNameLabel.test(lines[i])) continue;
+    const restOfLine = lines[i].replace(new RegExp(`(?:${lastNameLabel.source})\\s*[:\\s]*`, 'i'), '').trim();
+    const fromSame = cleanNamePart(restOfLine);
+    if (fromSame) return fromSame;
+    if (i + 1 < lines.length) {
+      const fromNext = cleanNamePart(lines[i + 1]);
+      if (fromNext) return fromNext;
+      const first = lines[i + 1].replace(NAME_TRAILING_GARBAGE, '').split(/\s+/)[0];
+      if (first && first.length >= 2 && /^[A-Za-z\-']+$/.test(first)) return first;
+    }
+  }
+  return null;
+}
+
+/**
+ * Infer last name from full name string (e.g. "LastName, FirstName" or "FirstName MiddleName LastName").
+ * @param {string} fullName - Full name as single string
+ * @returns {string|null} Inferred last name or null
+ */
+function inferLastNameFromFullName(fullName) {
+  if (!fullName || fullName.length < 3) return null;
+  const s = fullName.trim();
+  const commaIdx = s.indexOf(',');
+  if (commaIdx > 0) {
+    const beforeComma = s.substring(0, commaIdx).trim();
+    if (beforeComma.length >= 2 && /^[A-Za-z\s\-'.]+$/.test(beforeComma)) return beforeComma;
+  }
+  const words = s.split(/\s+/).filter(w => w.length > 0);
+  if (words.length >= 2) {
+    const lastWord = words[words.length - 1];
+    const secondLast = words.length >= 3 ? words[words.length - 2] : '';
+    const compound = ['DE', 'DEL', 'LA', 'LAS', 'SAN', 'SANTA', 'VAN', 'VON'];
+    if (compound.includes(secondLast.toUpperCase())) {
+      return `${secondLast} ${lastWord}`.trim();
+    }
+    if (lastWord.length >= 2 && /^[A-Za-z\-']+$/.test(lastWord)) return lastWord;
+  }
+  return null;
+}
+
 /**
  * Parse Philippine National ID fields from raw OCR text
- * Handles line-separated format where labels are on one line and values on the next
+ * Handles both physical (label on one line, value on next) and digital (label: value on same line) layouts
  * @param {string} text - Raw OCR text from Document AI
  * @returns {Object} Extracted entities from text parsing
  */
@@ -395,7 +482,7 @@ function parseNationalIDFromText(text) {
     return entities;
   }
 
-  console.log("Parsing Philippine National ID from raw OCR text...");
+  console.log("Parsing Philippine National ID from raw OCR text (physical & digital layout)...");
 
   // Keep original text with line breaks for multiline matching
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 0);
@@ -410,66 +497,99 @@ function parseNationalIDFromText(text) {
     console.log(`  Extracted ID Number: ${entities.idNumber}`);
   }
 
-  // Extract Last Name - National ID format: "Apelyido/Last Name" followed by value on next line
-  const lastNamePattern = /(?:apelyido|aplevido)\s*\/\s*last\s+name/i;
+  // --- Last Name: support physical (next line) and digital (same line "Last Name : VALUE") ---
+  const lastNameLabels = /apelyido|aplevido|last\s+name|surname|family\s+name|apelyido\s*\/\s*last\s+name/i;
   for (let i = 0; i < lines.length; i++) {
-    if (lastNamePattern.test(lines[i]) && i + 1 < lines.length) {
-      // Get the next line as the last name value
-      const lastNameValue = lines[i + 1].trim();
-      // Clean up: remove any trailing garbage text and take first word only
-      const cleanLastName = lastNameValue
-        .replace(/\s+(STATISTICS|AUTHORITY|REPUBLIKA|PILIPINAS|PHILIPPINES|PHL|TIRAHAN|ADDRESS).*$/i, '')
-        .split(/\s+/)[0]
-        .trim();
-      if (cleanLastName && cleanLastName.length >= 2 && /^[A-Z]+$/.test(cleanLastName)) {
-        entities.lastName = cleanLastName;
-        console.log(`  Extracted Last Name: ${entities.lastName}`);
+    const line = lines[i];
+    if (!lastNameLabels.test(line)) continue;
+
+    // 1) Same-line "Label : Value" (digital ID)
+    const sameLineVal = extractSameLineLabelValue(line, lastNameLabels);
+    if (sameLineVal) {
+      entities.lastName = sameLineVal;
+      console.log(`  Extracted Last Name (same line): ${entities.lastName}`);
+      break;
+    }
+
+    // 2) Value on next line (physical ID)
+    if (i + 1 < lines.length) {
+      const nextLine = lines[i + 1].trim();
+      const cleaned = cleanNamePart(nextLine);
+      if (cleaned) {
+        entities.lastName = cleaned;
+        console.log(`  Extracted Last Name (next line): ${entities.lastName}`);
+        break;
+      }
+      // Fallback: take first token only if full line fails (e.g. "MAGSAYO STATISTICS")
+      const firstWord = nextLine.replace(NAME_TRAILING_GARBAGE, '').split(/\s+/)[0];
+      if (firstWord && firstWord.length >= 2 && /^[A-Za-z\-']+$/.test(firstWord)) {
+        entities.lastName = firstWord;
+        console.log(`  Extracted Last Name (first word): ${entities.lastName}`);
         break;
       }
     }
   }
 
-  // Extract First Name (Given Names) - National ID format
-  const firstNamePattern = /(?:mga\s+pangalan|given\s+names?|first\s+name)/i;
+  // --- First Name (Given Names): same-line and next-line (physical & digital) ---
+  const firstNameLabels = /mga\s+pangalan|given\s+names?|first\s+name|pangalan/i;
   for (let i = 0; i < lines.length; i++) {
-    if (firstNamePattern.test(lines[i]) && i + 1 < lines.length) {
-      const firstNameValue = lines[i + 1].trim();
-      // Clean up: take the value, may contain multiple words like "PRAXTER JR"
-      // Remove any trailing garbage text (like "STATISTICS", "AUTHORITY", etc.)
-      let cleanFirstName = firstNameValue
-        .replace(/\s+(STATISTICS|AUTHORITY|REPUBLIKA|PILIPINAS|PHILIPPINES|PHL|ESTATIS|TISTICSA|AUTHORIT).*$/i, '')
-        .trim();
-      
-      // Additional cleanup: remove repeated words and background patterns
-      cleanFirstName = cleanOCRText(cleanFirstName);
-      
-      // Validate: should be reasonable name (2-50 chars, mostly letters, spaces, and common name suffixes)
-      if (cleanFirstName && cleanFirstName.length >= 2 && cleanFirstName.length <= 50) {
-        // Check if it looks like a name (contains letters, may have spaces, may have JR/SR/II/III)
-        if (/^[A-Z\s\.]+(JR|SR|II|III|IV)?$/i.test(cleanFirstName)) {
-          entities.firstName = cleanFirstName;
-          console.log(`  Extracted First Name: ${entities.firstName}`);
-          break;
-        }
+    const line = lines[i];
+    if (!firstNameLabels.test(line)) continue;
+
+    const sameLineVal = extractSameLineLabelValue(line, firstNameLabels);
+    if (sameLineVal) {
+      const cleaned = cleanOCRText(sameLineVal);
+      if (cleaned && cleaned.length >= 2 && cleaned.length <= 50 && /^[A-Za-z\s\.\-']+(JR|SR|II|III|IV)?$/i.test(cleaned)) {
+        entities.firstName = cleaned;
+        console.log(`  Extracted First Name (same line): ${entities.firstName}`);
+        break;
+      }
+    }
+    if (i + 1 < lines.length) {
+      let val = lines[i + 1].trim().replace(NAME_TRAILING_GARBAGE, '').trim();
+      val = cleanOCRText(val);
+      if (val && val.length >= 2 && val.length <= 50 && /^[A-Za-z\s\.\-']+(JR|SR|II|III|IV)?$/i.test(val)) {
+        entities.firstName = val;
+        console.log(`  Extracted First Name (next line): ${entities.firstName}`);
+        break;
       }
     }
   }
 
-  // Extract Middle Name - National ID format
-  const middleNamePattern = /(?:gitnang\s+apelyido|middle\s+name)/i;
+  // --- Middle Name: same-line and next-line (physical & digital) ---
+  const middleNameLabels = /gitnang\s+apelyido|middle\s+name|gitnang\s+apelyido\s*\/\s*middle\s+name/i;
   for (let i = 0; i < lines.length; i++) {
-    if (middleNamePattern.test(lines[i]) && i + 1 < lines.length) {
-      const middleNameValue = lines[i + 1].trim();
-      // Clean up: remove any trailing garbage text and take first word only
-      const cleanMiddleName = middleNameValue
-        .replace(/\s+(STATISTICS|AUTHORITY|REPUBLIKA|PILIPINAS|PHILIPPINES|PHL|PETS|DATE|BIRTH).*$/i, '')
-        .split(/\s+/)[0]
-        .trim();
-      if (cleanMiddleName && cleanMiddleName.length >= 2 && /^[A-Z]+$/.test(cleanMiddleName)) {
-        entities.middleName = cleanMiddleName;
-        console.log(`  Extracted Middle Name: ${entities.middleName}`);
+    const line = lines[i];
+    if (!middleNameLabels.test(line)) continue;
+
+    const sameLineVal = extractSameLineLabelValue(line, middleNameLabels);
+    if (sameLineVal) {
+      entities.middleName = sameLineVal;
+      console.log(`  Extracted Middle Name (same line): ${entities.middleName}`);
+      break;
+    }
+    if (i + 1 < lines.length) {
+      const cleaned = cleanNamePart(lines[i + 1].trim());
+      if (cleaned) {
+        entities.middleName = cleaned;
+        console.log(`  Extracted Middle Name (next line): ${entities.middleName}`);
         break;
       }
+      const firstWord = lines[i + 1].trim().replace(NAME_TRAILING_GARBAGE, '').split(/\s+/)[0];
+      if (firstWord && firstWord.length >= 2 && /^[A-Za-z\-']+$/.test(firstWord)) {
+        entities.middleName = firstWord;
+        console.log(`  Extracted Middle Name (first word): ${entities.middleName}`);
+        break;
+      }
+    }
+  }
+
+  // Fallback: infer lastName from context when still missing (e.g. digital ID with odd layout)
+  if (!entities.lastName) {
+    const inferred = inferLastNameFromContext(fullText, lines);
+    if (inferred) {
+      entities.lastName = inferred;
+      console.log(`  Extracted Last Name (context fallback): ${entities.lastName}`);
     }
   }
 
@@ -481,6 +601,15 @@ function parseNationalIDFromText(text) {
     if (entities.middleName) nameParts.push(entities.middleName);
     entities.fullName = nameParts.join(" ");
     console.log(`  Extracted Full Name: ${entities.fullName}`);
+  }
+
+  // Fallback: infer lastName from fullName only when format is "LastName, FirstName" (e.g. from DL or other source)
+  if (!entities.lastName && entities.fullName && entities.fullName.indexOf(',') > 0) {
+    const inferred = inferLastNameFromFullName(entities.fullName);
+    if (inferred) {
+      entities.lastName = inferred;
+      console.log(`  Extracted Last Name (from fullName): ${entities.lastName}`);
+    }
   }
 
   /**

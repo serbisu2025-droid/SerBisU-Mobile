@@ -12,6 +12,7 @@ import 'package:serbisu/features/common/forgot_password/forgot_password_screen.d
 import 'package:serbisu/features/common/role_selection/role_selection.dart';
 import 'package:serbisu/features/homeowner/search/views/search_view.dart';
 import 'package:serbisu/features/homeowner/search/views/service_details_view.dart';
+import 'package:serbisu/features/homeowner/search/bindings/service_details_binding.dart';
 import 'package:serbisu/features/homeowner/search/views/all_services_view.dart';
 import 'package:serbisu/features/homeowner/search/views/all_workers_view.dart';
 import 'package:serbisu/features/homeowner/profile/views/profile_view.dart';
@@ -53,8 +54,6 @@ import 'package:serbisu/features/skilled_worker/registration/controllers/otp_ver
 import 'package:serbisu/features/skilled_worker/registration/controllers/personal_info_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/id_type_selection_controller.dart';
 import 'package:serbisu/features/skilled_worker/registration/controllers/service_offer_controller.dart';
-// Test screens
-import 'package:serbisu/test/document_ai_test_screen.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -120,16 +119,8 @@ class AppPages {
     ),
     GetPage(
       name: AppRoutes.serviceDetails,
-      page: () {
-        final args = Get.arguments as Map<String, dynamic>?;
-        return ServiceDetailsScreen(
-          serviceName: args?['serviceName'],
-          iconPath: args?['iconPath'],
-          isNetworkImage: args?['isNetworkImage'],
-          serviceId: args?['serviceId'],
-          description: args?['description'],
-        );
-      },
+      page: () => const ServiceDetailsView(),
+      binding: ServiceDetailsBinding(),
     ),
     GetPage(
       name: AppRoutes.profileScreen,
@@ -314,11 +305,5 @@ class AppPages {
       name: AppRoutes.registrationSuccess,
       page: () => const RegistrationSuccessScreen(),
     ),
-    
-    // Test/Debug routes
-    GetPage(
-      name: AppRoutes.documentAITest,
-      page: () => const DocumentAITestScreen(),
-    ),
-  ];
+      ];
 }

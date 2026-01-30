@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/core/constants/app_animations.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import '../controllers/phone_verification_controller.dart';
 import '../utils/registration_progress.dart';
@@ -34,8 +36,10 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
           children: [
             // Progress bar
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 16.0,
+              ),
               child: RegistrationProgress.buildProgressIndicator(
                 SkilledWorkerRegistrationScreen.phone,
               ),
@@ -185,43 +189,44 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
                       const SizedBox(height: 32),
 
                       // Continue button
-                      Obx(() => SizedBox(
-                            width: double.infinity,
-                            height: 56,
-                            child: ElevatedButton(
-                              onPressed: controller.isLoading.value
-                                  ? null
-                                  : controller.proceedToOTP,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF003B73),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                elevation: 0,
-                                disabledBackgroundColor: Colors.grey[300],
+                      Obx(
+                        () => SizedBox(
+                          width: double.infinity,
+                          height: 56,
+                          child: ElevatedButton(
+                            onPressed: controller.isLoading.value
+                                ? null
+                                : controller.proceedToOTP,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF003B73),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                              child: controller.isLoading.value
-                                  ? const SizedBox(
+                              elevation: 0,
+                              disabledBackgroundColor: Colors.grey[300],
+                            ),
+                            child: controller.isLoading.value
+                                ? SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: AppLottie.asset(
+                                      AppAnimations.loadingAnimation,
                                       width: 24,
                                       height: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                          Colors.white,
-                                        ),
-                                      ),
-                                    )
-                                  : Text(
-                                      'Send Verification Code',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      repeat: true,
                                     ),
-                            ),
-                          )),
+                                  )
+                                : Text(
+                                    'Send Verification Code',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),

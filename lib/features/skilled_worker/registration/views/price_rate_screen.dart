@@ -6,16 +6,15 @@ import 'package:get/get.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:io' show Platform;
+import 'package:serbisu/core/constants/app_animations.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import '../controllers/registration_controller.dart';
 import '../utils/registration_progress.dart';
 
 class PriceRateScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
 
-  const PriceRateScreen({
-    super.key,
-    required this.userData,
-  });
+  const PriceRateScreen({super.key, required this.userData});
 
   @override
   State<PriceRateScreen> createState() => _PriceRateScreenState();
@@ -25,11 +24,7 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _isSubmitting = false;
 
-  final List<String> _rateTypes = [
-    'Per Hour',
-    'Per Day',
-    'Per Job',
-  ];
+  final List<String> _rateTypes = ['Per Hour', 'Per Day', 'Per Job'];
 
   // Per-service pricing state
   final Map<String, TextEditingController> _serviceRateControllers = {};
@@ -53,8 +48,9 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
 
   void _loadServices() {
     // Load services from userData
-    final List<dynamic> servicesRaw =
-        List<dynamic>.from(widget.userData['services'] ?? []);
+    final List<dynamic> servicesRaw = List<dynamic>.from(
+      widget.userData['services'] ?? [],
+    );
     final String? primaryService =
         widget.userData['serviceInfo']?['serviceType'];
 
@@ -98,11 +94,14 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
           children: [
             // Progress bar
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 16.0,
+              ),
               child: RegistrationProgress.buildProgressIndicator(
                 SkilledWorkerRegistrationScreen.priceRate,
-                isFreelancer: widget.userData['serviceInfo']?['workerType'] ==
+                isFreelancer:
+                    widget.userData['serviceInfo']?['workerType'] ==
                     'Freelancer',
               ),
             ),
@@ -161,8 +160,9 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                   decoration: BoxDecoration(
                                     color: Colors.grey[50],
                                     borderRadius: BorderRadius.circular(12),
-                                    border:
-                                        Border.all(color: Colors.grey[200]!),
+                                    border: Border.all(
+                                      color: Colors.grey[200]!,
+                                    ),
                                   ),
                                   child: Column(
                                     crossAxisAlignment:
@@ -182,14 +182,13 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                           Expanded(
                                             child: TextFormField(
                                               controller:
-                                                  _serviceRateControllers[
-                                                      service],
+                                                  _serviceRateControllers[service],
                                               keyboardType:
                                                   TextInputType.number,
                                               inputFormatters: [
-                                                FilteringTextInputFormatter
-                                                    .allow(RegExp(
-                                                        r'^\d+\.?\d{0,2}')),
+                                                FilteringTextInputFormatter.allow(
+                                                  RegExp(r'^\d+\.?\d{0,2}'),
+                                                ),
                                               ],
                                               decoration: InputDecoration(
                                                 labelText: 'Price (PHP)',
@@ -200,9 +199,9 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                                 ),
                                                 contentPadding:
                                                     const EdgeInsets.symmetric(
-                                                  horizontal: 12,
-                                                  vertical: 12,
-                                                ),
+                                                      horizontal: 12,
+                                                      vertical: 12,
+                                                    ),
                                               ),
                                               validator: (value) {
                                                 if (value == null ||
@@ -210,8 +209,9 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                                   return 'Enter price for $service';
                                                 }
                                                 try {
-                                                  final rate =
-                                                      double.parse(value);
+                                                  final rate = double.parse(
+                                                    value,
+                                                  );
                                                   if (rate <= 0) {
                                                     return 'Must be > 0';
                                                   }
@@ -228,27 +228,29 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                           const SizedBox(width: 12),
                                           SizedBox(
                                             width: 120,
-                                            child:
-                                                DropdownButtonFormField<String>(
-                                              initialValue: _serviceRateTypeByService[
-                                                      service] ??
+                                            child: DropdownButtonFormField<String>(
+                                              initialValue:
+                                                  _serviceRateTypeByService[service] ??
                                                   'Per Hour',
                                               items: _rateTypes
-                                                  .map((type) =>
-                                                      DropdownMenuItem<String>(
-                                                        value: type,
-                                                        child: Text(
-                                                          type,
-                                                          style: GoogleFonts
-                                                              .poppins(
-                                                                  fontSize: 14),
-                                                        ),
-                                                      ))
+                                                  .map(
+                                                    (
+                                                      type,
+                                                    ) => DropdownMenuItem<String>(
+                                                      value: type,
+                                                      child: Text(
+                                                        type,
+                                                        style:
+                                                            GoogleFonts.poppins(
+                                                              fontSize: 14,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  )
                                                   .toList(),
                                               onChanged: (val) {
                                                 setState(() {
-                                                  _serviceRateTypeByService[
-                                                          service] =
+                                                  _serviceRateTypeByService[service] =
                                                       val ?? 'Per Hour';
                                                 });
                                               },
@@ -260,9 +262,9 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                                 ),
                                                 contentPadding:
                                                     const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 4,
-                                                ),
+                                                      horizontal: 8,
+                                                      vertical: 4,
+                                                    ),
                                               ),
                                             ),
                                           ),
@@ -307,13 +309,14 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                           minimumSize: const Size(double.infinity, 56),
                         ),
                         child: _isSubmitting
-                            ? const SizedBox(
+                            ? SizedBox(
                                 height: 20,
                                 width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white),
+                                child: AppLottie.asset(
+                                  AppAnimations.loadingAnimation,
+                                  width: 20,
+                                  height: 20,
+                                  repeat: true,
                                 ),
                               )
                             : Text(
@@ -364,18 +367,20 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
 
       // IMPORTANT: Transfer bio and skills from widget.userData to controller
       // Skills Selection screen uses Navigator and doesn't update the controller
-      
+
       // Save bio if it exists in widget.userData
       final String? bioFromSkills = widget.userData['personalInfo']?['bioText'];
       if (bioFromSkills != null && bioFromSkills.isNotEmpty) {
         registrationController.setPersonalInfo(bioText: bioFromSkills);
         debugPrint('📝 Bio transferred from Skills Selection: $bioFromSkills');
       }
-      
+
       // Save skills if they exist in widget.userData
       final List<dynamic>? skillsFromWidget = widget.userData['skills'];
       if (skillsFromWidget != null && skillsFromWidget.isNotEmpty) {
-        final List<String> skills = skillsFromWidget.whereType<String>().toList();
+        final List<String> skills = skillsFromWidget
+            .whereType<String>()
+            .toList();
         registrationController.setSkills(skills);
         debugPrint('🎯 Skills transferred: $skills');
       }
@@ -391,18 +396,19 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
           .collection('skilled_workers')
           .doc(user.uid)
           .get();
-      
-      final isReapplication = existingDoc.exists && 
-                             (existingDoc.data()?['reapplyStarted'] == true);
-      
+
+      final isReapplication =
+          existingDoc.exists && (existingDoc.data()?['reapplyStarted'] == true);
+
       // Prepare complete userData for Firestore
       final completeUserData = registrationController.getUserData();
       completeUserData['userId'] = user.uid;
       completeUserData['email'] = user.email ?? '';
       completeUserData['status'] = 'pending'; // Waiting for admin verification
-      completeUserData['isVerified'] = false; // Not verified until admin approves
+      completeUserData['isVerified'] =
+          false; // Not verified until admin approves
       completeUserData['isOnline'] = false; // Initially offline
-      
+
       // Detect platform
       String platform = 'unknown';
       if (kIsWeb) {
@@ -413,20 +419,26 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
         platform = 'ios';
       }
       completeUserData['platform'] = platform;
-      
-      // Handle timestamps based on whether it's a new registration or re-application
+
+      // Handle timestamps and default fields based on new registration vs re-application
       if (isReapplication) {
-        // Re-application: clear flags and don't overwrite createdAt
+        // Re-application: clear flags and don't overwrite createdAt or rating stats
         completeUserData['reapplyStarted'] = false;
         completeUserData['reapplyCompletedAt'] = FieldValue.serverTimestamp();
-        // Keep original createdAt, only update updatedAt
         completeUserData['updatedAt'] = FieldValue.serverTimestamp();
         debugPrint('🔄 Re-application detected - clearing reapply flags');
       } else {
-        // New registration: set both timestamps
+        // New registration: set timestamps and required default fields for new skilled worker docs
         completeUserData['createdAt'] = FieldValue.serverTimestamp();
         completeUserData['updatedAt'] = FieldValue.serverTimestamp();
-        debugPrint('✨ New registration - setting createdAt');
+        completeUserData['rating'] = 0.0;
+        completeUserData['totalRatings'] = 0;
+        completeUserData['orders'] = 0;
+        completeUserData['profileImage'] = '';
+        completeUserData['isAvailable'] = true;
+        debugPrint(
+          '✨ New registration - setting createdAt and default fields (rating, totalRatings, orders, profileImage, isAvailable)',
+        );
       }
 
       // DEBUG: Print final data being uploaded
@@ -448,7 +460,7 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
       await Get.offAllNamed('/registration/success');
     } catch (e) {
       debugPrint('❌ Error submitting registration: $e');
-      
+
       Get.snackbar(
         'Registration Failed',
         'Failed to submit your registration. Please try again.',
