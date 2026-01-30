@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/core/constants/app_animations.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import '../controllers/service_offer_controller.dart';
 import '../utils/registration_progress.dart';
 
@@ -48,10 +50,7 @@ class ServiceOfferView extends GetView<ServiceOfferController> {
             const SizedBox(height: 8),
             Text(
               'Tell us about your services',
-              style: GoogleFonts.poppins(
-                fontSize: 16,
-                color: Colors.grey[600],
-              ),
+              style: GoogleFonts.poppins(fontSize: 16, color: Colors.grey[600]),
             ),
             const SizedBox(height: 32),
 
@@ -68,10 +67,13 @@ class ServiceOfferView extends GetView<ServiceOfferController> {
 
             Obx(() {
               if (controller.isLoadingCategories.value) {
-                return const Center(
+                return Center(
                   child: Padding(
-                    padding: EdgeInsets.all(32.0),
-                    child: CircularProgressIndicator(),
+                    padding: const EdgeInsets.all(32.0),
+                    child: LottieLoading(
+                      size: 120,
+                      message: 'Loading services...',
+                    ),
                   ),
                 );
               }
@@ -113,8 +115,8 @@ class ServiceOfferView extends GetView<ServiceOfferController> {
                         runSpacing: 8,
                         children: services.map((service) {
                           return Obx(() {
-                            final isSelected =
-                                controller.selectedServices.contains(service);
+                            final isSelected = controller.selectedServices
+                                .contains(service);
                             return FilterChip(
                               label: Text(service),
                               selected: isSelected,
@@ -160,78 +162,82 @@ class ServiceOfferView extends GetView<ServiceOfferController> {
               ),
             ),
             const SizedBox(height: 12),
-            Obx(() => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey[300]!),
-                borderRadius: BorderRadius.circular(12),
-                color: Colors.white,
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: controller.selectedExperience.value.isEmpty
-                      ? null
-                      : controller.selectedExperience.value,
-                  hint: Text(
-                    'Select experience level',
-                    style: GoogleFonts.poppins(color: Colors.grey[400]),
+            Obx(
+              () => Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey[300]!),
+                  borderRadius: BorderRadius.circular(12),
+                  color: Colors.white,
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: controller.selectedExperience.value.isEmpty
+                        ? null
+                        : controller.selectedExperience.value,
+                    hint: Text(
+                      'Select experience level',
+                      style: GoogleFonts.poppins(color: Colors.grey[400]),
+                    ),
+                    isExpanded: true,
+                    items: controller.experienceLevels.map((experience) {
+                      return DropdownMenuItem<String>(
+                        value: experience,
+                        child: Text(experience, style: GoogleFonts.poppins()),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        controller.selectExperience(value);
+                      }
+                    },
                   ),
-                  isExpanded: true,
-                  items: controller.experienceLevels.map((experience) {
-                    return DropdownMenuItem<String>(
-                      value: experience,
-                      child: Text(
-                        experience,
-                        style: GoogleFonts.poppins(),
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      controller.selectExperience(value);
-                    }
-                  },
                 ),
               ),
-            )),
+            ),
 
             const SizedBox(height: 40),
 
             // Continue button
-            Obx(() => ElevatedButton(
-              onPressed: controller.isLoading.value
-                  ? null
-                  : controller.proceedToNextStep,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF003B73),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            Obx(
+              () => ElevatedButton(
+                onPressed: controller.isLoading.value
+                    ? null
+                    : controller.proceedToNextStep,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF003B73),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 0,
+                  minimumSize: const Size(double.infinity, 56),
+                  disabledBackgroundColor: Colors.grey[300],
                 ),
-                elevation: 0,
-                minimumSize: const Size(double.infinity, 56),
-                disabledBackgroundColor: Colors.grey[300],
-              ),
-              child: controller.isLoading.value
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          Colors.white,
+                child: controller.isLoading.value
+                    ? SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: AppLottie.asset(
+                          AppAnimations.loadingAnimation,
+                          width: 24,
+                          height: 24,
+                          repeat: true,
+                        ),
+                      )
+                    : Text(
+                        'Continue',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    )
-                  : Text(
-                      'Continue',
-                      style: GoogleFonts.poppins(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-            )),
+              ),
+            ),
             const SizedBox(height: 24),
           ],
         ),

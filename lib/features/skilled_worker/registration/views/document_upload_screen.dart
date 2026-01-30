@@ -9,6 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:serbisu/core/services/document_ai_service.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import 'document_scanner_screen.dart';
 import '../utils/registration_progress.dart';
 import '../controllers/registration_controller.dart';
@@ -16,10 +17,7 @@ import '../controllers/registration_controller.dart';
 class DocumentUploadScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
 
-  const DocumentUploadScreen({
-    super.key,
-    required this.userData,
-  });
+  const DocumentUploadScreen({super.key, required this.userData});
 
   @override
   State<DocumentUploadScreen> createState() => _DocumentUploadScreenState();
@@ -442,18 +440,18 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   */
 
   // Note: _processDocumentWithType and _getDetectedIdType are still used
-  Future<Map<String, dynamic>> _processDocumentWithType(XFile imageFile,
-      {bool isBackSide = false}) async {
+  Future<Map<String, dynamic>> _processDocumentWithType(
+    XFile imageFile, {
+    bool isBackSide = false,
+  }) async {
     final result = await _processDocument(imageFile, isBackSide: isBackSide);
     final isValid = result['isValid'] ?? false;
-    final idType = result['idType'] ??
+    final idType =
+        result['idType'] ??
         _getDetectedIdType(imageFile.path) ??
         'Government ID';
 
-    return {
-      'isValid': isValid,
-      'idType': idType,
-    };
+    return {'isValid': isValid, 'idType': idType};
   }
 
   String? _getDetectedIdType(String imagePath) {
@@ -461,8 +459,10 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     return widget.userData['verificationData']?['detectedIdType'];
   }
 
-  Future<Map<String, dynamic>> _processDocument(XFile imageFile,
-      {bool isBackSide = false}) async {
+  Future<Map<String, dynamic>> _processDocument(
+    XFile imageFile, {
+    bool isBackSide = false,
+  }) async {
     try {
       // For back side, skip validation (already validated front side)
       if (isBackSide) {
@@ -485,8 +485,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       if (validation.isValid) {
         // Extract and store document data
         // Use safe converter to handle all entity formats consistently
-        final entities =
-            DocumentAIService.safeConvertEntities(result['entities']);
+        final entities = DocumentAIService.safeConvertEntities(
+          result['entities'],
+        );
         final documentType =
             result['documentType']?.toString() ?? 'Government ID';
         final rawText = _documentAIService.getRawText(result) ?? '';
@@ -521,7 +522,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         debugPrint('✅ Document AI validation passed');
         debugPrint('   Document Type: $documentType');
         debugPrint(
-            '   Confidence: ${validation.details['confidencePercentage']}');
+          '   Confidence: ${validation.details['confidencePercentage']}',
+        );
         debugPrint('   Extracted Fields: ${entities.keys.length}');
 
         return {'isValid': true, 'idType': documentType};
@@ -543,7 +545,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       return {
         'isValid': false,
         'idType': 'Processing Error',
-        'error': e.toString()
+        'error': e.toString(),
       };
     }
   }
@@ -587,7 +589,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         if (selectedIdType.isNotEmpty) {
           documentType = selectedIdType;
           debugPrint(
-              '📋 Using selected ID type from controller: $documentType');
+            '📋 Using selected ID type from controller: $documentType',
+          );
         } else {
           // Fallback to old logic if no ID type selected
           documentType = isLicense ? 'Driver\'s License' : 'National ID';
@@ -628,13 +631,15 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           // This is just for storing the extracted fields, validation already passed
           try {
             final imageFile = File(frontFile.path);
-            final aiResult =
-                await _documentAIService.processPhilippineID(imageFile);
+            final aiResult = await _documentAIService.processPhilippineID(
+              imageFile,
+            );
 
             // Store extracted data in verificationData
             // Use safe converter to handle all entity formats consistently
-            final entities =
-                DocumentAIService.safeConvertEntities(aiResult['entities']);
+            final entities = DocumentAIService.safeConvertEntities(
+              aiResult['entities'],
+            );
             final documentType =
                 aiResult['documentType']?.toString() ?? 'Government ID';
             final rawText = _documentAIService.getRawText(aiResult) ?? '';
@@ -685,10 +690,12 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
     try {
       // Determine if this document type should only allow PDFs
-      final bool pdfOnly = documentType == 'BusinessPermit' ||
+      final bool pdfOnly =
+          documentType == 'BusinessPermit' ||
           documentType == 'SECTRegistration';
-      final String acceptedFileTypes =
-          pdfOnly ? 'PDF files only' : 'Images (JPG, PNG) or PDF files';
+      final String acceptedFileTypes = pdfOnly
+          ? 'PDF files only'
+          : 'Images (JPG, PNG) or PDF files';
 
       // Show bottom sheet to choose between camera and file upload
       final choice = await showModalBottomSheet<String>(
@@ -731,8 +738,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                             Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF003B73)
-                                    .withValues(alpha: 0.1),
+                                color: const Color(
+                                  0xFF003B73,
+                                ).withValues(alpha: 0.1),
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
@@ -760,8 +768,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF003B73)
-                                  .withValues(alpha: 0.1),
+                              color: const Color(
+                                0xFF003B73,
+                              ).withValues(alpha: 0.1),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
@@ -894,7 +903,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       // Upload image to Firebase Storage
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final storageRef = FirebaseStorage.instance.ref().child(
-          'skilled_workers/${user.uid}/gallery/proof_of_work_$timestamp.jpg');
+        'skilled_workers/${user.uid}/gallery/proof_of_work_$timestamp.jpg',
+      );
 
       await storageRef.putFile(File(imagePath));
       final imageUrl = await storageRef.getDownloadURL();
@@ -910,11 +920,11 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           .doc(user.uid)
           .collection('gallery')
           .add({
-        'imageUrl': imageUrl,
-        'caption': caption,
-        'timestamp': FieldValue.serverTimestamp(),
-        'isProofOfWork': true,
-      });
+            'imageUrl': imageUrl,
+            'caption': caption,
+            'timestamp': FieldValue.serverTimestamp(),
+            'isProofOfWork': true,
+          });
 
       debugPrint('Added to gallery subcollection');
 
@@ -925,14 +935,14 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           .collection('skilled_workers')
           .doc(user.uid)
           .set({
-        'gallery': FieldValue.arrayUnion([
-          {
-            'imageUrl': imageUrl,
-            'caption': caption,
-            'timestamp': Timestamp.now(),
-          }
-        ]),
-      }, SetOptions(merge: true));
+            'gallery': FieldValue.arrayUnion([
+              {
+                'imageUrl': imageUrl,
+                'caption': caption,
+                'timestamp': Timestamp.now(),
+              },
+            ]),
+          }, SetOptions(merge: true));
 
       debugPrint('Proof of work saved to gallery successfully');
     } catch (e) {
@@ -944,10 +954,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           SnackBar(
             content: Text(
               'Failed to add proof of work to gallery',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: Colors.white,
-              ),
+              style: GoogleFonts.poppins(fontSize: 14, color: Colors.white),
             ),
             backgroundColor: Colors.red[700],
             duration: const Duration(seconds: 2),
@@ -992,7 +999,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                 // Progress bar
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 24.0, vertical: 16.0),
+                    horizontal: 24.0,
+                    vertical: 16.0,
+                  ),
                   child: RegistrationProgress.buildProgressIndicator(
                     SkilledWorkerRegistrationScreen.documentUpload,
                   ),
@@ -1024,12 +1033,14 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF003B73).withValues(alpha: 0.05),
+                            color: const Color(
+                              0xFF003B73,
+                            ).withValues(alpha: 0.05),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: const Color(0xFF003B73)
-                                  .withValues(alpha: 0.2),
+                              color: const Color(
+                                0xFF003B73,
+                              ).withValues(alpha: 0.2),
                             ),
                           ),
                           child: Row(
@@ -1067,7 +1078,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           ),
                           const SizedBox(height: 8),
                           _buildUploadButton(
-                            isUploaded: _licenseFrontPath != null ||
+                            isUploaded:
+                                _licenseFrontPath != null ||
                                 _licenseBackPath != null,
                             frontPath: _licenseFrontPath,
                             backPath: _licenseBackPath,
@@ -1120,12 +1132,14 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           future: Future.wait([
                             if (_licenseFrontPath != null)
                               _processDocumentWithType(
-                                  XFile(_licenseFrontPath!)),
+                                XFile(_licenseFrontPath!),
+                              ),
                           ]),
                           builder: (context, snapshot) {
                             final frontResult = snapshot.data?.firstOrNull;
                             final frontValid = frontResult?['isValid'] ?? false;
-                            final hasRequiredDocs = _licenseFrontPath != null &&
+                            final hasRequiredDocs =
+                                _licenseFrontPath != null &&
                                 _brgyClearancePath != null;
 
                             final bool canContinue =
@@ -1138,8 +1152,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF003B73),
                                 foregroundColor: Colors.white,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
@@ -1155,7 +1170,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                               ),
                             );
                           },
-                        )
+                        ),
                       ],
                     ),
                   ),
@@ -1165,10 +1180,11 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
             if (_isProcessing)
               Container(
                 color: Colors.black.withValues(alpha: 0.5),
-                child: const Center(
-                  child: CircularProgressIndicator(
-                    valueColor:
-                        AlwaysStoppedAnimation<Color>(Color(0xFF003B73)),
+                child: Center(
+                  child: LottieLoading(
+                    size: 140,
+                    message: 'Uploading documents...',
+                    submessage: 'Please wait',
                   ),
                 ),
               ),
@@ -1193,7 +1209,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       if (_licenseFrontPath != null) {
         final timestamp = DateTime.now().millisecondsSinceEpoch;
         final storageRef = FirebaseStorage.instance.ref().child(
-            'skilled_workers/${user.uid}/documents/id_front_$timestamp.jpg');
+          'skilled_workers/${user.uid}/documents/id_front_$timestamp.jpg',
+        );
         await storageRef.putFile(File(_licenseFrontPath!));
         idFrontUrl = await storageRef.getDownloadURL();
         debugPrint('ID Front uploaded: $idFrontUrl');
@@ -1204,7 +1221,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       if (_licenseBackPath != null) {
         final timestamp = DateTime.now().millisecondsSinceEpoch;
         final storageRef = FirebaseStorage.instance.ref().child(
-            'skilled_workers/${user.uid}/documents/id_back_$timestamp.jpg');
+          'skilled_workers/${user.uid}/documents/id_back_$timestamp.jpg',
+        );
         await storageRef.putFile(File(_licenseBackPath!));
         idBackUrl = await storageRef.getDownloadURL();
         debugPrint('ID Back uploaded: $idBackUrl');
@@ -1215,7 +1233,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       if (_brgyClearancePath != null) {
         final timestamp = DateTime.now().millisecondsSinceEpoch;
         final storageRef = FirebaseStorage.instance.ref().child(
-            'skilled_workers/${user.uid}/documents/brgy_clearance_$timestamp.jpg');
+          'skilled_workers/${user.uid}/documents/brgy_clearance_$timestamp.jpg',
+        );
         await storageRef.putFile(File(_brgyClearancePath!));
         brgyClearanceUrl = await storageRef.getDownloadURL();
         debugPrint('Brgy Clearance uploaded: $brgyClearanceUrl');
@@ -1228,7 +1247,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           final path = _proofOfWorkPaths[i];
           final timestamp = DateTime.now().millisecondsSinceEpoch;
           final storageRef = FirebaseStorage.instance.ref().child(
-              'skilled_workers/${user.uid}/documents/proof_of_work_${timestamp}_$i.jpg');
+            'skilled_workers/${user.uid}/documents/proof_of_work_${timestamp}_$i.jpg',
+          );
           await storageRef.putFile(File(path));
           final url = await storageRef.getDownloadURL();
           proofOfWorkUrls.add(url);
@@ -1345,14 +1365,12 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
             child: Column(
               children: [
                 ClipRRect(
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(11)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(11),
+                  ),
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: Image.file(
-                      File(frontPath),
-                      fit: BoxFit.cover,
-                    ),
+                    child: Image.file(File(frontPath), fit: BoxFit.cover),
                   ),
                 ),
                 Padding(
@@ -1382,8 +1400,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                         : 'Not a valid government ID',
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
-                                      color:
-                                          isValid ? Colors.green : Colors.red,
+                                      color: isValid
+                                          ? Colors.green
+                                          : Colors.red,
                                       fontWeight: FontWeight.w500,
                                     ),
                                     overflow: TextOverflow.ellipsis,
@@ -1403,7 +1422,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                     ),
                                     style: TextButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 6),
+                                        horizontal: 6,
+                                      ),
                                       minimumSize: Size.zero,
                                     ),
                                   ),
@@ -1446,14 +1466,12 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
             child: Column(
               children: [
                 ClipRRect(
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(11)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(11),
+                  ),
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: Image.file(
-                      File(backPath),
-                      fit: BoxFit.cover,
-                    ),
+                    child: Image.file(File(backPath), fit: BoxFit.cover),
                   ),
                 ),
                 Padding(
@@ -1462,8 +1480,10 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                     children: [
                       Expanded(
                         child: FutureBuilder<Map<String, dynamic>>(
-                          future: _processDocumentWithType(XFile(backPath),
-                              isBackSide: true),
+                          future: _processDocumentWithType(
+                            XFile(backPath),
+                            isBackSide: true,
+                          ),
                           builder: (context, snapshot) {
                             final result = snapshot.data;
                             final isValid = result?['isValid'] ?? false;
@@ -1483,8 +1503,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                         : 'Invalid ID Back',
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
-                                      color:
-                                          isValid ? Colors.green : Colors.red,
+                                      color: isValid
+                                          ? Colors.green
+                                          : Colors.red,
                                       fontWeight: FontWeight.w500,
                                     ),
                                     overflow: TextOverflow.ellipsis,
@@ -1504,7 +1525,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                     ),
                                     style: TextButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 6),
+                                        horizontal: 6,
+                                      ),
                                       minimumSize: Size.zero,
                                     ),
                                   ),
@@ -1676,11 +1698,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.check_circle,
-                        color: Colors.green,
-                        size: 18,
-                      ),
+                      Icon(Icons.check_circle, color: Colors.green, size: 18),
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
@@ -1785,8 +1803,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             side: BorderSide(color: Colors.grey[300]!),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
         ),
       ],

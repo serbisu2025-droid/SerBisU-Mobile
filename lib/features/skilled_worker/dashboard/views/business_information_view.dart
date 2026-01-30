@@ -92,15 +92,15 @@ class _BusinessInformationScreenState extends State<BusinessInformationScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception('No user logged in');
 
+      // Use dot notation so only these fields are updated; other businessInfo
+      // fields are preserved and not replaced.
       await FirebaseFirestore.instance
           .collection('skilled_workers')
           .doc(user.uid)
           .update({
-        'businessInfo': {
-          'businessName': _businessNameController.text,
-          'businessPhone': _businessPhoneController.text,
-          'businessType': _selectedBusinessType,
-        },
+        'businessInfo.businessName': _businessNameController.text,
+        'businessInfo.businessPhone': _businessPhoneController.text,
+        'businessInfo.businessType': _selectedBusinessType,
         'updatedAt': FieldValue.serverTimestamp(),
       });
 

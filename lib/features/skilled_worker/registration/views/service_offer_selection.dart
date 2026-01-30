@@ -3,16 +3,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import 'service_working_hours.dart';
 import '../utils/registration_progress.dart';
 
 class ServiceOfferSelectionScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
 
-  const ServiceOfferSelectionScreen({
-    super.key,
-    required this.userData,
-  });
+  const ServiceOfferSelectionScreen({super.key, required this.userData});
 
   @override
   State<ServiceOfferSelectionScreen> createState() =>
@@ -122,7 +120,8 @@ class _ServiceOfferSelectionScreenState
 
   // Cache service categories
   Future<void> _cacheServiceCategories(
-      Map<String, List<String>> categories) async {
+    Map<String, List<String>> categories,
+  ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
 
@@ -133,7 +132,9 @@ class _ServiceOfferSelectionScreenState
       });
 
       await prefs.setString(
-          'service_categories', jsonEncode(serializableCategories));
+        'service_categories',
+        jsonEncode(serializableCategories),
+      );
       debugPrint('Cached service categories');
     } catch (e) {
       debugPrint('Error caching service categories: $e');
@@ -165,11 +166,14 @@ class _ServiceOfferSelectionScreenState
           children: [
             // Progress bar
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 16.0,
+              ),
               child: RegistrationProgress.buildProgressIndicator(
                 SkilledWorkerRegistrationScreen.offerSelection,
-                isFreelancer: widget.userData['serviceInfo']?['workerType'] ==
+                isFreelancer:
+                    widget.userData['serviceInfo']?['workerType'] ==
                     'Freelancer',
               ),
             ),
@@ -213,25 +217,12 @@ class _ServiceOfferSelectionScreenState
                             const SizedBox(height: 12),
                             if (_loadingCategories)
                               Center(
-                                child: Column(
-                                  children: [
-                                    const SizedBox(height: 20),
-                                    CircularProgressIndicator(
-                                      strokeWidth: 3,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        const Color(0xFF003B73),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Text(
-                                      'Loading services...',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 14,
-                                        color: Colors.grey[600],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 20),
-                                  ],
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24.0),
+                                  child: LottieLoading(
+                                    size: 120,
+                                    message: 'Loading services...',
+                                  ),
                                 ),
                               )
                             else if (_serviceCategories.isEmpty)
@@ -252,7 +243,8 @@ class _ServiceOfferSelectionScreenState
                                   children: [
                                     Padding(
                                       padding: const EdgeInsets.symmetric(
-                                          vertical: 8.0),
+                                        vertical: 8.0,
+                                      ),
                                       child: Text(
                                         entry.key,
                                         style: GoogleFonts.poppins(
@@ -266,8 +258,8 @@ class _ServiceOfferSelectionScreenState
                                       spacing: 8,
                                       runSpacing: 8,
                                       children: entry.value.map((service) {
-                                        final isSelected =
-                                            _selectedServices.contains(service);
+                                        final isSelected = _selectedServices
+                                            .contains(service);
                                         return FilterChip(
                                           selected: isSelected,
                                           label: Text(service),
@@ -276,14 +268,16 @@ class _ServiceOfferSelectionScreenState
                                               if (selected) {
                                                 _selectedServices.add(service);
                                               } else {
-                                                _selectedServices
-                                                    .remove(service);
+                                                _selectedServices.remove(
+                                                  service,
+                                                );
                                               }
                                             });
                                           },
                                           backgroundColor: Colors.grey[100],
-                                          selectedColor:
-                                              const Color(0xFF003B73),
+                                          selectedColor: const Color(
+                                            0xFF003B73,
+                                          ),
                                           checkmarkColor: Colors.white,
                                           labelStyle: GoogleFonts.poppins(
                                             color: isSelected
@@ -318,7 +312,8 @@ class _ServiceOfferSelectionScreenState
                       ),
                     ),
                     ElevatedButton(
-                      onPressed: _selectedServices.isNotEmpty &&
+                      onPressed:
+                          _selectedServices.isNotEmpty &&
                               _selectedExperience != null
                           ? () {
                               // Get data from previous screens (assuming it was passed to this screen)
@@ -343,8 +338,8 @@ class _ServiceOfferSelectionScreenState
                                 MaterialPageRoute(
                                   builder: (context) =>
                                       ServiceWorkingHoursScreen(
-                                    userData: userData,
-                                  ),
+                                        userData: userData,
+                                      ),
                                 ),
                               );
                             }
@@ -387,8 +382,10 @@ class _ServiceOfferSelectionScreenState
     return DropdownButtonFormField<String>(
       decoration: InputDecoration(
         hintText: hint,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: Colors.grey[300]!),
@@ -404,10 +401,7 @@ class _ServiceOfferSelectionScreenState
       ),
       initialValue: selectedValue,
       items: items.map<DropdownMenuItem<String>>((String value) {
-        return DropdownMenuItem<String>(
-          value: value,
-          child: Text(value),
-        );
+        return DropdownMenuItem<String>(value: value, child: Text(value));
       }).toList(),
       onChanged: onChanged,
       isExpanded: true,

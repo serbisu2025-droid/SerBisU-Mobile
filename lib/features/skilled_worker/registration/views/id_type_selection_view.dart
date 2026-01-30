@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/core/constants/app_animations.dart';
+import 'package:serbisu/core/widgets/lottie_loading.dart';
 import '../controllers/id_type_selection_controller.dart';
 import '../utils/registration_progress.dart';
 
@@ -67,14 +69,16 @@ class IdTypeSelectionView extends GetView<IdTypeSelectionController> {
 
                     // ID Type Cards
                     ...controller.idTypes.map((idType) {
-                      return Obx(() => _buildIdTypeCard(
-                        type: idType['type'],
-                        icon: idType['icon'],
-                        description: idType['description'],
-                        isSelected: controller.selectedIdType.value ==
-                            idType['type'],
-                        onTap: () => controller.selectIdType(idType['type']),
-                      ));
+                      return Obx(
+                        () => _buildIdTypeCard(
+                          type: idType['type'],
+                          icon: idType['icon'],
+                          description: idType['description'],
+                          isSelected:
+                              controller.selectedIdType.value == idType['type'],
+                          onTap: () => controller.selectIdType(idType['type']),
+                        ),
+                      );
                     }),
 
                     const SizedBox(height: 24),
@@ -115,42 +119,44 @@ class IdTypeSelectionView extends GetView<IdTypeSelectionController> {
                     const SizedBox(height: 32),
 
                     // Continue button
-                    Obx(() => SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton(
-                        onPressed: controller.isLoading.value
-                            ? null
-                            : controller.proceedToDocumentUpload,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF003B73),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                    Obx(
+                      () => SizedBox(
+                        width: double.infinity,
+                        height: 56,
+                        child: ElevatedButton(
+                          onPressed: controller.isLoading.value
+                              ? null
+                              : controller.proceedToDocumentUpload,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF003B73),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            elevation: 0,
+                            disabledBackgroundColor: Colors.grey[300],
                           ),
-                          elevation: 0,
-                          disabledBackgroundColor: Colors.grey[300],
-                        ),
-                        child: controller.isLoading.value
-                            ? const SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.white,
+                          child: controller.isLoading.value
+                              ? SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: AppLottie.asset(
+                                    AppAnimations.loadingAnimation,
+                                    width: 24,
+                                    height: 24,
+                                    repeat: true,
+                                  ),
+                                )
+                              : Text(
+                                  'Continue to Upload',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                              )
-                            : Text(
-                                'Continue to Upload',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                        ),
                       ),
-                    )),
+                    ),
                   ],
                 ),
               ),
@@ -182,9 +188,7 @@ class IdTypeSelectionView extends GetView<IdTypeSelectionController> {
                 : Colors.white,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected
-                  ? const Color(0xFF003B73)
-                  : Colors.grey[300]!,
+              color: isSelected ? const Color(0xFF003B73) : Colors.grey[300]!,
               width: isSelected ? 2 : 1,
             ),
             boxShadow: isSelected
@@ -248,11 +252,7 @@ class IdTypeSelectionView extends GetView<IdTypeSelectionController> {
                     color: Color(0xFF003B73),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    Icons.check,
-                    color: Colors.white,
-                    size: 18,
-                  ),
+                  child: const Icon(Icons.check, color: Colors.white, size: 18),
                 ),
             ],
           ),
