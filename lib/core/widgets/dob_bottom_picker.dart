@@ -75,14 +75,15 @@ Future<DateTime?> showDateOfBirthPicker(
     ),
     buttonWidth: screenWidth - 48,
     buttonPadding: 16,
-    buttonContent: Text(
-      'Select',
-      style: TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.w600,
-        fontSize: 16,
+    buttonContent: const Center(
+      child: Text(
+        'Select',
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+          fontSize: 16,
+        ),
       ),
-      textAlign: TextAlign.center,
     ),
     height: 340,
   ).show(context);
