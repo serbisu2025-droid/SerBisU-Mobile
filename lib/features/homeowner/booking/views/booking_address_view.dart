@@ -113,14 +113,26 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
 
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () async {
-      final url = Uri.parse(
-          "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/places?input=$query");
+      final url =
+          Uri.parse("https://maps-ohnpss3o4q-uc.a.run.app/places?input=$query");
 
       try {
         final response = await http.get(url);
         if (response.statusCode == 200) {
           final data = json.decode(response.body);
-          setState(() => _places = data['predictions'] ?? []);
+          final List predictions = data['predictions'] ?? [];
+
+          setState(() {
+            // Priority: Filter out results that are just Plus Codes (e.g., FQ8H+264)
+            var descriptiveResults = predictions.where((p) {
+              final desc = p['description']?.toString() ?? "";
+              return !desc.contains('+');
+            }).toList();
+
+            _places = descriptiveResults.isNotEmpty
+                ? descriptiveResults
+                : predictions;
+          });
         } else {
           debugPrint(
               "Error: ${response.statusCode} - ${response.reasonPhrase}");
@@ -132,10 +144,16 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
   }
 
   void _selectPlace(String placeId, String description) async {
-    _addressController.text = description;
+    // Show the selected description immediately
+    setState(() {
+      _addressController.text = description;
+      _addressController.selection = TextSelection.fromPosition(
+        TextPosition(offset: description.length),
+      );
+    });
 
     final url = Uri.parse(
-        "https://us-central1-serbisu-d3fef.cloudfunctions.net/maps/place-details?place_id=$placeId");
+        "https://maps-ohnpss3o4q-uc.a.run.app/place-details?place_id=$placeId");
 
     try {
       final response = await http.get(url);
@@ -143,7 +161,9 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
         final data = json.decode(response.body);
 
         if (data['success'] == true && data['result'] != null) {
-          final location = data['result']?['geometry']?['location'];
+          final result = data['result'];
+          final location = result['geometry']?['location'];
+          final String? formattedAddress = result['formatted_address'];
 
           if (location != null) {
             final double lat = location['lat'];
@@ -151,18 +171,111 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
 
             setState(() {
               _selectedPosition = LatLng(lat, lng);
-              _places = [];
+              _places = []; // Clear search results after selection
+
+              // If we got a formatted address, check if it's better (doesn't contain a Plus Code)
+              if (formattedAddress != null) {
+                // If the description had a plus code but formattedAddress doesn't, or vice-versa
+                if (formattedAddress.contains('+') &&
+                    !description.contains('+')) {
+                  _addressController.text = description;
+                } else {
+                  _addressController.text = formattedAddress;
+                }
+              }
             });
 
             mapController?.animateCamera(
                 CameraUpdate.newLatLngZoom(_selectedPosition!, 15));
+
+            // 📍 CRITICAL: If the address still contains a Plus Code (e.g., FQ8P+79),
+            // trigger a reverse geocode to get the underlying street address.
+            if (_addressController.text.contains('+')) {
+              await _reverseGeocode(lat, lng);
+            }
           }
-        } else {
-          debugPrint("Failed to fetch place details: ${data['error']}");
         }
       }
     } catch (e) {
       debugPrint("Error fetching place details: $e");
+    }
+  }
+
+  /// 📍 Reverse Geocode Lat/Lng to Address (with snap-to-landmark logic)
+  Future<void> _reverseGeocode(double lat, double lng) async {
+    final url = Uri.parse(
+        "https://maps-ohnpss3o4q-uc.a.run.app/reverse-geocode?lat=$lat&lng=$lng");
+
+    debugPrint("📡 Calling Reverse Geocode: $url");
+
+    try {
+      final response = await http.get(url).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+
+        if (data['success'] == true &&
+            data['results'] != null &&
+            data['results'].isNotEmpty) {
+          final List results = data['results'];
+          String? landmarkAddr;
+          LatLng? landmarkCoords;
+          String? descriptiveAddr;
+          LatLng? descriptiveCoords;
+
+          for (var result in results) {
+            final String addr = result['formatted_address'] ?? "";
+            final List types = result['types'] ?? [];
+            final geometry = result['geometry']?['location'];
+            final LatLng resultCoords = geometry != null
+                ? LatLng(geometry['lat'], geometry['lng'])
+                : LatLng(lat, lng);
+
+            if (addr.contains('+')) continue;
+
+            bool isUnnamed = addr.toLowerCase().contains('unnamed');
+            bool isSpecific = types.contains('neighborhood') ||
+                types.contains('premise') ||
+                types.contains('subpremise') ||
+                types.contains('point_of_interest') ||
+                types.contains('establishment');
+
+            if (isSpecific && !isUnnamed) {
+              if (landmarkAddr == null || types.contains('neighborhood')) {
+                landmarkAddr = addr;
+                landmarkCoords = resultCoords;
+              }
+              if (types.contains('neighborhood')) break;
+            } else if (!isUnnamed && descriptiveAddr == null) {
+              descriptiveAddr = addr;
+              descriptiveCoords = resultCoords;
+            }
+          }
+
+          final String bestAddress = landmarkAddr ??
+              descriptiveAddr ??
+              results[0]['formatted_address'];
+          final LatLng bestCoords =
+              landmarkCoords ?? descriptiveCoords ?? LatLng(lat, lng);
+
+          debugPrint("✅ Best Address: $bestAddress");
+          debugPrint(
+              "📍 Snapping Coordinates to Landmark: ${bestCoords.latitude}, ${bestCoords.longitude}");
+
+          if (mounted) {
+            setState(() {
+              _addressController.text = bestAddress;
+              _selectedPosition =
+                  bestCoords; // 🎯 This makes the coordinates 'Right'
+              _addressController.selection = TextSelection.fromPosition(
+                TextPosition(offset: bestAddress.length),
+              );
+            });
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint("❌ Reverse Geocode Exception: $e");
     }
   }
 
@@ -329,6 +442,16 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                           setState(() {
                             mapController = controller;
                           });
+                          // 🌐 Apply Custom Map Style
+                          controller.setMapStyle(_mapStyle);
+                        },
+                        onTap: (LatLng position) {
+                          setState(() {
+                            _selectedPosition = position;
+                            _places = []; // Close dropdown on map tap
+                          });
+                          _reverseGeocode(
+                              position.latitude, position.longitude);
                         },
                         markers: _selectedPosition != null
                             ? {
@@ -336,7 +459,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                   markerId: const MarkerId('selected'),
                                   position: _selectedPosition!,
                                   icon: BitmapDescriptor.defaultMarkerWithHue(
-                                      BitmapDescriptor.hueAzure),
+                                      225.0), // Unique Electric Blue
                                 ),
                               }
                             : {},
@@ -607,6 +730,101 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
 
     return 'Selected Location';
   }
+
+  // 🎨 High-End Modern Map Style (Inspired by Clean UI)
+  final String _mapStyle = jsonEncode([
+    {
+      "featureType": "administrative",
+      "elementType": "labels.text.fill",
+      "stylers": [
+        {"color": "#616770"}
+      ]
+    },
+    {
+      "featureType": "landscape",
+      "elementType": "geometry",
+      "stylers": [
+        {"color": "#f7f8fa"}
+      ]
+    },
+    {
+      "featureType": "poi",
+      "elementType": "geometry",
+      "stylers": [
+        {"color": "#fdfdfd"}
+      ]
+    },
+    {
+      "featureType": "poi",
+      "elementType": "labels.text.fill",
+      "stylers": [
+        {"color": "#93a1ad"}
+      ]
+    },
+    {
+      "featureType": "poi.park",
+      "elementType": "geometry",
+      "stylers": [
+        {"color": "#e0ebd4"}
+      ]
+    },
+    {
+      "featureType": "road",
+      "elementType": "geometry",
+      "stylers": [
+        {"color": "#ffffff"}
+      ]
+    },
+    {
+      "featureType": "road",
+      "elementType": "labels.text.fill",
+      "stylers": [
+        {"color": "#919191"}
+      ]
+    },
+    {
+      "featureType": "road.highway",
+      "elementType": "geometry",
+      "stylers": [
+        {"color": "#f5f5f5"}
+      ]
+    },
+    {
+      "featureType": "road.arterial",
+      "elementType": "geometry",
+      "stylers": [
+        {"color": "#ffffff"}
+      ]
+    },
+    {
+      "featureType": "road.local",
+      "elementType": "geometry",
+      "stylers": [
+        {"color": "#ffffff"}
+      ]
+    },
+    {
+      "featureType": "transit",
+      "elementType": "geometry",
+      "stylers": [
+        {"color": "#f2f2f2"}
+      ]
+    },
+    {
+      "featureType": "water",
+      "elementType": "geometry",
+      "stylers": [
+        {"color": "#e0efff"}
+      ]
+    },
+    {
+      "featureType": "water",
+      "elementType": "labels.text.fill",
+      "stylers": [
+        {"color": "#a5c2e0"}
+      ]
+    }
+  ]);
 
   void _showAddressEditDialog() {
     showModalBottomSheet(

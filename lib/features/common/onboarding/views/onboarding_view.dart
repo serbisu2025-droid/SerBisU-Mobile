@@ -23,22 +23,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void initState() {
     _controller = PageController();
+    _controller.addListener(() {
+      setState(() {});
+    });
     super.initState();
   }
 
-  AnimatedContainer _buildDots({int? index}) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.all(
-          Radius.circular(50),
-        ),
-        color: Color(0xFF003B73),
-      ),
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _buildDots({int? index}) {
+    double page = 0;
+    if (_controller.hasClients && _controller.position.hasContentDimensions) {
+      page = _controller.page ?? 0;
+    } else {
+      page = _currentPage.toDouble();
+    }
+
+    double selectedness = (1.0 - (page - index!).abs()).clamp(0.0, 1.0);
+    double width = 10 + (10 * selectedness);
+
+    return Container(
       margin: const EdgeInsets.only(right: 5),
       height: 10,
-      curve: Curves.easeIn,
-      width: _currentPage == index ? 20 : 10,
+      width: width,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(50),
+        color: Color.lerp(
+          const Color(0xFF003B73).withOpacity(0.2),
+          const Color(0xFF003B73),
+          selectedness,
+        ),
+      ),
     );
   }
 
@@ -46,7 +65,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     SizeConfig().init(context);
     double width = SizeConfig.screenW!;
-    double height = SizeConfig.screenH!;
 
     return Scaffold(
       backgroundColor: colors[_currentPage],
@@ -61,37 +79,72 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 onPageChanged: (value) => setState(() => _currentPage = value),
                 itemCount: contents.length,
                 itemBuilder: (context, i) {
+                  double scale = 1.0;
+                  double opacity = 1.0;
+                  double translate = 0.0;
+
+                  if (_controller.position.hasContentDimensions) {
+                    double page = _controller.page ?? 0;
+                    double diff = page - i;
+
+                    // Parallax and fade calculations
+                    scale = (1 - (diff.abs() * 0.3)).clamp(0.8, 1.0);
+                    opacity = (1 - (diff.abs() * 0.8)).clamp(0.0, 1.0);
+                    translate = diff * width * 0.5; // Parallax speed
+                  }
+
                   return Padding(
-                    padding: const EdgeInsets.all(40.0),
+                    padding: const EdgeInsets.symmetric(horizontal: 40.0),
                     child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Expanded(
-                          child: Image.asset(
-                            contents[i].image,
+                          child: Transform.translate(
+                            offset: Offset(translate, 0),
+                            child: Transform.scale(
+                              scale: scale,
+                              child: Opacity(
+                                opacity: opacity,
+                                child: Image.asset(
+                                  contents[i].image,
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                        SizedBox(
-                          height: (height >= 840) ? 60 : 30,
-                        ),
-                        Text(
-                          contents[i].title,
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.w600,
-                            fontSize: (width <= 550) ? 30 : 35,
-                            color: Colors.black,
+                        const SizedBox(height: 30),
+                        Opacity(
+                          opacity: opacity,
+                          child: Transform.translate(
+                            offset: Offset(0, 20 * (1 - opacity)),
+                            child: Column(
+                              children: [
+                                Text(
+                                  contents[i].title,
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.poppins(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: (width <= 550) ? 28 : 32,
+                                    color: const Color(0xFF003B73),
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 15),
+                                Text(
+                                  contents[i].desc,
+                                  style: GoogleFonts.poppins(
+                                    fontWeight: FontWeight.w400,
+                                    fontSize: (width <= 550) ? 16 : 20,
+                                    color: Colors.black54,
+                                    height: 1.5,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 15),
-                        Text(
-                          contents[i].desc,
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.w300,
-                            fontSize: (width <= 550) ? 17 : 25,
-                            color: Colors.black,
-                          ),
-                          textAlign: TextAlign.center,
-                        )
                       ],
                     ),
                   );
@@ -110,96 +163,101 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       (int index) => _buildDots(index: index),
                     ),
                   ),
-                  _currentPage + 1 == contents.length
-                      ? Padding(
-                          padding: const EdgeInsets.all(30),
-                          child: ElevatedButton(
-                            onPressed: () {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const SignInScreen()),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF003B73),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(50),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    child: _currentPage + 1 == contents.length
+                        ? Padding(
+                            key: const ValueKey("start_btn"),
+                            padding: const EdgeInsets.all(30),
+                            child: ElevatedButton(
+                              onPressed: () {
+                                Navigator.pushReplacement(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const SignInScreen()),
+                                );
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF003B73),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(50),
+                                ),
+                                padding: (width <= 550)
+                                    ? const EdgeInsets.symmetric(
+                                        horizontal: 100, vertical: 20)
+                                    : EdgeInsets.symmetric(
+                                        horizontal: width * 0.2, vertical: 25),
+                                elevation: 5,
+                                shadowColor:
+                                    const Color(0xFF003B73).withOpacity(0.5),
                               ),
-                              padding: (width <= 550)
-                                  ? const EdgeInsets.symmetric(
-                                      horizontal: 100, vertical: 20)
-                                  : EdgeInsets.symmetric(
-                                      horizontal: width * 0.2, vertical: 25),
-                              textStyle:
-                                  TextStyle(fontSize: (width <= 550) ? 13 : 17),
+                              child: Text(
+                                "GET STARTED",
+                                style: GoogleFonts.poppins(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                  fontSize: (width <= 550) ? 14 : 16,
+                                ),
+                              ),
                             ),
-                            child: Text(
-                              "START",
-                              style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
+                          )
+                        : Padding(
+                            key: const ValueKey("nav_btns"),
+                            padding: const EdgeInsets.all(30),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                TextButton(
+                                  onPressed: () {
+                                    _controller.animateToPage(
+                                      contents.length - 1,
+                                      duration:
+                                          const Duration(milliseconds: 400),
+                                      curve: Curves.easeInOut,
+                                    );
+                                  },
+                                  child: Text(
+                                    "SKIP",
+                                    style: GoogleFonts.poppins(
+                                      color: Colors.grey[600],
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: (width <= 550) ? 14 : 16,
+                                    ),
+                                  ),
+                                ),
+                                ElevatedButton(
+                                  onPressed: () {
+                                    _controller.nextPage(
+                                      duration:
+                                          const Duration(milliseconds: 400),
+                                      curve: Curves.easeInOut,
+                                    );
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF003B73),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(50),
+                                    ),
+                                    elevation: 2,
+                                    padding: (width <= 550)
+                                        ? const EdgeInsets.symmetric(
+                                            horizontal: 30, vertical: 15)
+                                        : const EdgeInsets.symmetric(
+                                            horizontal: 40, vertical: 20),
+                                  ),
+                                  child: Text(
+                                    "NEXT",
+                                    style: GoogleFonts.poppins(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                      fontSize: (width <= 550) ? 14 : 16,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        )
-                      : Padding(
-                          padding: const EdgeInsets.all(30),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              TextButton(
-                                onPressed: () {
-                                  _controller.jumpToPage(2);
-                                },
-                                style: TextButton.styleFrom(
-                                  elevation: 0,
-                                  textStyle: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: (width <= 550) ? 13 : 17,
-                                  ),
-                                ),
-                                child: Text(
-                                  "SKIP",
-                                  style: GoogleFonts.poppins(
-                                    color: Colors.black,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: (width <= 550) ? 13 : 17,
-                                  ),
-                                ),
-                              ),
-                              ElevatedButton(
-                                onPressed: () {
-                                  _controller.nextPage(
-                                    duration: const Duration(milliseconds: 200),
-                                    curve: Curves.easeIn,
-                                  );
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF003B73),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(50),
-                                  ),
-                                  elevation: 0,
-                                  padding: (width <= 550)
-                                      ? const EdgeInsets.symmetric(
-                                          horizontal: 30, vertical: 20)
-                                      : const EdgeInsets.symmetric(
-                                          horizontal: 30, vertical: 25),
-                                  textStyle:
-                                      TextStyle(fontSize: (width <= 550) ? 13 : 17),
-                                ),
-                                child: Text(
-                                  "NEXT",
-                                  style: GoogleFonts.poppins(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
+                  )
                 ],
               ),
             ),

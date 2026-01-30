@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:serbisu/core/constants/app_animations.dart';
 import 'package:serbisu/core/widgets/lottie_loading.dart';
+import 'package:pinput/pinput.dart';
 import '../controllers/otp_verification_controller.dart';
 import '../controllers/registration_controller.dart';
 import '../utils/registration_progress.dart';
@@ -49,17 +50,15 @@ class OtpVerificationView extends GetView<OtpVerificationController> {
                   SkilledWorkerRegistrationScreen.otp,
                 ),
                 const SizedBox(height: 8),
-                Obx(
-                  () => Text(
-                    controller.otpSent.value
-                        ? 'We just sent an SMS'
-                        : 'Enter verification code',
-                    style: GoogleFonts.poppins(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+                Obx(() => Text(
+                      controller.otpSent.value
+                          ? 'We just sent an SMS'
+                          : 'Enter verification code',
+                      style: GoogleFonts.poppins(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    )),
                 const SizedBox(height: 6),
                 Text(
                   phone,
@@ -203,92 +202,48 @@ class OtpVerificationView extends GetView<OtpVerificationController> {
   }
 
   Widget _buildOtpBoxes(BuildContext context) {
-    // Create a focus node for the text field
-    final focusNode = FocusNode();
-
-    return GestureDetector(
-      onTap: () {
-        // Focus the actual TextField
-        focusNode.requestFocus();
-      },
-      child: Stack(
-        children: [
-          // Visible: The 6 OTP boxes
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller.otpController,
-            builder: (context, value, child) {
-              final otpText = value.text;
-              return Row(
-                children: List.generate(6, (i) {
-                  final text = i < otpText.length ? otpText[i] : '';
-                  final hasText = text.isNotEmpty;
-                  return Expanded(
-                    child: Container(
-                      height: 56,
-                      margin: EdgeInsets.only(right: i == 5 ? 0 : 8),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: hasText
-                              ? const Color(0xFF003B73)
-                              : Colors.grey[300]!,
-                          width: hasText ? 2 : 1,
-                        ),
-                        color: Colors.white,
-                        boxShadow: hasText
-                            ? [
-                                BoxShadow(
-                                  color: const Color(
-                                    0xFF003B73,
-                                  ).withValues(alpha: 0.2),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: Text(
-                        text,
-                        style: GoogleFonts.poppins(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          color: hasText
-                              ? const Color(0xFF003B73)
-                              : Colors.black,
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              );
-            },
-          ),
-          // Invisible: The actual TextField (positioned on top to capture input)
-          Positioned.fill(
-            child: Opacity(
-              opacity: 0.01, // Almost invisible but still interactive
-              child: TextField(
-                controller: controller.otpController,
-                focusNode: focusNode,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(6),
-                ],
-                autofocus: true,
-                decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                ),
-                style: const TextStyle(color: Colors.transparent),
-                cursorColor: Colors.transparent,
-                showCursor: false,
-              ),
-            ),
-          ),
-        ],
+    final defaultPinTheme = PinTheme(
+      width: 56,
+      height: 56,
+      textStyle: GoogleFonts.poppins(
+        fontSize: 20,
+        color: const Color(0xFF003B73),
+        fontWeight: FontWeight.w600,
       ),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey[300]!),
+        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+      ),
+    );
+
+    final focusedPinTheme = defaultPinTheme.copyDecorationWith(
+      border: Border.all(color: const Color(0xFF003B73), width: 2),
+      borderRadius: BorderRadius.circular(12),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF003B73).withValues(alpha: 0.2),
+          blurRadius: 4,
+          offset: const Offset(0, 2),
+        ),
+      ],
+    );
+
+    final submittedPinTheme = defaultPinTheme.copyWith(
+      decoration: defaultPinTheme.decoration!.copyWith(
+        color: const Color(0xFF003B73).withValues(alpha: 0.05),
+      ),
+    );
+
+    return Pinput(
+      length: 6,
+      controller: controller.otpController,
+      defaultPinTheme: defaultPinTheme,
+      focusedPinTheme: focusedPinTheme,
+      submittedPinTheme: submittedPinTheme,
+      pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
+      showCursor: true,
+      onCompleted: (pin) => controller.verifyOtp(),
     );
   }
 }
