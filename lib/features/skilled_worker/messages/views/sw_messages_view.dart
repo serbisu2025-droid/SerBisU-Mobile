@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:lottie/lottie.dart';
 import 'package:serbisu/features/common/chat/realtime_chat/realtime_chat_view.dart';
 import 'package:serbisu/core/services/cache_service.dart';
 
@@ -965,12 +966,10 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
   Widget _buildEmptyState() {
     return Center(
       child: SingleChildScrollView(
-        // Wrap in SingleChildScrollView to handle potential overflow
         padding: const EdgeInsets.all(24),
         child: Container(
           padding: const EdgeInsets.all(24),
-          constraints:
-              const BoxConstraints(maxWidth: 320), // Add max width constraint
+          constraints: const BoxConstraints(maxWidth: 320),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
@@ -983,41 +982,38 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
             ],
           ),
           child: Column(
-            mainAxisSize:
-                MainAxisSize.min, // Ensure column takes minimum space needed
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                padding: const EdgeInsets.all(20), // Slightly smaller padding
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.chat_bubble_outline_rounded,
-                  size: 40, // Slightly smaller icon
-                  color: primaryColor,
+              // Lottie animation for empty messages
+              SizedBox(
+                width: 150,
+                height: 150,
+                child: Lottie.asset(
+                  'assets/lottie/Empty box.json',
+                  fit: BoxFit.contain,
+                  repeat: true,
                 ),
               ),
-              const SizedBox(height: 16), // Reduced spacing
+              const SizedBox(height: 16),
               Text(
                 'No Messages Yet',
                 style: GoogleFonts.poppins(
-                  fontSize: 20, // Slightly smaller font
+                  fontSize: 20,
                   fontWeight: FontWeight.w600,
                   color: primaryColor,
                 ),
               ),
-              const SizedBox(height: 8), // Reduced spacing
+              const SizedBox(height: 8),
               Text(
                 'Your conversations with customers will appear here',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.poppins(
-                  fontSize: 14, // Smaller font size
+                  fontSize: 14,
                   color: Colors.grey[600],
                   height: 1.4,
                 ),
               ),
-              const SizedBox(height: 16), // Reduced spacing
+              const SizedBox(height: 16),
             ],
           ),
         ),

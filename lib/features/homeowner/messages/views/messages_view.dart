@@ -1031,7 +1031,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 MainAxisSize.min, // Ensure column takes minimum space needed
             children: [
               Lottie.asset(
-                'assets/lottie/arty chat.json',
+                'assets/lottie/Chat Bubble.json',
                 width: 200,
                 height: 200,
                 fit: BoxFit.contain,

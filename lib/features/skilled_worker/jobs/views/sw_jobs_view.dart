@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:intl/intl.dart';
+import 'package:lottie/lottie.dart';
 
 class SWJobsScreen extends StatefulWidget {
   const SWJobsScreen({super.key});
@@ -989,22 +990,22 @@ class _SWJobsScreenState extends State<SWJobsScreen>
     bool isCompleted = false,
     bool isCancelled = false,
   }) {
-    IconData icon;
     String message;
     String subMessage;
+    String lottieAsset;
 
     if (isUpcoming) {
-      icon = UniconsLine.calendar_alt;
       message = 'No Accepted Jobs';
       subMessage = 'Jobs that have been accepted will appear here';
+      lottieAsset = 'assets/lottie/Empty List.json';
     } else if (isCompleted) {
-      icon = UniconsLine.check_circle;
       message = 'No Completed Jobs';
       subMessage = 'Jobs that you have completed will appear here';
+      lottieAsset = 'assets/lottie/Empty box.json';
     } else {
-      icon = UniconsLine.times_circle;
       message = 'No Cancelled Jobs';
       subMessage = 'Jobs that have been cancelled will appear here';
+      lottieAsset = 'assets/lottie/Empty Notifications.json';
     }
 
     return Center(
@@ -1026,26 +1027,15 @@ class _SWJobsScreenState extends State<SWJobsScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.all(32),
-              decoration: BoxDecoration(
-                color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                    blurRadius: 20,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Icon(
-                icon,
-                size: 56,
-                color: const Color(0xFF003B73),
+            SizedBox(
+              width: 150,
+              height: 150,
+              child: Lottie.asset(
+                lottieAsset,
+                fit: BoxFit.contain,
               ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
             Text(
               message,
               style: GoogleFonts.poppins(
