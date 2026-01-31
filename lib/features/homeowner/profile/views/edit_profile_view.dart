@@ -264,15 +264,15 @@ class _EditProfileScreenState extends State<EditProfileScreen>
         title: Text(
           'Edit Profile',
           style: GoogleFonts.poppins(
-            color: Colors.black,
+            color: Colors.white,
             fontWeight: FontWeight.w600,
           ),
         ),
         centerTitle: true,
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFF003B73),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(UniconsLine.angle_left_b, color: Colors.black),
+          icon: const Icon(UniconsLine.angle_left_b, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -383,39 +383,27 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                       ),
                     ),
                     tiles: [
-                      CustomSettingsTile(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          child: _buildTextField(
-                            controller: _firstNameController,
-                            label: 'First Name',
-                            prefixIcon: UniconsLine.user,
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Please enter your first name';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
+                      _buildSettingsInputTile(
+                        controller: _firstNameController,
+                        label: 'First Name',
+                        prefixIcon: UniconsLine.user,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Please enter your first name';
+                          }
+                          return null;
+                        },
                       ),
-                      CustomSettingsTile(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          child: _buildTextField(
-                            controller: _lastNameController,
-                            label: 'Last Name',
-                            prefixIcon: UniconsLine.user,
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Please enter your last name';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
+                      _buildSettingsInputTile(
+                        controller: _lastNameController,
+                        label: 'Last Name',
+                        prefixIcon: UniconsLine.user,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Please enter your last name';
+                          }
+                          return null;
+                        },
                       ),
                     ],
                   ),
@@ -428,36 +416,29 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                       ),
                     ),
                     tiles: [
-                      CustomSettingsTile(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          child: _buildTextField(
-                            controller: _mobileNumberController,
-                            label: 'Mobile Number',
-                            prefixIcon: UniconsLine.phone,
-                            keyboardType: TextInputType.phone,
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Please enter your mobile number';
-                              }
-                              bool isValidPhFormat = false;
-                              if (value.startsWith('+63') &&
-                                  value.length == 12) {
-                                isValidPhFormat =
-                                    RegExp(r'^\+63[0-9]{9}$').hasMatch(value);
-                              } else if (value.startsWith('09') &&
-                                  value.length == 11) {
-                                isValidPhFormat =
-                                    RegExp(r'^09[0-9]{9}$').hasMatch(value);
-                              }
-                              if (!isValidPhFormat) {
-                                return 'Please enter a valid Philippine mobile number\n(09XXXXXXXXX or +639XXXXXXXXX)';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
+                      _buildSettingsInputTile(
+                        controller: _mobileNumberController,
+                        label: 'Mobile Number',
+                        prefixIcon: UniconsLine.phone,
+                        keyboardType: TextInputType.phone,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Please enter your mobile number';
+                          }
+                          bool isValidPhFormat = false;
+                          if (value.startsWith('+63') && value.length == 12) {
+                            isValidPhFormat =
+                                RegExp(r'^\+63[0-9]{9}$').hasMatch(value);
+                          } else if (value.startsWith('09') &&
+                              value.length == 11) {
+                            isValidPhFormat =
+                                RegExp(r'^09[0-9]{9}$').hasMatch(value);
+                          }
+                          if (!isValidPhFormat) {
+                            return 'Please enter a valid Philippine mobile number\n(09XXXXXXXXX or +639XXXXXXXXX)';
+                          }
+                          return null;
+                        },
                       ),
                     ],
                   ),
@@ -470,142 +451,111 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                       ),
                     ),
                     tiles: [
-                      CustomSettingsTile(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          child: _buildTextField(
-                            controller: _ageController,
-                            label: 'Age',
-                            prefixIcon: UniconsLine.calendar_alt,
-                            keyboardType: TextInputType.number,
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Please enter your age';
-                              }
-                              final age = int.tryParse(value);
-                              if (age == null || age < 18) {
-                                return 'You must be at least 18 years old';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
+                      _buildSettingsInputTile(
+                        controller: _ageController,
+                        label: 'Age',
+                        prefixIcon: UniconsLine.calendar_alt,
+                        keyboardType: TextInputType.number,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Please enter your age';
+                          }
+                          final age = int.tryParse(value);
+                          if (age == null || age < 18) {
+                            return 'You must be at least 18 years old';
+                          }
+                          return null;
+                        },
                       ),
-                      CustomSettingsTile(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          child: _buildTextField(
-                            controller: _locationController,
-                            label: 'Location',
-                            prefixIcon: UniconsLine.location_point,
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Please enter your location';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
+                      _buildSettingsInputTile(
+                        controller: _locationController,
+                        label: 'Location',
+                        prefixIcon: UniconsLine.location_point,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Please enter your location';
+                          }
+                          return null;
+                        },
                       ),
                     ],
                   ),
                   // Add extra space at the bottom for the FAB/BottomBar
                   CustomSettingsSection(
-                    child: const SizedBox(height: 100),
-                  ),
-                ],
-              ),
-            ),
-      bottomNavigationBar: _isLoading
-          ? null
-          : Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, -5),
-                  ),
-                ],
-              ),
-              child: ElevatedButton(
-                onPressed: _isSaving ? null : _saveProfile,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF003B73),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  minimumSize: const Size(double.infinity, 50),
-                ),
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : Text(
-                        'Save Changes',
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 24, horizontal: 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          ElevatedButton(
+                            onPressed: _isSaving ? null : _saveProfile,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF003B73),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 48, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: _isSaving
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(
+                                    'Save Changes',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                          ),
+                        ],
                       ),
+                    ),
+                  ),
+                  CustomSettingsSection(
+                    child: const SizedBox(height: 40),
+                  ),
+                ],
               ),
             ),
     );
   }
 
-  Widget _buildTextField({
+  AbstractSettingsTile _buildSettingsInputTile({
     required TextEditingController controller,
     required String label,
     required IconData prefixIcon,
     TextInputType keyboardType = TextInputType.text,
     String? Function(String?)? validator,
   }) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
-      validator: validator,
-      style: GoogleFonts.poppins(fontSize: 15, color: const Color(0xFF1E1E1E)),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: GoogleFonts.poppins(color: Colors.grey[600], fontSize: 14),
-        prefixIcon: Icon(prefixIcon, color: const Color(0xFF003B73), size: 20),
-        filled: true,
-        fillColor: Colors.grey[50],
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF003B73), width: 1),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.red, width: 1),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.red, width: 1),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
+    return SettingsTile(
+      leading: Icon(prefixIcon, color: const Color(0xFF003B73)),
+      title: TextFormField(
+        controller: controller,
+        keyboardType: keyboardType,
+        validator: validator,
+        style: GoogleFonts.poppins(fontSize: 15, color: const Color(0xFF1E1E1E)),
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: GoogleFonts.poppins(color: Colors.grey[600], fontSize: 13),
+          hintText: label,
+          hintStyle: GoogleFonts.poppins(color: Colors.grey[400], fontSize: 13),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          errorBorder: InputBorder.none,
+          focusedErrorBorder: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 0),
+          isDense: true,
         ),
       ),
     );

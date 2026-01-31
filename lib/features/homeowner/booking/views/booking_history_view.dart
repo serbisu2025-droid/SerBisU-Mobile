@@ -667,20 +667,8 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFF003B73),
         elevation: 0,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
         title: Text(
           'Booking History',
           style: GoogleFonts.poppins(

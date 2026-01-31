@@ -8,6 +8,7 @@ import 'package:scrollable_clean_calendar/scrollable_clean_calendar.dart';
 import 'package:scrollable_clean_calendar/utils/enums.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:lottie/lottie.dart';
 
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
@@ -217,9 +218,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           .collection('bookings')
           .doc(scheduleId)
           .update({
-            'hiddenSections': FieldValue.arrayUnion([_selectedFilter]),
-            'hiddenAt': FieldValue.serverTimestamp(),
-          });
+        'hiddenSections': FieldValue.arrayUnion([_selectedFilter]),
+        'hiddenAt': FieldValue.serverTimestamp(),
+      });
 
       Fluttertoast.showToast(
         msg: 'Removed from ${_selectedFilter.toLowerCase()} section',
@@ -321,19 +322,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
+        backgroundColor: const Color(0xFF003B73),
         title: Text(
           'Bookings',
           style: GoogleFonts.poppins(
@@ -405,10 +394,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             child: _isLoading
                 ? _buildLoadingIndicator()
                 : _showCalendarView
-                ? _buildCalendarView()
-                : _schedules.isEmpty
-                ? _buildEmptyState()
-                : _buildScheduleList(),
+                    ? _buildCalendarView()
+                    : _schedules.isEmpty
+                        ? _buildEmptyState()
+                        : _buildScheduleList(),
           ),
         ],
       ),
@@ -429,9 +418,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isSelected
-                    ? const Color(0xFF003B73)
-                    : Colors.transparent,
+                color:
+                    isSelected ? const Color(0xFF003B73) : Colors.transparent,
                 width: 3,
               ),
             ),
@@ -716,27 +704,19 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         'Your service bookings will appear here once Skilled Workers accept your booking requests';
     String tipMessage =
         'Book a service to get started with your home maintenance needs';
-    IconData emptyIcon = Icons.bookmark_border_rounded;
-    bool useCustomImage = false;
-    String imagePath = '';
-
     // Customize the message based on the selected filter
     if (_selectedFilter == 'Cancelled') {
       title = 'No Cancelled Bookings';
       description = 'You don\'t have any cancelled bookings';
       tipMessage = 'All your cancelled or declined bookings will appear here';
-      useCustomImage = true;
-      imagePath = 'assets/cancel.png';
     } else if (_selectedFilter == 'Completed') {
       title = 'No Completed Bookings';
       description = 'You don\'t have any completed bookings yet';
       tipMessage = 'Your completed service bookings will appear here';
-      emptyIcon = Icons.task_alt;
     } else if (_selectedFilter == 'Upcoming') {
       title = 'No Upcoming Bookings';
       description = 'You don\'t have any upcoming bookings scheduled';
       tipMessage = 'Book a service to schedule your next home maintenance';
-      emptyIcon = Icons.event_available;
     }
 
     return Center(
@@ -757,24 +737,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            useCustomImage
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.asset(
-                      imagePath,
-                      width: 150,
-                      height: 150,
-                      fit: BoxFit.cover,
-                    ),
-                  )
-                : Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF003B73).withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(emptyIcon, size: 48, color: Color(0xFF003B73)),
-                  ),
+            Lottie.asset(
+              'assets/lottie/Empty box.json',
+              width: 200,
+              height: 200,
+              fit: BoxFit.contain,
+            ),
             const SizedBox(height: 24),
             Text(
               title,
@@ -918,8 +886,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         color: _getAvatarColor(schedule['jobType']),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child:
-                          schedule['workerImage'] != null &&
+                      child: schedule['workerImage'] != null &&
                               schedule['workerImage'].toString().isNotEmpty
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(12),
@@ -933,7 +900,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                     child: Text(
                                       schedule['workerName'].isNotEmpty
                                           ? schedule['workerName'][0]
-                                                .toUpperCase()
+                                              .toUpperCase()
                                           : '?',
                                       style: const TextStyle(
                                         color: Colors.white,
@@ -1083,10 +1050,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           .collection('bookings')
           .doc(jobId)
           .update({
-            'status': 'Completion Requested',
-            'updatedAt': FieldValue.serverTimestamp(),
-            'completionRequestedAt': FieldValue.serverTimestamp(),
-          });
+        'status': 'Completion Requested',
+        'updatedAt': FieldValue.serverTimestamp(),
+        'completionRequestedAt': FieldValue.serverTimestamp(),
+      });
 
       // Create notification for the Skilled Worker
       final currentUser = FirebaseAuth.instance.currentUser;
@@ -1279,8 +1246,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       color: avatarColor,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child:
-                        schedule['workerImage'] != null &&
+                    child: schedule['workerImage'] != null &&
                             schedule['workerImage'].toString().isNotEmpty
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(16),
@@ -1292,7 +1258,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                   child: Text(
                                     schedule['workerName'].isNotEmpty
                                         ? schedule['workerName'][0]
-                                              .toUpperCase()
+                                            .toUpperCase()
                                         : '?',
                                     style: const TextStyle(
                                       color: Colors.white,

@@ -71,8 +71,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
 
   Future<void> _ensureServicePricing() async {
     try {
-      final hasPricing =
-          widget.worker.containsKey('servicePricing') &&
+      final hasPricing = widget.worker.containsKey('servicePricing') &&
           widget.worker['servicePricing'] is Map<String, dynamic>;
       final String? workerId = widget.worker['uid']?.toString();
       if (!hasPricing && workerId != null && workerId.isNotEmpty) {
@@ -109,8 +108,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
           double? base;
           if (baseAny is num) base = baseAny.toDouble();
           if (baseAny is String) base = double.tryParse(baseAny);
-          final String rateType =
-              (entry['rateType'] as String?) ??
+          final String rateType = (entry['rateType'] as String?) ??
               (widget.worker['priceRate']?['rateType'] as String? ??
                   'Per Hour');
           if (base != null) {
@@ -159,8 +157,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
     } catch (_) {}
 
     // Add primary/fallback service type fields
-    final String? primaryA = widget.worker['serviceInfo']?['serviceType']
-        ?.toString();
+    final String? primaryA =
+        widget.worker['serviceInfo']?['serviceType']?.toString();
     final String? primaryB = widget.worker['serviceType']?.toString();
     for (final p in [primaryA, primaryB]) {
       if (p != null && p.isNotEmpty) names.add(p);
@@ -222,20 +220,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFF003B73),
         elevation: 0,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
@@ -297,8 +283,8 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                                       _selectedService = svc;
                                       _selectedPriceRate =
                                           _resolvePriceRateForService(
-                                            _selectedService,
-                                          );
+                                        _selectedService,
+                                      );
                                     });
                                   },
                                   child: Container(
@@ -543,8 +529,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                   SizedBox(
                     height: 44,
                     child: ElevatedButton(
-                      onPressed:
-                          _selectedTime == null ||
+                      onPressed: _selectedTime == null ||
                               _selectedService == null ||
                               _selectedPriceRate == null
                           ? null

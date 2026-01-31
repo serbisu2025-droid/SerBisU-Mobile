@@ -144,13 +144,14 @@ class _ProfileScreenState extends State<ProfileScreen>
         title: Text(
           'Account',
           style: GoogleFonts.poppins(
-            color: Colors.black,
+            color: Colors.white,
             fontWeight: FontWeight.w600,
           ),
         ),
         centerTitle: true,
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFF003B73),
         elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: _isLoading
           ? _buildSkeletonUI()
@@ -169,105 +170,95 @@ class _ProfileScreenState extends State<ProfileScreen>
                     color: Colors.white,
                     child: Column(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF003B73),
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF003B73)
-                                    .withValues(alpha: 0.3),
-                                blurRadius: 20,
-                                offset: const Offset(0, 10),
+                        GestureDetector(
+                          onTap: () async {
+                            final currentContext = context;
+                            final user = _auth.currentUser;
+                            if (user != null) {
+                              try {
+                                await _firestore
+                                    .collection('homeowners')
+                                    .doc(user.uid)
+                                    .get();
+                              } catch (e) {
+                                debugPrint('Error pre-fetching user data: $e');
+                              }
+                            }
+                            if (!mounted || !currentContext.mounted) return;
+                            Navigator.push(
+                              currentContext,
+                              MaterialPageRoute(
+                                builder: (context) => const EditProfileScreen(),
                               ),
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
+                            ).then((_) => _loadUserData());
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF003B73),
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF003B73)
+                                      .withValues(alpha: 0.3),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 10),
                                 ),
-                                child: CircleAvatar(
-                                  radius: 35,
-                                  backgroundColor: Colors.grey[200],
-                                  backgroundImage: _profileImageUrl.isNotEmpty
-                                      ? NetworkImage(_profileImageUrl)
-                                      : null,
-                                  child: _profileImageUrl.isEmpty
-                                      ? Icon(
-                                          UniconsLine.user,
-                                          size: 35,
-                                          color: const Color(0xFF003B73),
-                                        )
-                                      : null,
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: CircleAvatar(
+                                    radius: 35,
+                                    backgroundColor: Colors.grey[200],
+                                    backgroundImage: _profileImageUrl.isNotEmpty
+                                        ? NetworkImage(_profileImageUrl)
+                                        : null,
+                                    child: _profileImageUrl.isEmpty
+                                        ? Icon(
+                                            UniconsLine.user,
+                                            size: 35,
+                                            color: const Color(0xFF003B73),
+                                          )
+                                        : null,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _fullName.isNotEmpty
-                                          ? _fullName
-                                          : "Homeowner",
-                                      style: GoogleFonts.poppins(
-                                        color: Colors.white,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w600,
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _fullName.isNotEmpty
+                                            ? _fullName
+                                            : "Homeowner",
+                                        style: GoogleFonts.poppins(
+                                          color: Colors.white,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      _email,
-                                      style: GoogleFonts.poppins(
-                                        color:
-                                            Colors.white.withValues(alpha: 0.8),
-                                        fontSize: 14,
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _email,
+                                        style: GoogleFonts.poppins(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.8),
+                                          fontSize: 14,
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.amber,
-                                  borderRadius: BorderRadius.circular(50),
-                                ),
-                                child: IconButton(
-                                  icon: const Icon(UniconsLine.edit_alt,
-                                      color: Colors.white),
-                                  onPressed: () async {
-                                    final currentContext = context;
-                                    final user = _auth.currentUser;
-                                    if (user != null) {
-                                      try {
-                                        await _firestore
-                                            .collection('homeowners')
-                                            .doc(user.uid)
-                                            .get();
-                                      } catch (e) {
-                                        debugPrint(
-                                            'Error pre-fetching user data: $e');
-                                      }
-                                    }
-                                    if (!mounted || !currentContext.mounted)
-                                      return;
-                                    Navigator.push(
-                                      currentContext,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            const EditProfileScreen(),
-                                      ),
-                                    ).then((_) => _loadUserData());
-                                  },
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ],

@@ -19,10 +19,10 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
-  
+
   String _selectedCategory = 'General Inquiry';
   bool _isSubmitting = false;
-  
+
   final List<String> _categories = [
     'General Inquiry',
     'Technical Issue',
@@ -59,12 +59,13 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
             .collection('homeowners')
             .doc(user.uid)
             .get();
-        
+
         if (userDoc.exists) {
           final data = userDoc.data();
           if (data != null) {
             setState(() {
-              _nameController.text = '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}'.trim();
+              _nameController.text =
+                  '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}'.trim();
               _emailController.text = user.email ?? '';
               _phoneController.text = data['phoneNumber'] ?? '';
             });
@@ -170,20 +171,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFF003B73),
         elevation: 0,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
@@ -315,7 +304,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                    borderSide:
+                        const BorderSide(color: Color(0xFF003B73), width: 2),
                   ),
                   filled: true,
                   fillColor: Colors.white,
@@ -349,7 +339,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                 maxLines: 6,
                 maxLength: 1000,
                 decoration: InputDecoration(
-                  hintText: 'Please describe your issue or question in detail...',
+                  hintText:
+                      'Please describe your issue or question in detail...',
                   hintStyle: GoogleFonts.poppins(color: Colors.grey[400]),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -361,7 +352,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                    borderSide:
+                        const BorderSide(color: Color(0xFF003B73), width: 2),
                   ),
                   filled: true,
                   fillColor: Colors.white,
@@ -427,7 +419,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF003B73), width: 2),
                         ),
                         filled: true,
                         fillColor: Colors.grey[50],
@@ -469,7 +462,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF003B73), width: 2),
                         ),
                         filled: true,
                         fillColor: Colors.grey[50],
@@ -479,7 +473,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         if (value == null || value.trim().isEmpty) {
                           return 'Please enter your email';
                         }
-                        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value.trim())) {
+                        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
+                            .hasMatch(value.trim())) {
                           return 'Please enter a valid email';
                         }
                         return null;
@@ -514,7 +509,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF003B73), width: 2),
                         ),
                         filled: true,
                         fillColor: Colors.grey[50],
@@ -547,7 +543,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                           height: 24,
                           width: 24,
                           child: CircularProgressIndicator(
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.white),
                             strokeWidth: 2.5,
                           ),
                         )

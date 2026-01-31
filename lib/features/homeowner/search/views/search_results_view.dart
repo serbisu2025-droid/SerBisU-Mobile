@@ -10,6 +10,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:serbisu/core/utils/distance_utils.dart';
 import 'package:serbisu/features/homeowner/search/views/search_filter_view.dart';
 import 'package:unicons/unicons.dart';
+import 'package:lottie/lottie.dart';
 import 'dart:convert';
 import 'worker_details_view.dart';
 
@@ -44,6 +45,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   List<Map<String, dynamic>> _baseSearchWorkers = [];
   final SortOption _currentSort = SortOption.available;
   Position? _userPosition;
+
   /// Last applied filter state; passed back when reopening the filter screen.
   SearchFilterState? _lastFilterState;
 
@@ -61,8 +63,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     return _filteredWorkers.sublist(start, end);
   }
 
-  int get _totalPages =>
-      _filteredWorkers.isEmpty ? 0 : (_filteredWorkers.length / _pageSize).ceil();
+  int get _totalPages => _filteredWorkers.isEmpty
+      ? 0
+      : (_filteredWorkers.length / _pageSize).ceil();
 
   @override
   void initState() {
@@ -484,7 +487,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
   /// Resolves price and priceType for the given service name from worker's servicePricing.
   /// Falls back to worker's priceRate if no service-specific rate is found.
-  void _applyServicePriceToWorker(Map<String, dynamic> worker, String searchQuery) {
+  void _applyServicePriceToWorker(
+      Map<String, dynamic> worker, String searchQuery) {
     if (searchQuery.trim().isEmpty) return;
     final sp = worker['servicePricing'];
     if (sp is! Map<String, dynamic> || sp.isEmpty) return;
@@ -602,7 +606,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         }
 
         final priceRate = data['priceRate'] as Map<String, dynamic>?;
-        final servicePricing = data['servicePricing'] as Map<String, dynamic>? ?? {};
+        final servicePricing =
+            data['servicePricing'] as Map<String, dynamic>? ?? {};
         return {
           'id': doc.id,
           'name': data['personalInfo']?['fullName'] ?? 'Unknown',
@@ -789,19 +794,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
+        backgroundColor: const Color(0xFF003B73),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
@@ -816,11 +809,15 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           ),
         ),
         actions: [
-          if (!_isLoading && (widget.workers.isNotEmpty || _baseSearchWorkers.isNotEmpty || _unsortedWorkers.isNotEmpty || _filteredWorkers.isNotEmpty))
+          if (!_isLoading &&
+              (widget.workers.isNotEmpty ||
+                  _baseSearchWorkers.isNotEmpty ||
+                  _unsortedWorkers.isNotEmpty ||
+                  _filteredWorkers.isNotEmpty))
             IconButton(
               icon: const Icon(Icons.tune_rounded, color: Colors.white),
               tooltip: 'Filter & sort',
-                onPressed: () {
+              onPressed: () {
                 // Always use search-matched list so filters respect the search query (e.g. Deep Cleaning).
                 final workersToFilter = _baseSearchWorkers.isNotEmpty
                     ? _baseSearchWorkers
@@ -969,10 +966,15 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.search_off_rounded,
-              size: 64,
-              color: Colors.grey[400],
+            SizedBox(
+              height: 200,
+              width: 200,
+              child: Lottie.asset(
+                'assets/lottie/Empty List.json',
+                fit: BoxFit.contain,
+                repeat: true,
+                animate: true,
+              ),
             ),
             const SizedBox(height: 20),
             Text(
@@ -996,7 +998,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             const SizedBox(height: 28),
             TextButton.icon(
               onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.arrow_back, size: 18, color: Color(0xFF1e40af)),
+              icon: const Icon(Icons.arrow_back,
+                  size: 18, color: Color(0xFF1e40af)),
               label: Text(
                 'Back to search',
                 style: GoogleFonts.poppins(
@@ -1006,7 +1009,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 ),
               ),
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               ),
             ),
           ],
@@ -1019,7 +1023,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     final canGoPrev = _currentPage > 0;
     final canGoNext = _currentPage < _totalPages - 1;
     final start = _currentPage * _pageSize + 1;
-    final end = (start + _visibleWorkers.length - 1).clamp(0, _filteredWorkers.length);
+    final end =
+        (start + _visibleWorkers.length - 1).clamp(0, _filteredWorkers.length);
 
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 16),
@@ -1037,24 +1042,24 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextButton.icon(
-                onPressed: canGoPrev
-                    ? () => setState(() => _currentPage--)
-                    : null,
+                onPressed:
+                    canGoPrev ? () => setState(() => _currentPage--) : null,
                 icon: const Icon(Icons.chevron_left, size: 20),
                 label: Text(
                   'Previous',
-                  style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w500),
+                  style: GoogleFonts.poppins(
+                      fontSize: 14, fontWeight: FontWeight.w500),
                 ),
               ),
               const SizedBox(width: 8),
               TextButton.icon(
-                onPressed: canGoNext
-                    ? () => setState(() => _currentPage++)
-                    : null,
+                onPressed:
+                    canGoNext ? () => setState(() => _currentPage++) : null,
                 icon: const Icon(Icons.chevron_right, size: 20),
                 label: Text(
                   'Next',
-                  style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w500),
+                  style: GoogleFonts.poppins(
+                      fontSize: 14, fontWeight: FontWeight.w500),
                 ),
               ),
             ],
@@ -1114,9 +1119,12 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                             final displayPrice = worker['price'];
                             final displayPriceType = worker['priceType'];
                             final Map<String, dynamic> priceRateForDetails =
-                                (displayPrice != null && displayPriceType != null)
+                                (displayPrice != null &&
+                                        displayPriceType != null)
                                     ? {
-                                        'baseRate': double.tryParse(displayPrice.toString()) ?? 0,
+                                        'baseRate': double.tryParse(
+                                                displayPrice.toString()) ??
+                                            0,
                                         'rateType': displayPriceType.toString(),
                                       }
                                     : (data['priceRate'] ?? {});
@@ -1136,7 +1144,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                         List<String>.from(data['skills'] ?? []),
                                     'experience': worker['experience'],
                                     'priceRate': priceRateForDetails,
-                                    'servicePricing': data['servicePricing'] ?? {},
+                                    'servicePricing':
+                                        data['servicePricing'] ?? {},
                                     'location': data['location'] ?? {},
                                     'businessInfo': data['businessInfo'] ?? {},
                                     'personalInfo': data['personalInfo'] ?? {},
@@ -1169,16 +1178,15 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                       ? NetworkImage(
                                           worker['profileImage'].toString())
                                       : null,
-                              child:
-                                  (worker['profileImage']?.toString() ?? '')
-                                          .trim()
-                                          .isEmpty
-                                      ? Icon(
-                                          UniconsLine.user,
-                                          color: const Color(0xFF003B73),
-                                          size: 30,
-                                        )
-                                      : null,
+                              child: (worker['profileImage']?.toString() ?? '')
+                                      .trim()
+                                      .isEmpty
+                                  ? Icon(
+                                      UniconsLine.user,
+                                      color: const Color(0xFF003B73),
+                                      size: 30,
+                                    )
+                                  : null,
                             ),
                             const SizedBox(width: 16),
                             Expanded(
