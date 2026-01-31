@@ -8,6 +8,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:convert';
 import 'dart:async';
+import 'package:lottie/lottie.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -905,20 +906,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFF003B73),
         elevation: 0,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
         title: Text(
           'Notifications',
           style: GoogleFonts.poppins(
@@ -927,96 +916,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             fontSize: 22,
           ),
         ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            decoration: BoxDecoration(
-              color: _notifications.isEmpty
-                  ? const Color.fromARGB(255, 30, 45, 209)
-                  : Colors.black.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: IconButton(
-              icon: Icon(
-                UniconsLine.trash_alt,
-                color: _notifications.isEmpty
-                    ? const Color.fromARGB(255, 255, 255, 255)
-                    : const Color.fromARGB(255, 255, 255, 255),
-              ),
-              tooltip: "Clear All Notifications",
-              onPressed: _notifications.isEmpty
-                  ? null
-                  : () {
-                      // Show confirmation dialog
-                      showDialog(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          title: Row(
-                            children: [
-                              Icon(
-                                UniconsLine.exclamation_triangle,
-                                color: Colors.red,
-                                size: 24,
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                'Clear All Notifications',
-                                style: GoogleFonts.poppins(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 18,
-                                ),
-                              ),
-                            ],
-                          ),
-                          content: Text(
-                            'Are you sure you want to clear all notifications? This action cannot be undone.',
-                            style: GoogleFonts.poppins(
-                              fontSize: 14,
-                              height: 1.5,
-                            ),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              style: TextButton.styleFrom(
-                                foregroundColor: Colors.grey[600],
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
-                              child: Text(
-                                'Cancel',
-                                style: GoogleFonts.poppins(
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            ElevatedButton(
-                              onPressed: _clearAllNotifications,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.red,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
-                              child: Text(
-                                'Clear All',
-                                style: GoogleFonts.poppins(
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-            ),
-          ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: _loadNotifications,
@@ -1451,56 +1350,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.asset(
-                'assets/notify.png',
-                width: 180,
-                height: 180,
-                fit: BoxFit.cover,
-              ),
+            Lottie.asset(
+              'assets/lottie/No Item Found.json',
+              width: 250,
+              height: 250,
+              fit: BoxFit.contain,
             ),
             const SizedBox(height: 28),
-            Text(
-              'No Notifications',
-              style: GoogleFonts.poppins(
-                fontSize: 24,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF003B73),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'You\'ll see notifications about your bookings, messages, and service updates here',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                fontSize: 15,
-                color: Colors.grey[600],
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: _loadNotifications,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF003B73),
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+           Text(
+                  'No Notifications',
+                  style: GoogleFonts.poppins(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF003B73),
+                  ),
                 ),
-                elevation: 2,
-              ),
-              icon: const Icon(UniconsLine.redo, color: Colors.white),
-              label: Text(
-                'Refresh',
-                style: GoogleFonts.poppins(
-                  fontWeight: FontWeight.w500,
-                  fontSize: 15,
+                const SizedBox(height: 6),
+                Text(
+                  'There are no notifications for this day',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    color: Colors.grey[600],
+                  ),
                 ),
-              ),
-            ),
           ],
         ),
       ),

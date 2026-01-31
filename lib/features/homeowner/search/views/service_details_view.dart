@@ -15,19 +15,7 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af),
-                Color(0xFF3b82f6),
-              ],
-            ),
-          ),
-        ),
+        backgroundColor: const Color(0xFF003B73),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Get.back(),
@@ -42,7 +30,8 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
             )),
         actions: [
           Obx(() {
-            if (controller.isLoadingWorkers.value) return const SizedBox.shrink();
+            if (controller.isLoadingWorkers.value)
+              return const SizedBox.shrink();
             if (controller.workers.isEmpty &&
                 controller.filteredWorkers.isEmpty) {
               return const SizedBox.shrink();
@@ -67,26 +56,26 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
       body: SafeArea(
         child: SingleChildScrollView(
           child: Obx(() => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildServiceHeader(context),
-              const SizedBox(height: 24),
-              if (controller.filteredWorkers.isNotEmpty) ...[
-                _buildSectionHeader(context),
-                const SizedBox(height: 16),
-              ],
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildWorkersList(context),
-                    _buildPaginationButtons(context),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildServiceHeader(context),
+                  const SizedBox(height: 24),
+                  if (controller.filteredWorkers.isNotEmpty) ...[
+                    _buildSectionHeader(context),
+                    const SizedBox(height: 16),
                   ],
-                ),
-              ),
-            ],
-          )),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildWorkersList(context),
+                        _buildPaginationButtons(context),
+                      ],
+                    ),
+                  ),
+                ],
+              )),
         ),
       ),
     );
@@ -128,9 +117,11 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
             textAlign: TextAlign.center,
           ),
           Obx(() {
-            if (controller.isLoadingDescription.value) return const SizedBox.shrink();
+            if (controller.isLoadingDescription.value)
+              return const SizedBox.shrink();
             final desc = controller.serviceDescription.value;
-            if (desc == null || desc.trim().isEmpty) return const SizedBox.shrink();
+            if (desc == null || desc.trim().isEmpty)
+              return const SizedBox.shrink();
             return Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
@@ -211,7 +202,8 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
       final canGoPrev = controller.currentPage.value > 0;
       final canGoNext = controller.currentPage.value < totalPages - 1;
       final visible = controller.visibleWorkers;
-      final start = controller.currentPage.value * ServiceDetailsController.pageSize + 1;
+      final start =
+          controller.currentPage.value * ServiceDetailsController.pageSize + 1;
       final end = start + visible.length - 1;
 
       return Padding(
@@ -391,7 +383,10 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      if (worker['businessName']?.toString().trim().isNotEmpty ==
+                      if (worker['businessName']
+                              ?.toString()
+                              .trim()
+                              .isNotEmpty ==
                           true) ...[
                         Text(
                           worker['businessName'].toString(),
@@ -444,7 +439,8 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                              color: const Color(0xFF003B73)
+                                  .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Row(

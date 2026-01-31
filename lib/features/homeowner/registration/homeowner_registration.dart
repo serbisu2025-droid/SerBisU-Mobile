@@ -236,7 +236,7 @@ class _HomeownerRegistrationScreenState
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide:
-                        const BorderSide(color: Color(0xFF0074B7), width: 2),
+                        const BorderSide(color: Color(0xFF003B73), width: 2),
                   ),
                   errorBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -580,19 +580,8 @@ class _HomeownerRegistrationScreenState
                   if (_currentStepIndex != 5)
                     Container(
                       decoration: BoxDecoration(
-                        gradient:
-                            _isCurrentFieldFilled() && _validateCurrentStep()
-                                ? const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0xFF1e40af), // #1e40af
-                                      Color(0xFF3b82f6), // #3b82f6
-                                    ],
-                                  )
-                                : null,
                         color: _isCurrentFieldFilled() && _validateCurrentStep()
-                            ? null
+                            ? const Color(0xFF003B73)
                             : Colors.grey[300],
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -671,7 +660,7 @@ class _HomeownerRegistrationScreenState
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF0074B7), width: 2),
+          borderSide: const BorderSide(color: Color(0xFF003B73), width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),

@@ -303,20 +303,8 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5), // Light gray background
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFF003B73),
         elevation: 0,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
@@ -428,13 +416,13 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
                                     gradient: LinearGradient(
                                       colors: [
                                         Colors.transparent,
-                                        const Color(0xFF0074B7),
+                                        const Color(0xFF003B73),
                                         Colors.transparent,
                                       ],
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFF0074B7)
+                                        color: const Color(0xFF003B73)
                                             .withValues(alpha: 0.8),
                                         blurRadius: 4,
                                         spreadRadius: 1,
@@ -460,14 +448,14 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
                           children: [
                             const CircularProgressIndicator(
                               valueColor: AlwaysStoppedAnimation<Color>(
-                                  Color(0xFF0074B7)),
+                                  Color(0xFF003B73)),
                               strokeWidth: 3,
                             ),
                             const SizedBox(height: 16),
                             Text(
                               'Processing QR Code...',
                               style: GoogleFonts.poppins(
-                                color: const Color(0xFF0074B7),
+                                color: const Color(0xFF003B73),
                                 fontSize: 18,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -501,7 +489,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
                         await cameraController?.start();
                       },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0074B7),
+                  backgroundColor: const Color(0xFF003B73),
                   shadowColor: Colors.transparent,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -531,6 +519,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
   List<Widget> _buildCornerMarkers() {
     const cornerSize = 25.0;
     const cornerThickness = 3.0;
+    const markerColor = Color(0xFF003B73);
 
     return [
       // Top-left corner L-shape
@@ -540,7 +529,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         child: Container(
           width: cornerSize,
           height: cornerThickness,
-          color: const Color(0xFF0074B7),
+          color: markerColor,
         ),
       ),
       Positioned(
@@ -549,7 +538,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         child: Container(
           width: cornerThickness,
           height: cornerSize,
-          color: const Color(0xFF0074B7),
+          color: markerColor,
         ),
       ),
 
@@ -560,7 +549,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         child: Container(
           width: cornerSize,
           height: cornerThickness,
-          color: const Color(0xFF0074B7),
+          color: markerColor,
         ),
       ),
       Positioned(
@@ -569,7 +558,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         child: Container(
           width: cornerThickness,
           height: cornerSize,
-          color: const Color(0xFF0074B7),
+          color: markerColor,
         ),
       ),
 
@@ -580,7 +569,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         child: Container(
           width: cornerSize,
           height: cornerThickness,
-          color: const Color(0xFF0074B7),
+          color: markerColor,
         ),
       ),
       Positioned(
@@ -589,7 +578,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         child: Container(
           width: cornerThickness,
           height: cornerSize,
-          color: const Color(0xFF0074B7),
+          color: markerColor,
         ),
       ),
 
@@ -600,7 +589,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         child: Container(
           width: cornerSize,
           height: cornerThickness,
-          color: const Color(0xFF0074B7),
+          color: markerColor,
         ),
       ),
       Positioned(
@@ -609,7 +598,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         child: Container(
           width: cornerThickness,
           height: cornerSize,
-          color: const Color(0xFF0074B7),
+          color: markerColor,
         ),
       ),
     ];

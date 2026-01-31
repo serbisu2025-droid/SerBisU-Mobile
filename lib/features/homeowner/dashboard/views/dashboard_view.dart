@@ -70,16 +70,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF1e40af), // #1e40af
-            Color(0xFF3b82f6), // #3b82f6
-          ],
-        ),
-      ),
+      color: const Color(0xFF003B73),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody:
@@ -97,6 +88,21 @@ class _HomeDashboardState extends State<HomeDashboard> {
             return _screens[index];
           },
         ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () {
+            setState(() {
+              _selectedIndex = 0;
+              _pageController.jumpToPage(0);
+            });
+          },
+          shape: const CircleBorder(),
+          backgroundColor: const Color(0xFF003B73),
+          child: Icon(
+            _selectedIndex == 0 ? UniconsSolid.house_user : UniconsLine.home,
+            color: Colors.white,
+          ),
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         bottomNavigationBar: AnimatedBottomNav(
           selectedIndex: _selectedIndex,
           onItemSelected: (index) {
@@ -557,12 +563,10 @@ class Worker extends State<HomeContent> {
                 'id': doc.id,
                 'image': doc.data()['image'] ?? 'assets/banners/banner1.png',
                 'title': doc.data()['title'] ?? 'Home Services',
-                'description':
-                    doc.data()['description'] ??
+                'description': doc.data()['description'] ??
                     'Get professional home services at your doorstep',
                 'link': doc.data()['link'] ?? '',
-                'position':
-                    doc.data()['position'] ??
+                'position': doc.data()['position'] ??
                     999, // Default to high number if no position
               },
             )
@@ -696,8 +700,8 @@ class Worker extends State<HomeContent> {
   void _navigateToEditAddress() {
     final initialAddress =
         _userAddress.isEmpty || _userAddress == 'Set your address'
-        ? null
-        : _userAddress;
+            ? null
+            : _userAddress;
     Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
@@ -810,8 +814,7 @@ class Worker extends State<HomeContent> {
             }
 
             // Check if the iconUrl is valid
-            bool isValidUrl =
-                iconUrl.isNotEmpty &&
+            bool isValidUrl = iconUrl.isNotEmpty &&
                 (iconUrl.startsWith('http://') ||
                     iconUrl.startsWith('https://'));
 
@@ -898,27 +901,25 @@ class Worker extends State<HomeContent> {
     });
 
     // Also fetch skills from Skilled Workers to ensure comprehensive search
-    _fetchServiceWorkerSkills()
-        .then((workerSkills) {
-          searchTerms.addAll(workerSkills);
+    _fetchServiceWorkerSkills().then((workerSkills) {
+      searchTerms.addAll(workerSkills);
 
-          // Update state with the new search terms
-          if (mounted) {
-            setState(() {
-              _allServicesMap = servicesMap;
-              _allServices = searchTerms.toList()..sort();
-            });
-          }
-        })
-        .catchError((e) {
-          // If fetching worker skills fails, still update with what we have
-          if (mounted) {
-            setState(() {
-              _allServicesMap = servicesMap;
-              _allServices = searchTerms.toList()..sort();
-            });
-          }
+      // Update state with the new search terms
+      if (mounted) {
+        setState(() {
+          _allServicesMap = servicesMap;
+          _allServices = searchTerms.toList()..sort();
         });
+      }
+    }).catchError((e) {
+      // If fetching worker skills fails, still update with what we have
+      if (mounted) {
+        setState(() {
+          _allServicesMap = servicesMap;
+          _allServices = searchTerms.toList()..sort();
+        });
+      }
+    });
   }
 
   // Fetch skills from Skilled Workers to include in search
@@ -1145,16 +1146,7 @@ class Worker extends State<HomeContent> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF1e40af), // #1e40af
-            Color(0xFF3b82f6), // #3b82f6
-          ],
-        ),
-      ),
+      color: const Color(0xFF003B73),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Stack(
@@ -1169,28 +1161,16 @@ class Worker extends State<HomeContent> {
                   collapsedHeight:
                       70, // Height when collapsed (search bar only)
                   pinned: true, // Keep search bar visible when scrolling
-                  backgroundColor: Colors.transparent,
-                  flexibleSpace: Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xFF1e40af), // #1e40af
-                          Color(0xFF3b82f6), // #3b82f6
-                        ],
-                      ),
+                  backgroundColor: const Color(0xFF003B73),
+                  flexibleSpace: FlexibleSpaceBar(
+                    background: _buildTopSection(),
+                    title:
+                        _buildSearchBarForTitle(), // Use original search bar as title
+                    titlePadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
-                    child: FlexibleSpaceBar(
-                      background: _buildTopSection(),
-                      title:
-                          _buildSearchBarForTitle(), // Use original search bar as title
-                      titlePadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      expandedTitleScale: 1.0,
-                    ),
+                    expandedTitleScale: 1.0,
                   ),
                   bottom: PreferredSize(
                     preferredSize: const Size.fromHeight(0),
@@ -1380,12 +1360,12 @@ class Worker extends State<HomeContent> {
                                         fit: BoxFit.cover,
                                         errorBuilder:
                                             (context, error, stackTrace) {
-                                              return Icon(
-                                                UniconsLine.user,
-                                                color: Colors.white,
-                                                size: 20,
-                                              );
-                                            },
+                                          return Icon(
+                                            UniconsLine.user,
+                                            color: Colors.white,
+                                            size: 20,
+                                          );
+                                        },
                                       ),
                                     ),
                                   ),
@@ -1618,9 +1598,8 @@ class Worker extends State<HomeContent> {
   Color _parseColor(String colorString) {
     try {
       // Remove # if present
-      String hexColor = colorString.startsWith('#')
-          ? colorString
-          : '#$colorString';
+      String hexColor =
+          colorString.startsWith('#') ? colorString : '#$colorString';
       // Parse hex color
       return Color(
         int.parse(hexColor.replaceAll('#', ''), radix: 16) + 0xFF000000,
@@ -1919,17 +1898,17 @@ class Worker extends State<HomeContent> {
           .where('active', isEqualTo: true)
           .snapshots()
           .listen(
-            (snapshot) {
-              if (mounted) {
-                _handleCategoriesSnapshot(snapshot);
-              }
-            },
-            onError: (error) {
-              debugPrint('Error in categories listener: $error');
-              // Fallback to one-time fetch on error
-              _fetchCategoriesOnce();
-            },
-          );
+        (snapshot) {
+          if (mounted) {
+            _handleCategoriesSnapshot(snapshot);
+          }
+        },
+        onError: (error) {
+          debugPrint('Error in categories listener: $error');
+          // Fallback to one-time fetch on error
+          _fetchCategoriesOnce();
+        },
+      );
     } catch (error) {
       debugPrint('Error setting up categories listener: $error');
       // Fallback to one-time fetch
@@ -1953,9 +1932,8 @@ class Worker extends State<HomeContent> {
       }).toList();
 
       // Filter active categories manually if needed
-      final activeCategories = categories
-          .where((cat) => cat['active'] != false)
-          .toList();
+      final activeCategories =
+          categories.where((cat) => cat['active'] != false).toList();
 
       if (mounted) {
         setState(() {
@@ -2021,9 +1999,8 @@ class Worker extends State<HomeContent> {
       } catch (e) {
         // If that fails, try without the where clause
         debugPrint('Error with active filter, trying without: $e');
-        snapshot = await FirebaseFirestore.instance
-            .collection('categories')
-            .get();
+        snapshot =
+            await FirebaseFirestore.instance.collection('categories').get();
       }
 
       if (snapshot.docs.isNotEmpty) {
@@ -2112,17 +2089,17 @@ class Worker extends State<HomeContent> {
           .limit(10)
           .snapshots()
           .listen(
-            (snapshot) {
-              if (mounted) {
-                _handleServicesSnapshot(snapshot);
-              }
-            },
-            onError: (error) {
-              debugPrint('Error in services listener: $error');
-              // Fallback to one-time fetch on error
-              _fetchServicesOnce();
-            },
-          );
+        (snapshot) {
+          if (mounted) {
+            _handleServicesSnapshot(snapshot);
+          }
+        },
+        onError: (error) {
+          debugPrint('Error in services listener: $error');
+          // Fallback to one-time fetch on error
+          _fetchServicesOnce();
+        },
+      );
     } catch (error) {
       debugPrint('Error setting up services listener: $error');
       // Fallback to one-time fetch
@@ -2139,8 +2116,7 @@ class Worker extends State<HomeContent> {
         // Check if icon URL is valid - services use their own icons, not category icons
         String iconPath;
         final iconUrl = data['icon'] ?? '';
-        final bool isNetworkImage =
-            iconUrl.isNotEmpty &&
+        final bool isNetworkImage = iconUrl.isNotEmpty &&
             (iconUrl.startsWith('http://') || iconUrl.startsWith('https://'));
 
         if (isNetworkImage) {
@@ -2427,18 +2403,8 @@ class Worker extends State<HomeContent> {
                             Container(
                               height: 90,
                               decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    const Color(
-                                      0xFF003B73,
-                                    ).withValues(alpha: 0.1),
-                                    const Color(
-                                      0xFF3b82f6,
-                                    ).withValues(alpha: 0.1),
-                                  ],
-                                ),
+                                color: const Color(0xFF003B73)
+                                    .withValues(alpha: 0.1),
                                 borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(20),
                                 ),
@@ -2467,16 +2433,16 @@ class Worker extends State<HomeContent> {
                                             fit: BoxFit.cover,
                                             errorBuilder:
                                                 (context, error, stackTrace) {
-                                                  return Center(
-                                                    child: Icon(
-                                                      UniconsLine.user,
-                                                      color: const Color(
-                                                        0xFF003B73,
-                                                      ),
-                                                      size: 28,
-                                                    ),
-                                                  );
-                                                },
+                                              return Center(
+                                                child: Icon(
+                                                  UniconsLine.user,
+                                                  color: const Color(
+                                                    0xFF003B73,
+                                                  ),
+                                                  size: 28,
+                                                ),
+                                              );
+                                            },
                                           ),
                                         )
                                       : Center(
@@ -2555,7 +2521,8 @@ class Worker extends State<HomeContent> {
                                         Expanded(
                                           child: Text(
                                             worker['location']?['address'] ??
-                                                worker['personalInfo']?['address'] ??
+                                                worker['personalInfo']
+                                                    ?['address'] ??
                                                 'Location not available',
                                             style: GoogleFonts.poppins(
                                               fontSize: 11,
@@ -2604,8 +2571,8 @@ class Worker extends State<HomeContent> {
 
                                         if (workerDoc.exists &&
                                             currentContext.mounted) {
-                                          final completeWorkerData = workerDoc
-                                              .data()!;
+                                          final completeWorkerData =
+                                              workerDoc.data()!;
 
                                           // Create a properly structured worker object
                                           final workerDetails = {
@@ -2616,36 +2583,37 @@ class Worker extends State<HomeContent> {
                                             'profileImage':
                                                 worker['profileImage'],
                                             'rating': worker['rating'],
-                                            'serviceInfo':
-                                                completeWorkerData['serviceInfo'] ??
+                                            'serviceInfo': completeWorkerData[
+                                                    'serviceInfo'] ??
                                                 {},
                                             'skills': List<String>.from(
                                               completeWorkerData['skills'] ??
                                                   [],
                                             ),
-                                            'experience':
-                                                completeWorkerData['serviceInfo']?['experience'] ??
+                                            'experience': completeWorkerData[
+                                                        'serviceInfo']
+                                                    ?['experience'] ??
                                                 'Beginner',
                                             'priceRate':
                                                 completeWorkerData['priceRate'],
-                                            'location':
-                                                completeWorkerData['location'] ??
+                                            'location': completeWorkerData[
+                                                    'location'] ??
                                                 {},
-                                            'personalInfo':
-                                                completeWorkerData['personalInfo'] ??
+                                            'personalInfo': completeWorkerData[
+                                                    'personalInfo'] ??
                                                 {},
-                                            'businessInfo':
-                                                completeWorkerData['businessInfo'] ??
+                                            'businessInfo': completeWorkerData[
+                                                    'businessInfo'] ??
                                                 {},
                                             'orders':
                                                 completeWorkerData['orders'] ??
-                                                0,
+                                                    0,
                                             'gallery':
                                                 completeWorkerData['gallery'] ??
-                                                [],
+                                                    [],
                                             'isVerified':
                                                 completeWorkerData['status'] ==
-                                                'verified',
+                                                    'verified',
                                           };
 
                                           Navigator.push(
@@ -2653,8 +2621,8 @@ class Worker extends State<HomeContent> {
                                             MaterialPageRoute(
                                               builder: (context) =>
                                                   WorkerDetailsScreen(
-                                                    worker: workerDetails,
-                                                  ),
+                                                worker: workerDetails,
+                                              ),
                                             ),
                                           );
                                         }
@@ -2759,18 +2727,8 @@ class Worker extends State<HomeContent> {
                             Container(
                               height: 90,
                               decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    const Color(
-                                      0xFF003B73,
-                                    ).withValues(alpha: 0.1),
-                                    const Color(
-                                      0xFF3b82f6,
-                                    ).withValues(alpha: 0.1),
-                                  ],
-                                ),
+                                color: const Color(0xFF003B73)
+                                    .withValues(alpha: 0.1),
                                 borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(20),
                                 ),
@@ -2792,8 +2750,7 @@ class Worker extends State<HomeContent> {
                                       ),
                                     ],
                                   ),
-                                  child:
-                                      worker['profileImage']
+                                  child: worker['profileImage']
                                           .toString()
                                           .isNotEmpty
                                       ? ClipOval(
@@ -2802,16 +2759,16 @@ class Worker extends State<HomeContent> {
                                             fit: BoxFit.cover,
                                             errorBuilder:
                                                 (context, error, stackTrace) {
-                                                  return Center(
-                                                    child: Icon(
-                                                      UniconsLine.user,
-                                                      color: const Color(
-                                                        0xFF003B73,
-                                                      ),
-                                                      size: 28,
-                                                    ),
-                                                  );
-                                                },
+                                              return Center(
+                                                child: Icon(
+                                                  UniconsLine.user,
+                                                  color: const Color(
+                                                    0xFF003B73,
+                                                  ),
+                                                  size: 28,
+                                                ),
+                                              );
+                                            },
                                           ),
                                         )
                                       : Center(
@@ -2887,7 +2844,8 @@ class Worker extends State<HomeContent> {
                                         Expanded(
                                           child: Text(
                                             worker['location']?['address'] ??
-                                                worker['personalInfo']?['address'] ??
+                                                worker['personalInfo']
+                                                    ?['address'] ??
                                                 'Location not available',
                                             style: GoogleFonts.poppins(
                                               fontSize: 11,
@@ -2935,8 +2893,8 @@ class Worker extends State<HomeContent> {
 
                                         if (workerDoc.exists &&
                                             currentContext.mounted) {
-                                          final completeWorkerData = workerDoc
-                                              .data()!;
+                                          final completeWorkerData =
+                                              workerDoc.data()!;
                                           final workerDetails = {
                                             'uid': worker['id'],
                                             'name': worker['name'],
@@ -2945,36 +2903,37 @@ class Worker extends State<HomeContent> {
                                             'profileImage':
                                                 worker['profileImage'],
                                             'rating': worker['rating'],
-                                            'serviceInfo':
-                                                completeWorkerData['serviceInfo'] ??
+                                            'serviceInfo': completeWorkerData[
+                                                    'serviceInfo'] ??
                                                 {},
                                             'skills': List<String>.from(
                                               completeWorkerData['skills'] ??
                                                   [],
                                             ),
-                                            'experience':
-                                                completeWorkerData['serviceInfo']?['experience'] ??
+                                            'experience': completeWorkerData[
+                                                        'serviceInfo']
+                                                    ?['experience'] ??
                                                 'Beginner',
                                             'priceRate':
                                                 completeWorkerData['priceRate'],
-                                            'location':
-                                                completeWorkerData['location'] ??
+                                            'location': completeWorkerData[
+                                                    'location'] ??
                                                 {},
-                                            'personalInfo':
-                                                completeWorkerData['personalInfo'] ??
+                                            'personalInfo': completeWorkerData[
+                                                    'personalInfo'] ??
                                                 {},
-                                            'businessInfo':
-                                                completeWorkerData['businessInfo'] ??
+                                            'businessInfo': completeWorkerData[
+                                                    'businessInfo'] ??
                                                 {},
                                             'orders':
                                                 completeWorkerData['orders'] ??
-                                                0,
+                                                    0,
                                             'gallery':
                                                 completeWorkerData['gallery'] ??
-                                                [],
+                                                    [],
                                             'isVerified':
                                                 completeWorkerData['status'] ==
-                                                'verified',
+                                                    'verified',
                                           };
 
                                           Navigator.push(
@@ -2982,8 +2941,8 @@ class Worker extends State<HomeContent> {
                                             MaterialPageRoute(
                                               builder: (context) =>
                                                   WorkerDetailsScreen(
-                                                    worker: workerDetails,
-                                                  ),
+                                                worker: workerDetails,
+                                              ),
                                             ),
                                           );
                                         }

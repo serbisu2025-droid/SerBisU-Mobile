@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:animated_bottom_navigation_bar/animated_bottom_navigation_bar.dart';
 
 class AnimatedBottomNav extends StatefulWidget {
   final int selectedIndex;
@@ -21,31 +22,31 @@ class AnimatedBottomNav extends StatefulWidget {
 class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
   bool _hasUnreadNotifications = false;
   bool _hasUnreadMessages = false;
-  
+
   @override
   void initState() {
     super.initState();
     _checkForUnreadNotifications();
     _checkForUnreadMessages();
   }
-  
+
   Future<void> _checkForUnreadNotifications() async {
     try {
       final userId = FirebaseAuth.instance.currentUser?.uid;
       if (userId == null) return;
-      
+
       FirebaseFirestore.instance
           .collection('notifications')
           .where('userId', isEqualTo: userId)
           .where('isRead', isEqualTo: false)
           .snapshots()
           .listen((snapshot) {
-            if (mounted) {
-              setState(() {
-                _hasUnreadNotifications = snapshot.docs.isNotEmpty;
-              });
-            }
+        if (mounted) {
+          setState(() {
+            _hasUnreadNotifications = snapshot.docs.isNotEmpty;
           });
+        }
+      });
     } catch (e) {
       debugPrint('Error checking for unread notifications: $e');
     }
@@ -55,20 +56,21 @@ class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
     try {
       final userId = FirebaseAuth.instance.currentUser?.uid;
       if (userId == null) return;
-      
+
       FirebaseFirestore.instance
           .collection('chat_rooms')
           .where('customerId', isEqualTo: userId)
           .where('unreadCustomerMessages', isGreaterThan: 0)
           .snapshots()
           .listen((snapshot) {
-            if (mounted) {
-              setState(() {
-                _hasUnreadMessages = snapshot.docs.isNotEmpty;
-                debugPrint('Unread messages status: $_hasUnreadMessages (${snapshot.docs.length} unread)');
-              });
-            }
+        if (mounted) {
+          setState(() {
+            _hasUnreadMessages = snapshot.docs.isNotEmpty;
+            debugPrint(
+                'Unread messages status: $_hasUnreadMessages (${snapshot.docs.length} unread)');
           });
+        }
+      });
     } catch (e) {
       debugPrint('Error checking for unread messages: $e');
     }
@@ -76,105 +78,38 @@ class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
 
   @override
   Widget build(BuildContext context) {
-    final List<Map<String, dynamic>> navItems = [
-      {
-        'icon': UniconsLine.home,
-        'activeIcon': UniconsSolid.house_user,
-        'label': 'Home',
-      },
-      {
-        'icon': UniconsLine.clock,
-        'activeIcon': UniconsSolid.clock,
-        'label': 'Bookings',
-      },
-      {
-        'icon': UniconsLine.comment_dots,
-        'activeIcon': UniconsSolid.comment_dots,
-        'label': 'Inbox',
-        'hasBadge': _hasUnreadMessages,
-      },
-      {
-        'icon': UniconsLine.bell,
-        'activeIcon': UniconsLine.bell,
-        'label': 'Notifications',
-        'hasBadge': _hasUnreadNotifications,
-      },
-      {
-        'icon': UniconsLine.user,
-        'activeIcon': UniconsLine.user,
-        'label': 'Me',
-      },
+    // Indices in the app:
+    // 0: Home (FAB)
+    // 1: Bookings
+    // 2: Inbox
+    // 3: Notifications
+    // 4: Me
+
+    // The bottom bar will display icons for indices 1, 2, 3, 4.
+    // They correspond to indices 0, 1, 2, 3 in the bottom bar's list.
+    final iconList = [
+      _selectedIndex == 1 ? UniconsSolid.clock : UniconsLine.clock,
+      _selectedIndex == 2
+          ? UniconsSolid.comment_dots
+          : UniconsLine.comment_dots,
+      _selectedIndex == 3 ? UniconsLine.bell : UniconsLine.bell,
+      _selectedIndex == 4 ? UniconsLine.user : UniconsLine.user,
     ];
 
-    // Get screen dimensions and safe area insets
-    final screenWidth = MediaQuery.of(context).size.width;
-    final bottomPadding = MediaQuery.of(context).viewPadding.bottom;
-    
-    return Container(
-      width: screenWidth,
-      color: Colors.white,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(
-                top: BorderSide(
-                  color: Colors.grey[200]!,
-                  width: 1,
-                ),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 5,
-                  offset: const Offset(0, -1),
-                ),
-              ],
-            ),
-            height: 65, // Height for the nav items
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: List.generate(
-                navItems.length,
-                (index) => _buildNavItem(
-                  context,
-                  navItems[index]['icon'],
-                  navItems[index]['activeIcon'],
-                  navItems[index]['label'],
-                  index,
-                  navItems[index]['hasBadge'] ?? false,
-                ),
-              ),
-            ),
-          ),
-          // Safe area padding at bottom
-          Container(
-            width: screenWidth,
-            height: bottomPadding > 0 ? bottomPadding : 0,
-            color: Colors.white,
-          ),
-        ],
-      ),
-    );
-  }
-  
-  Widget _buildNavItem(
-    BuildContext context,
-    IconData icon,
-    IconData activeIcon,
-    String label,
-    int index,
-    bool hasBadge,
-  ) {
-    final isSelected = widget.selectedIndex == index;
-    
-    return InkWell(
-      onTap: () => widget.onItemSelected(index),
-      child: SizedBox(
-        width: MediaQuery.of(context).size.width / 5,
-        child: Column(
+    return AnimatedBottomNavigationBar.builder(
+      itemCount: iconList.length,
+      tabBuilder: (int index, bool isActive) {
+        final color = isActive ? const Color(0xFF003B73) : Colors.grey;
+        // Map local index to app index to check for badges
+        // 0 -> 1 (Bookings)
+        // 1 -> 2 (Inbox)
+        // 2 -> 3 (Notifications)
+        // 3 -> 4 (Me)
+        bool showBadge = false;
+        if (index == 1) showBadge = _hasUnreadMessages;
+        if (index == 2) showBadge = _hasUnreadNotifications;
+
+        return Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -182,11 +117,11 @@ class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
               clipBehavior: Clip.none,
               children: [
                 Icon(
-                  isSelected ? activeIcon : icon,
-                  color: isSelected ? const Color(0xFF003B73) : Colors.grey[600],
-                  size: 24, // Increased icon size
+                  iconList[index],
+                  size: 24,
+                  color: color,
                 ),
-                if (hasBadge && !isSelected)
+                if (showBadge && !isActive)
                   Positioned(
                     top: -2,
                     right: -2,
@@ -201,20 +136,66 @@ class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
                   ),
               ],
             ),
-            const SizedBox(height: 4), // Increased spacing
+            const SizedBox(height: 4),
             Text(
-              label,
+              _getLabel(index),
               style: GoogleFonts.poppins(
-                fontSize: 11, // Slightly larger text
-                fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
-                color: isSelected ? const Color(0xFF003B73) : Colors.grey[600],
+                fontSize: 10,
+                color: color,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            )
           ],
-        ),
+        );
+      },
+      backgroundColor: Colors.white,
+      activeIndex: _bottomBarIndex,
+      splashColor: const Color(0xFF003B73).withOpacity(0.1),
+      notchAndCornersAnimation: null, // Basic animation
+      splashSpeedInMilliseconds: 300,
+      notchSmoothness: NotchSmoothness.defaultEdge,
+      gapLocation: GapLocation.center,
+      leftCornerRadius: 0,
+      rightCornerRadius: 0,
+      onTap: (index) {
+        // Map back to app indices:
+        // 0 -> 1
+        // 1 -> 2
+        // 2 -> 3
+        // 3 -> 4
+        widget.onItemSelected(index + 1);
+      },
+      shadow: BoxShadow(
+        offset: const Offset(0, 1),
+        blurRadius: 12,
+        spreadRadius: 0.5,
+        color: Colors.grey.withOpacity(0.2),
       ),
     );
+  }
+
+  // Helper to map bottom bar index to existing app index logic
+  // Returns -1 if Home (0) is selected, so no bottom bar item is highlighted
+  int get _bottomBarIndex {
+    if (widget.selectedIndex == 0) return -1;
+    return widget.selectedIndex - 1;
+  }
+
+  // Helper for internal state check (syntactic sugar)
+  int get _selectedIndex => widget.selectedIndex;
+
+  String _getLabel(int index) {
+    switch (index) {
+      case 0:
+        return 'Bookings';
+      case 1:
+        return 'Inbox';
+      case 2:
+        return 'Notifications';
+      case 3:
+        return 'Me';
+      default:
+        return '';
+    }
   }
 }

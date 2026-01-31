@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'dart:async';
+import 'package:lottie/lottie.dart';
 import 'package:serbisu/features/common/chat/realtime_chat/realtime_chat_view.dart';
 import 'package:serbisu/core/services/cache_service.dart';
 
@@ -140,19 +141,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
+        backgroundColor: const Color(0xFF003B73),
         automaticallyImplyLeading: false,
         centerTitle: false,
         title: Text(
@@ -1041,17 +1030,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
             mainAxisSize:
                 MainAxisSize.min, // Ensure column takes minimum space needed
             children: [
-              Container(
-                padding: const EdgeInsets.all(20), // Slightly smaller padding
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.chat_bubble_outline_rounded,
-                  size: 40, // Slightly smaller icon
-                  color: primaryColor,
-                ),
+              Lottie.asset(
+                'assets/lottie/arty chat.json',
+                width: 200,
+                height: 200,
+                fit: BoxFit.contain,
               ),
               const SizedBox(height: 16), // Reduced spacing
               Text(
@@ -1062,17 +1045,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   color: primaryColor,
                 ),
               ),
-              const SizedBox(height: 8), // Reduced spacing
-              Text(
-                'Your conversations with Skilled Workers will appear here',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(
-                  fontSize: 14, // Smaller font size
-                  color: Colors.grey[600],
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 16), // Reduced spacing
+              const SizedBox(height: 50), // Reduced spacing // Reduced spacing
             ],
           ),
         ),

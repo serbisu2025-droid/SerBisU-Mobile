@@ -25,6 +25,7 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
 
   bool _isLoading = true;
   List<Map<String, dynamic>> _workers = [];
+
   /// Result of applying the 4 filters (Nearby, Availability, Ratings, Experience).
   List<Map<String, dynamic>> _workersFilteredByFilters = [];
   List<Map<String, dynamic>> _filteredWorkers = [];
@@ -118,8 +119,8 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
       return List.from(source);
     }
     return source.where((worker) {
-      final matchesFilter = _currentFilter == 'All' ||
-          worker['serviceType'] == _currentFilter;
+      final matchesFilter =
+          _currentFilter == 'All' || worker['serviceType'] == _currentFilter;
       final matchesSearch = _searchController.text.isEmpty ||
           (worker['name'] ?? '')
               .toString()
@@ -283,19 +284,7 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
+        backgroundColor: const Color(0xFF003B73),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
@@ -367,10 +356,12 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: ActionChip(
-              avatar: const Icon(Icons.tune_rounded, size: 18, color: Color(0xFF003B73)),
+              avatar: const Icon(Icons.tune_rounded,
+                  size: 18, color: Color(0xFF003B73)),
               label: Text(
                 'Filter',
-                style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w500),
+                style: GoogleFonts.poppins(
+                    fontSize: 12, fontWeight: FontWeight.w500),
               ),
               onPressed: () {
                 // Pass only workers that match current search and chip so filters
@@ -393,7 +384,8 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                 );
               },
               backgroundColor: const Color(0xFF003B73).withValues(alpha: 0.1),
-              side: BorderSide(color: const Color(0xFF003B73).withValues(alpha: 0.3)),
+              side: BorderSide(
+                  color: const Color(0xFF003B73).withValues(alpha: 0.3)),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
           ),
@@ -421,7 +413,8 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                   fontWeight: isSelected ? FontWeight.w500 : FontWeight.normal,
                   fontSize: 12,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
             );
           }),
@@ -579,14 +572,7 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                       Container(
                         height: 90,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              const Color(0xFF003B73).withValues(alpha: 0.1),
-                              const Color(0xFF3b82f6).withValues(alpha: 0.1),
-                            ],
-                          ),
+                          color: const Color(0xFF003B73).withValues(alpha: 0.1),
                           borderRadius: const BorderRadius.vertical(
                             top: Radius.circular(20),
                           ),
