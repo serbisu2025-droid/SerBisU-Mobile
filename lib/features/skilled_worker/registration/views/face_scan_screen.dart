@@ -123,7 +123,8 @@ class FaceScanScreen extends GetView<FaceScanController> {
           ),
           const SizedBox(height: 16),
           _buildInstruction(Icons.face, 'Look directly at the camera'),
-          _buildInstruction(Icons.screen_rotation, 'Look right, then left (in that order)'),
+          _buildInstruction(
+              Icons.screen_rotation, 'Look right, then left (in that order)'),
           _buildInstruction(Icons.visibility, 'Blink your eyes when prompted'),
           _buildInstruction(Icons.sentiment_satisfied_alt, 'Smile when asked'),
           _buildInstruction(Icons.wb_sunny, 'Ensure good lighting'),
@@ -158,7 +159,7 @@ class FaceScanScreen extends GetView<FaceScanController> {
   }
 
   Widget _buildCaptureSection(BuildContext context) {
-    final hasCaptured = controller.capturedImagePath.value != null;
+    final hasCaptured = controller.hasCaptured;
 
     if (hasCaptured) {
       return Column(

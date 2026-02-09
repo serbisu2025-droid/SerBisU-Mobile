@@ -1,8 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+
+import 'file_reader_stub.dart' if (dart.library.io) 'file_reader_io.dart'
+    as file_reader;
 
 /// Comprehensive ID validation result
 class IDValidationResult {
@@ -54,8 +56,7 @@ class DocumentAIService {
           // Convert nested maps if present
           if (value is Map) {
             convertedEntities[stringKey] = Map<String, dynamic>.from(
-              value.map((k, v) => MapEntry(k.toString(), v))
-            );
+                value.map((k, v) => MapEntry(k.toString(), v)));
           } else {
             convertedEntities[stringKey] = value;
           }
@@ -85,7 +86,7 @@ class DocumentAIService {
     }
   }
 
-  /// Process Philippine ID or Driver's License using Document AI
+  /// Process Philippine ID or Driver's License from image bytes (works on all platforms including web).
   ///
   /// Returns a map containing:
   /// - success: bool
@@ -93,22 +94,23 @@ class DocumentAIService {
   /// - entities: (extracted fields)
   /// - text: String (raw OCR text)
   /// - documentType: String
-  Future<Map<String, dynamic>> processPhilippineID(File imageFile) async {
+  Future<Map<String, dynamic>> processPhilippineIDFromBytes(
+    Uint8List imageBytes,
+  ) async {
     try {
-      // Check if user is authenticated
       final currentUser = FirebaseAuth.instance.currentUser;
 
       debugPrint('🔐 Authentication Check:');
       debugPrint('   User ID: ${currentUser?.uid ?? "NOT LOGGED IN"}');
       debugPrint('   Email: ${currentUser?.email ?? "N/A"}');
       debugPrint('   Anonymous: ${currentUser?.isAnonymous ?? false}');
-      debugPrint('   Provider: ${currentUser?.providerData.isNotEmpty == true ? currentUser?.providerData.first.providerId : "none"}');
+      debugPrint(
+          '   Provider: ${currentUser?.providerData.isNotEmpty == true ? currentUser?.providerData.first.providerId : "none"}');
 
       if (currentUser == null) {
         throw Exception('❌ User must be authenticated. Please sign in first.');
       }
 
-      // Get fresh ID token to ensure auth is valid
       try {
         final idToken = await currentUser.getIdToken(true);
         debugPrint('✅ Got fresh auth token (${idToken?.substring(0, 20)}...)');
@@ -116,41 +118,34 @@ class DocumentAIService {
         debugPrint('⚠️ Warning: Could not refresh token: $tokenError');
       }
 
-      // Read image file and convert to base64
-      final bytes = await imageFile.readAsBytes();
-      final base64Image = base64Encode(bytes);
+      final base64Image = base64Encode(imageBytes);
 
       debugPrint('📤 Sending image to Document AI Cloud Function...');
-      debugPrint('📏 Image size: ${bytes.length} bytes (${(bytes.length / 1024).toStringAsFixed(2)} KB)');
+      debugPrint(
+          '📏 Image size: ${imageBytes.length} bytes (${(imageBytes.length / 1024).toStringAsFixed(2)} KB)');
       debugPrint('🌍 Region: asia-southeast1');
       debugPrint('⚡ Function: processDocument');
       debugPrint('🔑 Auth: ${currentUser.uid}');
 
-      // Call Cloud Function - Document OCR only
-      final result = await _functions
-          .httpsCallable('processDocument')
-          .call({
+      final result = await _functions.httpsCallable('processDocument').call({
         'imageBase64': base64Image,
         'documentType': 'philippine_id',
       });
 
-      // Convert result.data from _Map<Object?, Object?> to Map<String, dynamic>
-      // Firebase Functions returns nullable Object types, need explicit conversion
       final rawData = result.data;
       if (rawData == null) {
         throw Exception('Document AI returned null response');
       }
 
-      // Convert map with proper type conversion
       final data = Map<String, dynamic>.from(rawData as Map);
 
       debugPrint('✅ Document AI Response:');
       debugPrint('   Success: ${data['success']}');
       final confidenceValue = _getConfidenceValue(data);
-      debugPrint('   Extraction Confidence: ${(confidenceValue * 100).toStringAsFixed(1)}%');
+      debugPrint(
+          '   Extraction Confidence: ${(confidenceValue * 100).toStringAsFixed(1)}%');
       debugPrint('   Document Type: ${data['documentType']}');
 
-      // Check for error response
       if (data['success'] == false && data['error'] != null) {
         debugPrint('❌ Document AI Error: ${data['error']}');
         if (data['errorDetails'] != null) {
@@ -158,12 +153,9 @@ class DocumentAIService {
         }
       }
 
-      // Convert entities map if present - ensure proper type conversion
-      // Always use the safe converter to handle all edge cases
       final rawEntities = data['entities'];
       data['entities'] = safeConvertEntities(rawEntities);
 
-      // Entities are already converted by safeConvertEntities, so this is safe
       final entities = data['entities'] as Map<String, dynamic>;
       debugPrint('   Entities Found: ${entities.keys.length}');
 
@@ -174,14 +166,18 @@ class DocumentAIService {
         });
       }
 
-      // Ensure the entire response is properly typed by creating a new map
-      // This prevents any _Map<dynamic, dynamic> from being returned
       return Map<String, dynamic>.from(data);
     } catch (e, stackTrace) {
       debugPrint('❌ Document AI Error: $e');
       debugPrint('Stack trace: $stackTrace');
       rethrow;
     }
+  }
+
+  /// Process Philippine ID from a file (mobile/desktop only). On web use [processPhilippineIDFromBytes].
+  Future<Map<String, dynamic>> processPhilippineID(dynamic imageFile) async {
+    final bytes = await file_reader.readFileAsBytes(imageFile);
+    return processPhilippineIDFromBytes(Uint8List.fromList(bytes));
   }
 
   /// Extract specific field from Document AI response
@@ -326,7 +322,8 @@ class DocumentAIService {
         verification = Map<String, dynamic>.from(verificationRaw as Map);
       }
     } catch (e) {
-      debugPrint('⚠️ Error converting verification in getVerificationStatus: $e');
+      debugPrint(
+          '⚠️ Error converting verification in getVerificationStatus: $e');
       verification = null;
     }
 
@@ -445,7 +442,8 @@ class DocumentAIService {
     'idNumber',
   ];
 
-  IDValidationResult validateID(Map<String, dynamic> response, {
+  IDValidationResult validateID(
+    Map<String, dynamic> response, {
     double minConfidence = 0.70,
     String? expectedDocumentType,
     List<String>? requiredFields,
@@ -478,12 +476,14 @@ class DocumentAIService {
     // 2. Confidence check
     final confidence = _getConfidenceValue(typedResponse);
     details['confidence'] = confidence;
-    details['confidencePercentage'] = '${(confidence * 100).toStringAsFixed(1)}%';
+    details['confidencePercentage'] =
+        '${(confidence * 100).toStringAsFixed(1)}%';
     details['confidenceRating'] = getConfidenceRating(typedResponse);
 
     if (confidence < minConfidence) {
       final confidencePercent = (confidence * 100).toStringAsFixed(0);
-      errors.add('Document quality is too low to verify ($confidencePercent% readable).\n\n'
+      errors.add(
+          'Document quality is too low to verify ($confidencePercent% readable).\n\n'
           'Please try:\n'
           '• Ensuring good lighting (avoid shadows and glare)\n'
           '• Holding the camera steady\n'
@@ -491,7 +491,8 @@ class DocumentAIService {
           '• Cleaning the camera lens\n'
           '• Capturing a new photo');
     } else if (confidence < 0.85) {
-      warnings.add('Document quality is moderate. For best results, ensure good lighting and a clear image.');
+      warnings.add(
+          'Document quality is moderate. For best results, ensure good lighting and a clear image.');
     }
 
     // 3. Entities validation
@@ -527,8 +528,10 @@ class DocumentAIService {
     }
 
     if (missingFields.isNotEmpty) {
-      final missingFieldNames = missingFields.map(_getFieldDisplayName).join(', ');
-      errors.add('Unable to read ${missingFieldNames.toLowerCase()} from your document.\n\n'
+      final missingFieldNames =
+          missingFields.map(_getFieldDisplayName).join(', ');
+      errors.add(
+          'Unable to read ${missingFieldNames.toLowerCase()} from your document.\n\n'
           'All of the following must be clearly visible and readable:\n'
           '• First Name, Middle Name, Last Name\n'
           '• Date of Birth\n'
@@ -546,7 +549,8 @@ class DocumentAIService {
     details['documentType'] = documentType;
 
     if (documentType == 'unknown') {
-      warnings.add('Could not automatically identify the document type. Please verify you\'re scanning a valid Philippine ID or Driver\'s License.');
+      warnings.add(
+          'Could not automatically identify the document type. Please verify you\'re scanning a valid Philippine ID or Driver\'s License.');
     }
 
     // 6. ID number format validation
@@ -565,21 +569,24 @@ class DocumentAIService {
           details['idNumberValid'] = false;
         }
       } else {
-        warnings.add('National ID number could not be found. Please ensure the PCN is clearly visible.');
+        warnings.add(
+            'National ID number could not be found. Please ensure the PCN is clearly visible.');
       }
     } else if (isDriverLicense(typedResponse)) {
       if (licenseNumber != null && licenseNumber.isNotEmpty) {
         if (isValidLicenseNumber(licenseNumber)) {
           details['licenseNumberValid'] = true;
         } else {
-          errors.add('The Driver\'s License number format appears incorrect.\n\n'
+          errors.add(
+              'The Driver\'s License number format appears incorrect.\n\n'
               'Expected format: N01-12-345678 (letter + digits with hyphens)\n'
               'Found: $licenseNumber\n\n'
               'Please ensure the license number is clearly visible and try again.');
           details['licenseNumberValid'] = false;
         }
       } else {
-        warnings.add('Driver\'s License number could not be found. Please ensure the license number is clearly visible.');
+        warnings.add(
+            'Driver\'s License number could not be found. Please ensure the license number is clearly visible.');
       }
     }
 
@@ -608,13 +615,17 @@ class DocumentAIService {
       // Handle common variations and aliases
       if (normalizedExpected.contains('national') ||
           normalizedExpected.contains('philid') ||
-          (normalizedExpected.contains('id') && !normalizedExpected.contains('driver'))) {
+          (normalizedExpected.contains('id') &&
+              !normalizedExpected.contains('driver'))) {
         // National ID variations
         typeMatches = normalizedDetected.contains('national') ||
             normalizedDetected.contains('philid') ||
             normalizedDetected.contains('philippineid') ||
-            (normalizedDetected.contains('id') && !normalizedDetected.contains('driver') && !normalizedDetected.contains('license'));
-      } else if (normalizedExpected.contains('driver') || normalizedExpected.contains('license')) {
+            (normalizedDetected.contains('id') &&
+                !normalizedDetected.contains('driver') &&
+                !normalizedDetected.contains('license'));
+      } else if (normalizedExpected.contains('driver') ||
+          normalizedExpected.contains('license')) {
         // Driver's License variations
         typeMatches = normalizedDetected.contains('driver') ||
             normalizedDetected.contains('license') ||
@@ -636,9 +647,11 @@ class DocumentAIService {
             : expectedDocumentType == 'National ID'
                 ? 'National ID'
                 : expectedDocumentType;
-        final detectedDisplay = documentType == 'drivers_license' || documentType.toLowerCase().contains('license')
+        final detectedDisplay = documentType == 'drivers_license' ||
+                documentType.toLowerCase().contains('license')
             ? 'Driver\'s License'
-            : documentType == 'national_id' || documentType.toLowerCase().contains('national')
+            : documentType == 'national_id' ||
+                    documentType.toLowerCase().contains('national')
                 ? 'National ID'
                 : documentType;
 
@@ -656,7 +669,8 @@ class DocumentAIService {
         debugPrint('   Match: $typeMatches');
       } else {
         details['typeMatch'] = true;
-        debugPrint('✅ Document type matches: "$expectedDocumentType" = "$documentType"');
+        debugPrint(
+            '✅ Document type matches: "$expectedDocumentType" = "$documentType"');
       }
     }
 
@@ -665,10 +679,12 @@ class DocumentAIService {
     if (isNationalID(typedResponse)) {
       // National ID should have PCN number
       if (idNumber == null || idNumber.isEmpty) {
-        warnings.add('National ID should contain a PCN (Philippine Card Number)');
+        warnings
+            .add('National ID should contain a PCN (Philippine Card Number)');
       }
       // National ID should have full name
-      if (entities['fullName'] == null || entities['fullName'].toString().trim().isEmpty) {
+      if (entities['fullName'] == null ||
+          entities['fullName'].toString().trim().isEmpty) {
         warnings.add('National ID should contain full name');
       }
     } else if (isDriverLicense(typedResponse)) {
@@ -677,7 +693,8 @@ class DocumentAIService {
         warnings.add('Driver\'s License should contain a license number');
       }
       // Driver's License should have full name
-      if (entities['fullName'] == null || entities['fullName'].toString().trim().isEmpty) {
+      if (entities['fullName'] == null ||
+          entities['fullName'].toString().trim().isEmpty) {
         warnings.add('Driver\'s License should contain full name');
       }
     }
@@ -693,15 +710,18 @@ class DocumentAIService {
       final fullNameLower = fullName.toLowerCase();
       bool nameConsistent = true;
 
-      if (firstName.isNotEmpty && !fullNameLower.contains(firstName.toLowerCase())) {
+      if (firstName.isNotEmpty &&
+          !fullNameLower.contains(firstName.toLowerCase())) {
         nameConsistent = false;
       }
-      if (lastName.isNotEmpty && !fullNameLower.contains(lastName.toLowerCase())) {
+      if (lastName.isNotEmpty &&
+          !fullNameLower.contains(lastName.toLowerCase())) {
         nameConsistent = false;
       }
 
       if (!nameConsistent) {
-        warnings.add('Name information appears inconsistent. This may be due to OCR errors. Please verify the name is correctly extracted.');
+        warnings.add(
+            'Name information appears inconsistent. This may be due to OCR errors. Please verify the name is correctly extracted.');
         details['nameConsistency'] = false;
       } else {
         details['nameConsistency'] = true;
@@ -711,10 +731,12 @@ class DocumentAIService {
     // 8.3. Text quality and completeness checks
     final rawText = typedResponse['text']?.toString() ?? '';
     if (rawText.length < 50) {
-      warnings.add('Very little text was extracted from the document. Please ensure the image is clear and all text is visible.');
+      warnings.add(
+          'Very little text was extracted from the document. Please ensure the image is clear and all text is visible.');
       details['textQuality'] = 'low';
     } else if (rawText.length < 100) {
-      warnings.add('Limited text was extracted. For best results, ensure good lighting and a clear image.');
+      warnings.add(
+          'Limited text was extracted. For best results, ensure good lighting and a clear image.');
       details['textQuality'] = 'moderate';
     } else {
       details['textQuality'] = 'good';
@@ -725,16 +747,19 @@ class DocumentAIService {
         ? ['fullName', 'idNumber', 'dateOfBirth', 'address']
         : ['fullName', 'licenseNumber', 'dateOfBirth', 'address'];
 
-    final extractedExpectedFields = expectedFields.where((field) =>
-      entities[field] != null && entities[field].toString().trim().isNotEmpty
-    ).length;
+    final extractedExpectedFields = expectedFields
+        .where((field) =>
+            entities[field] != null &&
+            entities[field].toString().trim().isNotEmpty)
+        .length;
 
     final completenessScore = extractedExpectedFields / expectedFields.length;
     details['fieldCompleteness'] = completenessScore;
 
     if (completenessScore < 0.5) {
       final percent = (completenessScore * 100).toStringAsFixed(0);
-      errors.add('Unable to read most information from your document (only $percent% readable).\n\n'
+      errors.add(
+          'Unable to read most information from your document (only $percent% readable).\n\n'
           'This usually means:\n'
           '• The image is too blurry or dark\n'
           '• Important parts of the document are cut off\n'
@@ -745,7 +770,8 @@ class DocumentAIService {
           '• Capturing a new, clearer photo');
     } else if (completenessScore < 0.75) {
       final percent = (completenessScore * 100).toStringAsFixed(0);
-      warnings.add('Some information could not be read from your document ($percent% complete). '
+      warnings.add(
+          'Some information could not be read from your document ($percent% complete). '
           'For best results, ensure good lighting and a clear image.');
     }
 
@@ -754,7 +780,8 @@ class DocumentAIService {
     final dobValue = entities['dateOfBirth']?.toString() ?? '';
     if (dobValue.isNotEmpty) {
       // Check for common invalid patterns
-      if (dobValue.toLowerCase().contains('phl') || dobValue.toLowerCase().contains('xxx')) {
+      if (dobValue.toLowerCase().contains('phl') ||
+          dobValue.toLowerCase().contains('xxx')) {
         errors.add('The date of birth field contains invalid characters.\n\n'
             'This may be due to:\n'
             '• Poor image quality causing misread text\n'
@@ -769,7 +796,8 @@ class DocumentAIService {
     // 8.6. Address validation (basic check)
     final address = entities['address']?.toString().trim() ?? '';
     if (address.isNotEmpty && address.length < 10) {
-      warnings.add('The address appears incomplete. Please ensure the full address is clearly visible in the image.');
+      warnings.add(
+          'The address appears incomplete. Please ensure the full address is clearly visible in the image.');
     }
 
     details['legitimacyChecks'] = {
@@ -798,9 +826,18 @@ class DocumentAIService {
               final year = parts[1].trim();
               // Try to create a date string that can be parsed
               final monthMap = {
-                'JANUARY': '01', 'FEBRUARY': '02', 'MARCH': '03', 'APRIL': '04',
-                'MAY': '05', 'JUNE': '06', 'JULY': '07', 'AUGUST': '08',
-                'SEPTEMBER': '09', 'OCTOBER': '10', 'NOVEMBER': '11', 'DECEMBER': '12',
+                'JANUARY': '01',
+                'FEBRUARY': '02',
+                'MARCH': '03',
+                'APRIL': '04',
+                'MAY': '05',
+                'JUNE': '06',
+                'JULY': '07',
+                'AUGUST': '08',
+                'SEPTEMBER': '09',
+                'OCTOBER': '10',
+                'NOVEMBER': '11',
+                'DECEMBER': '12',
               };
               final monthNum = monthMap[month.toUpperCase()] ?? month;
               dateStr = '$year-$monthNum-${day.padLeft(2, '0')}';
@@ -812,19 +849,26 @@ class DocumentAIService {
           if (parts.length == 3) {
             if (parts[0].length == 4) {
               // YYYY/MM/DD
-              dateStr = '${parts[0]}-${parts[1].padLeft(2, '0')}-${parts[2].padLeft(2, '0')}';
+              dateStr =
+                  '${parts[0]}-${parts[1].padLeft(2, '0')}-${parts[2].padLeft(2, '0')}';
             } else {
               // MM/DD/YYYY or DD/MM/YYYY - try both
               try {
-                final testDate1 = DateTime(int.parse(parts[2]), int.parse(parts[0]), int.parse(parts[1]));
-                if (testDate1.year >= 1900 && testDate1.year <= DateTime.now().year + 1) {
-                  dateStr = '${parts[2]}-${parts[0].padLeft(2, '0')}-${parts[1].padLeft(2, '0')}';
+                final testDate1 = DateTime(int.parse(parts[2]),
+                    int.parse(parts[0]), int.parse(parts[1]));
+                if (testDate1.year >= 1900 &&
+                    testDate1.year <= DateTime.now().year + 1) {
+                  dateStr =
+                      '${parts[2]}-${parts[0].padLeft(2, '0')}-${parts[1].padLeft(2, '0')}';
                 }
               } catch (_) {
                 try {
-                  final testDate2 = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
-                  if (testDate2.year >= 1900 && testDate2.year <= DateTime.now().year + 1) {
-                    dateStr = '${parts[2]}-${parts[1].padLeft(2, '0')}-${parts[0].padLeft(2, '0')}';
+                  final testDate2 = DateTime(int.parse(parts[2]),
+                      int.parse(parts[1]), int.parse(parts[0]));
+                  if (testDate2.year >= 1900 &&
+                      testDate2.year <= DateTime.now().year + 1) {
+                    dateStr =
+                        '${parts[2]}-${parts[1].padLeft(2, '0')}-${parts[0].padLeft(2, '0')}';
                   }
                 } catch (_) {}
               }
@@ -839,22 +883,26 @@ class DocumentAIService {
 
           // Validate age is reasonable (between 0 and 150)
           if (age < 0 || age > 150) {
-            warnings.add('The date of birth appears invalid (calculated age: $age years). Please verify the date is correctly extracted.');
+            warnings.add(
+                'The date of birth appears invalid (calculated age: $age years). Please verify the date is correctly extracted.');
           } else if (age < 18) {
-            warnings.add('The person appears to be under 18 years old. Please verify the date of birth is correct.');
+            warnings.add(
+                'The person appears to be under 18 years old. Please verify the date of birth is correct.');
           }
 
           details['dateOfBirthValid'] = true;
           details['age'] = age;
         }
       } catch (e) {
-        warnings.add('Could not validate the date of birth format. Please ensure the date is clearly visible and try again.');
+        warnings.add(
+            'Could not validate the date of birth format. Please ensure the date is clearly visible and try again.');
         details['dateOfBirthValid'] = false;
       }
     }
 
     // 10. Overall validation result
-    final isValid = errors.isEmpty && confidence >= minConfidence && entities.isNotEmpty;
+    final isValid =
+        errors.isEmpty && confidence >= minConfidence && entities.isNotEmpty;
 
     details['validationSummary'] = {
       'totalErrors': errors.length,

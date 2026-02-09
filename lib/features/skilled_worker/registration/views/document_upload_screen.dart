@@ -1,15 +1,17 @@
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
-import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:serbisu/core/services/document_ai_service.dart';
+import 'package:serbisu/core/utils/storage_upload.dart';
 import 'package:serbisu/core/widgets/lottie_loading.dart';
+import 'package:serbisu/core/widgets/xfile_image.dart';
 import 'document_scanner_screen.dart';
 import '../utils/registration_progress.dart';
 import '../controllers/registration_controller.dart';
@@ -24,10 +26,13 @@ class DocumentUploadScreen extends StatefulWidget {
 }
 
 class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
-  String? _licenseFrontPath;
-  String? _licenseBackPath;
+  /// XFile for ID images (used for display/upload on all platforms).
+  XFile? _licenseFrontXFile;
+  XFile? _licenseBackXFile;
   String? _brgyClearancePath;
+  XFile? _brgyClearanceXFile;
   final List<String> _proofOfWorkPaths = [];
+  final List<XFile> _proofOfWorkXFiles = [];
   bool _isProcessing = false;
   final DocumentAIService _documentAIService = DocumentAIService();
   Map<String, String> extractedInfo = {};
@@ -447,15 +452,12 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     final result = await _processDocument(imageFile, isBackSide: isBackSide);
     final isValid = result['isValid'] ?? false;
     final idType =
-        result['idType'] ??
-        _getDetectedIdType(imageFile.path) ??
-        'Government ID';
+        result['idType'] ?? _getDetectedIdType(imageFile) ?? 'Government ID';
 
     return {'isValid': isValid, 'idType': idType};
   }
 
-  String? _getDetectedIdType(String imagePath) {
-    // Return the detected ID type from verification data if available
+  String? _getDetectedIdType(XFile imageFile) {
     return widget.userData['verificationData']?['detectedIdType'];
   }
 
@@ -470,10 +472,11 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         return {'isValid': true, 'idType': 'Government ID'};
       }
 
-      // Use Document AI for front side validation
+      // Use Document AI for front side validation (bytes work on all platforms including web)
       debugPrint('Processing document with Document AI...');
-      final imageFileObj = File(imageFile.path);
-      final result = await _documentAIService.processPhilippineID(imageFileObj);
+      final bytes = await imageFile.readAsBytes();
+      final result =
+          await _documentAIService.processPhilippineIDFromBytes(bytes);
 
       // Run comprehensive validation: do not proceed unless all 5 fields are extracted
       final validation = _documentAIService.validateID(
@@ -551,30 +554,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   }
 
   Future<void> _uploadDocument(bool isLicense) async {
-    if (kIsWeb) {
-      _uploadWebDocument(isLicense);
-    } else {
-      _uploadMobileDocument(isLicense);
-    }
-  }
-
-  Future<void> _uploadWebDocument(bool isLicense) async {
-    try {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
-      );
-
-      if (result != null) {
-        setState(() {
-          if (isLicense) {
-            _licenseFrontPath = result.files.single.name;
-          }
-        });
-      }
-    } catch (e) {
-      // Handle error silently
-    }
+    // On web we use the same flow; DocumentScannerScreen shows file-picker UI.
+    await _uploadMobileDocument(isLicense);
   }
 
   Future<void> _uploadMobileDocument(bool isLicense) async {
@@ -617,23 +598,20 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         final (frontFile, backFile) = result;
 
         // Validation and comparison already done in scanner
-        // Just store the file paths and extract data for storage
+        // Store XFile for display/upload on all platforms
         if (mounted) {
-          // Update state with new images
           setState(() {
             if (isLicense) {
-              _licenseFrontPath = frontFile.path;
-              _licenseBackPath = backFile?.path;
+              _licenseFrontXFile = frontFile;
+              _licenseBackXFile = backFile;
             }
           });
 
           // Extract and store data from front image (for storage in verificationData)
-          // This is just for storing the extracted fields, validation already passed
           try {
-            final imageFile = File(frontFile.path);
-            final aiResult = await _documentAIService.processPhilippineID(
-              imageFile,
-            );
+            final bytes = await frontFile.readAsBytes();
+            final aiResult =
+                await _documentAIService.processPhilippineIDFromBytes(bytes);
 
             // Store extracted data in verificationData
             // Use safe converter to handle all entity formats consistently
@@ -690,12 +668,10 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
     try {
       // Determine if this document type should only allow PDFs
-      final bool pdfOnly =
-          documentType == 'BusinessPermit' ||
+      final bool pdfOnly = documentType == 'BusinessPermit' ||
           documentType == 'SECTRegistration';
-      final String acceptedFileTypes = pdfOnly
-          ? 'PDF files only'
-          : 'Images (JPG, PNG) or PDF files';
+      final String acceptedFileTypes =
+          pdfOnly ? 'PDF files only' : 'Images (JPG, PNG) or PDF files';
 
       // Show bottom sheet to choose between camera and file upload
       final choice = await showModalBottomSheet<String>(
@@ -729,7 +705,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    if (!pdfOnly)
+                    if (!pdfOnly && !kIsWeb)
                       InkWell(
                         onTap: () => Navigator.pop(context, 'camera'),
                         child: Column(
@@ -814,7 +790,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       if (choice == null) return;
 
       if (choice == 'camera') {
-        // Use camera (only for non-PDF documents)
+        // Use camera (only for non-PDF, non-web - camera gets stuck on web)
         final ImagePicker picker = ImagePicker();
         final XFile? image = await picker.pickImage(
           source: ImageSource.camera,
@@ -827,28 +803,31 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           setState(() {
             if (documentType == 'BrgyClearance') {
               _brgyClearancePath = image.path;
+              _brgyClearanceXFile = image;
             } else if (documentType == 'ProofOfWork') {
               _proofOfWorkPaths.add(image.path);
+              _proofOfWorkXFiles.add(image);
             }
           });
 
-          // If this is a proof of work, also save to gallery
           if (documentType == 'ProofOfWork') {
-            _saveProofOfWorkToGallery(image.path);
+            _saveProofOfWorkToGallery(image);
           }
         }
       } else if (choice == 'file') {
-        // Use file picker with appropriate extensions
+        // Use file picker - withData for web (path is often null)
         final FilePickerResult? result = await FilePicker.platform.pickFiles(
           type: FileType.custom,
           allowedExtensions: pdfOnly ? ['pdf'] : ['jpg', 'jpeg', 'png', 'pdf'],
+          withData: true,
         );
 
-        if (result != null && result.files.single.path != null && mounted) {
-          final String filePath = result.files.single.path!;
-          final bool isPdf = filePath.toLowerCase().endsWith('.pdf');
+        if (result != null && result.files.isNotEmpty && mounted) {
+          final pf = result.files.single;
+          final String? filePath = pf.path;
+          final bool isPdf = (pf.name.toLowerCase().endsWith('.pdf') ||
+              (filePath?.toLowerCase().endsWith('.pdf') ?? false));
 
-          // Validate file type
           if (pdfOnly && !isPdf) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -859,17 +838,32 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
             return;
           }
 
-          setState(() {
-            if (documentType == 'BrgyClearance') {
-              _brgyClearancePath = filePath;
-            } else if (documentType == 'ProofOfWork') {
-              _proofOfWorkPaths.add(filePath);
-            }
-          });
+          XFile? xfile;
+          if (pf.bytes != null) {
+            xfile = XFile.fromData(
+              pf.bytes!,
+              name: pf.name,
+              mimeType: isPdf ? 'application/pdf' : 'image/jpeg',
+            );
+          } else if (filePath != null) {
+            xfile = XFile(filePath);
+          }
 
-          // If this is a proof of work and not a PDF, also save to gallery
-          if (documentType == 'ProofOfWork' && !isPdf) {
-            _saveProofOfWorkToGallery(filePath);
+          if (xfile != null) {
+            final file = xfile;
+            setState(() {
+              if (documentType == 'BrgyClearance') {
+                _brgyClearancePath = filePath;
+                _brgyClearanceXFile = file;
+              } else if (documentType == 'ProofOfWork') {
+                if (filePath != null) _proofOfWorkPaths.add(filePath);
+                _proofOfWorkXFiles.add(file);
+              }
+            });
+
+            if (documentType == 'ProofOfWork' && !isPdf) {
+              _saveProofOfWorkToGallery(file);
+            }
           }
         }
       }
@@ -889,24 +883,23 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
     }
   }
 
-  Future<void> _saveProofOfWorkToGallery(String imagePath) async {
+  Future<void> _saveProofOfWorkToGallery(XFile imageFile) async {
     try {
-      // Get current user
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) {
         debugPrint('No user found, cannot save to gallery');
         return;
       }
 
-      debugPrint('Starting to save proof of work to gallery: $imagePath');
+      debugPrint('Starting to save proof of work to gallery');
 
-      // Upload image to Firebase Storage
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final storageRef = FirebaseStorage.instance.ref().child(
-        'skilled_workers/${user.uid}/gallery/proof_of_work_$timestamp.jpg',
-      );
+            'skilled_workers/${user.uid}/gallery/proof_of_work_$timestamp.jpg',
+          );
 
-      await storageRef.putFile(File(imagePath));
+      final bytes = await imageFile.readAsBytes();
+      await uploadImageToStorage(storageRef, bytes);
       final imageUrl = await storageRef.getDownloadURL();
 
       debugPrint('Image uploaded to storage: $imageUrl');
@@ -920,11 +913,11 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           .doc(user.uid)
           .collection('gallery')
           .add({
-            'imageUrl': imageUrl,
-            'caption': caption,
-            'timestamp': FieldValue.serverTimestamp(),
-            'isProofOfWork': true,
-          });
+        'imageUrl': imageUrl,
+        'caption': caption,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isProofOfWork': true,
+      });
 
       debugPrint('Added to gallery subcollection');
 
@@ -935,14 +928,14 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           .collection('skilled_workers')
           .doc(user.uid)
           .set({
-            'gallery': FieldValue.arrayUnion([
-              {
-                'imageUrl': imageUrl,
-                'caption': caption,
-                'timestamp': Timestamp.now(),
-              },
-            ]),
-          }, SetOptions(merge: true));
+        'gallery': FieldValue.arrayUnion([
+          {
+            'imageUrl': imageUrl,
+            'caption': caption,
+            'timestamp': Timestamp.now(),
+          },
+        ]),
+      }, SetOptions(merge: true));
 
       debugPrint('Proof of work saved to gallery successfully');
     } catch (e) {
@@ -1078,11 +1071,10 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           ),
                           const SizedBox(height: 8),
                           _buildUploadButton(
-                            isUploaded:
-                                _licenseFrontPath != null ||
-                                _licenseBackPath != null,
-                            frontPath: _licenseFrontPath,
-                            backPath: _licenseBackPath,
+                            isUploaded: _licenseFrontXFile != null ||
+                                _licenseBackXFile != null,
+                            frontXFile: _licenseFrontXFile,
+                            backXFile: _licenseBackXFile,
                             onUpload: () => _uploadDocument(true),
                             onChange: () => _uploadDocument(true),
                             documentType: 'License',
@@ -1100,8 +1092,10 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           ),
                           const SizedBox(height: 8),
                           _buildSimpleUploadButton(
-                            isUploaded: _brgyClearancePath != null,
+                            isUploaded: _brgyClearancePath != null ||
+                                _brgyClearanceXFile != null,
                             imagePath: _brgyClearancePath,
+                            imageXFile: _brgyClearanceXFile,
                             onUpload: () =>
                                 _uploadAdditionalDocument('BrgyClearance'),
                             onChange: () =>
@@ -1130,17 +1124,16 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         // Continuous check for Freelancer (all workers)
                         FutureBuilder<List<Map<String, dynamic>>>(
                           future: Future.wait([
-                            if (_licenseFrontPath != null)
-                              _processDocumentWithType(
-                                XFile(_licenseFrontPath!),
-                              ),
+                            if (_licenseFrontXFile != null)
+                              _processDocumentWithType(_licenseFrontXFile!),
                           ]),
                           builder: (context, snapshot) {
                             final frontResult = snapshot.data?.firstOrNull;
                             final frontValid = frontResult?['isValid'] ?? false;
                             final hasRequiredDocs =
-                                _licenseFrontPath != null &&
-                                _brgyClearancePath != null;
+                                _licenseFrontXFile != null &&
+                                    (_brgyClearancePath != null ||
+                                        _brgyClearanceXFile != null);
 
                             final bool canContinue =
                                 hasRequiredDocs && frontValid;
@@ -1204,52 +1197,75 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         throw Exception('No authenticated user found');
       }
 
-      // Upload ID Front
+      // Upload ID Front (use bytes from XFile on all platforms)
       String? idFrontUrl;
-      if (_licenseFrontPath != null) {
+      if (_licenseFrontXFile != null) {
         final timestamp = DateTime.now().millisecondsSinceEpoch;
         final storageRef = FirebaseStorage.instance.ref().child(
-          'skilled_workers/${user.uid}/documents/id_front_$timestamp.jpg',
-        );
-        await storageRef.putFile(File(_licenseFrontPath!));
+              'skilled_workers/${user.uid}/documents/id_front_$timestamp.jpg',
+            );
+        await uploadImageToStorage(
+            storageRef, await _licenseFrontXFile!.readAsBytes());
         idFrontUrl = await storageRef.getDownloadURL();
         debugPrint('ID Front uploaded: $idFrontUrl');
       }
 
       // Upload ID Back (optional)
       String? idBackUrl;
-      if (_licenseBackPath != null) {
+      if (_licenseBackXFile != null) {
         final timestamp = DateTime.now().millisecondsSinceEpoch;
         final storageRef = FirebaseStorage.instance.ref().child(
-          'skilled_workers/${user.uid}/documents/id_back_$timestamp.jpg',
-        );
-        await storageRef.putFile(File(_licenseBackPath!));
+              'skilled_workers/${user.uid}/documents/id_back_$timestamp.jpg',
+            );
+        await uploadImageToStorage(
+            storageRef, await _licenseBackXFile!.readAsBytes());
         idBackUrl = await storageRef.getDownloadURL();
         debugPrint('ID Back uploaded: $idBackUrl');
       }
 
       // Upload Barangay Clearance
       String? brgyClearanceUrl;
-      if (_brgyClearancePath != null) {
+      if (_brgyClearanceXFile != null) {
         final timestamp = DateTime.now().millisecondsSinceEpoch;
         final storageRef = FirebaseStorage.instance.ref().child(
-          'skilled_workers/${user.uid}/documents/brgy_clearance_$timestamp.jpg',
-        );
-        await storageRef.putFile(File(_brgyClearancePath!));
+              'skilled_workers/${user.uid}/documents/brgy_clearance_$timestamp.jpg',
+            );
+        await uploadImageToStorage(
+            storageRef, await _brgyClearanceXFile!.readAsBytes());
+        brgyClearanceUrl = await storageRef.getDownloadURL();
+        debugPrint('Brgy Clearance uploaded: $brgyClearanceUrl');
+      } else if (_brgyClearancePath != null && !kIsWeb) {
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final storageRef = FirebaseStorage.instance.ref().child(
+              'skilled_workers/${user.uid}/documents/brgy_clearance_$timestamp.jpg',
+            );
+        await uploadImageToStorage(storageRef, _brgyClearancePath!);
         brgyClearanceUrl = await storageRef.getDownloadURL();
         debugPrint('Brgy Clearance uploaded: $brgyClearanceUrl');
       }
 
       // Upload Proof of Work images
       List<String> proofOfWorkUrls = [];
-      if (_proofOfWorkPaths != [] && _proofOfWorkPaths.isNotEmpty) {
+      if (_proofOfWorkXFiles.isNotEmpty) {
+        for (int i = 0; i < _proofOfWorkXFiles.length; i++) {
+          final timestamp = DateTime.now().millisecondsSinceEpoch;
+          final storageRef = FirebaseStorage.instance.ref().child(
+                'skilled_workers/${user.uid}/documents/proof_of_work_${timestamp}_$i.jpg',
+              );
+          await uploadImageToStorage(
+              storageRef, await _proofOfWorkXFiles[i].readAsBytes());
+          final url = await storageRef.getDownloadURL();
+          proofOfWorkUrls.add(url);
+          debugPrint('Proof of Work $i uploaded: $url');
+        }
+      } else if (!kIsWeb && _proofOfWorkPaths.isNotEmpty) {
         for (int i = 0; i < _proofOfWorkPaths.length; i++) {
           final path = _proofOfWorkPaths[i];
           final timestamp = DateTime.now().millisecondsSinceEpoch;
           final storageRef = FirebaseStorage.instance.ref().child(
-            'skilled_workers/${user.uid}/documents/proof_of_work_${timestamp}_$i.jpg',
-          );
-          await storageRef.putFile(File(path));
+                'skilled_workers/${user.uid}/documents/proof_of_work_${timestamp}_$i.jpg',
+              );
+          await uploadImageToStorage(storageRef, path);
           final url = await storageRef.getDownloadURL();
           proofOfWorkUrls.add(url);
           debugPrint('Proof of Work $i uploaded: $url');
@@ -1301,13 +1317,13 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
   Widget _buildUploadButton({
     required bool isUploaded,
-    required String? frontPath,
-    required String? backPath,
+    required XFile? frontXFile,
+    required XFile? backXFile,
     required VoidCallback onUpload,
     required VoidCallback onChange,
     required String documentType,
   }) {
-    if (frontPath == null && backPath == null) {
+    if (frontXFile == null && backXFile == null) {
       return Container(
         decoration: BoxDecoration(
           color: Colors.grey[50],
@@ -1347,7 +1363,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
 
     return Column(
       children: [
-        if (frontPath != null) ...[
+        if (frontXFile != null) ...[
           Container(
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
@@ -1370,7 +1386,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                   ),
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: Image.file(File(frontPath), fit: BoxFit.cover),
+                    child: XFileImage(file: frontXFile, fit: BoxFit.cover),
                   ),
                 ),
                 Padding(
@@ -1379,7 +1395,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                     children: [
                       Expanded(
                         child: FutureBuilder<Map<String, dynamic>>(
-                          future: _processDocumentWithType(XFile(frontPath)),
+                          future: _processDocumentWithType(frontXFile),
                           builder: (context, snapshot) {
                             final result = snapshot.data;
                             final isValid = result?['isValid'] ?? false;
@@ -1400,9 +1416,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                         : 'Not a valid government ID',
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
-                                      color: isValid
-                                          ? Colors.green
-                                          : Colors.red,
+                                      color:
+                                          isValid ? Colors.green : Colors.red,
                                       fontWeight: FontWeight.w500,
                                     ),
                                     overflow: TextOverflow.ellipsis,
@@ -1448,7 +1463,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
             ),
           ),
         ],
-        if (backPath != null) ...[
+        if (backXFile != null) ...[
           Container(
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
@@ -1471,7 +1486,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                   ),
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: Image.file(File(backPath), fit: BoxFit.cover),
+                    child: XFileImage(file: backXFile, fit: BoxFit.cover),
                   ),
                 ),
                 Padding(
@@ -1481,7 +1496,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                       Expanded(
                         child: FutureBuilder<Map<String, dynamic>>(
                           future: _processDocumentWithType(
-                            XFile(backPath),
+                            backXFile,
                             isBackSide: true,
                           ),
                           builder: (context, snapshot) {
@@ -1503,9 +1518,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                                         : 'Invalid ID Back',
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
-                                      color: isValid
-                                          ? Colors.green
-                                          : Colors.red,
+                                      color:
+                                          isValid ? Colors.green : Colors.red,
                                       fontWeight: FontWeight.w500,
                                     ),
                                     overflow: TextOverflow.ellipsis,
@@ -1558,11 +1572,12 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   Widget _buildSimpleUploadButton({
     required bool isUploaded,
     required String? imagePath,
+    required XFile? imageXFile,
     required VoidCallback onUpload,
     required VoidCallback onChange,
     required String documentType,
   }) {
-    if (imagePath == null) {
+    if (imagePath == null && imageXFile == null) {
       return Container(
         decoration: BoxDecoration(
           color: Colors.grey[50],
@@ -1600,8 +1615,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       );
     }
 
-    // Check if file is PDF
-    final bool isPdf = imagePath.toLowerCase().endsWith('.pdf');
+    final bool isPdf = (imagePath?.toLowerCase().endsWith('.pdf') ?? false) ||
+        (imageXFile?.name.toLowerCase().endsWith('.pdf') ?? false);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1645,7 +1660,9 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                               ),
                             ),
                             Text(
-                              imagePath.split('/').last,
+                              imageXFile?.name ??
+                                  imagePath?.split('/').last ??
+                                  'document.pdf',
                               style: GoogleFonts.poppins(
                                 fontSize: 12,
                                 color: Colors.grey[600],
@@ -1657,37 +1674,20 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                         ),
                       ),
                     )
-                  : Image.file(
-                      File(imagePath),
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        // Fallback for any image loading errors
-                        return Container(
+                  : (imageXFile ??
+                              (imagePath != null ? XFile(imagePath) : null)) !=
+                          null
+                      ? XFileImage(
+                          file: imageXFile ?? XFile(imagePath!),
+                          fit: BoxFit.cover,
+                        )
+                      : Container(
                           color: Colors.grey[100],
                           child: Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.insert_drive_file,
-                                  size: 64,
-                                  color: Colors.blue[700],
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Document',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.grey[800],
-                                  ),
-                                ),
-                              ],
-                            ),
+                            child: Icon(Icons.image,
+                                size: 48, color: Colors.grey[400]),
                           ),
-                        );
-                      },
-                    ),
+                        ),
             ),
           ),
           Padding(
@@ -1738,66 +1738,95 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   }
 
   Widget _buildProofOfWorkSection() {
+    final items = _proofOfWorkXFiles.isNotEmpty
+        ? _proofOfWorkXFiles
+        : _proofOfWorkPaths.map((p) => XFile(p)).toList();
+    if (items.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          OutlinedButton.icon(
+            onPressed: () => _uploadAdditionalDocument('ProofOfWork'),
+            icon: const Icon(Icons.add_photo_alternate),
+            label: Text(
+              'Add Photos',
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
+            ),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              side: BorderSide(color: Colors.grey[300]!),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_proofOfWorkPaths.isNotEmpty)
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 1,
-            ),
-            itemCount: _proofOfWorkPaths.length,
-            itemBuilder: (context, index) {
-              final path = _proofOfWorkPaths[index];
-              return Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.file(
-                      File(path),
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      height: double.infinity,
-                    ),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            childAspectRatio: 1,
+          ),
+          itemCount: items.length,
+          itemBuilder: (context, index) {
+            final xfile = items[index];
+            return Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: XFileImage(
+                    file: xfile,
+                    fit: BoxFit.cover,
                   ),
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
+                ),
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        if (index < _proofOfWorkXFiles.length) {
+                          _proofOfWorkXFiles.removeAt(index);
+                        }
+                        if (index < _proofOfWorkPaths.length) {
                           _proofOfWorkPaths.removeAt(index);
-                        });
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.5),
-                          shape: BoxShape.circle,
-                        ),
-                        padding: const EdgeInsets.all(4),
-                        child: const Icon(
-                          Icons.close,
-                          size: 16,
-                          color: Colors.white,
-                        ),
+                        }
+                      });
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.5),
+                        shape: BoxShape.circle,
+                      ),
+                      padding: const EdgeInsets.all(4),
+                      child: const Icon(
+                        Icons.close,
+                        size: 16,
+                        color: Colors.white,
                       ),
                     ),
                   ),
-                ],
-              );
-            },
-          ),
+                ),
+              ],
+            );
+          },
+        ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () => _uploadAdditionalDocument('ProofOfWork'),
           icon: const Icon(Icons.add_photo_alternate),
           label: Text(
-            _proofOfWorkPaths.isEmpty ? 'Add Photos' : 'Add More Photos',
+            (_proofOfWorkPaths.isEmpty && _proofOfWorkXFiles.isEmpty)
+                ? 'Add Photos'
+                : 'Add More Photos',
             style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
           ),
           style: OutlinedButton.styleFrom(

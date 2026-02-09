@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:camera/camera.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
-import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 import 'package:serbisu/core/constants/app_animations.dart';
 import 'package:serbisu/core/services/document_ai_service.dart';
 import 'package:serbisu/core/widgets/lottie_loading.dart';
@@ -37,11 +38,18 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
   RegistrationController? _registrationController;
   late final DocumentScannerController _scannerController;
 
+  bool _isWebMode = false;
+
   @override
   void initState() {
     super.initState();
     _scannerController = Get.put(DocumentScannerController(), permanent: false);
-    _initializeCamera();
+    if (kIsWeb) {
+      _isWebMode = true;
+      _isCameraInitialized = true;
+    } else {
+      _initializeCamera();
+    }
     try {
       _registrationController = Get.find<RegistrationController>();
     } catch (e) {
@@ -105,8 +113,8 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
                     color: _isValid == null
                         ? Colors.black87
                         : _isValid!
-                        ? Colors.green
-                        : Colors.red,
+                            ? Colors.green
+                            : Colors.red,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -183,7 +191,8 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'Place your document in the rectangle',
-                  style: GoogleFonts.poppins(color: Colors.white70, fontSize: 16),
+                  style:
+                      GoogleFonts.poppins(color: Colors.white70, fontSize: 16),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -237,8 +246,138 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     );
   }
 
+  /// Web: file picker UI for front and back ID images.
+  Widget _buildWebBody(BuildContext context) {
+    final needsBack = widget.requiresBackScan && _backImage == null;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF003B73),
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          _frontImage == null
+              ? 'Select Front Side'
+              : needsBack
+                  ? 'Select Back Side'
+                  : 'Document Scan',
+          style: GoogleFonts.poppins(color: Colors.white),
+        ),
+      ),
+      body: Stack(
+        children: [
+          SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_frontImage == null) ...[
+                  Text(
+                    'Upload the front side of your ${widget.documentType}',
+                    style: GoogleFonts.poppins(fontSize: 16),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: _isProcessing
+                        ? null
+                        : () => _pickWebImage(isFront: true),
+                    icon: const Icon(Icons.upload_file),
+                    label: Text('Select front image',
+                        style: GoogleFonts.poppins()),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF003B73),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                  ),
+                ] else if (needsBack) ...[
+                  Text(
+                    'Now upload the back side',
+                    style: GoogleFonts.poppins(fontSize: 16),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: _isProcessing
+                        ? null
+                        : () => _pickWebImage(isFront: false),
+                    icon: const Icon(Icons.upload_file),
+                    label:
+                        Text('Select back image', style: GoogleFonts.poppins()),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF003B73),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (_isProcessing || _validationMessage != null)
+            _buildValidationOverlay(),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickWebImage({required bool isFront}) async {
+    if (_isProcessing) return;
+    final picker = ImagePicker();
+    final source = await showDialog<ImageSource>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isFront ? 'Front image' : 'Back image',
+            style: GoogleFonts.poppins()),
+        content: Text(
+          'Choose from camera or gallery.',
+          style: GoogleFonts.poppins(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ImageSource.camera),
+            child: const Text('Camera'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ImageSource.gallery),
+            child: const Text('Gallery'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (source == null || !mounted) return;
+    final file = await picker.pickImage(source: source, imageQuality: 85);
+    if (file == null || !mounted) return;
+    if (isFront) {
+      setState(() {
+        _frontImage = file;
+      });
+      if (!widget.requiresBackScan) {
+        setState(() {
+          _isProcessing = true;
+          _validationMessage = 'Validating document...';
+        });
+        await _validateAndCompare(file, null);
+      }
+    } else {
+      setState(() {
+        _backImage = file;
+        _isProcessing = true;
+        _validationMessage = 'Validating document...';
+      });
+      await _validateAndCompare(_frontImage!, file);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_isWebMode) {
+      return _buildWebBody(context);
+    }
     if (!_isCameraInitialized) {
       return Scaffold(
         body: Center(
@@ -257,9 +396,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Obx(() => Text(
-          _scannerController.isScanningFront.value ? 'Scan Front Side' : 'Scan Back Side',
-          style: GoogleFonts.poppins(),
-        )),
+              _scannerController.isScanningFront.value
+                  ? 'Scan Front Side'
+                  : 'Scan Back Side',
+              style: GoogleFonts.poppins(),
+            )),
       ),
       body: Stack(
         children: [
@@ -269,7 +410,9 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
           _buildScanOverlay(),
 
           // Flip ID animation overlay (after front scan, before back scan) — GetX
-          Obx(() => _scannerController.showFlipIdAnimation.value ? _buildFlipIdOverlay() : const SizedBox.shrink()),
+          Obx(() => _scannerController.showFlipIdAnimation.value
+              ? _buildFlipIdOverlay()
+              : const SizedBox.shrink()),
 
           // Processing/validation overlay
           if (_isProcessing || _validationMessage != null)
@@ -366,9 +509,10 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     });
 
     try {
-      // Process front image with Document AI
-      final imageFile = File(frontFile.path);
-      final result = await _documentAIService.processPhilippineID(imageFile);
+      // Process front image with Document AI (bytes work on all platforms including web)
+      final bytes = await frontFile.readAsBytes();
+      final result =
+          await _documentAIService.processPhilippineIDFromBytes(bytes);
 
       // Run comprehensive validation: do not proceed unless all 5 fields are extracted
       final validation = _documentAIService.validateID(
@@ -420,11 +564,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
             validation.errors.isNotEmpty
                 ? validation.errors.join('\n\n')
                 : 'The document could not be validated.\n\n'
-                      'Please ensure:\n'
-                      '• You scanned a valid Philippine ID or Driver\'s License\n'
-                      '• The image is clear and well-lit\n'
-                      '• The entire document is visible\n'
-                      '• Try capturing the image again',
+                    'Please ensure:\n'
+                    '• You scanned a valid Philippine ID or Driver\'s License\n'
+                    '• The image is clear and well-lit\n'
+                    '• The entire document is visible\n'
+                    '• Try capturing the image again',
           );
         }
         return;
@@ -436,10 +580,10 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
         result['entities'],
       );
 
-      final extractedFirstName = (entities['firstName']?.toString() ?? '')
-          .trim();
-      final extractedMiddleName = (entities['middleName']?.toString() ?? '')
-          .trim();
+      final extractedFirstName =
+          (entities['firstName']?.toString() ?? '').trim();
+      final extractedMiddleName =
+          (entities['middleName']?.toString() ?? '').trim();
       final extractedLastName = (entities['lastName']?.toString() ?? '').trim();
       final extractedFullName = (entities['fullName']?.toString() ?? '').trim();
       final extractedDob = entities['dateOfBirth']?.toString() ?? '';
@@ -498,16 +642,12 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       }
 
       // Split user full name into parts
-      final userNameParts = userFullName
-          .split(' ')
-          .where((p) => p.isNotEmpty)
-          .toList();
-      final userFirstName = userNameParts.isNotEmpty
-          ? userNameParts.first.trim()
-          : '';
-      final userLastName = userNameParts.length > 1
-          ? userNameParts.last.trim()
-          : '';
+      final userNameParts =
+          userFullName.split(' ').where((p) => p.isNotEmpty).toList();
+      final userFirstName =
+          userNameParts.isNotEmpty ? userNameParts.first.trim() : '';
+      final userLastName =
+          userNameParts.length > 1 ? userNameParts.last.trim() : '';
       final userMiddleName = userNameParts.length > 2
           ? userNameParts.sublist(1, userNameParts.length - 1).join(' ').trim()
           : '';
@@ -669,13 +809,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     userFull = normalize(userFull);
 
     // Strategy 1: Compare individual parts
-    bool firstMatches =
-        extractedFirst.isEmpty ||
+    bool firstMatches = extractedFirst.isEmpty ||
         userFirst.contains(extractedFirst) ||
         extractedFirst.contains(userFirst);
 
-    bool lastMatches =
-        extractedLast.isEmpty ||
+    bool lastMatches = extractedLast.isEmpty ||
         userLast.contains(extractedLast) ||
         extractedLast.contains(userLast);
 
@@ -685,8 +823,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     // - Both match
     bool middleMatches = true;
     if (userMiddle.isNotEmpty && extractedMiddle.isNotEmpty) {
-      middleMatches =
-          userMiddle.contains(extractedMiddle) ||
+      middleMatches = userMiddle.contains(extractedMiddle) ||
           extractedMiddle.contains(userMiddle);
     } else if (userMiddle.isEmpty && extractedMiddle.isNotEmpty) {
       // User didn't provide middle name, but ID has it - check if it's in full name
@@ -982,8 +1119,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     String userValue,
     String extractedValue,
   ) {
-    final matches =
-        _normalizeForComparison(userValue) ==
+    final matches = _normalizeForComparison(userValue) ==
         _normalizeForComparison(extractedValue);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
