@@ -5,11 +5,14 @@ import 'package:serbisu/features/skilled_worker/registration/controllers/registr
 
 /// Controller for Personal Information (Step 3 of registration)
 class PersonalInfoController extends GetxController {
+  static const List<String> genderOptions = ['Male', 'Female'];
+
   final firstNameController = TextEditingController();
   final middleNameController = TextEditingController();
   final lastNameController = TextEditingController();
   final formKey = GlobalKey<FormState>();
   final selectedDate = Rx<DateTime?>(null);
+  final selectedGender = Rx<String?>(null);
   final calculatedAge = 0.obs;
   final isLoading = false.obs;
 
@@ -108,6 +111,17 @@ class PersonalInfoController extends GetxController {
       return;
     }
 
+    if (selectedGender.value == null || selectedGender.value!.isEmpty) {
+      Get.snackbar(
+        'Gender Required',
+        'Please select your gender',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red[700],
+        colorText: Colors.white,
+      );
+      return;
+    }
+
     if (!isAtLeast18YearsOld(selectedDate.value)) {
       Get.snackbar(
         'Age Requirement',
@@ -133,6 +147,7 @@ class PersonalInfoController extends GetxController {
         name: fullName,
         dob: selectedDate.value!,
         age: calculatedAge.value,
+        gender: selectedGender.value,
         bioText: '', // Bio will be set in service offers step
       );
 

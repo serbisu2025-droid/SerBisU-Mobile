@@ -19,6 +19,8 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen>
     with AutomaticKeepAliveClientMixin {
+  static const List<String> _genderOptions = ['Male', 'Female'];
+
   final _formKey = GlobalKey<FormState>();
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
@@ -26,6 +28,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
   final _ageController = TextEditingController();
   final _locationController = TextEditingController();
 
+  String? _selectedGender;
   bool _isLoading = true;
   bool _isSaving = false;
   String _profileImageUrl = '';
@@ -80,6 +83,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
               _lastNameController.text = data['lastName'] ?? '';
               _mobileNumberController.text = data['mobileNumber'] ?? '';
               _ageController.text = data['age']?.toString() ?? '';
+              _selectedGender = data['gender'] as String?;
               _locationController.text = data['location'] ?? '';
               _profileImageUrl = data['profileImageUrl'] ?? '';
             });
@@ -192,6 +196,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
           'lastName': _lastNameController.text.trim(),
           'mobileNumber': _mobileNumberController.text.trim(),
           'age': int.tryParse(_ageController.text.trim()) ?? 0,
+          'gender': _selectedGender ?? '',
           'location': _locationController.text.trim(),
           'updatedAt': FieldValue.serverTimestamp(),
           if (imageUrl != null) 'profileImageUrl': imageUrl,
@@ -466,6 +471,66 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                           }
                           return null;
                         },
+                      ),
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: DropdownButtonFormField<String>(
+                            value: _selectedGender,
+                            decoration: InputDecoration(
+                              labelText: 'Gender',
+                              labelStyle: GoogleFonts.poppins(
+                                color: const Color(0xFF666666),
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.wc,
+                                color: Color(0xFF003B73),
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide:
+                                    const BorderSide(color: Color(0xFFE0E0E0)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide:
+                                    const BorderSide(color: Color(0xFFE0E0E0)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF003B73),
+                                  width: 2,
+                                ),
+                              ),
+                              filled: true,
+                              fillColor: Colors.white,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 16,
+                              ),
+                            ),
+                            items: _genderOptions
+                                .map((String value) =>
+                                    DropdownMenuItem<String>(
+                                      value: value,
+                                      child: Text(
+                                        value,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 16,
+                                          color: const Color(0xFF1E1E1E),
+                                        ),
+                                      ),
+                                    ))
+                                .toList(),
+                            onChanged: (String? value) {
+                              setState(() {
+                                _selectedGender = value;
+                              });
+                            },
+                          ),
+                        ),
                       ),
                       _buildSettingsInputTile(
                         controller: _locationController,

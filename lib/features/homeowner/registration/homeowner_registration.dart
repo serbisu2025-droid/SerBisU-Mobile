@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:serbisu/core/widgets/dob_bottom_picker.dart';
 import 'homeowner_registration_success_screen.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -44,10 +45,14 @@ class HomeownerRegistrationScreen extends StatefulWidget {
 class _HomeownerRegistrationScreenState
     extends State<HomeownerRegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
+  static const List<String> _genderOptions = ['Male', 'Female'];
+
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
-  final _ageController = TextEditingController();
   final _mobileNumberController = TextEditingController();
+  String? _selectedGender;
+  DateTime? _selectedDateOfBirth;
+  int _calculatedAge = 0;
   final TextEditingController _otpController = TextEditingController();
   final FocusNode _otpFocusNode = FocusNode();
   late final TextEditingController _emailController;
@@ -113,9 +118,6 @@ class _HomeownerRegistrationScreenState
     _emailController.addListener(() {
       setState(() {});
     });
-    _ageController.addListener(() {
-      setState(() {});
-    });
     _mobileNumberController.addListener(() {
       setState(() {});
     });
@@ -126,7 +128,6 @@ class _HomeownerRegistrationScreenState
     _firstNameController.dispose();
     _lastNameController.dispose();
     _emailController.dispose();
-    _ageController.dispose();
     _mobileNumberController.dispose();
     _otpController.dispose();
     _otpFocusNode.dispose();
@@ -190,28 +191,69 @@ class _HomeownerRegistrationScreenState
           ),
         ),
 
-        // Step 4: Age
+        // Step 4: Date of Birth (age is auto-computed)
         RegistrationStep(
-          title: 'How old are you?',
-          description: 'Please enter your age',
-          content: _buildTextField(
-            controller: _ageController,
-            label: 'Age',
-            keyboardType: TextInputType.number,
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'Please enter your age';
-              }
-              final age = int.tryParse(value);
-              if (age == null || age < 18) {
-                return 'You must be at least 18 years old';
-              }
-              return null;
-            },
+          title: 'When were you born?',
+          description:
+              'Select your date of birth (you must be at least 18 years old)',
+          content: _buildDateOfBirthStep(),
+        ),
+
+        // Step 5: Gender
+        RegistrationStep(
+          title: 'What\'s your gender?',
+          description: 'Please select your gender',
+          content: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFFE0E0E0)),
+              borderRadius: BorderRadius.circular(12),
+              color: Colors.white,
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _selectedGender,
+                isExpanded: true,
+                hint: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    'Select your gender',
+                    style: GoogleFonts.poppins(
+                      color: const Color(0xFF666666),
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                icon: const Padding(
+                  padding: EdgeInsets.only(right: 16),
+                  child: Icon(Icons.arrow_drop_down, color: Color(0xFF003B73)),
+                ),
+                items: _genderOptions.map((String value) {
+                  return DropdownMenuItem<String>(
+                    value: value,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        value,
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          color: const Color(0xFF1E1E1E),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+                onChanged: (String? value) {
+                  setState(() {
+                    _selectedGender = value;
+                  });
+                },
+              ),
+            ),
           ),
         ),
 
-        // Step 5: Mobile Number
+        // Step 6: Mobile Number
         RegistrationStep(
           title: 'Your Phone Number',
           description: 'Please enter your mobile number',
@@ -300,7 +342,7 @@ class _HomeownerRegistrationScreenState
           ),
         ),
 
-        // Step 6: OTP Verification
+        // Step 7: OTP Verification
         RegistrationStep(
           title: 'Verify Phone Number',
           description: _otpSent
@@ -320,12 +362,14 @@ class _HomeownerRegistrationScreenState
       case 2:
         return _emailController.text.trim().isNotEmpty;
       case 3:
-        return _ageController.text.trim().isNotEmpty;
+        return _selectedDateOfBirth != null && _calculatedAge >= 18;
       case 4:
+        return _selectedGender != null && _selectedGender!.isNotEmpty;
+      case 5:
         final digits =
             _mobileNumberController.text.trim().replaceAll(RegExp(r'\D'), '');
         return digits.length >= 10;
-      case 5:
+      case 6:
         return _otpController.text.trim().length == 6;
       default:
         return false;
@@ -346,8 +390,10 @@ class _HomeownerRegistrationScreenState
         return _emailController.text.trim().isNotEmpty;
       },
       (value) {
-        final age = int.tryParse(_ageController.text.trim());
-        return age != null && age >= 18;
+        return _selectedDateOfBirth != null && _calculatedAge >= 18;
+      },
+      (value) {
+        return _selectedGender != null && _selectedGender!.isNotEmpty;
       },
       (value) {
         // Accept 10 digits (9xxxxxxxxx) or 11 digits (09xxxxxxxxx)
@@ -372,7 +418,10 @@ class _HomeownerRegistrationScreenState
     return _firstNameController.text.trim().isNotEmpty &&
         _lastNameController.text.trim().isNotEmpty &&
         _emailController.text.trim().isNotEmpty &&
-        _ageController.text.trim().isNotEmpty &&
+        _selectedDateOfBirth != null &&
+        _calculatedAge >= 18 &&
+        _selectedGender != null &&
+        _selectedGender!.isNotEmpty &&
         _mobileNumberController.text
                 .trim()
                 .replaceAll(RegExp(r'\D'), '')
@@ -413,7 +462,9 @@ class _HomeownerRegistrationScreenState
         'firstName': _firstNameController.text.trim(),
         'lastName': _lastNameController.text.trim(),
         'email': _emailController.text.trim(),
-        'age': int.parse(_ageController.text.trim()),
+        'dateOfBirth': _selectedDateOfBirth!.toIso8601String(),
+        'age': _calculatedAge,
+        'gender': _selectedGender ?? '',
         'mobileNumber': _completePhoneNumber.isNotEmpty
             ? _completePhoneNumber
             : _mobileNumberController.text.trim(),
@@ -577,7 +628,7 @@ class _HomeownerRegistrationScreenState
                   currentStep.content,
                   const SizedBox(height: 24),
                   // Next/Complete button (hidden on OTP step; OTP section has its own Verify)
-                  if (_currentStepIndex != 5)
+                  if (_currentStepIndex != 6)
                     Container(
                       decoration: BoxDecoration(
                         color: _isCurrentFieldFilled() && _validateCurrentStep()
@@ -630,6 +681,108 @@ class _HomeownerRegistrationScreenState
           ),
         ),
       ),
+    );
+  }
+
+  int _calculateAgeFromDate(DateTime dateOfBirth) {
+    final today = DateTime.now();
+    int age = today.year - dateOfBirth.year;
+    if (today.month < dateOfBirth.month ||
+        (today.month == dateOfBirth.month && today.day < dateOfBirth.day)) {
+      age--;
+    }
+    return age;
+  }
+
+  String _formatDateOfBirth(DateTime date) {
+    return '${date.day}/${date.month}/${date.year}';
+  }
+
+  Future<void> _pickDateOfBirth() async {
+    final now = DateTime.now();
+    final initial = _selectedDateOfBirth ??
+        now.subtract(const Duration(days: 6570)); // 18 years ago
+    final DateTime? picked = await showDateOfBirthPicker(
+      context,
+      initialDate: initial,
+      minDate: now.subtract(const Duration(days: 36500)), // 100 years ago
+      maxDate: now.subtract(const Duration(days: 6570)), // 18 years ago
+      title: 'Date of Birth',
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedDateOfBirth = picked;
+        _calculatedAge = _calculateAgeFromDate(picked);
+      });
+    }
+  }
+
+  Widget _buildDateOfBirthStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: _pickDateOfBirth,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFFE0E0E0)),
+              borderRadius: BorderRadius.circular(12),
+              color: Colors.white,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.calendar_today,
+                  color: _selectedDateOfBirth != null
+                      ? const Color(0xFF003B73)
+                      : Colors.grey[400],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _selectedDateOfBirth != null
+                        ? _formatDateOfBirth(_selectedDateOfBirth!)
+                        : 'Select your date of birth',
+                    style: GoogleFonts.poppins(
+                      color: _selectedDateOfBirth != null
+                          ? const Color(0xFF1E1E1E)
+                          : Colors.grey[400],
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_selectedDateOfBirth != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey[300]!),
+              borderRadius: BorderRadius.circular(12),
+              color: Colors.grey[50],
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.cake_outlined, color: Colors.grey[700]),
+                const SizedBox(width: 12),
+                Text(
+                  '$_calculatedAge years old',
+                  style: GoogleFonts.poppins(
+                    color: const Color(0xFF1E1E1E),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -1014,7 +1167,7 @@ class _HomeownerRegistrationScreenState
 
   Future<void> _handleContinue() async {
     // If just finished phone step, initiate OTP
-    if (_currentStepIndex == 4) {
+    if (_currentStepIndex == 5) {
       final phone = _completePhoneNumber.isNotEmpty
           ? _completePhoneNumber
           : _mobileNumberController.text.trim();
@@ -1041,7 +1194,7 @@ class _HomeownerRegistrationScreenState
         }
 
         setState(() {
-          _currentStepIndex = 5;
+          _currentStepIndex = 6;
         });
 
         // Only send OTP on initial load of OTP step
@@ -1055,7 +1208,7 @@ class _HomeownerRegistrationScreenState
       return;
     }
     // If on OTP step, require verification
-    if (_currentStepIndex == 5) {
+    if (_currentStepIndex == 6) {
       if (!_otpVerified) {
         _showSnack('Please verify your phone number', isError: true);
         return;

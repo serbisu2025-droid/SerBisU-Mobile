@@ -44,6 +44,9 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   final TextEditingController _mobileController = TextEditingController();
   String _originalPhoneNumber = '';
   String _verifiedPhoneNumber = '';
+  String? _selectedGender;
+
+  static const List<String> _genderOptions = ['Male', 'Female'];
 
   // Location-related variables
   GoogleMapController? _mapController;
@@ -131,6 +134,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
             setState(() {
               _fullNameController.text = personalInfo['fullName'] ?? '';
               _dateOfBirthController.text = formattedDateOfBirth;
+              _selectedGender = personalInfo['gender'] as String?;
               _addressController.text =
                   personalInfo['address'] ?? locationData['address'] ?? '';
               _emailController.text = user.email ?? '';
@@ -886,7 +890,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         }
 
         // Use dot notation so only these fields are updated; other personalInfo
-        // fields (e.g. age, gender) are preserved and not replaced.
+        // fields (e.g. age) are preserved and not replaced.
         final Map<String, dynamic> updateData = {
           'personalInfo.fullName': _fullNameController.text,
           'personalInfo.dateOfBirth': dateOfBirthToSave,
@@ -895,6 +899,9 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
           'serviceInfo.bio': _bioController.text.trim(),
           'serviceInfo.serviceType': _serviceTypeController.text.trim(),
         };
+        if (_selectedGender != null && _selectedGender!.isNotEmpty) {
+          updateData['personalInfo.gender'] = _selectedGender;
+        }
         if (imageUrl != null && imageUrl.isNotEmpty) {
           updateData['profileImage'] = imageUrl;
         }
@@ -1154,6 +1161,62 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                               fontSize: 16,
                               color: const Color(0xFF1E1E1E),
                             ),
+                          ),
+                        ),
+                      ),
+                      CustomSettingsTile(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: DropdownButtonFormField<String>(
+                            value: _selectedGender,
+                            decoration: InputDecoration(
+                              labelText: 'Gender',
+                              labelStyle: GoogleFonts.poppins(
+                                color: const Color(0xFF666666),
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide:
+                                    const BorderSide(color: Color(0xFFE0E0E0)),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide:
+                                    const BorderSide(color: Color(0xFFE0E0E0)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF0074B7),
+                                  width: 2,
+                                ),
+                              ),
+                              filled: true,
+                              fillColor: Colors.grey[50],
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 16,
+                              ),
+                            ),
+                            items: _genderOptions
+                                .map((String value) =>
+                                    DropdownMenuItem<String>(
+                                      value: value,
+                                      child: Text(
+                                        value,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 16,
+                                          color: const Color(0xFF1E1E1E),
+                                        ),
+                                      ),
+                                    ))
+                                .toList(),
+                            onChanged: (String? value) {
+                              setState(() {
+                                _selectedGender = value;
+                              });
+                            },
                           ),
                         ),
                       ),

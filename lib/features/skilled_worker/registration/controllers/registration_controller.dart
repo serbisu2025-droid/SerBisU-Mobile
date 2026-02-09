@@ -19,6 +19,7 @@ class RegistrationController extends GetxController {
   final otpVerified = false.obs;
   final fullName = ''.obs;
   final dateOfBirth = Rx<DateTime?>(null);
+  final gender = ''.obs;
   final bio = ''.obs;
   final location = Rx<Map<String, dynamic>?>(null);
   final coordinates = Rx<GeoPoint?>(null);
@@ -75,6 +76,7 @@ class RegistrationController extends GetxController {
     String? name,
     DateTime? dob,
     int? age,
+    String? gender,
     String? bioText,
   }) {
     if (name != null) {
@@ -87,6 +89,10 @@ class RegistrationController extends GetxController {
     }
     if (age != null) {
       userData['personalInfo']['age'] = age;
+    }
+    if (gender != null) {
+      this.gender.value = gender;
+      userData['personalInfo']['gender'] = gender;
     }
     if (bioText != null) {
       bio.value = bioText;
@@ -230,6 +236,7 @@ class RegistrationController extends GetxController {
     otpVerified.value = false;
     fullName.value = '';
     dateOfBirth.value = null;
+    gender.value = '';
     bio.value = '';
     location.value = null;
     coordinates.value = null;
@@ -254,6 +261,7 @@ class RegistrationController extends GetxController {
   bool isPersonalInfoComplete() =>
       fullName.value.isNotEmpty &&
       dateOfBirth.value != null &&
+      gender.value.isNotEmpty &&
       bio.value.isNotEmpty;
   bool isLocationSet() => location.value != null && coordinates.value != null;
   bool isFaceVerified() => faceVerified.value && faceScanPath.value.isNotEmpty;

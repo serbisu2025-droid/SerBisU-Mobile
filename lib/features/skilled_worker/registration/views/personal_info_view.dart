@@ -189,6 +189,61 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                         ),
                         validator: controller.validateLastName,
                       ),
+                      const SizedBox(height: 20),
+
+                      // Gender field
+                      Text(
+                        'Gender',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Obx(
+                        () => Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: Colors.grey[300]!),
+                            borderRadius: BorderRadius.circular(12),
+                            color: Colors.white,
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: controller.selectedGender.value,
+                              isExpanded: true,
+                              hint: Text(
+                                'Select your gender',
+                                style: GoogleFonts.poppins(
+                                  color: Colors.grey[400],
+                                  fontSize: 16,
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.arrow_drop_down,
+                                color: Color(0xFF003B73),
+                              ),
+                              items: PersonalInfoController.genderOptions
+                                  .map((String value) {
+                                return DropdownMenuItem<String>(
+                                  value: value,
+                                  child: Text(
+                                    value,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 16,
+                                      color: const Color(0xFF1E1E1E),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (String? value) {
+                                controller.selectedGender.value = value;
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 24),
 
                       // Birthday field
