@@ -68,20 +68,8 @@ class QRCodeScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
+        backgroundColor: const Color(0xFF003B73),
         elevation: 0,
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
         title: Text(
           'My QR Code',
           style: GoogleFonts.poppins(
@@ -108,8 +96,8 @@ class QRCodeScreen extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
                   colors: [
-                    const Color(0xFF1e40af).withValues(alpha: 0.15),
-                    const Color(0xFF3b82f6).withValues(alpha: 0.08)
+                    const Color(0xFF003B73).withValues(alpha: 0.15),
+                    const Color(0xFF0074B7).withValues(alpha: 0.08)
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -127,8 +115,8 @@ class QRCodeScreen extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
                   colors: [
-                    const Color(0xFF3b82f6).withValues(alpha: 0.12),
-                    const Color(0xFF1e40af).withValues(alpha: 0.06)
+                    const Color(0xFF0074B7).withValues(alpha: 0.12),
+                    const Color(0xFF003B73).withValues(alpha: 0.06)
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,

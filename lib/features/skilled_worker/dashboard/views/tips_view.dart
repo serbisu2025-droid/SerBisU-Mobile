@@ -32,20 +32,8 @@ class WorkerTipsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
+        backgroundColor: const Color(0xFF003B73),
         elevation: 0,
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af),
-                Color(0xFF3b82f6),
-              ],
-            ),
-          ),
-        ),
         title: Text(
           'Tips & Resources',
           style: GoogleFonts.poppins(
@@ -118,8 +106,8 @@ class WorkerTipsScreen extends StatelessWidget {
               final imageUrl = (style['imageUrl'] ?? '').toString();
               final useGradient = style['useGradient'] == true;
               final gradientFrom =
-                  _parseColor(style['gradientFrom'] ?? '#1e40af');
-              final gradientTo = _parseColor(style['gradientTo'] ?? '#3b82f6');
+                  _parseColor(style['gradientFrom'] ?? '#003B73');
+              final gradientTo = _parseColor(style['gradientTo'] ?? '#0074B7');
               final bgColor = _parseColor(style['bgColor'] ?? '#ffffff');
               final textColor = _parseColor(style['textColor'] ?? '#1a1a1a');
               final accentColor =

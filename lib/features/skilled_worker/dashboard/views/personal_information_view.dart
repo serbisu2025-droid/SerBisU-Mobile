@@ -496,7 +496,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                     top: 20, left: 16, right: 16, bottom: 16),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF1e40af), Color(0xFF3b82f6)],
+                    colors: [Color(0xFF003B73), Color(0xFF0074B7)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -946,20 +946,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFF003B73),
         elevation: 0,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1e40af), // #1e40af
-                Color(0xFF3b82f6), // #3b82f6
-              ],
-            ),
-          ),
-        ),
         title: Text(
           _isFreelancer ? 'Personal Information' : 'Representative Information',
           style: GoogleFonts.poppins(
