@@ -36,6 +36,7 @@ interface SkilledWorker {
     serviceType: string;
     experience: string;
     activityStatus: "active" | "inactive" | "offline";
+    gender?: string;
     profileImage?: string;
 }
 
@@ -75,9 +76,10 @@ export default function ViewWorkersPage() {
                         email: data.personalInfo?.email || data.email || 'N/A',
                         phoneNumber: data.personalInfo?.mobileNumber || data.personalInfo?.phoneNumber || data.phone || data.phoneNumber || 'N/A',
                         age: data.personalInfo?.age || data.age || 'N/A',
-                        address: data.personalInfo?.address || data.location?.address || 'Unknown',
+                        gender: data.personalInfo?.gender || data.gender || 'N/A',
+                        address: data.personalInfo?.address || data.location?.address || data.address || 'Unknown',
                         serviceType: data.serviceInfo?.serviceType || data.serviceType || 'General',
-                        experience: data.serviceInfo?.experience || 'N/A',
+                        experience: data.serviceInfo?.experience || data.experience || 'N/A',
                         activityStatus,
                         profileImage: data.profileImage,
                         isVerified: data.status === 'verified' || data.isVerified === true
@@ -235,7 +237,7 @@ export default function ViewWorkersPage() {
                                                         <div className="p-1 bg-blue-500/10 rounded-lg">
                                                             <Calendar className="w-3 h-3 text-blue-500" />
                                                         </div>
-                                                        <span className="text-[10px] font-bold text-text-light">{worker.age} Years Old</span>
+                                                        <span className="text-[10px] font-bold text-text-light">{worker.age} Years Old • {worker.gender}</span>
                                                     </div>
                                                 </div>
                                             </td>

@@ -53,8 +53,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
       if (widget.userData['idFrontPath'] != null) {
         uploadTasks.add(() async {
           final frontRef = FirebaseStorage.instance.ref().child(
-            'skilled_workers/${user.uid}/id_front.jpg',
-          );
+                'skilled_workers/${user.uid}/id_front.jpg',
+              );
           await frontRef.putFile(File(widget.userData['idFrontPath']));
           idFrontUrl = await frontRef.getDownloadURL();
         }());
@@ -64,8 +64,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
       if (widget.userData['idBackPath'] != null) {
         uploadTasks.add(() async {
           final backRef = FirebaseStorage.instance.ref().child(
-            'skilled_workers/${user.uid}/id_back.jpg',
-          );
+                'skilled_workers/${user.uid}/id_back.jpg',
+              );
           await backRef.putFile(File(widget.userData['idBackPath']));
           idBackUrl = await backRef.getDownloadURL();
         }());
@@ -75,8 +75,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
       if (widget.userData['faceScanPath'] != null) {
         uploadTasks.add(() async {
           final faceScanRef = FirebaseStorage.instance.ref().child(
-            'skilled_workers/${user.uid}/face_scan.jpg',
-          );
+                'skilled_workers/${user.uid}/face_scan.jpg',
+              );
           await faceScanRef.putFile(File(widget.userData['faceScanPath']));
           faceScanUrl = await faceScanRef.getDownloadURL();
         }());
@@ -89,8 +89,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
           final fileName = file.path.split('/').last;
           final isPdf = fileName.toLowerCase().endsWith('.pdf');
           final brgyRef = FirebaseStorage.instance.ref().child(
-            'skilled_workers/${user.uid}/brgy_clearance${isPdf ? '.pdf' : '.jpg'}',
-          );
+                'skilled_workers/${user.uid}/brgy_clearance${isPdf ? '.pdf' : '.jpg'}',
+              );
           await brgyRef.putFile(file);
           brgyClearanceUrl = await brgyRef.getDownloadURL();
         }());
@@ -104,8 +104,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         for (int i = 0; i < proofPaths.length; i++) {
           uploadTasks.add(() async {
             final proofRef = FirebaseStorage.instance.ref().child(
-              'skilled_workers/${user.uid}/proof_of_work_$i.jpg',
-            );
+                  'skilled_workers/${user.uid}/proof_of_work_$i.jpg',
+                );
             await proofRef.putFile(File(proofPaths[i]));
             final proofUrl = await proofRef.getDownloadURL();
             proofOfWorkUrls.add(proofUrl);
@@ -120,8 +120,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
       final verificationData = {
         'fullName': widget.userData['personalInfo']?['fullName'],
         'dateOfBirth': widget.userData['personalInfo']?['dateOfBirth'],
-        'address':
-            widget.userData['location']?['address'] ??
+        'address': widget.userData['location']?['address'] ??
             widget.userData['personalInfo']?['address'],
         'idFrontUrl': idFrontUrl,
         'idBackUrl': idBackUrl,
@@ -147,8 +146,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'email': user.email,
         'personalInfo': {
           ...widget.userData['personalInfo'] ?? {},
-          'address':
-              widget.userData['location']?['address'] ??
+          'address': widget.userData['location']?['address'] ??
               widget.userData['personalInfo']?['address'],
           'age': age, // Add calculated age
         },
@@ -419,6 +417,10 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                           '${_calculateAge(personalInfo['dateOfBirth'])} years',
                         ),
                         _buildInfoRow(
+                          'Gender',
+                          personalInfo['gender'] ?? 'Not provided',
+                        ),
+                        _buildInfoRow(
                           'Address',
                           locationInfo['address'] ??
                               personalInfo['address'] ??
@@ -474,31 +476,30 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                                           ?.cast<String>() ??
                                       [])
                                   .map((skill) {
-                                    return Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFE6F0F7),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                          color: const Color(
-                                            0xFF003B73,
-                                          ).withValues(alpha: 0.3),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        skill,
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 14,
-                                          color: const Color(0xFF003B73),
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    );
-                                  })
-                                  .toList(),
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE6F0F7),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: const Color(
+                                    0xFF003B73,
+                                  ).withValues(alpha: 0.3),
+                                ),
+                              ),
+                              child: Text(
+                                skill,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  color: const Color(0xFF003B73),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
                       ],
                     ),
@@ -556,12 +557,14 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                       children: [
                         _buildInfoRow(
                           'From',
-                          widget.userData['serviceInfo']?['workingHours']?['from'] ??
+                          widget.userData['serviceInfo']?['workingHours']
+                                  ?['from'] ??
                               'Not provided',
                         ),
                         _buildInfoRow(
                           'To',
-                          widget.userData['serviceInfo']?['workingHours']?['to'] ??
+                          widget.userData['serviceInfo']?['workingHours']
+                                  ?['to'] ??
                               'Not provided',
                         ),
                         _buildInfoRow(
@@ -583,35 +586,33 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
-                          children:
-                              ((widget.userData['availability']?['workingDays']
-                                              as List<dynamic>?)
-                                          ?.cast<String>() ??
-                                      [])
-                                  .map((day) {
-                                    return Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFE6F0F7),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                          color: const Color(0xFF003B73),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        day.toString(),
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w500,
-                                          color: const Color(0xFF003B73),
-                                        ),
-                                      ),
-                                    );
-                                  })
-                                  .toList(),
+                          children: ((widget.userData['availability']
+                                          ?['workingDays'] as List<dynamic>?)
+                                      ?.cast<String>() ??
+                                  [])
+                              .map((day) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE6F0F7),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: const Color(0xFF003B73),
+                                ),
+                              ),
+                              child: Text(
+                                day.toString(),
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: const Color(0xFF003B73),
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
                       ],
                     ),
@@ -667,8 +668,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                               : 'Not provided (optional)',
                           isVerified:
                               widget.userData['proofOfWorkPaths'] != null &&
-                              (widget.userData['proofOfWorkPaths'] as List)
-                                  .isNotEmpty,
+                                  (widget.userData['proofOfWorkPaths'] as List)
+                                      .isNotEmpty,
                         ),
                         _buildInfoRow(
                           'Face Scan',
@@ -993,8 +994,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
       int age = today.year - birthDate.year;
 
       // Adjust age if birthday hasn't occurred yet this year
-      final bool hasHadBirthdayThisYear =
-          today.month > birthDate.month ||
+      final bool hasHadBirthdayThisYear = today.month > birthDate.month ||
           (today.month == birthDate.month && today.day >= birthDate.day);
 
       if (!hasHadBirthdayThisYear) {

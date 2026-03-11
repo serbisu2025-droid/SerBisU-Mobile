@@ -1,0 +1,274 @@
+```mermaid
+erDiagram
+    ADMIN_NOTIFICATIONS {
+        string title
+        string message
+        string type
+        string targetRole
+        timestamp createdAt
+        boolean read
+    }
+    ADMIN_PRESENCE {
+        boolean online
+        timestamp lastSeen
+    }
+    ADMINS {
+        string fullName
+        string email
+        string status
+        timestamp createdAt
+        string createdBy
+        string photoURL
+        string role
+    }
+    BANNERS {
+        string title
+        string description
+        number position
+        string link
+        boolean active
+        timestamp updatedAt
+        string image
+        timestamp createdAt
+    }
+    BOOKINGS {
+        string date
+        string address
+        string notes
+        string mapSnapshotUrl
+        string customerName
+        map bookingDetails
+        string homeownerId
+        string referenceNumber
+        map provider
+        string price
+        string providerId
+        string jobType
+        timestamp createdAt
+        boolean notificationSent
+        string status
+        timestamp updatedAt
+        timestamp completionRequestedAt
+        timestamp completedAt
+        number rating
+        timestamp ratedAt
+        string ratingComment
+        string reason
+        string workerId
+        map worker
+    }
+    CATEGORIES {
+        string name
+        boolean active
+        timestamp createdAt
+        string description
+        string color
+        string icon
+        timestamp updatedAt
+    }
+    CHAT_ROOMS {
+        array typingUsers
+        string providerProfilePic
+        null customerProfilePic
+        string providerId
+        string customerId
+        string customerName
+        string providerName
+        timestamp createdAt
+        string lastMessage
+        string serviceName
+        string jobId
+        timestamp lastMessageTime
+        string bookingId
+        number unreadCustomerMessages
+        number unreadProviderMessages
+    }
+    CHAT_ROOMS_MESSAGES {
+        string senderId
+        string text
+        string type
+        timestamp timestamp
+    }
+    CHAT_ROOMS ||--|{ CHAT_ROOMS_MESSAGES : contains
+    GENERAL_SETTINGS {
+        string updatedBy
+        string contactEmail
+        string supportPhone
+        string timeZone
+        string platformName
+        string adminEmail
+        timestamp updatedAt
+    }
+    HOMEOWNERS {
+        string firstName
+        string lastName
+        string mobileNumber
+        geopoint coordinates
+        string location
+        string email
+        number age
+        string status
+        timestamp createdAt
+        string fcmToken
+        string platform
+        timestamp tokenUpdatedAt
+        string profileImageUrl
+        timestamp updatedAt
+        boolean isOnline
+        timestamp lastSeen
+    }
+    LOGS {
+        string userId
+        string event
+        string level
+        string category
+        string source
+        string ipAddress
+        string userAgent
+        map details
+        timestamp timestamp
+        string userDisplayInfo
+        string localIpAddress
+        string deviceId
+    }
+    NOTIFICATIONS {
+        string userId
+        string title
+        string message
+        string type
+        boolean isRead
+        map actionData
+        timestamp timestamp
+        string userType
+        string chatRoomId
+        string bookingId
+    }
+    OTP_CODES {
+        string phone
+        string codeHash
+        string salt
+        timestamp createdAt
+        timestamp expiresAt
+        number attempts
+        number maxAttempts
+        string status
+    }
+    SEARCH_LOGS {
+        string searchTerm
+        string source
+        string userId
+        timestamp timestamp
+    }
+    SERVICES {
+        string name
+        string category
+        boolean active
+        timestamp createdAt
+        array skills
+        string description
+        string iconBgColor
+        string icon
+        timestamp updatedAt
+    }
+    SKILLED_WORKERS {
+        map personalInfo
+        map priceRate
+        number rating
+        map serviceInfo
+        string faceScanUrl
+        map availability
+        string profileImage
+        string brgyClearanceFileName
+        array skills
+        string uid
+        string email
+        array serviceAreas
+        string idFrontUrl
+        string idBackUrl
+        string brgyClearanceUrl
+        array proofOfWorkUrls
+        number totalRatings
+        geopoint coordinates
+        array services
+        string documentId
+        map location
+        number orders
+        number age
+        timestamp createdAt
+        map verificationData
+        timestamp tokenUpdatedAt
+        string fcmToken
+        string platform
+        boolean isOnline
+        timestamp lastSeen
+        boolean isVerified
+        timestamp verifiedAt
+        null rejectionReason
+        string verifiedBy
+        string status
+        timestamp updatedAt
+        map servicePricing
+    }
+    SKILLED_WORKERS_GALLERY {
+        boolean isProofOfWork
+        string imageUrl
+        string caption
+        timestamp timestamp
+    }
+    SKILLED_WORKERS ||--|{ SKILLED_WORKERS_GALLERY : contains
+    SMS_ANNOUNCEMENTS {
+        string message
+        string target
+        string status
+        number recipientsCount
+        timestamp sentAt
+    }
+    SMS_CAMPAIGNS {
+        array recipientGroups
+        string title
+        string message
+        array customRecipients
+        number totalRecipients
+        string status
+        timestamp createdAt
+        timestamp sentAt
+        map apiResponse
+        map stats
+        map results
+        timestamp completedAt
+    }
+    SUPPORT_REQUESTS {
+        null resolvedAt
+        string subject
+        string userPhone
+        string source
+        string userName
+        string message
+        string priority
+        string userId
+        null assignedTo
+        null response
+        string userEmail
+        string userType
+        string category
+        timestamp createdAt
+        timestamp updatedAt
+        string adminResponse
+        string respondedBy
+        timestamp respondedAt
+        string status
+        timestamp firstResponseTime
+        timestamp lastResponseTime
+        string lastResponse
+    }
+    TIPS {
+        string title
+        string content
+        string category
+        string target
+        boolean active
+        map style
+        timestamp createdAt
+        timestamp updatedAt
+    }
+```

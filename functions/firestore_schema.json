@@ -1,0 +1,336 @@
+{
+  "admin_notifications": {
+    "fields": {
+      "title": "string",
+      "message": "string",
+      "type": "string",
+      "targetRole": "string",
+      "createdAt": "timestamp",
+      "read": "boolean"
+    },
+    "subcollections": {}
+  },
+  "admin_presence": {
+    "fields": {
+      "online": "boolean",
+      "lastSeen": "timestamp"
+    },
+    "subcollections": {}
+  },
+  "admins": {
+    "fields": {
+      "fullName": "string",
+      "email": "string",
+      "status": "string",
+      "createdAt": "timestamp",
+      "createdBy": "string",
+      "photoURL": "string",
+      "role": "string"
+    },
+    "subcollections": {}
+  },
+  "banners": {
+    "fields": {
+      "title": "string",
+      "description": "string",
+      "position": "number",
+      "link": "string",
+      "active": "boolean",
+      "updatedAt": "timestamp",
+      "image": "string",
+      "createdAt": "timestamp"
+    },
+    "subcollections": {}
+  },
+  "bookings": {
+    "fields": {
+      "date": "string",
+      "address": "string",
+      "notes": "string",
+      "mapSnapshotUrl": "string",
+      "customerName": "string",
+      "bookingDetails": "map",
+      "homeownerId": "string",
+      "referenceNumber": "string",
+      "provider": "map",
+      "price": "string",
+      "providerId": "string",
+      "jobType": "string",
+      "createdAt": "timestamp",
+      "notificationSent": "boolean",
+      "status": "string",
+      "updatedAt": "timestamp",
+      "completionRequestedAt": "timestamp",
+      "completedAt": "timestamp",
+      "rating": "number",
+      "ratedAt": "timestamp",
+      "ratingComment": "string",
+      "reason": "string",
+      "workerId": "string",
+      "worker": "map"
+    },
+    "subcollections": {}
+  },
+  "categories": {
+    "fields": {
+      "name": "string",
+      "active": "boolean",
+      "createdAt": "timestamp",
+      "description": "string",
+      "color": "string",
+      "icon": "string",
+      "updatedAt": "timestamp"
+    },
+    "subcollections": {}
+  },
+  "chat_rooms": {
+    "fields": {
+      "typingUsers": "array",
+      "providerProfilePic": "string",
+      "customerProfilePic": "null",
+      "providerId": "string",
+      "customerId": "string",
+      "customerName": "string",
+      "providerName": "string",
+      "createdAt": "timestamp",
+      "lastMessage": "string",
+      "serviceName": "string",
+      "jobId": "string",
+      "lastMessageTime": "timestamp",
+      "bookingId": "string",
+      "unreadCustomerMessages": "number",
+      "unreadProviderMessages": "number"
+    },
+    "subcollections": {
+      "messages": {
+        "fields": {
+          "senderId": "string",
+          "text": "string",
+          "type": "string",
+          "timestamp": "timestamp"
+        },
+        "subcollections": {}
+      }
+    }
+  },
+  "general_settings": {
+    "fields": {
+      "updatedBy": "string",
+      "contactEmail": "string",
+      "supportPhone": "string",
+      "timeZone": "string",
+      "platformName": "string",
+      "adminEmail": "string",
+      "updatedAt": "timestamp"
+    },
+    "subcollections": {}
+  },
+  "homeowners": {
+    "fields": {
+      "firstName": "string",
+      "lastName": "string",
+      "mobileNumber": "string",
+      "coordinates": "geopoint",
+      "location": "string",
+      "email": "string",
+      "age": "number",
+      "status": "string",
+      "createdAt": "timestamp",
+      "fcmToken": "string",
+      "platform": "string",
+      "tokenUpdatedAt": "timestamp",
+      "profileImageUrl": "string",
+      "updatedAt": "timestamp",
+      "isOnline": "boolean",
+      "lastSeen": "timestamp"
+    },
+    "subcollections": {}
+  },
+  "logs": {
+    "fields": {
+      "userId": "string",
+      "event": "string",
+      "level": "string",
+      "category": "string",
+      "source": "string",
+      "ipAddress": "string",
+      "userAgent": "string",
+      "details": "map",
+      "timestamp": "timestamp",
+      "userDisplayInfo": "string",
+      "localIpAddress": "string",
+      "deviceId": "string"
+    },
+    "subcollections": {}
+  },
+  "notifications": {
+    "fields": {
+      "userId": "string",
+      "title": "string",
+      "message": "string",
+      "type": "string",
+      "isRead": "boolean",
+      "actionData": "map",
+      "timestamp": "timestamp",
+      "userType": "string",
+      "chatRoomId": "string",
+      "bookingId": "string"
+    },
+    "subcollections": {}
+  },
+  "otp_codes": {
+    "fields": {
+      "phone": "string",
+      "codeHash": "string",
+      "salt": "string",
+      "createdAt": "timestamp",
+      "expiresAt": "timestamp",
+      "attempts": "number",
+      "maxAttempts": "number",
+      "status": "string"
+    },
+    "subcollections": {}
+  },
+  "search_logs": {
+    "fields": {
+      "searchTerm": "string",
+      "source": "string",
+      "userId": "string",
+      "timestamp": "timestamp"
+    },
+    "subcollections": {}
+  },
+  "services": {
+    "fields": {
+      "name": "string",
+      "category": "string",
+      "active": "boolean",
+      "createdAt": "timestamp",
+      "skills": "array",
+      "description": "string",
+      "iconBgColor": "string",
+      "icon": "string",
+      "updatedAt": "timestamp"
+    },
+    "subcollections": {}
+  },
+  "skilled_workers": {
+    "fields": {
+      "personalInfo": "map",
+      "priceRate": "map",
+      "rating": "number",
+      "serviceInfo": "map",
+      "faceScanUrl": "string",
+      "availability": "map",
+      "profileImage": "string",
+      "brgyClearanceFileName": "string",
+      "skills": "array",
+      "uid": "string",
+      "email": "string",
+      "serviceAreas": "array",
+      "idFrontUrl": "string",
+      "idBackUrl": "string",
+      "brgyClearanceUrl": "string",
+      "proofOfWorkUrls": "array",
+      "totalRatings": "number",
+      "coordinates": "geopoint",
+      "services": "array",
+      "documentId": "string",
+      "location": "map",
+      "orders": "number",
+      "age": "number",
+      "createdAt": "timestamp",
+      "verificationData": "map",
+      "tokenUpdatedAt": "timestamp",
+      "fcmToken": "string",
+      "platform": "string",
+      "isOnline": "boolean",
+      "lastSeen": "timestamp",
+      "isVerified": "boolean",
+      "verifiedAt": "timestamp",
+      "rejectionReason": "null",
+      "verifiedBy": "string",
+      "status": "string",
+      "updatedAt": "timestamp",
+      "servicePricing": "map"
+    },
+    "subcollections": {
+      "gallery": {
+        "fields": {
+          "isProofOfWork": "boolean",
+          "imageUrl": "string",
+          "caption": "string",
+          "timestamp": "timestamp"
+        },
+        "subcollections": {}
+      }
+    }
+  },
+  "sms_announcements": {
+    "fields": {
+      "message": "string",
+      "target": "string",
+      "status": "string",
+      "recipientsCount": "number",
+      "sentAt": "timestamp"
+    },
+    "subcollections": {}
+  },
+  "sms_campaigns": {
+    "fields": {
+      "recipientGroups": "array",
+      "title": "string",
+      "message": "string",
+      "customRecipients": "array",
+      "totalRecipients": "number",
+      "status": "string",
+      "createdAt": "timestamp",
+      "sentAt": "timestamp",
+      "apiResponse": "map",
+      "stats": "map",
+      "results": "map",
+      "completedAt": "timestamp"
+    },
+    "subcollections": {}
+  },
+  "support_requests": {
+    "fields": {
+      "resolvedAt": "null",
+      "subject": "string",
+      "userPhone": "string",
+      "source": "string",
+      "userName": "string",
+      "message": "string",
+      "priority": "string",
+      "userId": "string",
+      "assignedTo": "null",
+      "response": "null",
+      "userEmail": "string",
+      "userType": "string",
+      "category": "string",
+      "createdAt": "timestamp",
+      "updatedAt": "timestamp",
+      "adminResponse": "string",
+      "respondedBy": "string",
+      "respondedAt": "timestamp",
+      "status": "string",
+      "firstResponseTime": "timestamp",
+      "lastResponseTime": "timestamp",
+      "lastResponse": "string"
+    },
+    "subcollections": {}
+  },
+  "tips": {
+    "fields": {
+      "title": "string",
+      "content": "string",
+      "category": "string",
+      "target": "string",
+      "active": "boolean",
+      "style": "map",
+      "createdAt": "timestamp",
+      "updatedAt": "timestamp"
+    },
+    "subcollections": {}
+  }
+}

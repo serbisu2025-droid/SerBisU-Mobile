@@ -105,6 +105,7 @@ interface SkilledWorker {
     location?: any;
     lastSeen?: any;
     isOnline?: boolean;
+    gender?: string;
     rejectionReason?: string;
     activeJobs?: number;
     profileImage?: string;
@@ -197,10 +198,11 @@ export default function SkilledWorkersPage() {
                     providerType: data.serviceInfo?.providerType || data.providerType || 'Freelancer',
                     isVerified: data.status === 'verified',
                     jobsCompleted: data.orders || 0,
-                    location: data.personalInfo?.address || data.location?.address || 'Unknown',
+                    location: data.personalInfo?.address || data.location?.address || data.address || 'Unknown',
                     age: data.personalInfo?.age || data.age || 'N/A',
-                    experience: data.serviceInfo?.experience || 'N/A',
-                    address: data.personalInfo?.address || data.location?.address || 'Unknown',
+                    gender: data.personalInfo?.gender || data.gender || 'N/A',
+                    experience: data.serviceInfo?.experience || data.experience || 'N/A',
+                    address: data.personalInfo?.address || data.location?.address || data.address || 'Unknown',
 
                     // Exhaustive fallbacks for document URLs (ID FRONT)
                     idFrontPath: data.idFrontPath || docs.idFrontPath || docs.idFront || data.idFront || data.id_front || docs.id_front || docs.idFrontImage || data.idFrontImage,
@@ -704,7 +706,7 @@ export default function SkilledWorkersPage() {
                                                         <div className="p-1 bg-orange-500/10 rounded-lg">
                                                             <User className="w-3.5 h-3.5 text-orange-500" />
                                                         </div>
-                                                        <span className="text-xs font-medium text-text-light">{worker.age} Years Old</span>
+                                                        <span className="text-xs font-medium text-text-light">{worker.age} Years Old • {worker.gender}</span>
                                                     </div>
                                                 </div>
                                             </td>
@@ -907,7 +909,7 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate, adminNames }: { w
                             <div className="grid grid-cols-2 gap-6 bg-background/50 p-6 rounded-3xl border border-border/50">
                                 <DetailItem icon={<Mail className="w-4 h-4" />} label="Email Address" value={worker.email} />
                                 <DetailItem icon={<Phone className="w-4 h-4" />} label="Phone Number" value={worker.phoneNumber} />
-                                <DetailItem icon={<Calendar className="w-4 h-4" />} label="Age" value={worker.age} />
+                                <DetailItem icon={<Calendar className="w-4 h-4" />} label="Age / Gender" value={`${worker.age} Years Old / ${worker.gender}`} />
                                 <DetailItem icon={<MapPin className="w-4 h-4" />} label="Main Location" value={worker.location} />
                             </div>
 

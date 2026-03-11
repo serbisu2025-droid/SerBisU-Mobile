@@ -93,6 +93,7 @@ interface Service {
     priceRange?: string;
     status: 'active' | 'inactive';
     icon?: string;
+    skills?: string[];
 }
 
 interface PlatformTip {
@@ -128,7 +129,7 @@ export default function SettingsPage() {
     const [adminForm, setAdminForm] = useState({ fullName: '', email: '', password: '', role: 'super_admin', status: 'active', photoURL: '' });
     const [bannerForm, setBannerForm] = useState({ title: '', description: '', imageUrl: '', status: 'active' });
     const [categoryForm, setCategoryForm] = useState({ name: '', color: '#3b82f6', status: 'active', icon: '' });
-    const [serviceForm, setServiceForm] = useState({ name: '', categoryId: '', status: 'active', priceRange: '', icon: '' });
+    const [serviceForm, setServiceForm] = useState({ name: '', categoryId: '', status: 'active', priceRange: '', icon: '', skills: '' });
     const [tipForm, setTipForm] = useState({ title: '', content: '', category: '', target: 'both', active: true, emoji: '💡' });
 
     // File upload states
@@ -333,19 +334,30 @@ export default function SettingsPage() {
                     break;
                 case 'banner':
                     collectionName = 'banners';
-                    payload = { ...bannerForm };
-                    if (imageUrl) payload.imageUrl = imageUrl;
+                    payload = {
+                        ...bannerForm,
+                        active: bannerForm.status === 'active'
+                    };
+                    if (imageUrl) payload.image = imageUrl; // Mobile expects 'image'
                     break;
                 case 'category':
                     collectionName = 'categories';
-                    payload = { ...categoryForm };
+                    payload = {
+                        ...categoryForm,
+                        active: categoryForm.status === 'active'
+                    };
                     if (imageUrl) payload.icon = imageUrl;
                     break;
                 case 'service':
                     collectionName = 'services';
+                    const selectedCategory = categories.find(c => c.id === serviceForm.categoryId);
                     payload = {
                         ...serviceForm,
-                        categoryName: categories.find(c => c.id === serviceForm.categoryId)?.name || ''
+                        category: selectedCategory?.name || 'General', // Mobile expects 'category'
+                        categoryName: selectedCategory?.name || 'General', // Keep for Admin UI
+                        active: serviceForm.status === 'active', // Mobile expects boolean 'active'
+                        skills: serviceForm.skills.split(',').map(s => s.trim()).filter(s => s !== ''),
+                        iconBgColor: selectedCategory?.color || '#3b82f6' // Mobile uses this for circle bg
                     };
                     if (imageUrl) payload.icon = imageUrl;
                     break;
@@ -379,7 +391,7 @@ export default function SettingsPage() {
         setAdminForm({ fullName: '', email: '', password: '', role: 'super_admin', status: 'active', photoURL: '' });
         setBannerForm({ title: '', description: '', imageUrl: '', status: 'active' });
         setCategoryForm({ name: '', color: '#3b82f6', status: 'active', icon: '' });
-        setServiceForm({ name: '', categoryId: '', status: 'active', priceRange: '', icon: '' });
+        setServiceForm({ name: '', categoryId: '', status: 'active', priceRange: '', icon: '', skills: '' });
         setTipForm({ title: '', content: '', category: '', target: 'both', active: true, emoji: '💡' });
         setIsModalOpen(true);
     };
@@ -685,7 +697,14 @@ export default function SettingsPage() {
                                                         <div className="absolute right-4 bottom-5 flex items-center gap-2 opacity-0 group-hover:opacity-100 translate-x-12 group-hover:translate-x-0 transition-all duration-300">
                                                             <button onClick={() => {
                                                                 setEditingId(svc.id);
-                                                                setServiceForm({ name: svc.name, categoryId: svc.categoryId, status: svc.status, priceRange: svc.priceRange || '', icon: svc.icon || '' });
+                                                                setServiceForm({
+                                                                    name: svc.name,
+                                                                    categoryId: svc.categoryId,
+                                                                    status: svc.status,
+                                                                    priceRange: svc.priceRange || '',
+                                                                    icon: svc.icon || '',
+                                                                    skills: svc.skills ? svc.skills.join(', ') : ''
+                                                                });
                                                                 setPreviewUrl(svc.icon || null);
                                                                 setModalType('service');
                                                                 setIsModalOpen(true);
@@ -1030,6 +1049,18 @@ export default function SettingsPage() {
                                                 <option value="">Select Category...</option>
                                                 {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                                             </select>
+                                        </div>
+                                        <div className="md:col-span-2 space-y-2">
+                                            <label className="text-[10px] font-black uppercase tracking-widest text-text-light mb-2 block">Associated Skills (Comma Separated)</label>
+                                            <textarea
+                                                value={serviceForm.skills}
+                                                onChange={(e) => setServiceForm({ ...serviceForm, skills: e.target.value })}
+                                                placeholder="e.g. Installation, Repair, Maintenance, Troubleshooting"
+                                                className="w-full px-6 py-4 bg-background border-2 border-border/40 rounded-2xl font-bold text-sm h-32 resize-none"
+                                            />
+                                            <p className="text-[9px] text-text-light/50 font-bold mt-2">
+                                                💡 These skills will be selectable by workers who offer this service in the mobile app.
+                                            </p>
                                         </div>
                                     </>
                                 )}
