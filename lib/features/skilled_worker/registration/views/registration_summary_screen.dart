@@ -44,6 +44,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
       // Upload all documents in parallel for faster submission
       String? idFrontUrl, idBackUrl, faceScanUrl;
       String? brgyClearanceUrl;
+      String? resumeUrl;
+      String? tesdaCertUrl;
       List<String> proofOfWorkUrls = [];
 
       // Create list of upload tasks
@@ -96,6 +98,34 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         }());
       }
 
+      // Resume upload
+      if (widget.userData['resumePath'] != null) {
+        uploadTasks.add(() async {
+          final file = File(widget.userData['resumePath']);
+          final fileName = file.path.split('/').last;
+          final isPdf = fileName.toLowerCase().endsWith('.pdf');
+          final resumeRef = FirebaseStorage.instance.ref().child(
+                'skilled_workers/${user.uid}/resume${isPdf ? '.pdf' : '.jpg'}',
+              );
+          await resumeRef.putFile(file);
+          resumeUrl = await resumeRef.getDownloadURL();
+        }());
+      }
+
+      // TESDA Certification upload
+      if (widget.userData['tesdaCertPath'] != null) {
+        uploadTasks.add(() async {
+          final file = File(widget.userData['tesdaCertPath']);
+          final fileName = file.path.split('/').last;
+          final isPdf = fileName.toLowerCase().endsWith('.pdf');
+          final tesdaRef = FirebaseStorage.instance.ref().child(
+                'skilled_workers/${user.uid}/tesda_cert${isPdf ? '.pdf' : '.jpg'}',
+              );
+          await tesdaRef.putFile(file);
+          tesdaCertUrl = await tesdaRef.getDownloadURL();
+        }());
+      }
+
       // Proof of Work uploads (for freelancers)
       if (widget.userData['proofOfWorkPaths'] != null) {
         final proofPaths =
@@ -126,6 +156,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'idBackUrl': idBackUrl,
         'faceScanUrl': faceScanUrl,
         'brgyClearanceUrl': brgyClearanceUrl,
+        'resumeUrl': resumeUrl,
+        'tesdaCertUrl': tesdaCertUrl,
         'proofOfWorkUrls': proofOfWorkUrls,
         'submittedAt': FieldValue.serverTimestamp(),
         // Store original file names
@@ -171,6 +203,8 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
         'idBackUrl': idBackUrl,
         'faceScanUrl': faceScanUrl,
         'brgyClearanceUrl': brgyClearanceUrl,
+        'resumeUrl': resumeUrl,
+        'tesdaCertUrl': tesdaCertUrl,
         'proofOfWorkUrls': proofOfWorkUrls,
         'verificationData': verificationData,
         'age': age, // Add age at top level for easy access
@@ -660,6 +694,20 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                               widget.userData['brgyClearancePath'] != null,
                         ),
                         _buildInfoRow(
+                          'Resume/Biodata',
+                          widget.userData['resumePath'] != null
+                              ? 'Uploaded'
+                              : 'Not provided',
+                          isVerified: widget.userData['resumePath'] != null,
+                        ),
+                        _buildInfoRow(
+                          'TESDA Certification',
+                          widget.userData['tesdaCertPath'] != null
+                              ? 'Uploaded'
+                              : 'Not provided (optional)',
+                          isVerified: widget.userData['tesdaCertPath'] != null,
+                        ),
+                        _buildInfoRow(
                           'Proof of Work',
                           widget.userData['proofOfWorkPaths'] != null &&
                                   (widget.userData['proofOfWorkPaths'] as List)
@@ -810,6 +858,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                                     width: 20,
                                     height: 20,
                                     repeat: true,
+                                    color: Colors.white,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -844,6 +893,7 @@ class _RegistrationSummaryScreenState extends State<RegistrationSummaryScreen> {
                       size: 140,
                       message: 'Submitting registration...',
                       submessage: 'Please wait',
+                      color: Colors.white,
                     ),
                   ),
                 ),

@@ -94,8 +94,7 @@ class _AppTutorialScreenState extends State<AppTutorialScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
+      body: Column(
           children: [
             // Header with skip button
             Padding(
@@ -216,7 +215,6 @@ class _AppTutorialScreenState extends State<AppTutorialScreen> {
             ),
           ],
         ),
-      ),
     );
   }
 

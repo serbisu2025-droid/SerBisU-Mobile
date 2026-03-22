@@ -29,6 +29,8 @@ class RegistrationController extends GetxController {
   final idFrontPath = ''.obs;
   final idBackPath = ''.obs;
   final brgyClearancePath = ''.obs;
+  final resumePath = ''.obs;
+  final tesdaCertPath = ''.obs;
   final proofOfWorkPaths = <String>[].obs;
   final selectedServices = <String>[].obs;
   final selectedSkills = <String>[].obs;
@@ -142,6 +144,8 @@ class RegistrationController extends GetxController {
     String? idFront,
     String? idBack,
     String? brgyClearance,
+    String? resume,
+    String? tesdaCert,
     List<String>? proofOfWork,
   }) {
     if (idFront != null) {
@@ -155,6 +159,14 @@ class RegistrationController extends GetxController {
     if (brgyClearance != null) {
       brgyClearancePath.value = brgyClearance;
       userData['brgyClearancePath'] = brgyClearance;
+    }
+    if (resume != null) {
+      resumePath.value = resume;
+      userData['resumePath'] = resume;
+    }
+    if (tesdaCert != null) {
+      tesdaCertPath.value = tesdaCert;
+      userData['tesdaCertPath'] = tesdaCert;
     }
     if (proofOfWork != null) {
       proofOfWorkPaths.value = proofOfWork;
@@ -246,6 +258,8 @@ class RegistrationController extends GetxController {
     idFrontPath.value = '';
     idBackPath.value = '';
     brgyClearancePath.value = '';
+    resumePath.value = '';
+    tesdaCertPath.value = '';
     proofOfWorkPaths.clear();
     selectedServices.clear();
     selectedSkills.clear();
@@ -267,7 +281,9 @@ class RegistrationController extends GetxController {
   bool isFaceVerified() => faceVerified.value && faceScanPath.value.isNotEmpty;
   bool isIdTypeSelected() => selectedIdType.value.isNotEmpty;
   bool areDocumentsUploaded() =>
-      idFrontPath.value.isNotEmpty && brgyClearancePath.value.isNotEmpty;
+      idFrontPath.value.isNotEmpty && 
+      brgyClearancePath.value.isNotEmpty &&
+      resumePath.value.isNotEmpty;
   bool areServicesSelected() => selectedServices.isNotEmpty;
   bool areSkillsSelected() => selectedSkills.isNotEmpty;
   bool areWorkingHoursSet() =>

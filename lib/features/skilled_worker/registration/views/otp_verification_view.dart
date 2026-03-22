@@ -80,6 +80,7 @@ class OtpVerificationView extends GetView<OtpVerificationController> {
                               width: 16,
                               height: 16,
                               repeat: true,
+                              color: const Color(0xFF003B73),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -129,6 +130,7 @@ class OtpVerificationView extends GetView<OtpVerificationController> {
                                     width: 24,
                                     height: 24,
                                     repeat: true,
+                                    color: Colors.white,
                                   ),
                                 )
                               : Text(

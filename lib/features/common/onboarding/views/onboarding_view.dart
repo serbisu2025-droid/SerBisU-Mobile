@@ -68,8 +68,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     return Scaffold(
       backgroundColor: colors[_currentPage],
-      body: SafeArea(
-        child: Column(
+      body: Column(
           children: [
             Expanded(
               flex: 3,
@@ -263,7 +262,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ],
         ),
-      ),
     );
   }
 }

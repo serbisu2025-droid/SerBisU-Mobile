@@ -317,6 +317,7 @@ class _PriceRateScreenState extends State<PriceRateScreen> {
                                   width: 20,
                                   height: 20,
                                   repeat: true,
+                                  color: Colors.white,
                                 ),
                               )
                             : Text(

@@ -81,7 +81,7 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: controller.firstNameController,
-                        textCapitalization: TextCapitalization.words,
+                        textCapitalization: TextCapitalization.characters,
                         decoration: InputDecoration(
                           hintText: 'Enter your first name',
                           hintStyle: GoogleFonts.poppins(
@@ -122,7 +122,7 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: controller.middleNameController,
-                        textCapitalization: TextCapitalization.words,
+                        textCapitalization: TextCapitalization.characters,
                         decoration: InputDecoration(
                           hintText: 'Enter your middle name',
                           hintStyle: GoogleFonts.poppins(
@@ -162,7 +162,7 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: controller.lastNameController,
-                        textCapitalization: TextCapitalization.words,
+                        textCapitalization: TextCapitalization.characters,
                         decoration: InputDecoration(
                           hintText: 'Enter your last name',
                           hintStyle: GoogleFonts.poppins(
@@ -387,6 +387,7 @@ class PersonalInfoView extends GetView<PersonalInfoController> {
                                     width: 24,
                                     height: 24,
                                     repeat: true,
+                                    color: Colors.white,
                                   ),
                                 )
                               : Text(

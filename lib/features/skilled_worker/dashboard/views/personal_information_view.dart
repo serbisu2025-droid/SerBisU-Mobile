@@ -580,6 +580,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                           Expanded(
                             child: TextField(
                               controller: _addressController,
+                              textCapitalization: TextCapitalization.characters,
                               onChanged: (val) {
                                 _searchPlaces(val);
                                 // Need to trigger rebuild for search results
@@ -1262,6 +1263,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                               horizontal: 16, vertical: 8),
                           child: TextFormField(
                             controller: _bioController,
+                            textCapitalization: TextCapitalization.characters,
                             maxLength: 150,
                             maxLines: 8,
                             decoration: InputDecoration(
@@ -1425,6 +1427,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   Widget _buildAddressField() {
     return TextFormField(
       controller: _addressController,
+      textCapitalization: TextCapitalization.characters,
       validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
       decoration: InputDecoration(
         labelText: 'Service Address',
@@ -1587,6 +1590,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   }) {
     return TextFormField(
       controller: controller,
+      textCapitalization: TextCapitalization.characters,
       keyboardType: keyboardType,
       validator: validator,
       enabled: enabled,

@@ -38,6 +38,14 @@ interface SkilledWorker {
     activityStatus: "active" | "inactive" | "offline";
     gender?: string;
     profileImage?: string;
+    servicePricing?: Record<string, {
+        baseRate?: number | string;
+        rateType?: string;
+    }>;
+    priceRate?: {
+        baseRate?: number | string;
+        rateType?: string;
+    };
 }
 
 export default function ViewWorkersPage() {
@@ -82,7 +90,9 @@ export default function ViewWorkersPage() {
                         experience: data.serviceInfo?.experience || data.experience || 'N/A',
                         activityStatus,
                         profileImage: data.profileImage,
-                        isVerified: data.status === 'verified' || data.isVerified === true
+                        isVerified: data.status === 'verified' || data.isVerified === true,
+                        servicePricing: data.servicePricing || {},
+                        priceRate: data.priceRate || {}
                     } as any;
                 })
                 .filter(w => w.isVerified);
@@ -248,6 +258,22 @@ export default function ViewWorkersPage() {
                                                     </div>
                                                     {worker.serviceType}
                                                 </div>
+                                                {worker.servicePricing && Object.keys(worker.servicePricing).length > 0 ? (
+                                                    <div className="mt-2 space-y-1">
+                                                        {Object.entries(worker.servicePricing).slice(0, 1).map(([service, price]) => (
+                                                            <div key={service} className="text-[10px] font-bold text-primary flex items-center gap-1">
+                                                                <span>₱{price.baseRate} {price.rateType === 'Per Hour' ? '/hr' : price.rateType === 'Per Day' ? '/day' : '/job'}</span>
+                                                            </div>
+                                                        ))}
+                                                        {Object.keys(worker.servicePricing).length > 1 && (
+                                                            <span className="text-[9px] text-text-light italic">+{Object.keys(worker.servicePricing).length - 1} more rates</span>
+                                                        )}
+                                                    </div>
+                                                ) : worker.priceRate?.baseRate ? (
+                                                    <div className="mt-2 text-[10px] font-bold text-primary">
+                                                        ₱{worker.priceRate.baseRate} {worker.priceRate.rateType === 'Per Hour' ? '/hr' : worker.priceRate.rateType === 'Per Day' ? '/day' : '/job'}
+                                                    </div>
+                                                ) : null}
                                             </td>
                                             <td className="px-8 py-6">
                                                 <div className="flex items-center gap-2 text-xs font-bold text-text-light">

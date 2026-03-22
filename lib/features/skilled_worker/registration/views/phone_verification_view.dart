@@ -215,6 +215,7 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
                                       width: 24,
                                       height: 24,
                                       repeat: true,
+                                      color: Colors.white,
                                     ),
                                   )
                                 : Text(

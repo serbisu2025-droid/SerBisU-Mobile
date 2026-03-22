@@ -1,14 +1,27 @@
 {
-    "hosting": {
-        "site": "serbisuadmin",
-        "source": ".",
-        "frameworksBackend": {
-            "region": "us-central1"
-        },
-        "ignore": [
-            "firebase.json",
-            "**/.*",
-            "**/node_modules/**"
-        ]
-    }
+  "hosting": {
+    "site": "serbisuadmin",
+    "source": ".",
+    "frameworksBackend": {
+      "region": "us-central1"
+    },
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      ".next/**",
+      "*firebase-adminsdk*.json"
+    ]
+  },
+  "functions": {
+    "source": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      ".next/**",
+      "public/**",
+      "*firebase-adminsdk*.json"
+    ]
+  }
 }

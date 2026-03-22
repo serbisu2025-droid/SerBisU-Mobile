@@ -334,6 +334,7 @@ class _SkillsSelectionScreenState extends State<SkillsSelectionScreen> {
                           const SizedBox(height: 12),
                           TextFormField(
                             controller: _bioController,
+                            textCapitalization: TextCapitalization.characters,
                             maxLength: 500,
                             maxLines: 6,
                             decoration: InputDecoration(

@@ -145,6 +145,7 @@ class IdTypeSelectionView extends GetView<IdTypeSelectionController> {
                                     width: 24,
                                     height: 24,
                                     repeat: true,
+                                    color: Colors.white,
                                   ),
                                 )
                               : Text(

@@ -526,6 +526,7 @@ class _LocationScreenState extends State<LocationScreen> {
                   child: TextField(
                     controller: _addressController,
                     onChanged: _searchPlaces,
+                    textCapitalization: TextCapitalization.characters,
                     style: GoogleFonts.poppins(
                       fontSize: 16,
                       color: const Color(0xFF003B73),

@@ -11,7 +11,7 @@ import 'package:serbisu/features/homeowner/search/views/worker_details_view.dart
 /// filtering, user location, and navigation to worker details.
 class ServiceDetailsController extends GetxController {
   /// Arguments passed via Get.arguments when navigating to this screen.
-  late String serviceName;
+  final RxString serviceName = ''.obs;
   late String iconPath;
   late bool isNetworkImage;
   String? serviceId;
@@ -54,13 +54,13 @@ class ServiceDetailsController extends GetxController {
     super.onInit();
     final args = Get.arguments as Map<String, dynamic>?;
     if (args != null) {
-      serviceName = args['serviceName'] as String? ?? '';
+      serviceName.value = args['serviceName'] as String? ?? '';
       iconPath = args['iconPath'] as String? ?? '';
       isNetworkImage = args['isNetworkImage'] as bool? ?? false;
       serviceId = args['serviceId'] as String?;
       description = args['description'] as String?;
     } else {
-      serviceName = '';
+      serviceName.value = '';
       iconPath = '';
       isNetworkImage = false;
     }
@@ -151,7 +151,7 @@ class ServiceDetailsController extends GetxController {
     dynamic baseRate,
     String rateType = 'Per Hour',
   ]) {
-    final priceRate = getPriceRateForService(data, serviceName);
+    final priceRate = getPriceRateForService(data, serviceName.value);
     final br = baseRate ?? priceRate?['baseRate'];
     double? rate;
     if (br is num) rate = br.toDouble();
@@ -175,7 +175,7 @@ class ServiceDetailsController extends GetxController {
       'id': docId,
       'name': data['personalInfo']?['fullName'] ?? 'Unknown',
       'businessName': data['businessInfo']?['businessName']?.toString() ?? '',
-      'serviceType': data['serviceInfo']?['serviceType'] ?? serviceName,
+      'serviceType': data['serviceInfo']?['serviceType'] ?? serviceName.value,
       'profileImage': data['profileImage'] ?? '',
       'rating': (data['rating'] ?? 0).toDouble(),
       'isVerified': data['status'] == 'verified',
@@ -248,7 +248,7 @@ class ServiceDetailsController extends GetxController {
       final QuerySnapshot queryA = await FirebaseFirestore.instance
           .collection('skilled_workers')
           .where('status', isEqualTo: 'verified')
-          .where('serviceInfo.serviceType', isEqualTo: serviceName)
+          .where('serviceInfo.serviceType', isEqualTo: serviceName.value)
           .get();
 
       for (var doc in queryA.docs) {
@@ -260,7 +260,7 @@ class ServiceDetailsController extends GetxController {
         final QuerySnapshot queryB = await FirebaseFirestore.instance
             .collection('skilled_workers')
             .where('status', isEqualTo: 'verified')
-            .where('serviceType', isEqualTo: serviceName)
+            .where('serviceType', isEqualTo: serviceName.value)
             .get();
         for (var doc in queryB.docs) {
           final data = doc.data() as Map<String, dynamic>;
@@ -272,7 +272,7 @@ class ServiceDetailsController extends GetxController {
         final QuerySnapshot queryC = await FirebaseFirestore.instance
             .collection('skilled_workers')
             .where('status', isEqualTo: 'verified')
-            .where('services', arrayContains: serviceName)
+            .where('services', arrayContains: serviceName.value)
             .get();
         for (var doc in queryC.docs) {
           final data = doc.data() as Map<String, dynamic>;
@@ -318,7 +318,7 @@ class ServiceDetailsController extends GetxController {
       if (serviceData == null) {
         final query = await FirebaseFirestore.instance
             .collection('services')
-            .where('name', isEqualTo: serviceName)
+            .where('name', isEqualTo: serviceName.value)
             .limit(1)
             .get();
         if (query.docs.isNotEmpty) {
@@ -364,7 +364,7 @@ class ServiceDetailsController extends GetxController {
                     'rateType': displayPriceType.toString(),
                   }
                 : (data['priceRate'] ??
-                    getPriceRateForService(data, serviceName) ?? {});
+                    getPriceRateForService(data, serviceName.value) ?? {});
 
         Get.to(
           () => WorkerDetailsScreen(
@@ -396,7 +396,7 @@ class ServiceDetailsController extends GetxController {
             worker: {
               'uid': worker['id'],
               'name': worker['name'],
-              'serviceType': worker['serviceType'] ?? serviceName,
+              'serviceType': worker['serviceType'] ?? serviceName.value,
               'profileImage': worker['profileImage'],
               'rating': worker['rating'],
               'location': worker['location'] ?? {},
@@ -412,7 +412,7 @@ class ServiceDetailsController extends GetxController {
           worker: {
             'uid': worker['id'],
             'name': worker['name'],
-            'serviceType': worker['serviceType'] ?? serviceName,
+            'serviceType': worker['serviceType'] ?? serviceName.value,
             'profileImage': worker['profileImage'],
             'rating': worker['rating'],
             'location': worker['location'] ?? {},

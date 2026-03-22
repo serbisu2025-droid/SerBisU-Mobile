@@ -16,6 +16,7 @@ class LottieLoading extends StatelessWidget {
     this.submessage,
     this.size = 180,
     this.repeat = true,
+    this.color,
   });
 
   /// Optional short message below the animation (e.g. "Submitting your booking...").
@@ -24,33 +25,37 @@ class LottieLoading extends StatelessWidget {
   /// Optional secondary line (e.g. "Please wait a moment").
   final String? submessage;
 
-  /// Width and height of the Lottie animation.
+  /// Width and height of the loading indicator container.
   final double size;
 
-  /// Whether the animation loops (default true for loading).
+  /// Unused now that we use CircularProgressIndicator, but kept for compatibility.
   final bool repeat;
+
+  /// Color of the circular loading spinner.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         SizedBox(
-          width: size,
-          height: size,
-          child: Lottie.asset(
-            AppAnimations.loadingAnimation,
-            fit: BoxFit.contain,
-            repeat: repeat,
+          width: size * 0.4, // Making the spinner smaller than the original Lottie size
+          height: size * 0.4,
+          child: CircularProgressIndicator(
+            valueColor: AlwaysStoppedAnimation<Color>(color ?? const Color(0xFF003B73)),
+            strokeWidth: 3,
           ),
         ),
         if (message != null && message!.isNotEmpty) ...[
-          SizedBox(height: size * 0.12),
+          const SizedBox(height: 24),
           Text(
             message!,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.w500,
-              color: Colors.black87,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF1A1A1A),
+              fontSize: 16,
             ),
             textAlign: TextAlign.center,
           ),
@@ -59,9 +64,10 @@ class LottieLoading extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             submessage!,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: Colors.black54),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Colors.grey[600],
+              fontSize: 14,
+            ),
             textAlign: TextAlign.center,
           ),
         ],
@@ -83,6 +89,7 @@ class AppLottie extends StatelessWidget {
     this.height,
     this.fit = BoxFit.contain,
     this.repeat = true,
+    this.color,
   });
 
   final String assetPath;
@@ -90,9 +97,27 @@ class AppLottie extends StatelessWidget {
   final double? height;
   final BoxFit fit;
   final bool repeat;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    // If it's the loading animation, show a CircularProgressIndicator instead
+    if (assetPath == AppAnimations.loadingAnimation) {
+      return SizedBox(
+        width: width ?? 24,
+        height: height ?? 24,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          valueColor: AlwaysStoppedAnimation<Color>(
+            color ?? 
+            (Theme.of(context).primaryColor == Colors.white 
+                ? Colors.white 
+                : const Color(0xFF003B73)),
+          ),
+        ),
+      );
+    }
+
     return Lottie.asset(
       assetPath,
       width: width,

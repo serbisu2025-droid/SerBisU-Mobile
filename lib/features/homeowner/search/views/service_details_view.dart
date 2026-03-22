@@ -21,7 +21,7 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
           onPressed: () => Get.back(),
         ),
         title: Obx(() => Text(
-              controller.serviceName,
+              controller.serviceName.value,
               style: GoogleFonts.poppins(
                 color: Colors.white,
                 fontSize: 18,
@@ -108,7 +108,7 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
           ),
           const SizedBox(height: 16),
           Text(
-            controller.serviceName,
+            controller.serviceName.value,
             style: GoogleFonts.poppins(
               fontSize: 24,
               fontWeight: FontWeight.w600,
@@ -399,7 +399,7 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
                       ],
                       Text(
                         worker['serviceType']?.toString() ??
-                            controller.serviceName,
+                            controller.serviceName.value,
                         style: GoogleFonts.poppins(
                           fontSize: 12,
                           color: const Color(0xFF003B73),

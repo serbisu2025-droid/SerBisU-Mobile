@@ -768,8 +768,7 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Stack(
+      body: Stack(
           children: [
             // Logo positioned independently - won't affect other elements
             Positioned(
@@ -952,6 +951,7 @@ class _SignInScreenState extends State<SignInScreen> {
                                   width: 20,
                                   height: 20,
                                   repeat: true,
+                                  color: Colors.white,
                                 ),
                               )
                             : Text(
@@ -1021,7 +1021,6 @@ class _SignInScreenState extends State<SignInScreen> {
             ),
           ],
         ),
-      ),
       resizeToAvoidBottomInset: true,
     );
   }

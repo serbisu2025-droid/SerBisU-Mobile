@@ -110,11 +110,21 @@ interface SkilledWorker {
     activeJobs?: number;
     profileImage?: string;
     serviceAreas?: string[];
+    servicePricing?: Record<string, {
+        baseRate?: number | string;
+        rateType?: string;
+    }>;
+    priceRate?: {
+        baseRate?: number | string;
+        rateType?: string;
+    };
     // Documents
     idFrontPath?: string;
     idBackPath?: string;
     faceScanPath?: string;
     brgyClearancePath?: string;
+    resumePath?: string;
+    tesdaCertPath?: string;
     businessPermitPath?: string;
     sectRegistrationPath?: string;
     proofOfWorkPaths?: string[];
@@ -216,11 +226,21 @@ export default function SkilledWorkersPage() {
                     // Exhaustive fallbacks for document URLs (BRGY CLEARANCE)
                     brgyClearancePath: data.brgyClearancePath || docs.brgyClearancePath || data.brgyClearanceUrl || docs.brgyClearanceUrl || docs.brgyClearance || data.brgyClearance || data.brgy_clearance || docs.brgy_clearance || data.barangayClearance || docs.barangayClearance,
 
+                    // Exhaustive fallbacks for document URLs (RESUME)
+                    resumePath: data.resumePath || docs.resumePath || data.resumeUrl || docs.resumeUrl || docs.resume || data.resume || data.biodata || docs.biodata,
+
+                    // Exhaustive fallbacks for document URLs (TESDA CERT)
+                    tesdaCertPath: data.tesdaCertPath || docs.tesdaCertPath || data.tesdaUrl || docs.tesdaUrl || data.tesdaCertUrl || docs.tesdaCertUrl || docs.tesda || data.tesda || data.tesda_cert || docs.tesda_cert,
+
                     // Exhaustive fallbacks for document URLs (BUSINESS PERMIT)
                     businessPermitPath: data.businessPermitPath || docs.businessPermitPath || data.businessPermitUrl || docs.businessPermitUrl || docs.businessPermit || data.businessPermit || data.business_permit || docs.business_permit || data.permitUrl || docs.permitUrl,
 
                     // Exhaustive fallbacks for document URLs (SECT REGISTRATION)
                     sectRegistrationPath: data.sectRegistrationPath || docs.sectRegistrationPath || data.sectRegistrationUrl || docs.sectRegistrationUrl || docs.sectRegistration || data.sectRegistration || data.sect_registration || docs.sect_registration || data.dtiUrl || docs.dtiUrl || data.secUrl || docs.secUrl,
+
+                    // Price and Service Pricing
+                    servicePricing: data.servicePricing || {},
+                    priceRate: data.priceRate || {},
 
                     // Proof of Work
                     proofOfWorkPaths: data.proofOfWorkPaths || docs.proofOfWorkPaths || data.proofOfWorkUrls || docs.proofOfWorkUrls || data.workSamples,
@@ -692,6 +712,23 @@ export default function SkilledWorkersPage() {
                                                         </div>
                                                         <span className="text-xs font-medium text-text-light">{worker.experience} Level</span>
                                                     </div>
+                                                    {worker.servicePricing && Object.keys(worker.servicePricing).length > 0 ? (
+                                                        <div className="mt-2 space-y-1">
+                                                            {Object.entries(worker.servicePricing).slice(0, 2).map(([service, price]) => (
+                                                                <div key={service} className="text-[10px] font-bold text-primary flex items-center gap-1">
+                                                                    <span className="opacity-60 truncate max-w-[80px]">{service}:</span>
+                                                                    <span>₱{price.baseRate} {price.rateType === 'Per Hour' ? '/hr' : price.rateType === 'Per Day' ? '/day' : '/job'}</span>
+                                                                </div>
+                                                            ))}
+                                                            {Object.keys(worker.servicePricing).length > 2 && (
+                                                                <span className="text-[9px] text-text-light italic">+{Object.keys(worker.servicePricing).length - 2} more rates</span>
+                                                            )}
+                                                        </div>
+                                                    ) : worker.priceRate?.baseRate ? (
+                                                        <div className="mt-2 text-[10px] font-bold text-primary">
+                                                            ₱{worker.priceRate.baseRate} {worker.priceRate.rateType === 'Per Hour' ? '/hr' : worker.priceRate.rateType === 'Per Day' ? '/day' : '/job'}
+                                                        </div>
+                                                    ) : null}
                                                 </div>
                                             </td>
                                             <td className="px-8 py-6">
@@ -966,6 +1003,34 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate, adminNames }: { w
                                         <p className="text-xs font-black text-text-light/60 uppercase mb-2">Service Jurisdictions</p>
                                         <p className="text-sm font-bold text-text">{worker.serviceAreas?.join(", ") || "Main location only"}</p>
                                     </div>
+                                    
+                                    {/* Service Rates Section */}
+                                    <div className="p-5 bg-primary/5 rounded-xl border border-primary/20">
+                                        <p className="text-xs font-black text-primary uppercase mb-3 flex items-center gap-2">
+                                            <Star className="w-3 h-3" /> Service Rates
+                                        </p>
+                                        <div className="space-y-3">
+                                            {worker.servicePricing && Object.keys(worker.servicePricing).length > 0 ? (
+                                                Object.entries(worker.servicePricing).map(([service, price]) => (
+                                                    <div key={service} className="flex items-center justify-between py-2 border-b border-primary/10 last:border-0">
+                                                        <span className="text-sm font-bold text-text">{service}</span>
+                                                        <span className="text-sm font-black text-primary">
+                                                            ₱{price.baseRate} <span className="text-[10px] uppercase opacity-60">/ {price.rateType?.replace('Per ', '')}</span>
+                                                        </span>
+                                                    </div>
+                                                ))
+                                            ) : worker.priceRate?.baseRate ? (
+                                                <div className="flex items-center justify-between py-2">
+                                                    <span className="text-sm font-bold text-text">Base Rate</span>
+                                                    <span className="text-sm font-black text-primary">
+                                                        ₱{worker.priceRate.baseRate} <span className="text-[10px] uppercase opacity-60">/ {worker.priceRate.rateType?.replace('Per ', '')}</span>
+                                                    </span>
+                                                </div>
+                                            ) : (
+                                                <p className="text-xs text-text-light italic">No rates specified</p>
+                                            )}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -982,6 +1047,8 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate, adminNames }: { w
                                         <DocPreview label="ID Front" url={worker.idFrontPath} workerId={worker.id} />
                                         <DocPreview label="ID Back" url={worker.idBackPath} workerId={worker.id} />
                                         <DocPreview label="BRGY Clearance" url={worker.brgyClearancePath} workerId={worker.id} />
+                                        <DocPreview label="Resume" url={worker.resumePath} workerId={worker.id} />
+                                        <DocPreview label="TESDA Cert" url={worker.tesdaCertPath} workerId={worker.id} />
                                     </>
                                 ) : (
                                     <>
@@ -1237,7 +1304,18 @@ function DocPreview({ label, url, workerId }: { label: string, url?: string, wor
                     onClick={() => window.open(displayUrl, '_blank')}
                     className="relative group aspect-[4/3] rounded-2xl overflow-hidden cursor-pointer border border-border/50 shadow-sm"
                 >
-                    <img src={displayUrl} alt={label} className="w-full h-full object-cover transition-transform group-hover:scale-110" />
+                    {displayUrl.toLowerCase().includes('.pdf') || url?.toLowerCase().includes('.pdf') ? (
+                        <div className="w-full h-full bg-background flex flex-col items-center justify-center p-4">
+                            <div className="p-3 bg-red-100 rounded-2xl mb-2">
+                                <FileText className="w-8 h-8 text-red-600" />
+                            </div>
+                            <span className="text-[10px] font-black text-red-600 uppercase tracking-widest text-center line-clamp-2">
+                                PDF Document
+                            </span>
+                        </div>
+                    ) : (
+                        <img src={displayUrl} alt={label} className="w-full h-full object-cover transition-transform group-hover:scale-110" />
+                    )}
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                         <Eye className="w-8 h-8 text-white" />
                     </div>

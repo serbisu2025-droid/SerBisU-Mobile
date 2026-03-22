@@ -27,6 +27,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
   String? _licenseFrontPath;
   String? _licenseBackPath;
   String? _brgyClearancePath;
+  String? _resumePath;
+  String? _tesdaCertPath;
   final List<String> _proofOfWorkPaths = [];
   bool _isProcessing = false;
   final DocumentAIService _documentAIService = DocumentAIService();
@@ -693,9 +695,13 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       final bool pdfOnly =
           documentType == 'BusinessPermit' ||
           documentType == 'SECTRegistration';
+      final bool allowsPdf =
+          pdfOnly || documentType == 'Resume' || documentType == 'TesdaCert';
       final String acceptedFileTypes = pdfOnly
           ? 'PDF files only'
-          : 'Images (JPG, PNG) or PDF files';
+          : allowsPdf
+              ? 'Images (JPG, PNG) or PDF files'
+              : 'Images (JPG, PNG)';
 
       // Show bottom sheet to choose between camera and file upload
       final choice = await showModalBottomSheet<String>(
@@ -827,6 +833,10 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           setState(() {
             if (documentType == 'BrgyClearance') {
               _brgyClearancePath = image.path;
+            } else if (documentType == 'Resume') {
+              _resumePath = image.path;
+            } else if (documentType == 'TesdaCert') {
+              _tesdaCertPath = image.path;
             } else if (documentType == 'ProofOfWork') {
               _proofOfWorkPaths.add(image.path);
             }
@@ -862,6 +872,10 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
           setState(() {
             if (documentType == 'BrgyClearance') {
               _brgyClearancePath = filePath;
+            } else if (documentType == 'Resume') {
+              _resumePath = filePath;
+            } else if (documentType == 'TesdaCert') {
+              _tesdaCertPath = filePath;
             } else if (documentType == 'ProofOfWork') {
               _proofOfWorkPaths.add(filePath);
             }
@@ -1110,6 +1124,46 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           ),
                           const SizedBox(height: 32),
 
+                          // Resume/Biodata (required)
+                          Text(
+                            'Resume/Biodata (required)',
+                            style: GoogleFonts.poppins(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF1A1A1A),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _buildSimpleUploadButton(
+                            isUploaded: _resumePath != null,
+                            imagePath: _resumePath,
+                            onUpload: () => _uploadAdditionalDocument('Resume'),
+                            onChange: () => _uploadAdditionalDocument('Resume'),
+                            documentType: 'Resume/Biodata',
+                          ),
+                          const SizedBox(height: 32),
+
+                          // TESDA Certifications (optional)
+                          Text(
+                            'TESDA Certifications (optional)',
+                            style: GoogleFonts.poppins(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF1A1A1A),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _buildSimpleUploadButton(
+                            isUploaded: _tesdaCertPath != null,
+                            imagePath: _tesdaCertPath,
+                            onUpload: () =>
+                                _uploadAdditionalDocument('TesdaCert'),
+                            onChange: () =>
+                                _uploadAdditionalDocument('TesdaCert'),
+                            documentType: 'TESDA Certification',
+                          ),
+                          const SizedBox(height: 32),
+
                           // Proof of Work (optional, multiple images)
                           Text(
                             'Proof of Work (optional)',
@@ -1140,7 +1194,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                             final frontValid = frontResult?['isValid'] ?? false;
                             final hasRequiredDocs =
                                 _licenseFrontPath != null &&
-                                _brgyClearancePath != null;
+                                _brgyClearancePath != null &&
+                                _resumePath != null;
 
                             final bool canContinue =
                                 hasRequiredDocs && frontValid;
@@ -1185,6 +1240,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                     size: 140,
                     message: 'Uploading documents...',
                     submessage: 'Please wait',
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -1240,6 +1296,32 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         debugPrint('Brgy Clearance uploaded: $brgyClearanceUrl');
       }
 
+      // Upload Resume
+      String? resumeUrl;
+      if (_resumePath != null) {
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final extension = _resumePath!.toLowerCase().endsWith('.pdf') ? 'pdf' : 'jpg';
+        final storageRef = FirebaseStorage.instance.ref().child(
+              'skilled_workers/${user.uid}/documents/resume_$timestamp.$extension',
+            );
+        await storageRef.putFile(File(_resumePath!));
+        resumeUrl = await storageRef.getDownloadURL();
+        debugPrint('Resume uploaded: $resumeUrl');
+      }
+
+      // Upload TESDA Certification
+      String? tesdaCertUrl;
+      if (_tesdaCertPath != null) {
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final extension = _tesdaCertPath!.toLowerCase().endsWith('.pdf') ? 'pdf' : 'jpg';
+        final storageRef = FirebaseStorage.instance.ref().child(
+              'skilled_workers/${user.uid}/documents/tesda_cert_$timestamp.$extension',
+            );
+        await storageRef.putFile(File(_tesdaCertPath!));
+        tesdaCertUrl = await storageRef.getDownloadURL();
+        debugPrint('TESDA Certification uploaded: $tesdaCertUrl');
+      }
+
       // Upload Proof of Work images
       List<String> proofOfWorkUrls = [];
       if (_proofOfWorkPaths != [] && _proofOfWorkPaths.isNotEmpty) {
@@ -1262,6 +1344,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
         idFront: idFrontUrl ?? '',
         idBack: idBackUrl ?? '',
         brgyClearance: brgyClearanceUrl ?? '',
+        resume: resumeUrl ?? '',
+        tesdaCert: tesdaCertUrl ?? '',
         proofOfWork: proofOfWorkUrls,
       );
 
@@ -1271,6 +1355,8 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       debugPrint('   ID Front URL: $idFrontUrl');
       debugPrint('   ID Back URL: $idBackUrl');
       debugPrint('   Brgy Clearance URL: $brgyClearanceUrl');
+      debugPrint('   Resume URL: $resumeUrl');
+      debugPrint('   TESDA Certification URL: $tesdaCertUrl');
       debugPrint('   Proof of Work URLs: $proofOfWorkUrls');
       debugPrint('   UserData: ${regController.userData}');
       debugPrint('═══════════════════════════════════════');

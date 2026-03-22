@@ -18,8 +18,7 @@ class UIModeService {
     if (_isFullScreen && _isInitialized) return;
     
     SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.edgeToEdge,
-      overlays: [SystemUiOverlay.top],
+      SystemUiMode.immersiveSticky,
     );
     
     // Set system UI overlay style to ensure proper visibility
@@ -84,8 +83,7 @@ class UIModeService {
     
     // Use edgeToEdge mode which properly handles system UI visibility
     SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.edgeToEdge,
-      overlays: [SystemUiOverlay.top],
+      SystemUiMode.immersiveSticky,
     );
     
     // Ensure proper styling

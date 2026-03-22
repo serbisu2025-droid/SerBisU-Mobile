@@ -227,6 +227,7 @@ class ServiceOfferView extends GetView<ServiceOfferController> {
                           width: 24,
                           height: 24,
                           repeat: true,
+                          color: Colors.white,
                         ),
                       )
                     : Text(

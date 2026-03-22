@@ -74,8 +74,7 @@ class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
+      body: SingleChildScrollView(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24.0),
             child: Column(
@@ -226,7 +225,6 @@ class _RegistrationSuccessScreenState extends State<RegistrationSuccessScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 
