@@ -1,5 +1,6 @@
 "use client";
 
+export const dynamic = 'force-dynamic';
 
 import { useState, useEffect } from "react";
 import { db } from "@/lib/firebase";
@@ -18,6 +19,7 @@ import {
     X,
     UserCheck
 } from "lucide-react";
+import { sendSMSAction } from "@/app/actions/sms";
 
 interface Announcement {
     id: string;
@@ -158,21 +160,10 @@ export default function SMSAnnouncementsPage() {
                 return;
             }
 
-            // Semaphore API call
-            // We use a proxy or direct fetch if CORS allows, otherwise this would be a server-side route
-            // Since this is a client component, we'll use a direct fetch. 
-            // Note: In production, moving this to an API route is safer to hide the API key.
+            // Replaced raw /api/sms fetch with Server Action to prevent production 404s
+            const actionResult = await sendSMSAction(recipients.join(','), message);
 
-            const response = await fetch("/api/sms", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    numbers: recipients.join(','),
-                    message: message
-                })
-            });
-
-            if (response.ok) {
+            if (actionResult.success) {
                 // Record in Firestore
                 await addDoc(collection(db, "sms_announcements"), {
                     message,
@@ -191,8 +182,7 @@ export default function SMSAnnouncementsPage() {
                 alert(`Announcement sent successfully to ${recipients.length} recipients!`);
                 fetchHistory();
             } else {
-                const errorData = await response.json();
-                throw new Error(errorData.error || "Failed to send SMS via API");
+                throw new Error(actionResult.error || "Failed to send SMS via Action");
             }
 
         } catch (error) {

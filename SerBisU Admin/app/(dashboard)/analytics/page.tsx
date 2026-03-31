@@ -20,7 +20,8 @@ import {
     Coins,
     BarChart,
     FileText,
-    AlertCircle
+    AlertCircle,
+    Star
 } from "lucide-react";
 import {
     Chart as ChartJS,
@@ -352,8 +353,18 @@ function BookingsTab({ data }: { data: AnalyticsData }) {
                                         {i + 1}
                                     </div>
                                     <div>
-                                        <p className="font-black text-text text-sm group-hover:text-primary transition-colors">{p.name}</p>
-                                        <p className="text-[10px] font-bold text-text-light/50 uppercase tracking-tighter">{p.count} bookings</p>
+                                        <div className="flex items-center gap-2">
+                                            <p className="font-black text-text text-sm group-hover:text-primary transition-colors">{p.name}</p>
+                                            <div className="flex items-center gap-0.5 px-1.5 py-0.5 bg-yellow-400/10 rounded-lg">
+                                                <Star className="w-2.5 h-2.5 text-yellow-500 fill-current" />
+                                                <span className="text-[9px] font-black text-text-light">{p.rating?.toFixed(1) || "0.0"}</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <p className="text-[10px] font-bold text-text-light/50 uppercase tracking-tighter">{p.count} bookings</p>
+                                            <div className="w-1 h-1 bg-border rounded-full"></div>
+                                            <p className="text-[10px] font-bold text-success uppercase tracking-tighter font-mono">₱{p.earnings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                        </div>
                                     </div>
                                 </div>
                                 <div className="px-4 py-1.5 bg-primary/5 border border-primary/10 rounded-full">
@@ -379,6 +390,7 @@ function BookingsTab({ data }: { data: AnalyticsData }) {
                         <thead className="bg-[#F8FAFC] text-[#64748B] text-[11px] uppercase font-bold tracking-wider">
                             <tr>
                                 <th className="px-8 py-5 border-b border-border/10">Professional</th>
+                                <th className="px-8 py-5 border-b border-border/10 text-center">Rating</th>
                                 <th className="px-8 py-5 border-b border-border/10 text-right">Completed Jobs</th>
                                 <th className="px-8 py-5 border-b border-border/10 text-right">Total Earnings</th>
                                 <th className="px-8 py-5 border-b border-border/10 text-right">Average / Job</th>
@@ -389,6 +401,12 @@ function BookingsTab({ data }: { data: AnalyticsData }) {
                                 data.bookings.providerEarnings.map((p: any, i: number) => (
                                     <tr key={i} className="hover:bg-[#F8FAFC] transition-all">
                                         <td className="px-8 py-5 font-bold text-text text-sm">{p.name}</td>
+                                        <td className="px-8 py-5 whitespace-nowrap">
+                                            <div className="flex items-center justify-center gap-1 px-3 py-1 bg-yellow-400/5 rounded-full border border-yellow-400/10">
+                                                <Star className="w-3 h-3 text-yellow-500 fill-current" />
+                                                <span className="text-xs font-black text-text">{p.rating?.toFixed(1) || "0.0"}</span>
+                                            </div>
+                                        </td>
                                         <td className="px-8 py-5 text-right font-black text-text-light">{p.count}</td>
                                         <td className="px-8 py-5 text-right font-black text-success">
                                             ₱{p.earnings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

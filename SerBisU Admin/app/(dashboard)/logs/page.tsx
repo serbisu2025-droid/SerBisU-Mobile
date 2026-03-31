@@ -100,7 +100,7 @@ export default function LogsPage() {
 
     useEffect(() => {
         setLoading(true);
-        let q = query(collection(db, "logs"), orderBy("timestamp", "desc"), limit(200));
+        let q = query(collection(db, "logs"), orderBy("timestamp", "desc"), limit(1000));
 
         // Note: Complex combining of filters + ordering usually requires Firestore indexes.
         // For now we'll fetch a larger set and filter in memory to avoid index errors, 
@@ -137,17 +137,26 @@ export default function LogsPage() {
     const filteredLogs = useMemo(() => {
         return logs.filter(log => {
             const userInfo = extractUserInfo(log).toLowerCase();
+            const searchTermLower = searchTerm.toLowerCase();
             const matchesSearch =
-                log.event?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                log.userId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                log.category?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                userInfo.includes(searchTerm.toLowerCase());
+                log.event?.toLowerCase().includes(searchTermLower) ||
+                log.userId?.toLowerCase().includes(searchTermLower) ||
+                log.category?.toLowerCase().includes(searchTermLower) ||
+                userInfo.includes(searchTermLower);
+
+            const cat = log.category?.toLowerCase() || "";
+            const event = log.event?.toLowerCase() || "";
+            const userType = (log.userType as string)?.toLowerCase() || "";
+            const level = log.level?.toUpperCase() || "INFO";
 
             const matchesCategory = !activeCategory ||
-                (activeCategory === 'login' && log.event?.toLowerCase().includes('login')) ||
-                (activeCategory === 'logout' && log.event?.toLowerCase().includes('logout')) ||
-                (activeCategory === 'error' && log.level?.toUpperCase() === 'ERROR') ||
-                log.category?.toLowerCase() === activeCategory.toLowerCase();
+                (activeCategory === 'login' && event.includes('login')) ||
+                (activeCategory === 'logout' && event.includes('logout')) ||
+                (activeCategory === 'error' && level === 'ERROR') ||
+                (activeCategory === 'homeowners' && (cat.includes('homeowner') || userType.includes('homeowner'))) ||
+                (activeCategory === 'Skilled Workers' && (cat.includes('worker') || userType.includes('worker'))) ||
+                (activeCategory === 'booking' && (cat.includes('booking') || event.includes('booking'))) ||
+                cat === activeCategory.toLowerCase();
 
             let matchesDate = true;
             if (startDate || endDate) {
@@ -163,6 +172,11 @@ export default function LogsPage() {
             return matchesSearch && matchesCategory && matchesDate;
         });
     }, [logs, searchTerm, activeCategory, startDate, endDate]);
+
+    // Reset to page 1 when filters change
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, activeCategory, startDate, endDate]);
 
     const paginatedLogs = filteredLogs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
     const totalPages = Math.ceil(filteredLogs.length / itemsPerPage);
@@ -335,12 +349,14 @@ export default function LogsPage() {
                                     const userInfo = userMap[log.userId] || extractUserInfo(log);
 
                                     // Replace ID in event string if present
-                                    let displayEvent = log.event;
-                                    Object.keys(userMap).forEach(uid => {
-                                        if (displayEvent.includes(uid)) {
-                                            displayEvent = displayEvent.replace(uid, userMap[uid]);
-                                        }
-                                    });
+                                    let displayEvent = log.event || "";
+                                    if (displayEvent) {
+                                        Object.keys(userMap).forEach(uid => {
+                                            if (displayEvent.includes(uid)) {
+                                                displayEvent = displayEvent.replace(uid, userMap[uid]);
+                                            }
+                                        });
+                                    }
 
                                     return (
                                         <Fragment key={log.id}>

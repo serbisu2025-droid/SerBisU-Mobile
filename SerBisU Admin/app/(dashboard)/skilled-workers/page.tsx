@@ -684,13 +684,18 @@ export default function SkilledWorkersPage() {
                                                         )}></div>
                                                     </div>
                                                     <div>
-                                                        <p className="text-sm font-bold text-text group-hover:text-primary transition-colors">
+                                                        <p className="text-sm font-black text-text group-hover:text-primary transition-colors flex items-center gap-2">
                                                             {worker.fullName}
+                                                            <span className="flex items-center gap-0.5 text-yellow-500 bg-yellow-400/5 px-2 py-0.5 rounded-full border border-yellow-400/20 shadow-sm shadow-yellow-400/10">
+                                                                <Star className="w-3 h-3 fill-current" />
+                                                                <span className="text-[10px] font-black font-mono leading-none">{worker.rating?.toFixed(1) || "0.0"}</span>
+                                                            </span>
                                                         </p>
-                                                        <div className="flex items-center gap-2 mt-1">
+                                                        <p className="text-[11px] font-bold text-text-light/60 mt-0.5 leading-tight truncate max-w-[180px]">{worker.email}</p>
+                                                        <div className="flex items-center gap-2 mt-1.5">
                                                             <span className={cn(
-                                                                "text-[9px] font-black uppercase px-2 py-0.5 rounded-full",
-                                                                worker.providerType === 'Business' ? "bg-blue-600/10 text-blue-600" : "bg-teal-600/10 text-teal-600"
+                                                                "text-[9px] font-black uppercase px-2 py-0.5 rounded-full outline outline-1 outline-offset-1",
+                                                                worker.providerType === 'Business' ? "bg-blue-600/10 text-blue-600 outline-blue-600/20" : "bg-teal-600/10 text-teal-600 outline-teal-600/20"
                                                             )}>
                                                                 {worker.providerType}
                                                             </span>
@@ -958,13 +963,7 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate, adminNames }: { w
                                         <span className="text-2xl font-black">{worker.rating?.toFixed(1) || "0.0"}</span>
                                     </div>
                                 </div>
-                                <div className="w-px h-10 bg-white/20"></div>
                                 <div className="text-center">
-                                    <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">Jobs Done</p>
-                                    <p className="text-2xl font-black">{worker.jobsCompleted}</p>
-                                </div>
-                                <div className="w-px h-10 bg-white/20"></div>
-                                <div className="flex-1 text-right">
                                     <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">Activity</p>
                                     <span className="text-sm font-bold uppercase">{(worker as any).activityStatus}</span>
                                 </div>
@@ -1099,9 +1098,6 @@ function WorkerDetailsModal({ worker, onClose, onStatusUpdate, adminNames }: { w
                                             <OcrItem label="Middle Name" value={worker.verificationData.extractedFields?.middleName} />
                                             <OcrItem label="Last Name" value={worker.verificationData.extractedFields?.lastName} />
                                             <OcrItem label="Date of Birth" value={worker.verificationData.extractedFields?.dateOfBirth} />
-                                            <div className="md:col-span-2">
-                                                <OcrItem label="Address" value={worker.verificationData.extractedFields?.address} />
-                                            </div>
                                         </div>
                                         <div className="pt-4 border-t border-white/10">
                                             <p className="text-[9px] font-black uppercase text-white/40 mb-2">Raw Data Dump</p>

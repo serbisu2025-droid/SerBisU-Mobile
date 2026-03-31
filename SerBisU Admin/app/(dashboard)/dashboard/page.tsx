@@ -16,7 +16,8 @@ import {
     ChevronRight,
     Search,
     Loader2,
-    Coins
+    Coins,
+    Star
 } from "lucide-react";
 import { useEffect, useState, useMemo } from "react";
 import { db } from "@/lib/firebase";
@@ -79,6 +80,14 @@ const StatCard = ({ title, value, change, isUp, icon, iconBg }: StatCardProps) =
     </div>
 );
 
+const getNumericPrice = (value: any): number => {
+    if (!value) return 0;
+    if (typeof value === 'number') return value;
+    const cleaned = value.toString().replace(/[^\d.-]/g, '');
+    const parsed = parseFloat(cleaned);
+    return isNaN(parsed) ? 0 : parsed;
+};
+
 export default function DashboardPage() {
     const [stats, setStats] = useState({
         totalHomeowners: 0,
@@ -129,11 +138,7 @@ export default function DashboardPage() {
 
             let totalRevenue = 0;
             completed.forEach((job: any) => {
-                if (job.price) {
-                    const priceMatch = job.price.toString().match(/[0-9]+(\.[0-9]+)?/);
-                    const price = priceMatch ? parseFloat(priceMatch[0]) : 0;
-                    if (!isNaN(price)) totalRevenue += price;
-                }
+                totalRevenue += getNumericPrice(job.price);
             });
 
             // Growth Calculations (Simple version using createdAt if available)
@@ -164,20 +169,31 @@ export default function DashboardPage() {
                 revenueGrowth: "+18.2%"
             });
 
+            // Create Worker Rating Map
+            const workerRatingsMap: Record<string, number> = {};
+            workersSnap.docs.forEach(doc => {
+                workerRatingsMap[doc.id] = doc.data().rating || 0;
+            });
+
             // Recent Bookings (Clean data)
             const recent = [...bookings].sort((a: any, b: any) => {
                 const timeA = a.createdAt?.seconds || 0;
                 const timeB = b.createdAt?.seconds || 0;
                 return timeB - timeA;
-            }).map((b: any) => ({
-                id: b.id,
-                referenceNumber: b.referenceNumber || b.id,
-                customer: b.clientName || b.customerName || 'Anonymous',
-                service: b.serviceType || b.jobType || 'Unknown',
-                worker: b.worker?.name || b.workerName || 'N/A',
-                status: b.getStatus || b.status || 'Pending',
-                dateDisplay: b.createdAt?.toDate ? b.createdAt.toDate().toLocaleString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (b.date || 'N/A')
-            }));
+            }).map((b: any) => {
+                const workerId = b.workerId || b.worker?.id;
+                return {
+                    id: b.id,
+                    referenceNumber: b.referenceNumber || b.id,
+                    customer: b.clientName || b.customerName || 'Anonymous',
+                    service: b.serviceType || b.jobType || 'Unknown',
+                    worker: b.worker?.name || b.workerName || 'N/A',
+                    workerRating: workerId ? workerRatingsMap[workerId] : 0,
+                    status: b.getStatus || b.status || 'Pending',
+                    price: getNumericPrice(b.price),
+                    dateDisplay: b.createdAt?.toDate ? b.createdAt.toDate().toLocaleString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (b.date || 'N/A')
+                };
+            });
             setRecentBookings(recent);
 
             // Activity Chart Logic (matching original dashboard JS)
@@ -460,6 +476,7 @@ export default function DashboardPage() {
                                         <th className="px-4 py-4">Customer</th>
                                         <th className="px-4 py-4">Service</th>
                                         <th className="px-4 py-4">Worker</th>
+                                        <th className="px-4 py-4">Price</th>
                                         <th className="px-4 py-4">Status</th>
                                         <th className="px-4 py-4 text-right">Date</th>
                                     </tr>
@@ -467,7 +484,7 @@ export default function DashboardPage() {
                                 <tbody className="divide-y divide-border/20">
                                     {loading ? (
                                         <tr>
-                                            <td colSpan={6} className="px-4 py-24 text-center">
+                                            <td colSpan={7} className="px-4 py-24 text-center">
                                                 <div className="flex flex-col items-center gap-4">
                                                     <Loader2 className="w-10 h-10 animate-spin text-primary" />
                                                     <p className="font-black text-text-light/40 uppercase tracking-widest text-[11px]">Loading bookings...</p>
@@ -487,14 +504,25 @@ export default function DashboardPage() {
                                                     <p className="text-xs font-bold text-text-light">{job.service}</p>
                                                 </td>
                                                 <td className="px-4 py-5">
-                                                    <p className="text-xs font-bold text-text-light/80">{job.worker}</p>
+                                                    <div className="flex flex-col gap-1">
+                                                        <p className="text-xs font-black text-text uppercase tracking-tighter">{job.worker}</p>
+                                                        {job.workerRating > 0 && (
+                                                            <div className="flex items-center gap-1">
+                                                                <Star className="w-2.5 h-2.5 text-yellow-500 fill-yellow-500" />
+                                                                <span className="text-[10px] font-black text-text-light">{job.workerRating.toFixed(1)}</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-5">
+                                                    <p className="text-xs font-black text-primary">₱{(job.price || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                                                 </td>
                                                 <td className="px-4 py-5">
                                                     <span className={`px-3 py-1 text-[9px] font-black uppercase rounded-lg border tracking-tighter shadow-sm ${job.status?.toLowerCase() === 'completed'
                                                         ? 'bg-success/10 border-success/20 text-success'
                                                         : job.status?.toLowerCase() === 'cancelled' || job.status?.toLowerCase() === 'declined'
-                                                            ? 'bg-error/10 border-error/20 text-error'
-                                                            : 'bg-primary/10 border-primary/20 text-primary'
+                                                             ? 'bg-error/10 border-error/20 text-error'
+                                                             : 'bg-primary/10 border-primary/20 text-primary'
                                                         }`}>
                                                         {job.status}
                                                     </span>
@@ -506,7 +534,7 @@ export default function DashboardPage() {
                                         ))
                                     ) : (
                                         <tr>
-                                            <td colSpan={6} className="px-8 py-32 text-center text-text-light/50 font-black uppercase tracking-widest">No bookings found</td>
+                                            <td colSpan={7} className="px-8 py-32 text-center text-text-light/50 font-black uppercase tracking-widest">No bookings found</td>
                                         </tr>
                                     )}
                                 </tbody>

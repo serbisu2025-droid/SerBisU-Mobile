@@ -1,4 +1,6 @@
-    import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+
+export const dynamic = "force-dynamic";
 
 const SEMAPHORE_API_KEY = "19d2c681c1cde2ba78bb39a8174e444a";
 
@@ -22,15 +24,29 @@ export async function POST(request: Request) {
             })
         });
 
-        const result = await response.json();
+        let result;
+        const contentType = response.headers.get("content-type");
+        if (contentType && contentType.includes("application/json")) {
+            result = await response.json();
+        } else {
+            result = { raw: await response.text() };
+        }
 
         if (response.ok) {
             return NextResponse.json(result);
         } else {
-            return NextResponse.json({ error: 'Failed to send SMS via Semaphore', details: result }, { status: response.status });
+            console.error('Semaphore API Failed:', response.status, result);
+            return NextResponse.json({ 
+                error: 'Failed to send SMS via Semaphore', 
+                status: response.status,
+                details: result 
+            }, { status: response.status });
         }
-    } catch (error) {
-        console.error('API SMS Error:', error);
-        return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    } catch (error: any) {
+        console.error('API SMS Internal Error:', error);
+        return NextResponse.json({ 
+            error: 'Internal server error', 
+            details: error.message 
+        }, { status: 500 });
     }
 }

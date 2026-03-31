@@ -29,9 +29,10 @@ export default function RealTimeTriggers() {
             snapshot.docChanges().forEach(async (change) => {
                 if (change.type === "added") {
                     const data = change.doc.data();
+                    const subject = data.subject || 'No Subject';
                     await addDoc(collection(db, "admin_notifications"), {
                         title: "New Support Ticket",
-                        message: `${data.userName || 'User'} submitted a ticket: "${data.subject}"`,
+                        message: `${data.userName || 'User'} submitted a ticket: "${subject}"`,
                         type: data.priority === 'high' ? 'error' : 'warning',
                         read: false,
                         createdAt: serverTimestamp()
@@ -51,9 +52,11 @@ export default function RealTimeTriggers() {
                 if (change.type === "added") {
                     const data = change.doc.data();
                     if (data.status === 'pending' || !data.isVerified) {
+                        // Extract fullName from personalInfo if direct field is missing
+                        const workerName = data.fullName || data.personalInfo?.fullName || 'A new worker';
                         await addDoc(collection(db, "admin_notifications"), {
                             title: "Worker Application",
-                            message: `${data.fullName} registered and is pending verification.`,
+                            message: `${workerName} registered and is pending verification.`,
                             type: 'info',
                             read: false,
                             createdAt: serverTimestamp()
@@ -73,9 +76,16 @@ export default function RealTimeTriggers() {
             snapshot.docChanges().forEach(async (change) => {
                 if (change.type === "added") {
                     const data = change.doc.data();
+                    // jobType is used in Firestore instead of serviceName
+                    const serviceName = data.jobType || data.serviceName || 'Service';
+                    // customerName is used in Firestore instead of clientName
+                    const homeownerName = data.customerName || data.clientName || 'Homeowner';
+                    // worker name is usually in worker.name
+                    const workerName = data.worker?.name || 'Worker';
+
                     await addDoc(collection(db, "admin_notifications"), {
                         title: "New Booking Received",
-                        message: `Service booked: ${data.serviceName} by ${data.clientName || 'Homeowner'}.`,
+                        message: `${serviceName} booked by ${homeownerName} with ${workerName}.`,
                         type: 'success',
                         read: false,
                         createdAt: serverTimestamp()

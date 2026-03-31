@@ -54,29 +54,36 @@
   "hosting": [
     {
       "target": "app-main",
-      "public": "public",
+      "source": "SerBisU Landing Page",
+      "frameworksBackend": {
+        "region": "us-central1"
+      },
       "ignore": [
         "firebase.json",
         "**/.*",
         "**/node_modules/**"
-      ],
-      "rewrites": [
-        {
-          "source": "**",
-          "destination": "/index.html"
-        }
       ]
     },
     {
       "target": "serbisu-admin",
-      "public": "SerBisU Web",
+      "source": "SerBisU Admin",
+      "frameworksBackend": {
+        "region": "asia-southeast1"
+      },
+      "rewrites": [
+        {
+          "source": "**",
+          "run": {
+            "serviceId": "ssrserbisuadmin",
+            "region": "asia-southeast1"
+          }
+        }
+      ],
       "ignore": [
         "firebase.json",
         "**/.*",
         "**/node_modules/**"
-      ],
-      "cleanUrls": true,
-      "trailingSlash": false
+      ]
     }
   ],
   "storage": {

@@ -232,10 +232,16 @@ async function fetchBookingsAnalytics(startTimestamp: Timestamp, endTimestamp: T
         'in-progress': 0
     };
 
+    const workersSnapshot = await getDocs(collection(db, 'skilled_workers'));
+    const workerRatingsMap: Record<string, number> = {};
+    workersSnapshot.docs.forEach(doc => {
+        workerRatingsMap[doc.id] = doc.data().rating || 0;
+    });
+
     const hourlyBookings = Array(24).fill(0);
     const serviceTypes: Record<string, { count: number, color: string }> = {};
     const dailyBookings: Record<string, number> = {};
-    const providerStats: Record<string, { name: string, count: number, earnings: number }> = {};
+    const providerStats: Record<string, { name: string, count: number, earnings: number, rating: number }> = {};
     let totalRevenue = 0;
     let bookingsWithPrice = 0;
 
@@ -290,17 +296,26 @@ async function fetchBookingsAnalytics(startTimestamp: Timestamp, endTimestamp: T
             serviceTypes[serviceType].count++;
         }
 
-        if (data.providerId) {
-            const pName = data.providerName || data.provider?.name || data.provider?.fullName || data.provider?.personalInfo?.fullName || 'Unknown';
-            if (!providerStats[data.providerId]) {
-                providerStats[data.providerId] = { name: pName, count: 0, earnings: 0 };
+        const workerId = data.workerId || data.worker?.id;
+        if (workerId) {
+            const pName = data.workerName || data.worker?.name || data.providerName || data.provider?.name || 'Unknown';
+                if (!providerStats[workerId]) {
+                    providerStats[workerId] = { 
+                        name: pName, 
+                        count: 0, 
+                        earnings: 0,
+                        rating: workerRatingsMap[workerId] || 0
+                    };
+                }
+                
+                if (status === 'completed') {
+                    providerStats[workerId].count++;
+                    if (data.price) {
+                        const price = cleanRevenueData(data.price);
+                        providerStats[workerId].earnings += price;
+                    }
+                }
             }
-            providerStats[data.providerId].count++;
-            if (status === 'completed' && data.price) {
-                const price = cleanRevenueData(data.price);
-                providerStats[data.providerId].earnings += price;
-            }
-        }
 
         if (data.price && status === 'completed') {
             const price = cleanRevenueData(data.price);
@@ -312,7 +327,7 @@ async function fetchBookingsAnalytics(startTimestamp: Timestamp, endTimestamp: T
     });
 
     const topProviders = Object.values(providerStats)
-        .sort((a, b) => b.count - a.count)
+        .sort((a, b) => b.earnings - a.earnings)
         .map(p => ({
             ...p,
             percentage: filteredDocs.length > 0 ? (p.count / filteredDocs.length) * 100 : 0
