@@ -7,6 +7,8 @@ import 'dart:async';
 import 'package:lottie/lottie.dart';
 import 'package:serbisu/features/common/chat/realtime_chat/realtime_chat_view.dart';
 import 'package:serbisu/core/services/cache_service.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:shimmer/shimmer.dart';
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -720,10 +722,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(30),
                     child: imageUrl != null && imageUrl.isNotEmpty
-                        ? Image.network(
-                            imageUrl,
+                        ? CachedNetworkImage(
+                            imageUrl: imageUrl,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => CircleAvatar(
+                            placeholder: (context, url) => Shimmer.fromColors(
+                              baseColor: Colors.grey[300]!,
+                              highlightColor: Colors.grey[100]!,
+                              child: Container(color: Colors.white),
+                            ),
+                            errorWidget: (_, __, ___) => CircleAvatar(
                               backgroundColor: avatarColor,
                               child: Text(
                                 displayName.isNotEmpty
@@ -960,10 +967,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
           child: profilePic != null && profilePic.isNotEmpty
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(28),
-                  child: Image.network(
-                    profilePic,
+                  child: CachedNetworkImage(
+                    imageUrl: profilePic,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
+                    placeholder: (context, url) => Shimmer.fromColors(
+                      baseColor: Colors.grey[300]!,
+                      highlightColor: Colors.grey[100]!,
+                      child: Container(color: Colors.white),
+                    ),
+                    errorWidget: (context, url, error) {
                       return Center(
                         child: Text(
                           name.isNotEmpty ? name[0].toUpperCase() : '?',

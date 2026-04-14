@@ -5,6 +5,8 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:serbisu/features/homeowner/search/views/search_filter_view.dart';
 import 'package:serbisu/features/homeowner/search/controllers/service_details_controller.dart';
 import 'package:unicons/unicons.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:shimmer/shimmer.dart';
 
 class ServiceDetailsView extends GetView<ServiceDetailsController> {
   const ServiceDetailsView({super.key});
@@ -30,8 +32,9 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
             )),
         actions: [
           Obx(() {
-            if (controller.isLoadingWorkers.value)
+            if (controller.isLoadingWorkers.value) {
               return const SizedBox.shrink();
+            }
             if (controller.workers.isEmpty &&
                 controller.filteredWorkers.isEmpty) {
               return const SizedBox.shrink();
@@ -117,11 +120,13 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
             textAlign: TextAlign.center,
           ),
           Obx(() {
-            if (controller.isLoadingDescription.value)
+            if (controller.isLoadingDescription.value) {
               return const SizedBox.shrink();
+            }
             final desc = controller.serviceDescription.value;
-            if (desc == null || desc.trim().isEmpty)
+            if (desc == null || desc.trim().isEmpty) {
               return const SizedBox.shrink();
+            }
             return Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
@@ -144,12 +149,17 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
     if (controller.isNetworkImage) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: Image.network(
-          controller.iconPath,
+        child: CachedNetworkImage(
+          imageUrl: controller.iconPath,
           width: 60,
           height: 60,
           fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => _buildFallbackIcon(),
+          placeholder: (context, url) => Shimmer.fromColors(
+            baseColor: Colors.grey[300]!,
+            highlightColor: Colors.grey[100]!,
+            child: Container(color: Colors.white),
+          ),
+          errorWidget: (context, url, error) => _buildFallbackIcon(),
         ),
       );
     }
@@ -354,20 +364,39 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: Colors.grey[200],
-                  backgroundImage:
-                      (worker['profileImage']?.toString() ?? '').isNotEmpty
-                          ? NetworkImage(worker['profileImage'].toString())
-                          : null,
-                  child: (worker['profileImage']?.toString() ?? '').isEmpty
-                      ? Icon(
-                          UniconsLine.user,
-                          color: const Color(0xFF003B73),
-                          size: 30,
+                SizedBox(
+                  width: 60,
+                  height: 60,
+                  child: (worker['profileImage']?.toString() ?? '').isNotEmpty
+                      ? ClipOval(
+                          child: CachedNetworkImage(
+                            imageUrl: worker['profileImage'].toString(),
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Shimmer.fromColors(
+                              baseColor: Colors.grey[300]!,
+                              highlightColor: Colors.grey[100]!,
+                              child: Container(color: Colors.white),
+                            ),
+                            errorWidget: (context, url, error) => Center(
+                              child: Icon(
+                                UniconsLine.user,
+                                color: const Color(0xFF003B73),
+                                size: 28,
+                              ),
+                            ),
+                          ),
                         )
-                      : null,
+                      : Container(
+                          decoration: BoxDecoration(
+                            color: Colors.grey[200],
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            UniconsLine.user,
+                            color: const Color(0xFF003B73),
+                            size: 30,
+                          ),
+                        ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -406,7 +435,6 @@ class ServiceDetailsView extends GetView<ServiceDetailsController> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      // Distance (km) - always show; use "— km" when unknown
                       const SizedBox(height: 4),
                       Row(
                         children: [

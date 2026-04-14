@@ -9,6 +9,7 @@ import 'package:scrollable_clean_calendar/utils/enums.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:lottie/lottie.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
@@ -890,12 +891,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                               schedule['workerImage'].toString().isNotEmpty
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(12),
-                              child: Image.network(
-                                schedule['workerImage'],
+                              child: CachedNetworkImage(
+                                imageUrl: schedule['workerImage'],
                                 fit: BoxFit.cover,
                                 width: 60,
                                 height: 60,
-                                errorBuilder: (context, error, stackTrace) {
+                                placeholder: (context, url) => Shimmer.fromColors(
+                                  baseColor: Colors.grey[300]!,
+                                  highlightColor: Colors.grey[100]!,
+                                  child: Container(color: Colors.white),
+                                ),
+                                errorWidget: (context, url, error) {
                                   return Center(
                                     child: Text(
                                       schedule['workerName'].isNotEmpty
@@ -1250,15 +1256,19 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             schedule['workerImage'].toString().isNotEmpty
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(16),
-                            child: Image.network(
-                              schedule['workerImage'],
+                            child: CachedNetworkImage(
+                              imageUrl: schedule['workerImage'],
                               fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
+                              placeholder: (context, url) => Shimmer.fromColors(
+                                baseColor: Colors.grey[300]!,
+                                highlightColor: Colors.grey[100]!,
+                                child: Container(color: Colors.white),
+                              ),
+                              errorWidget: (context, url, error) {
                                 return Center(
                                   child: Text(
                                     schedule['workerName'].isNotEmpty
-                                        ? schedule['workerName'][0]
-                                            .toUpperCase()
+                                        ? schedule['workerName'][0].toUpperCase()
                                         : '?',
                                     style: const TextStyle(
                                       color: Colors.white,

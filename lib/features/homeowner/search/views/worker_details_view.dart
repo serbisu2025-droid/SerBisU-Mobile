@@ -7,6 +7,7 @@ import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:timeago/timeago.dart' as timeago;
+import 'package:cached_network_image/cached_network_image.dart';
 
 class WorkerDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> worker;
@@ -1427,28 +1428,15 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.network(
-                            item['imageUrl'],
+                          CachedNetworkImage(
+                            imageUrl: item['imageUrl'],
                             fit: BoxFit.cover,
-                            loadingBuilder: (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return Container(
-                                color: Colors.grey[200],
-                                child: Center(
-                                  child: CircularProgressIndicator(
-                                    value: loadingProgress.expectedTotalBytes !=
-                                            null
-                                        ? loadingProgress
-                                                .cumulativeBytesLoaded /
-                                            loadingProgress.expectedTotalBytes!
-                                        : null,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                        const Color(0xFF003B73)),
-                                  ),
-                                ),
-                              );
-                            },
-                            errorBuilder: (context, error, stackTrace) {
+                            placeholder: (context, url) => Shimmer.fromColors(
+                              baseColor: Colors.grey[300]!,
+                              highlightColor: Colors.grey[100]!,
+                              child: Container(color: Colors.white),
+                            ),
+                            errorWidget: (context, url, error) {
                               return Container(
                                 color: Colors.grey[200],
                                 child: Column(
@@ -1964,32 +1952,19 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(size / 2),
         child: _isValidImageUrl(imageUrl)
-            ? Image.network(
-                imageUrl!,
+            ? CachedNetworkImage(
+                imageUrl: imageUrl!,
                 fit: BoxFit.cover,
                 width: size,
                 height: size,
-                errorBuilder: (context, error, stackTrace) {
+                placeholder: (context, url) => Shimmer.fromColors(
+                  baseColor: Colors.grey[300]!,
+                  highlightColor: Colors.grey[100]!,
+                  child: Container(color: Colors.white),
+                ),
+                errorWidget: (context, url, error) {
                   debugPrint('Failed to load profile image: $error');
                   return _buildAvatarFallback(size);
-                },
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return Center(
-                    child: SizedBox(
-                      width: size / 2,
-                      height: size / 2,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        value: loadingProgress.expectedTotalBytes != null
-                            ? loadingProgress.cumulativeBytesLoaded /
-                                loadingProgress.expectedTotalBytes!
-                            : null,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(Colors.grey[400]!),
-                      ),
-                    ),
-                  );
                 },
               )
             : _buildAvatarFallback(size),
@@ -2037,9 +2012,17 @@ class _FullScreenImageView extends StatelessWidget {
           child: InteractiveViewer(
             minScale: 0.5,
             maxScale: 3.0,
-            child: Image.network(
-              imageUrl,
+            child: CachedNetworkImage(
+              imageUrl: imageUrl,
               fit: BoxFit.contain,
+              placeholder: (context, url) => const Center(
+                child: CircularProgressIndicator(color: Colors.white),
+              ),
+              errorWidget: (context, url, error) => const Icon(
+                Icons.broken_image,
+                color: Colors.white,
+                size: 64,
+              ),
             ),
           ),
         ),

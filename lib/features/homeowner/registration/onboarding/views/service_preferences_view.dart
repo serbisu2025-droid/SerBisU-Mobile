@@ -4,6 +4,8 @@ import 'package:unicons/unicons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:serbisu/features/homeowner/dashboard/views/dashboard_view.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:shimmer/shimmer.dart';
 
 class ServicePreferencesScreen extends StatefulWidget {
   const ServicePreferencesScreen({super.key});
@@ -493,12 +495,17 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
     // Check if it's a network image
     if (iconUrl.startsWith('http://') || iconUrl.startsWith('https://')) {
       return ClipOval(
-        child: Image.network(
-          iconUrl,
+        child: CachedNetworkImage(
+          imageUrl: iconUrl,
           width: 20,
           height: 20,
           fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
+          placeholder: (context, url) => Shimmer.fromColors(
+            baseColor: Colors.grey[300]!,
+            highlightColor: Colors.grey[100]!,
+            child: Container(color: Colors.white),
+          ),
+          errorWidget: (context, url, error) {
             return Icon(
               Icons.build,
               color: isSelected ? Colors.white : const Color(0xFF003B73),
@@ -541,12 +548,17 @@ class _ServicePreferencesScreenState extends State<ServicePreferencesScreen> {
     // Check if it's a network image
     if (iconUrl.startsWith('http://') || iconUrl.startsWith('https://')) {
       return ClipOval(
-        child: Image.network(
-          iconUrl,
+        child: CachedNetworkImage(
+          imageUrl: iconUrl,
           width: 20,
           height: 20,
           fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
+          placeholder: (context, url) => Shimmer.fromColors(
+            baseColor: Colors.grey[300]!,
+            highlightColor: Colors.grey[100]!,
+            child: Container(color: Colors.white),
+          ),
+          errorWidget: (context, url, error) {
             return Icon(
               UniconsLine.wrench,
               color: isSelected ? Colors.white : const Color(0xFF003B73),

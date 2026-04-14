@@ -6,7 +6,6 @@ import 'package:serbisu/features/homeowner/favorites/widget/favorite_button.dart
 import 'package:serbisu/features/homeowner/messages/views/messages_view.dart';
 import 'package:serbisu/features/homeowner/notifications/views/notifications_view.dart';
 import 'package:serbisu/core/widgets/location_picker_screen.dart';
-import 'package:serbisu/features/homeowner/profile/views/edit_profile_view.dart';
 import 'package:serbisu/features/homeowner/search/views/all_services_view.dart';
 import 'package:serbisu/features/homeowner/search/views/search_view.dart';
 import 'package:unicons/unicons.dart';
@@ -29,6 +28,7 @@ import 'package:serbisu/app/routes/app_routes.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:serbisu/core/services/cache_service.dart';
 import 'package:serbisu/core/utils/distance_utils.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class HomeDashboard extends StatefulWidget {
   final int initialIndex;
@@ -73,8 +73,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
       color: const Color(0xFF003B73),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        extendBody:
-            true, // This ensures the body extends behind the bottom navigation bar
+        extendBody: true,
         body: PageView.builder(
           controller: _pageController,
           itemCount: _screens.length,
@@ -88,21 +87,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
             return _screens[index];
           },
         ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () {
-            setState(() {
-              _selectedIndex = 0;
-              _pageController.jumpToPage(0);
-            });
-          },
-          shape: const CircleBorder(),
-          backgroundColor: const Color(0xFF003B73),
-          child: Icon(
-            _selectedIndex == 0 ? UniconsSolid.house_user : UniconsLine.home,
-            color: Colors.white,
-          ),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         bottomNavigationBar: AnimatedBottomNav(
           selectedIndex: _selectedIndex,
           onItemSelected: (index) {
@@ -1355,11 +1339,16 @@ class Worker extends State<HomeContent> {
                                     child: SizedBox(
                                       width: 36,
                                       height: 36,
-                                      child: Image.network(
-                                        _profileImageUrl,
+                                      child: CachedNetworkImage(
+                                        imageUrl: _profileImageUrl,
                                         fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) {
+                                        placeholder: (context, url) =>
+                                            Shimmer.fromColors(
+                                          baseColor: Colors.grey[300]!,
+                                          highlightColor: Colors.grey[100]!,
+                                          child: Container(color: Colors.white),
+                                        ),
+                                        errorWidget: (context, url, error) {
                                           return Icon(
                                             UniconsLine.user,
                                             color: Colors.white,
@@ -1556,12 +1545,22 @@ class Worker extends State<HomeContent> {
                 child: iconUrl.isNotEmpty
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          iconUrl,
+                        child: CachedNetworkImage(
+                          imageUrl: iconUrl,
                           width: 48,
                           height: 48,
                           fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
+                          placeholder: (context, url) => Shimmer.fromColors(
+                            baseColor: Colors.white.withAlpha(50),
+                            highlightColor: Colors.white.withAlpha(20),
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.rectangle,
+                              ),
+                            ),
+                          ),
+                          errorWidget: (context, url, error) {
                             return Icon(
                               UniconsLine.wrench,
                               color: Colors.white,
@@ -2318,14 +2317,17 @@ class Worker extends State<HomeContent> {
               child: isNetworkImage
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        iconPath,
+                      child: CachedNetworkImage(
+                        imageUrl: iconPath,
                         width: 32,
                         height: 32,
                         fit: BoxFit.cover,
-                        cacheHeight: 64,
-                        cacheWidth: 64,
-                        errorBuilder: (context, error, stackTrace) {
+                        placeholder: (context, url) => Shimmer.fromColors(
+                          baseColor: Colors.grey[300]!,
+                          highlightColor: Colors.grey[100]!,
+                          child: Container(color: Colors.white),
+                        ),
+                        errorWidget: (context, url, error) {
                           return Image.asset(
                             'assets/icons/service_default.png',
                             width: 32,
@@ -2428,11 +2430,18 @@ class Worker extends State<HomeContent> {
                                   ),
                                   child: worker['profileImage'].isNotEmpty
                                       ? ClipOval(
-                                          child: Image.network(
-                                            worker['profileImage'],
+                                          child: CachedNetworkImage(
+                                            imageUrl: worker['profileImage'],
                                             fit: BoxFit.cover,
-                                            errorBuilder:
-                                                (context, error, stackTrace) {
+                                            placeholder: (context, url) =>
+                                                Shimmer.fromColors(
+                                              baseColor: Colors.grey[300]!,
+                                              highlightColor: Colors.grey[100]!,
+                                              child: Container(
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                            errorWidget: (context, url, error) {
                                               return Center(
                                                 child: Icon(
                                                   UniconsLine.user,
@@ -2754,11 +2763,18 @@ class Worker extends State<HomeContent> {
                                           .toString()
                                           .isNotEmpty
                                       ? ClipOval(
-                                          child: Image.network(
-                                            worker['profileImage'],
+                                          child: CachedNetworkImage(
+                                            imageUrl: worker['profileImage'],
                                             fit: BoxFit.cover,
-                                            errorBuilder:
-                                                (context, error, stackTrace) {
+                                            placeholder: (context, url) =>
+                                                Shimmer.fromColors(
+                                              baseColor: Colors.grey[300]!,
+                                              highlightColor: Colors.grey[100]!,
+                                              child: Container(
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                            errorWidget: (context, url, error) {
                                               return Center(
                                                 child: Icon(
                                                   UniconsLine.user,
@@ -3038,12 +3054,18 @@ class Worker extends State<HomeContent> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(16),
                         child: banner['image'].toString().startsWith('http')
-                            ? Image.network(
-                                banner['image'],
+                            ? CachedNetworkImage(
+                                imageUrl: banner['image'],
                                 height: 200,
                                 width: double.infinity,
                                 fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
+                                placeholder: (context, url) =>
+                                    Shimmer.fromColors(
+                                  baseColor: Colors.grey[300]!,
+                                  highlightColor: Colors.grey[100]!,
+                                  child: Container(color: Colors.white),
+                                ),
+                                errorWidget: (context, url, error) {
                                   debugPrint(
                                     'Error loading banner image: $error',
                                   );

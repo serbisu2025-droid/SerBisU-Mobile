@@ -6,6 +6,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:serbisu/features/homeowner/search/views/worker_details_view.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -331,10 +332,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 ),
                 child: worker['profileImage'].isNotEmpty
                     ? ClipOval(
-                        child: Image.network(
-                          worker['profileImage'],
+                        child: CachedNetworkImage(
+                          imageUrl: worker['profileImage'],
                           fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
+                          placeholder: (context, url) => Shimmer.fromColors(
+                            baseColor: Colors.grey[300]!,
+                            highlightColor: Colors.grey[100]!,
+                            child: Container(color: Colors.white),
+                          ),
+                          errorWidget: (context, url, error) {
                             return Center(
                               child: Icon(
                                 UniconsLine.user,

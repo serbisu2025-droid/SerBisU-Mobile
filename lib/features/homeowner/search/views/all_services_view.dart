@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:get/get.dart';
 import 'package:serbisu/app/routes/app_routes.dart';
 import 'dart:convert';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class AllServicesScreen extends StatefulWidget {
   final String? selectedCategory;
@@ -570,30 +571,21 @@ class _AllServicesScreenState extends State<AllServicesScreen>
                   ),
                   child: service.isNetworkImage
                       ? ClipOval(
-                          child: Image.network(
-                            service.iconPath,
+                          child: CachedNetworkImage(
+                            imageUrl: service.iconPath,
                             height: 32,
                             width: 32,
                             fit: BoxFit.cover,
-                            cacheHeight: 64,
-                            cacheWidth: 64,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Icon(
-                                Icons.build,
-                                size: 20,
-                                color: Colors.white,
-                              );
-                            },
-                            loadingBuilder: (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return const Center(
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white),
-                                ),
-                              );
-                            },
+                            placeholder: (context, url) => Shimmer.fromColors(
+                              baseColor: Colors.white.withAlpha(60),
+                              highlightColor: Colors.white.withAlpha(30),
+                              child: Container(color: Colors.white),
+                            ),
+                            errorWidget: (context, url, error) => const Icon(
+                              Icons.build,
+                              size: 20,
+                              color: Colors.white,
+                            ),
                           ),
                         )
                       : ClipOval(

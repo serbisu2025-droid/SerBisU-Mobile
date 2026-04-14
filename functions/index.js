@@ -5,6 +5,7 @@ const express = require("express");
 const cors = require("cors");
 const axios = require("axios");
 const admin = require("firebase-admin");
+const { FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
 
 // Initialize Firebase Admin SDK
@@ -984,6 +985,7 @@ exports.processDocument = require('./documentai').processDocument;
 exports.sendPushNotification = onDocumentCreated('notifications/{notificationId}', async (event) => {
   try {
     const snapshot = event.data;
+    if (!snapshot) return null;
     const notificationData = snapshot.data();
 
     // If missing required fields, exit
@@ -1084,6 +1086,97 @@ exports.sendPushNotification = onDocumentCreated('notifications/{notificationId}
   }
 });
 
+// Admin Notification: New Skilled Worker Registration
+exports.onSkilledWorkerCreated = onDocumentCreated('skilled_workers/{workerId}', async (event) => {
+  try {
+    const workerData = event.data.data();
+    const workerId = event.params.workerId;
+    const workerName = workerData.personalInfo?.fullName || workerData.fullName || 'A new skilled worker';
+
+    const batch = admin.firestore().batch();
+
+    // 1. Create notification for Super Admin
+    const superAdminRef = admin.firestore().collection('admin_notifications').doc();
+    batch.set(superAdminRef, {
+      title: "🆕 New Worker Registration",
+      message: `${workerName} has registered. Verifier Admin (PESO) can now review this application.`,
+      type: 'info',
+      targetRole: 'super_admin',
+      workerId: workerId,
+      read: false,
+      createdAt: FieldValue.serverTimestamp()
+    });
+
+    // 2. Create notification for Verifier Admin (Direct Task)
+    const verifierAdminRef = admin.firestore().collection('admin_notifications').doc();
+    batch.set(verifierAdminRef, {
+      title: "🚀 New Verification Task",
+      message: `${workerName} has registered. Please review and verify their documents.`,
+      type: 'warning', // Higher priority for the person who needs to act
+      targetRole: 'verifier_admin',
+      workerId: workerId,
+      read: false,
+      createdAt: FieldValue.serverTimestamp()
+    });
+
+    await batch.commit();
+    console.log(`Admin notifications created for new worker: ${workerId}`);
+    return { success: true };
+  } catch (error) {
+    console.error('Error in onSkilledWorkerCreated:', error);
+    return { error: error.message };
+  }
+});
+
+// Admin Notification: New Support Request
+exports.onSupportRequestCreated = onDocumentCreated('support_requests/{requestId}', async (event) => {
+  try {
+    const data = event.data.data();
+    const subject = data.subject || 'No Subject';
+    const userName = data.userName || 'User';
+
+    await admin.firestore().collection('admin_notifications').add({
+      title: "New Support Ticket",
+      message: `${userName} submitted a ticket: "${subject}"`,
+      type: data.priority === 'high' ? 'error' : 'warning',
+      ticketId: event.params.requestId,
+      targetRole: 'super_admin', // Default to super admin
+      read: false,
+      createdAt: FieldValue.serverTimestamp()
+    });
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error in onSupportRequestCreated:', error);
+    return { error: error.message };
+  }
+});
+
+// Admin Notification: New Booking Received
+exports.onBookingCreatedAdminNotif = onDocumentCreated('bookings/{bookingId}', async (event) => {
+  try {
+    const data = event.data.data();
+    const serviceName = data.jobType || data.serviceName || 'Service';
+    const homeownerName = data.customerName || data.clientName || 'Homeowner';
+    const workerName = (data.worker?.name || data.workerName || 'Worker');
+
+    await admin.firestore().collection('admin_notifications').add({
+      title: "New Booking Received",
+      message: `${serviceName} booked by ${homeownerName} with ${workerName}.`,
+      type: 'success',
+      bookingId: event.params.bookingId,
+      targetRole: 'super_admin', // Default to super admin
+      read: false,
+      createdAt: FieldValue.serverTimestamp()
+    });
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error in onBookingCreatedAdminNotif:', error);
+    return { error: error.message };
+  }
+});
+
 // Handle booking status change notifications
 exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}', async (event) => {
   try {
@@ -1106,7 +1199,7 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
     let recipientId;
     let recipientType;
     let title;
-    let message;
+    let messageBody;
 
     // Get worker name if needed
     let workerName = 'the Skilled Worker';
@@ -1130,35 +1223,33 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
         recipientId = userId; // Notify homeowner
         recipientType = 'homeowner';
         title = 'Booking Accepted';
-        message = `Your booking for ${afterData.jobType} has been accepted by the Skilled Worker.`;
+        messageBody = `Your booking for ${afterData.jobType} has been accepted by the Skilled Worker.`;
         break;
       case 'Completion Requested':
-        // Notify Skilled Worker that homeowner requested completion verification
         recipientId = workerId;
         recipientType = 'skilled_worker';
         title = 'Completion Verification Requested';
-        message = `${afterData.customerName || 'The homeowner'} has marked the ${afterData.jobType} booking as complete. Please verify to finalize the job.`;
+        messageBody = `${afterData.customerName || 'The homeowner'} has marked the ${afterData.jobType} booking as complete. Please verify to finalize the job.`;
         break;
       case 'completed':
       case 'Completed':
         recipientId = userId; // Notify homeowner
         recipientType = 'homeowner';
         title = 'Service Completed';
-        message = `Your ${afterData.jobType} service has been marked as completed. Please rate your experience.`;
+        messageBody = `Your ${afterData.jobType} service has been marked as completed. Please rate your experience.`;
         break;
       case 'cancelled':
       case 'Cancelled':
-        // Determine which party cancelled
         if (afterData.cancelledBy === 'worker') {
           recipientId = userId; // Notify homeowner
           recipientType = 'homeowner';
           title = 'Booking Cancelled';
-          message = `Your ${afterData.jobType} booking has been cancelled by the Skilled Worker.`;
+          messageBody = `Your ${afterData.jobType} booking has been cancelled by the Skilled Worker.`;
         } else {
           recipientId = workerId; // Notify Skilled Worker
           recipientType = 'skilled_worker';
           title = 'Booking Cancelled';
-          message = `The booking for ${afterData.jobType} has been cancelled by the homeowner.`;
+          messageBody = `The booking for ${afterData.jobType} has been cancelled by the homeowner.`;
         }
         break;
       case 'declined':
@@ -1166,9 +1257,9 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
         recipientId = userId; // Notify homeowner
         recipientType = 'homeowner';
         title = 'Booking Declined';
-        message = `Your ${afterData.jobType} booking request has been declined by ${workerName}.`;
+        messageBody = `Your ${afterData.jobType} booking request has been declined by ${workerName}.`;
         if (afterData.reason) {
-          message += ` Reason: ${afterData.reason}`;
+          messageBody += ` Reason: ${afterData.reason}`;
         }
         break;
       default:
@@ -1182,10 +1273,10 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
       userId: recipientId,
       userType: recipientType,
       title: title,
-      message: message,
+      message: messageBody,
       type: 'booking',
       bookingId: bookingId,
-      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      timestamp: FieldValue.serverTimestamp(),
       isRead: false,
       actionData: {
         bookingId: bookingId,
@@ -1193,56 +1284,6 @@ exports.sendBookingStatusNotification = onDocumentUpdated('bookings/{bookingId}'
       }
     });
 
-    // Get user's FCM token
-    const userCollection = recipientType === 'homeowner' ? 'homeowners' : 'skilled_workers';
-    const userDoc = await admin.firestore().collection(userCollection).doc(recipientId).get();
-
-    if (userDoc.exists) {
-      const fcmToken = userDoc.data().fcmToken;
-
-      if (fcmToken) {
-        // Create message payload
-        const message = {
-          token: fcmToken,
-          notification: {
-            title: title,
-            body: message,
-          },
-          data: {
-            notificationId: notificationRef.id,
-            type: 'booking',
-            click_action: 'FLUTTER_NOTIFICATION_CLICK',
-            bookingId: bookingId,
-            status: afterData.status,
-          },
-          android: {
-            priority: 'high',
-            notification: {
-              channelId: ANDROID_NOTIFICATION_CHANNEL_ID,
-              color: '#003B73',
-              priority: 'high',
-              defaultSound: false,
-              sound: ANDROID_NOTIFICATION_SOUND,
-              defaultVibrateTimings: true,
-            },
-          },
-          apns: {
-            payload: {
-              aps: {
-                sound: IOS_NOTIFICATION_SOUND,
-                badge: 1,
-              },
-            },
-          },
-        };
-
-        // Send the message
-        await admin.messaging().send(message);
-        console.log(`Sent booking status notification to ${recipientType}`);
-      }
-    }
-
-    console.log(`Created notification for ${recipientType} with ID: ${notificationRef.id}`);
     return { success: true };
 
   } catch (error) {
@@ -1296,7 +1337,7 @@ exports.sendRatingReminder = onSchedule('every 30 minutes', async (event) => {
         title: 'Rate Your Experience',
         message: `Please take a moment to rate your recent ${bookingData.jobType} service.`,
         type: 'rating_request',
-        timestamp: admin.firestore.FieldValue.serverTimestamp(),
+        timestamp: FieldValue.serverTimestamp(),
         isRead: false,
         actionData: {
           bookingId: doc.id,
@@ -1324,6 +1365,7 @@ exports.sendRatingReminder = onSchedule('every 30 minutes', async (event) => {
 exports.sendNewBookingNotification = onDocumentCreated('bookings/{bookingId}', async (event) => {
   try {
     const snapshot = event.data;
+    if (!snapshot) return null;
     const bookingData = snapshot.data();
     const bookingId = event.params.bookingId;
 
@@ -1351,65 +1393,19 @@ exports.sendNewBookingNotification = onDocumentCreated('bookings/{bookingId}', a
       return null;
     }
 
-    const fcmToken = workerSnapshot.data().fcmToken;
-    if (!fcmToken) {
-      console.log(`No FCM token found for worker: ${workerId}`);
-      return null;
-    }
-
-    // Get job details
+    // Prepare notification details
     const jobType = bookingData.jobType || 'Service';
     const customerName = bookingData.customerName || 'A customer';
-
-    // Prepare notification message
     const title = 'New Booking Request';
     const body = `${customerName} has requested ${jobType} service`;
 
-    // Create message payload
-    const message = {
-      token: fcmToken,
-      notification: {
-        title: title,
-        body: body,
-      },
-      data: {
-        notificationId: bookingId,
-        type: 'booking_request',
-        click_action: 'FLUTTER_NOTIFICATION_CLICK',
-        bookingId: bookingId,
-      },
-      android: {
-        priority: 'high',
-        notification: {
-          channelId: ANDROID_NOTIFICATION_CHANNEL_ID,
-          color: '#003B73',
-          priority: 'high',
-          defaultSound: false,
-          sound: ANDROID_NOTIFICATION_SOUND,
-          defaultVibrateTimings: true,
-        },
-      },
-      apns: {
-        payload: {
-          aps: {
-            sound: IOS_NOTIFICATION_SOUND,
-            badge: 1,
-          },
-        },
-      },
-    };
-
-    // Send the message
-    const response = await admin.messaging().send(message);
-    console.log('Successfully sent booking notification:', response);
-
-    // Also create a notification document
+    // Create notification document (this will trigger sendPushNotification)
     await admin.firestore().collection('notifications').add({
       userId: workerId,
       title: title,
       message: body,
       type: 'booking_request',
-      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      timestamp: FieldValue.serverTimestamp(),
       isRead: false,
       actionData: {
         bookingId: bookingId,
@@ -1481,7 +1477,7 @@ exports.sendNewMessageNotification = onDocumentCreated('chat_rooms/{chatRoomId}/
         message: `${snippet.substring(0, 80)}${snippet.length > 80 ? '…' : ''}`,
         type: 'chat',
         chatRoomId: chatRoomId,
-        timestamp: admin.firestore.FieldValue.serverTimestamp(),
+        timestamp: FieldValue.serverTimestamp(),
         isRead: false,
       };
       await Promise.all([
@@ -1512,7 +1508,7 @@ exports.sendNewMessageNotification = onDocumentCreated('chat_rooms/{chatRoomId}/
       message: body,
       type: 'chat',
       chatRoomId: chatRoomId,
-      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      timestamp: FieldValue.serverTimestamp(),
       isRead: false,
       actionData: {
         chatRoomId: chatRoomId,
@@ -1525,8 +1521,6 @@ exports.sendNewMessageNotification = onDocumentCreated('chat_rooms/{chatRoomId}/
     return { error: error.message };
   }
 });
-
-
 
 // Export the Express app as a single function
 exports.api = onRequest({

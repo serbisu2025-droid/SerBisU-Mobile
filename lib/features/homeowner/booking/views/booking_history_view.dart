@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unicons/unicons.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class BookingHistoryScreen extends StatefulWidget {
   const BookingHistoryScreen({super.key});
@@ -585,11 +586,15 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
       child: isNetworkImage
           ? ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.network(
-                iconUrl,
+              child: CachedNetworkImage(
+                imageUrl: iconUrl,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  // Fallback to default icon if network image fails
+                placeholder: (context, url) => Shimmer.fromColors(
+                  baseColor: Colors.grey[300]!,
+                  highlightColor: Colors.grey[100]!,
+                  child: Container(color: Colors.white),
+                ),
+                errorWidget: (context, url, error) {
                   return Icon(
                     _getServiceIcon(jobType),
                     color: _parseColor(iconBgColor),

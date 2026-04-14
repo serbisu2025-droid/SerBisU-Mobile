@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:serbisu/core/utils/distance_utils.dart';
 import 'package:serbisu/features/homeowner/search/views/search_filter_view.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'worker_details_view.dart';
 
 class AllWorkersScreen extends StatefulWidget {
@@ -594,19 +595,23 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                             ),
                             child: worker['profileImage'].isNotEmpty
                                 ? ClipOval(
-                                    child: Image.network(
-                                      worker['profileImage'],
+                                    child: CachedNetworkImage(
+                                      imageUrl: worker['profileImage'],
                                       fit: BoxFit.cover,
-                                      errorBuilder:
-                                          (context, error, stackTrace) {
-                                        return Center(
-                                          child: Icon(
-                                            UniconsLine.user,
-                                            color: const Color(0xFF003B73),
-                                            size: 28,
-                                          ),
-                                        );
-                                      },
+                                      placeholder: (context, url) =>
+                                          Shimmer.fromColors(
+                                        baseColor: Colors.grey[300]!,
+                                        highlightColor: Colors.grey[100]!,
+                                        child: Container(color: Colors.white),
+                                      ),
+                                      errorWidget: (context, url, error) =>
+                                          Center(
+                                        child: Icon(
+                                          UniconsLine.user,
+                                          color: const Color(0xFF003B73),
+                                          size: 28,
+                                        ),
+                                      ),
                                     ),
                                   )
                                 : Center(
