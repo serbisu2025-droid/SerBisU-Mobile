@@ -341,26 +341,33 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                           border: Border.all(color: Colors.grey[200]!),
                         ),
                         child: SizedBox(
-                          height: 320,
-                          child: ScrollableCleanCalendar(
-                            calendarController: _calendarController,
-                            layout: Layout.BEAUTY,
-                            daySelectedBackgroundColor: const Color(0xFF003B73),
-                            dayBackgroundColor: Colors.white,
-                            dayRadius: 8,
-                            monthTextStyle: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF003B73),
+                          height: 1100, // Sufficient height for 3-4 months vertically
+                          child: ScrollConfiguration(
+                            behavior:
+                                ScrollConfiguration.of(context).copyWith(
+                              physics: const NeverScrollableScrollPhysics(),
                             ),
-                            weekdayTextStyle: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.grey[700],
-                            ),
-                            dayTextStyle: GoogleFonts.poppins(
-                              fontSize: 14,
-                              color: Colors.black87,
+                            child: ScrollableCleanCalendar(
+                              calendarController: _calendarController,
+                              layout: Layout.BEAUTY,
+                              daySelectedBackgroundColor:
+                                  const Color(0xFF003B73),
+                              dayBackgroundColor: Colors.white,
+                              dayRadius: 8,
+                              monthTextStyle: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF003B73),
+                              ),
+                              weekdayTextStyle: GoogleFonts.poppins(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.grey[700],
+                              ),
+                              dayTextStyle: GoogleFonts.poppins(
+                                fontSize: 14,
+                                color: Colors.black87,
+                              ),
                             ),
                           ),
                         ),

@@ -907,56 +907,106 @@ function parseNationalIDFromText(text) {
  * @param {string} text - Raw OCR text from Document AI
  * @returns {Object} Extracted entities from text parsing
  */
-function parseDriversLicenseFromText(text) {
+function parseDriversLicenseFromText(text, hints = {}) {
   const entities = {};
+  const { firstNameHint, lastNameHint, middleNameHint } = hints;
+  
   if (!text || text.length === 0) {
     return entities;
   }
 
   console.log("Parsing Philippine Driver's License from raw OCR text...");
 
-  // Keep original text with line breaks for multiline matching
-  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 0);
-  const fullText = text;
+  // Clean text for better matching
   const normalizedText = text.replace(/\s+/g, " ").trim();
   const upperText = normalizedText.toUpperCase();
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 0);
 
-  // Extract License Number (format K12-25-002649 or N01-12-345678)
-  // Pattern 1: K12-25-002649 (Agency code format)
-  let licenseMatch = fullText.match(/\b([A-Z]\d{2}[- ]?\d{2}[- ]?\d{6})\b/);
-  // Pattern 2: Look for "License No.:" or "License Number:" followed by value
+  // Pattern 1: Search for common labels followed by the number (permissive spacing)
+  const licenseLabelPattern = /(?:license\s+no\.?|license\s+number|licence\s+no\.?|license\s+no)[\s:]*([A-Z][0-9A-Z\s.-]{8,15})/i;
+  let licenseMatch = normalizedText.match(licenseLabelPattern);
+  
+  // Pattern 2: Standalone format search (Letter + standard digit segments)
+  // Standard PH License: [Letter]NN-NN-NNNNNN -> Total 11 chars
   if (!licenseMatch) {
-    const licenseLabelPattern = /(?:license\s+no\.?|license\s+number)[\s:]*([A-Z0-9\-]+)/i;
-    licenseMatch = fullText.match(licenseLabelPattern);
-  }
-  if (licenseMatch) {
-    entities.licenseNumber = licenseMatch[1].replace(/\s/g, "-");
-    console.log(`  Extracted License Number: ${entities.licenseNumber}`);
+    const standalonePattern = /\b([A-Z]\d{2}[^0-9A-Z]*\d{2}[^0-9A-Z]*\d{6})\b/i;
+    licenseMatch = normalizedText.match(standalonePattern);
   }
 
-  // Extract Name - Driver's License format: "Last Name. First Name. Middle Name:" followed by "FACTURAN, RIO AMBALONG"
-  for (let i = 0; i < lines.length; i++) {
-    if (/(?:last\s+name\.?\s+first\s+name\.?\s+middle\s+name)/i.test(lines[i])) {
-      // Check if value is on same line after colon
-      const sameLineMatch = lines[i].match(/(?:last\s+name\.?\s+first\s+name\.?\s+middle\s+name)[\s:]+([A-Z]{2,}),\s*([A-Z\s]{2,})\s+([A-Z]{2,})/i);
-      if (sameLineMatch) {
-        entities.lastName = sameLineMatch[1].trim();
-        const firstMiddle = sameLineMatch[2].trim().split(/\s+/);
-        entities.firstName = firstMiddle[0] || "";
-        entities.middleName = firstMiddle.slice(1).join(" ") || sameLineMatch[3].trim();
-        console.log(`  Extracted DL Name (same line) - Last: ${entities.lastName}, First: ${entities.firstName}, Middle: ${entities.middleName}`);
-        break;
-      } else if (i + 1 < lines.length) {
-        // Value is on next line: "FACTURAN, RIO AMBALONG"
-        const nextLine = lines[i + 1].trim();
-        const nameMatch = nextLine.match(/([A-Z]{2,}),\s*([A-Z\s]{2,})\s+([A-Z]{2,})/);
-        if (nameMatch) {
-          entities.lastName = nameMatch[1].trim();
-          const firstMiddle = nameMatch[2].trim().split(/\s+/);
+  // Pattern 3: Fuzzy standalone (allows for missing leading zeros, etc.)
+  if (!licenseMatch) {
+    const standaloneFuzzy = /\b([A-Z]\d{1,3}[^0-9A-Z]*\d{1,3}[^0-9A-Z]*\d{5,8})\b/i;
+    licenseMatch = normalizedText.match(standaloneFuzzy);
+  }
+
+  if (licenseMatch) {
+    // Clean to standard format: LETTER-DIGITS-DIGITS-DIGITS
+    let raw = licenseMatch[1].replace(/[^A-Z0-9]/g, "");
+    
+    // If we have more than 11 chars, it might have grabbed trailing junk
+    // Priority: Try to find exactly 11 chars starting with a letter
+    if (raw.length > 11) {
+       const subMatch = raw.match(/^[A-Z]\d{10}/);
+       if (subMatch) raw = subMatch[0];
+    }
+
+    if (raw.length >= 9) {
+      const letter = raw[0];
+      const rest = raw.substring(1);
+      // Re-insert dashes for standard format only if we have exactly 10 digits left
+      if (rest.length === 10) {
+        entities.licenseNumber = `${letter}${rest.substring(0, 2)}-${rest.substring(2, 4)}-${rest.substring(4)}`;
+      } else {
+        entities.licenseNumber = raw;
+      }
+      console.log(`  Extracted License Number (clean): ${entities.licenseNumber}`);
+    }
+  }
+
+  // --- NAME EXTRACTION ---
+  
+  // Strategy 0: GUIDED EXTRACTION (If hints are provided)
+  if (firstNameHint && lastNameHint) {
+    const upperFirst = firstNameHint.toUpperCase().trim();
+    const upperLast = lastNameHint.toUpperCase().trim();
+    const upperMiddle = (middleNameHint || '').toUpperCase().trim();
+    
+    // Search for combination in any order
+    if (upperText.includes(upperLast) && upperText.includes(upperFirst)) {
+      entities.lastName = upperLast;
+      entities.firstName = upperFirst;
+      if (upperMiddle && upperText.includes(upperMiddle)) {
+        entities.middleName = upperMiddle;
+      }
+      console.log(`  GUIDED Name Extracted - Last: ${entities.lastName}, First: ${entities.firstName}, Middle: ${entities.middleName || 'N/A'}`);
+    }
+  }
+
+  // Strategy 1: Driver's License format: "Last Name. First Name. Middle Name:" followed by "FACTURAN, RIO AMBALONG"
+  if (!entities.lastName) {
+    for (let i = 0; i < lines.length; i++) {
+      if (/(?:last\s+name\.?\s+first\s+name\.?\s+middle\s+name)/i.test(lines[i])) {
+        // Check if value is on same line after colon
+        const sameLineMatch = lines[i].match(/(?:last\s+name\.?\s+first\s+name\.?\s+middle\s+name)[\s:]+([A-Z]{2,}),\s*([A-Z\s]{2,})\s+([A-Z]{2,})/i);
+        if (sameLineMatch) {
+          entities.lastName = sameLineMatch[1].trim();
+          const firstMiddle = sameLineMatch[2].trim().split(/\s+/);
           entities.firstName = firstMiddle[0] || "";
-          entities.middleName = firstMiddle.slice(1).join(" ") || nameMatch[3].trim();
-          console.log(`  Extracted DL Name (next line) - Last: ${entities.lastName}, First: ${entities.firstName}, Middle: ${entities.middleName}`);
+          entities.middleName = firstMiddle.slice(1).join(" ") || sameLineMatch[3].trim();
+          console.log(`  Extracted DL Name (same line) - Last: ${entities.lastName}, First: ${entities.firstName}, Middle: ${entities.middleName}`);
           break;
+        } else if (i + 1 < lines.length) {
+          // Value is on next line: "FACTURAN, RIO AMBALONG"
+          const nextLine = lines[i + 1].trim();
+          const nameMatch = nextLine.match(/([A-Z]{2,}),\s*([A-Z\s]{2,})\s+([A-Z]{2,})/);
+          if (nameMatch) {
+            entities.lastName = nameMatch[1].trim();
+            const firstMiddle = nameMatch[2].trim().split(/\s+/);
+            entities.firstName = firstMiddle[0] || "";
+            entities.middleName = firstMiddle.slice(1).join(" ") || nameMatch[3].trim();
+            console.log(`  Extracted DL Name (next line) - Last: ${entities.lastName}, First: ${entities.firstName}, Middle: ${entities.middleName}`);
+            break;
+          }
         }
       }
     }
@@ -964,14 +1014,17 @@ function parseDriversLicenseFromText(text) {
   
   // Fallback: Look for pattern "LASTNAME, FIRSTNAME MIDDLENAME" anywhere in text
   if (!entities.lastName) {
-    const nameCommaPattern = /\b([A-Z]{2,}),\s*([A-Z\s]{2,})\s+([A-Z]{2,})\b/;
+    // More permissive name pattern for DL: Allows for variations in spacing and optional middle name
+    const nameCommaPattern = /\b([A-Z]{2,}(?:\s+[A-Z]{2,})?),\s*([A-Z\s]{2,})\b/;
     const nameCommaMatch = fullText.match(nameCommaPattern);
     if (nameCommaMatch && !/(?:REPUBLIC|PHILIPPINES|DEPARTMENT|TRANSPORTATION|OFFICE|LICENSE|ASSISTANT|SECRETARY)/i.test(nameCommaMatch[0])) {
       entities.lastName = nameCommaMatch[1].trim();
       const firstMiddle = nameCommaMatch[2].trim().split(/\s+/);
       entities.firstName = firstMiddle[0] || "";
-      entities.middleName = firstMiddle.slice(1).join(" ") || nameCommaMatch[3].trim();
-      console.log(`  Extracted DL Name (fallback) - Last: ${entities.lastName}, First: ${entities.firstName}, Middle: ${entities.middleName}`);
+      if (firstMiddle.length > 1) {
+        entities.middleName = firstMiddle.slice(1).join(" ");
+      }
+      console.log(`  Extracted DL Name (fallback) - Last: ${entities.lastName}, First: ${entities.firstName}, Middle: ${entities.middleName || 'N/A'}`);
     }
   }
 
@@ -987,7 +1040,7 @@ function parseDriversLicenseFromText(text) {
 
   // Extract Date of Birth - Driver's License format: "Date of Birth:" followed by "2003/05/24" (YYYY/MM/DD)
   const dlDobPattern = /(?:date\s+of\s+birth|dob)[\s:]*(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})/i;
-  const dlDobMatch = fullText.match(dlDobPattern);
+  const dlDobMatch = text.match(dlDobPattern);
   if (dlDobMatch) {
     const dobValue = dlDobMatch[1];
     // Convert YYYY/MM/DD to readable format
@@ -998,6 +1051,21 @@ function parseDriversLicenseFromText(text) {
       const day = dobParts[2].padStart(2, '0');
       entities.dateOfBirth = `${month}/${day}/${year}`;
       console.log(`  Extracted DL Date of Birth: ${entities.dateOfBirth}`);
+    }
+  }
+
+  // Fallback: search for YYYY/MM/DD pattern anywhere if still missing
+  if (!entities.dateOfBirth) {
+    const fallbackDobPattern = /\b(\d{4}[\/\-]\d{2}[\/\-]\d{2})\b/;
+    const fallbackMatch = text.match(fallbackDobPattern);
+    if (fallbackMatch) {
+      const dobValue = fallbackMatch[1];
+      const dobParts = dobValue.split(/[\/\-]/);
+      const year = dobParts[0];
+      const month = dobParts[1].padStart(2, '0');
+      const day = dobParts[2].padStart(2, '0');
+      entities.dateOfBirth = `${month}/${day}/${year}`;
+      console.log(`  Extracted DL Date of Birth (fallback search): ${entities.dateOfBirth}`);
     }
   }
 
@@ -1050,7 +1118,7 @@ function parseDriversLicenseFromText(text) {
 
   // Extract Sex/Gender (Driver's License format)
   const sexPattern = /(?:sex)[\s:]+([MF])\b/i;
-  const sexMatch = fullText.match(sexPattern);
+  const sexMatch = fullText.match(fullText);
   if (sexMatch) {
     entities.gender = sexMatch[1].toUpperCase();
     console.log(`  Extracted Sex: ${entities.gender}`);
@@ -1129,7 +1197,7 @@ function parseDriversLicenseFromText(text) {
  * @param {string} text - Raw OCR text from Document AI
  * @returns {Object} Extracted entities from text parsing
  */
-function parsePhilippineIDFromText(text) {
+function parsePhilippineIDFromText(text, hints = {}) {
   if (!text || text.length === 0) {
     return {};
   }
@@ -1138,11 +1206,13 @@ function parsePhilippineIDFromText(text) {
   const documentType = detectDocumentType(text);
   
   // Route to appropriate parser
+  let entities = {};
   if (documentType === "drivers_license") {
-    return parseDriversLicenseFromText(text);
+    entities = parseDriversLicenseFromText(text, hints);
   } else {
-    return parseNationalIDFromText(text);
+    entities = parseNationalIDFromText(text, hints);
   }
+  return entities;
 }
 
 /**
@@ -1151,7 +1221,7 @@ function parsePhilippineIDFromText(text) {
  * @param {boolean} isDocumentOCR - Whether this is a Document OCR processor
  * @returns {Object} Extracted entities mapped to standardized names
  */
-function extractEntities(document, isDocumentOCR = false) {
+function extractEntities(document, isDocumentOCR = false, { firstNameHint, lastNameHint, middleNameHint } = {}) {
   const entities = {};
   let documentType = null;
   const extractedText = document.text || "";
@@ -1164,7 +1234,7 @@ function extractEntities(document, isDocumentOCR = false) {
       console.log("No entities found in document - attempting text parsing as fallback");
     }
     
-    const parsedEntities = parsePhilippineIDFromText(extractedText);
+    const parsedEntities = parsePhilippineIDFromText(extractedText, { firstNameHint, lastNameHint, middleNameHint });
     Object.assign(entities, parsedEntities);
     
     // Infer document type from parsed entities
@@ -1427,12 +1497,20 @@ function calculateEnhancedConfidence(entities, documentType, rawText) {
  * @param {Object} config - Configuration object
  * @returns {Promise<Object>} Processed document data
  */
-async function processDocument(imageBase64, config) {
+async function processDocument(imageBase64, config, hints = {}) {
   try {
     // Validate configuration
     validateConfig(config);
-
-    // STEP 1: Use Document OCR for extraction
+    
+    // Convert base64 to Buffer
+    const imageBuffer = Buffer.from(imageBase64, 'base64');
+    
+    console.log(`Processing document using Document AI (OCR only)...`);
+    
+    // Call Document AI API
+    const document = await callDocumentAI(imageBuffer, config);
+    
+    // Initial config check
     const ocrProcessorName = buildProcessorName(config);
     const isDocumentOCR = config.version && config.version.toLowerCase().includes("ocr");
 
@@ -1473,7 +1551,7 @@ async function processDocument(imageBase64, config) {
     console.log(`Extracted text length: ${extractedText.length} characters`);
 
     // Extract entities (pass isDocumentOCR flag for proper handling)
-    const { entities, documentType: detectedType } = extractEntities(ocrDocument, isDocumentOCR);
+    const { entities, documentType: detectedType } = extractEntities(ocrDocument, isDocumentOCR, hints);
 
     // Infer document type if not set
     if (!entities.documentType) {
@@ -1514,6 +1592,27 @@ async function processDocument(imageBase64, config) {
     console.error("Document AI processing error:", error);
     throw error; // Re-throw to be handled by caller
   }
+}
+
+/**
+ * Direct call to Document AI API
+ * @param {Buffer} imageBuffer - Image data
+ * @param {Object} config - Document AI configuration
+ * @returns {Promise<Object>} API response document
+ */
+async function callDocumentAI(imageBuffer, config) {
+  const processorName = buildProcessorName(config);
+  
+  const request = {
+    name: processorName,
+    rawDocument: {
+      content: imageBuffer.toString("base64"),
+      mimeType: "image/jpeg",
+    },
+  };
+
+  const [result] = await client.processDocument(request);
+  return result.document;
 }
 
 module.exports = {

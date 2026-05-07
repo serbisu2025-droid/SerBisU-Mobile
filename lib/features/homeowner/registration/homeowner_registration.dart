@@ -63,6 +63,7 @@ class _HomeownerRegistrationScreenState
   bool _otpSent = false;
   bool _isInitialOtpLoad = true;
   bool _isValidatingPhone = false;
+  bool _isVerifying = false;
   int _resendSeconds = 0;
   Timer? _resendTimer;
   String _completePhoneNumber = '';
@@ -932,7 +933,7 @@ class _HomeownerRegistrationScreenState
           width: double.infinity,
           child: ElevatedButton(
             onPressed:
-                _otpController.text.trim().length == 6 ? _verifyOtp : null,
+                (_otpController.text.trim().length == 6 && !_isVerifying) ? _verifyOtp : null,
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
@@ -940,8 +941,17 @@ class _HomeownerRegistrationScreenState
               backgroundColor: const Color(0xFF003B73),
               foregroundColor: Colors.white,
             ),
-            child: Text('Verify',
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+            child: _isVerifying
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : Text('Verify',
+                    style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
           ),
         ),
         const SizedBox(height: 12),
@@ -1088,6 +1098,12 @@ class _HomeownerRegistrationScreenState
   }
 
   Future<void> _verifyOtp() async {
+    if (_isVerifying) return;
+    
+    setState(() {
+      _isVerifying = true;
+    });
+
     try {
       final mobile = _completePhoneNumber.isNotEmpty
           ? _completePhoneNumber
@@ -1109,7 +1125,7 @@ class _HomeownerRegistrationScreenState
       } else {
         final msg = _safeError(resp.body);
         Fluttertoast.showToast(
-            msg: msg.isNotEmpty ? msg : 'Wrong code',
+            msg: msg.isNotEmpty ? msg : 'The verification code you entered is incorrect',
             backgroundColor: Colors.red,
             textColor: Colors.white);
       }
@@ -1118,6 +1134,12 @@ class _HomeownerRegistrationScreenState
           msg: 'Verification failed',
           backgroundColor: Colors.red,
           textColor: Colors.white);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isVerifying = false;
+        });
+      }
     }
   }
 

@@ -385,7 +385,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                       ),
                       onPressed: (context) async {
                         final Uri url =
-                            Uri.parse('https://serbisu-playstore.web.app/');
+                            Uri.parse('https://serbisuofficial.web.app/');
                         if (await canLaunchUrl(url)) {
                           await launchUrl(url);
                         }

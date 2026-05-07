@@ -480,7 +480,7 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
       // Run comprehensive validation: do not proceed unless all 5 fields are extracted
       final validation = _documentAIService.validateID(
         result,
-        minConfidence: 0.70,
+        minConfidence: 0.65,
         requiredFields: DocumentAIService.skilledWorkerRequiredFields,
       );
 
@@ -1036,13 +1036,18 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          'Please upload your Driver\'s License or National ID',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            color: Colors.grey[600],
-                          ),
-                        ),
+                        Obx(() {
+                          final registrationController = Get.find<RegistrationController>();
+                          final selectedIdType = registrationController.selectedIdType.value;
+                          final displayIdType = selectedIdType.isNotEmpty ? selectedIdType : 'Government ID';
+                          return Text(
+                            'Please upload your $displayIdType',
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              color: Colors.grey[600],
+                            ),
+                          );
+                        }),
                         const SizedBox(height: 16),
                         Container(
                           padding: const EdgeInsets.all(16),
@@ -1066,14 +1071,19 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Text(
-                                  'Accepted IDs: Driver\'s License and National ID (PhilID)',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    color: const Color(0xFF003B73),
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
+                                child: Obx(() {
+                                  final registrationController = Get.find<RegistrationController>();
+                                  final selectedIdType = registrationController.selectedIdType.value;
+                                  final displayIdType = selectedIdType.isNotEmpty ? selectedIdType : 'Government ID';
+                                  return Text(
+                                    'Accepted ID: $displayIdType',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 14,
+                                      color: const Color(0xFF003B73),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  );
+                                }),
                               ),
                             ],
                           ),
@@ -1234,13 +1244,30 @@ class _DocumentUploadScreenState extends State<DocumentUploadScreen> {
             ),
             if (_isProcessing)
               Container(
-                color: Colors.black.withValues(alpha: 0.5),
+                color: Colors.black.withValues(alpha: 0.6),
                 child: Center(
-                  child: LottieLoading(
-                    size: 140,
-                    message: 'Uploading documents...',
-                    submessage: 'Please wait',
-                    color: Colors.white,
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 40),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 32,
+                      horizontal: 24,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.2),
+                          blurRadius: 20,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: LottieLoading(
+                      size: 140,
+                      message: 'Uploading documents...',
+                      submessage: 'Please wait while we secure your files',
+                    ),
                   ),
                 ),
               ),

@@ -1,4 +1,4 @@
-const { onRequest } = require("firebase-functions/v2/https");
+const { onRequest, onCall } = require("firebase-functions/v2/https");
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const express = require("express");
@@ -291,6 +291,7 @@ app.post("/otp/request", async (req, res) => {
       maxAttempts: 5,
       status: 'sent'
     });
+    console.log(`OTP generated and stored for ${formattedPhone}: ${phoneKey}`);
 
     // Prepare message
     const msg = (message && message.toString().trim().length > 0)
@@ -352,6 +353,7 @@ app.post('/otp/verify', async (req, res) => {
     const data = snap.data();
     const now = admin.firestore.Timestamp.now();
     if (data.expiresAt && data.expiresAt.toMillis() < now.toMillis()) {
+      console.log(`OTP for ${formattedPhone} expired at ${data.expiresAt.toDate()}`);
       await docRef.delete().catch(() => { });
       return res.status(410).json({ success: false, error: 'OTP expired. Please request a new code.' });
     }
@@ -368,6 +370,7 @@ app.post('/otp/verify', async (req, res) => {
     }
 
     // Success: delete the OTP doc and return success
+    console.log(`OTP verified successfully for ${formattedPhone}. Deleting code document.`);
     await docRef.delete().catch(() => { });
     return res.status(200).json({ success: true, phone: formattedPhone });
   } catch (err) {
@@ -1522,6 +1525,55 @@ exports.sendNewMessageNotification = onDocumentCreated('chat_rooms/{chatRoomId}/
   }
 });
 
+// New function to send notification when a new booking is created
+exports.sendNewBookingNotification = onDocumentCreated('bookings/{bookingId}', async (event) => {
+  try {
+    const snapshot = event.data;
+    if (!snapshot) return null;
+    const bookingData = snapshot.data();
+    const bookingId = event.params.bookingId;
+
+    if (bookingData.status !== 'Pending') return null;
+
+    const workerId = bookingData.workerId;
+    if (!workerId) return null;
+
+    const workerSnapshot = await admin.firestore().collection('skilled_workers').doc(workerId).get();
+    if (!workerSnapshot.exists) return null;
+
+    const fcmToken = workerSnapshot.data().fcmToken;
+    if (!fcmToken) return null;
+
+    const jobType = bookingData.jobType || 'Service';
+    const customerName = bookingData.customerName || 'A customer';
+    const title = 'New Booking Request';
+    const body = `${customerName} has requested ${jobType} service`;
+
+    const message = {
+      token: fcmToken,
+      notification: { title, body },
+      data: { notificationId: bookingId, type: 'booking_request', bookingId },
+    };
+
+    await admin.messaging().send(message);
+    await admin.firestore().collection('notifications').add({
+      userId: workerId,
+      title,
+      message: body,
+      type: 'booking_request',
+      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      isRead: false,
+      actionData: { bookingId, requiresAction: true },
+    });
+
+    await admin.firestore().collection('bookings').doc(bookingId).update({ notificationSent: true });
+    return { success: true };
+  } catch (error) {
+    console.error('Error sending booking notification:', error);
+    return { error: error.message };
+  }
+});
+
 // Export the Express app as a single function
 exports.api = onRequest({
   memory: '256MiB',
@@ -1533,3 +1585,5 @@ exports.api = onRequest({
 const { maps } = require("./maps");
 exports.maps = maps;
 
+// Export Document AI function
+exports.processDocument = require('./documentai').processDocument;

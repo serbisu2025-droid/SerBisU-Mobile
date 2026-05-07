@@ -105,8 +105,8 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
                     color: _isValid == null
                         ? Colors.black87
                         : _isValid!
-                        ? Colors.green
-                        : Colors.red,
+                            ? Colors.green
+                            : Colors.red,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -183,7 +183,8 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'Place your document in the rectangle',
-                  style: GoogleFonts.poppins(color: Colors.white70, fontSize: 16),
+                  style:
+                      GoogleFonts.poppins(color: Colors.white70, fontSize: 16),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -257,9 +258,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Obx(() => Text(
-          _scannerController.isScanningFront.value ? 'Scan Front Side' : 'Scan Back Side',
-          style: GoogleFonts.poppins(),
-        )),
+              _scannerController.isScanningFront.value
+                  ? 'Scan Front Side'
+                  : 'Scan Back Side',
+              style: GoogleFonts.poppins(),
+            )),
       ),
       body: Stack(
         children: [
@@ -269,7 +272,9 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
           _buildScanOverlay(),
 
           // Flip ID animation overlay (after front scan, before back scan) — GetX
-          Obx(() => _scannerController.showFlipIdAnimation.value ? _buildFlipIdOverlay() : const SizedBox.shrink()),
+          Obx(() => _scannerController.showFlipIdAnimation.value
+              ? _buildFlipIdOverlay()
+              : const SizedBox.shrink()),
 
           // Processing/validation overlay
           if (_isProcessing || _validationMessage != null)
@@ -368,12 +373,40 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     try {
       // Process front image with Document AI
       final imageFile = File(frontFile.path);
-      final result = await _documentAIService.processPhilippineID(imageFile);
+
+      // Get name hints from registration controller if available
+      String? firstHint;
+      String? lastHint;
+      String? middleHint;
+
+      if (_registrationController != null) {
+        final personalInfoRaw =
+            _registrationController!.userData['personalInfo'];
+        if (personalInfoRaw != null && personalInfoRaw is Map) {
+          final personalInfo = Map<String, dynamic>.from(personalInfoRaw);
+          final fullName = (personalInfo['fullName']?.toString() ?? '').trim();
+          if (fullName.isNotEmpty) {
+            final parts =
+                fullName.split(' ').where((p) => p.isNotEmpty).toList();
+            if (parts.isNotEmpty) firstHint = parts.first;
+            if (parts.length > 1) lastHint = parts.last;
+            if (parts.length > 2)
+              middleHint = parts.sublist(1, parts.length - 1).join(' ');
+          }
+        }
+      }
+
+      final result = await _documentAIService.processPhilippineID(
+        imageFile,
+        firstNameHint: firstHint,
+        lastNameHint: lastHint,
+        middleNameHint: middleHint,
+      );
 
       // Run comprehensive validation: do not proceed unless all 5 fields are extracted
       final validation = _documentAIService.validateID(
         result,
-        minConfidence: 0.70,
+        minConfidence: 0.65,
         expectedDocumentType:
             widget.documentType, // Verify document type matches expected type
         requiredFields: DocumentAIService.skilledWorkerRequiredFields,
@@ -409,7 +442,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
         setState(() {
           _isProcessing = false;
           _validationMessage = null;
-          _isValid = false;
+          _isValid = null;
           _frontImage = null;
           _backImage = null;
         });
@@ -420,11 +453,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
             validation.errors.isNotEmpty
                 ? validation.errors.join('\n\n')
                 : 'The document could not be validated.\n\n'
-                      'Please ensure:\n'
-                      '• You scanned a valid Philippine ID or Driver\'s License\n'
-                      '• The image is clear and well-lit\n'
-                      '• The entire document is visible\n'
-                      '• Try capturing the image again',
+                    'Please ensure:\n'
+                    '• You scanned a valid Philippine ID or Driver\'s License\n'
+                    '• The image is clear and well-lit\n'
+                    '• The entire document is visible\n'
+                    '• Try capturing the image again',
           );
         }
         return;
@@ -436,10 +469,10 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
         result['entities'],
       );
 
-      final extractedFirstName = (entities['firstName']?.toString() ?? '')
-          .trim();
-      final extractedMiddleName = (entities['middleName']?.toString() ?? '')
-          .trim();
+      final extractedFirstName =
+          (entities['firstName']?.toString() ?? '').trim();
+      final extractedMiddleName =
+          (entities['middleName']?.toString() ?? '').trim();
       final extractedLastName = (entities['lastName']?.toString() ?? '').trim();
       final extractedFullName = (entities['fullName']?.toString() ?? '').trim();
       final extractedDob = entities['dateOfBirth']?.toString() ?? '';
@@ -498,16 +531,12 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       }
 
       // Split user full name into parts
-      final userNameParts = userFullName
-          .split(' ')
-          .where((p) => p.isNotEmpty)
-          .toList();
-      final userFirstName = userNameParts.isNotEmpty
-          ? userNameParts.first.trim()
-          : '';
-      final userLastName = userNameParts.length > 1
-          ? userNameParts.last.trim()
-          : '';
+      final userNameParts =
+          userFullName.split(' ').where((p) => p.isNotEmpty).toList();
+      final userFirstName =
+          userNameParts.isNotEmpty ? userNameParts.first.trim() : '';
+      final userLastName =
+          userNameParts.length > 1 ? userNameParts.last.trim() : '';
       final userMiddleName = userNameParts.length > 2
           ? userNameParts.sublist(1, userNameParts.length - 1).join(' ').trim()
           : '';
@@ -619,7 +648,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       setState(() {
         _isProcessing = false;
         _validationMessage = null;
-        _isValid = false;
+        _isValid = null;
         _frontImage = null;
         _backImage = null;
       });
@@ -669,13 +698,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     userFull = normalize(userFull);
 
     // Strategy 1: Compare individual parts
-    bool firstMatches =
-        extractedFirst.isEmpty ||
+    bool firstMatches = extractedFirst.isEmpty ||
         userFirst.contains(extractedFirst) ||
         extractedFirst.contains(userFirst);
 
-    bool lastMatches =
-        extractedLast.isEmpty ||
+    bool lastMatches = extractedLast.isEmpty ||
         userLast.contains(extractedLast) ||
         extractedLast.contains(userLast);
 
@@ -685,8 +712,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     // - Both match
     bool middleMatches = true;
     if (userMiddle.isNotEmpty && extractedMiddle.isNotEmpty) {
-      middleMatches =
-          userMiddle.contains(extractedMiddle) ||
+      middleMatches = userMiddle.contains(extractedMiddle) ||
           extractedMiddle.contains(userMiddle);
     } else if (userMiddle.isEmpty && extractedMiddle.isNotEmpty) {
       // User didn't provide middle name, but ID has it - check if it's in full name
@@ -982,8 +1008,7 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     String userValue,
     String extractedValue,
   ) {
-    final matches =
-        _normalizeForComparison(userValue) ==
+    final matches = _normalizeForComparison(userValue) ==
         _normalizeForComparison(extractedValue);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),

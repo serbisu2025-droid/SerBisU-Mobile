@@ -230,60 +230,6 @@ class _HomeownerRegistrationSuccessScreenState
                   },
                 ),
 
-                const SizedBox(height: 32),
-
-                // Quick start section
-                AnimatedBuilder(
-                  animation: _fadeAnimation,
-                  builder: (context, child) {
-                    return Opacity(
-                      opacity: _fadeAnimation.value,
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF5F9FC),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                              color: const Color(0xFFE6F0F7), width: 1),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.rocket_launch,
-                                  color: Color(0xFF003B73),
-                                  size: 24,
-                                ),
-                                const SizedBox(width: 12),
-                                Text(
-                                  'Let\'s Get Started!',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF003B73),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Here are some quick ways to find and book services for your home:',
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                height: 1.5,
-                                color: Colors.grey[700],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-
                 const SizedBox(height: 24),
 
                 // Quick actions
@@ -324,94 +270,11 @@ class _HomeownerRegistrationSuccessScreenState
                             subtitle: 'Connect with verified professionals',
                             onTap: () => _navigateToAllWorkers(),
                           ),
-                          const SizedBox(height: 12),
-                          _buildQuickActionCard(
-                            icon: UniconsLine.setting,
-                            title: 'Set Preferences',
-                            subtitle: 'Customize your service preferences',
-                            onTap: () => _navigateToPreferences(),
-                          ),
                         ],
                       ),
                     );
                   },
                 ),
-
-                const SizedBox(height: 24),
-
-                // Recommended services
-                if (!_isLoading && _recommendedServices.isNotEmpty)
-                  AnimatedBuilder(
-                    animation: _fadeAnimation,
-                    builder: (context, child) {
-                      return Opacity(
-                        opacity: _fadeAnimation.value,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Popular Services',
-                              style: GoogleFonts.poppins(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF1A1A1A),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              height: 100,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: _recommendedServices.length,
-                                itemBuilder: (context, index) {
-                                  final service = _recommendedServices[index];
-                                  return _buildServiceCard(service);
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-
-                const SizedBox(height: 24),
-
-                // Top workers
-                if (!_isLoading && _nearbyWorkers.isNotEmpty)
-                  AnimatedBuilder(
-                    animation: _fadeAnimation,
-                    builder: (context, child) {
-                      return Opacity(
-                        opacity: _fadeAnimation.value,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Top Rated Workers',
-                              style: GoogleFonts.poppins(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF1A1A1A),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              height: 80,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: _nearbyWorkers.length,
-                                itemBuilder: (context, index) {
-                                  final worker = _nearbyWorkers[index];
-                                  return _buildWorkerCard(worker);
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
 
                 const SizedBox(height: 32),
 

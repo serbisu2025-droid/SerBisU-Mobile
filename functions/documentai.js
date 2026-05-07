@@ -76,7 +76,12 @@ exports.processDocument = onCall(
       console.log(`   Version: ${config.version || 'NOT SET'}`);
 
       // Process the document using Document AI (OCR only)
-      const result = await processDocumentAI(data.imageBase64, config);
+      const { firstNameHint, lastNameHint, middleNameHint } = data;
+      const result = await processDocumentAI(data.imageBase64, config, { 
+        firstNameHint, 
+        lastNameHint, 
+        middleNameHint 
+      });
 
       console.log(`✅ Document processed successfully for user: ${auth.uid}`);
       console.log(`   Document Type: ${result.documentType}`);

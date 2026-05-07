@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:unicons/unicons.dart';
@@ -21,12 +22,20 @@ class AnimatedBottomNav extends StatefulWidget {
 class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
   bool _hasUnreadNotifications = false;
   bool _hasUnreadMessages = false;
+  StreamSubscription? _unreadSubscription; // Added
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance; // Added
 
   @override
   void initState() {
     super.initState();
     _checkForUnreadNotifications();
     _checkForUnreadMessages();
+  }
+
+  @override
+  void dispose() {
+    _unreadSubscription?.cancel(); // Added
+    super.dispose();
   }
 
   Future<void> _checkForUnreadNotifications() async {
@@ -48,20 +57,78 @@ class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
       });
     } catch (e) {
       debugPrint('Error checking for unread notifications: $e');
+      // debugPrint('Error checking for unread notifications: $e');
     }
   }
 
   Future<void> _checkForUnreadMessages() async {
     try {
-      final userId = FirebaseAuth.instance.currentUser?.uid;
-      if (userId == null) return;
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
 
-      FirebaseFirestore.instance
+      // Cancel previous subscription if it exists
+      _unreadSubscription?.cancel();
+
+      _unreadSubscription = _firestore
           .collection('chat_rooms')
-          .where('customerId', isEqualTo: userId)
-          .where('unreadCustomerMessages', isGreaterThan: 0)
+          .where(Filter.or(
+            Filter('workerId', isEqualTo: user.uid),
+            Filter('customerId', isEqualTo: user.uid),
+            Filter('homeownerId', isEqualTo: user.uid),
+            Filter('userId', isEqualTo: user.uid),
+            Filter('customerUid', isEqualTo: user.uid),
+          ))
           .snapshots()
           .listen((snapshot) {
+        bool hasUnread = false;
+
+        // Sort documents by lastMessageTime before processing
+        final filteredDocs = snapshot.docs.toList();
+        filteredDocs.sort((a, b) {
+          final aData = a.data() as Map<String, dynamic>?;
+          final bData = b.data() as Map<String, dynamic>?;
+          final aTime =
+              aData?['lastMessageTime'] as Timestamp? ?? Timestamp.now();
+          final bTime =
+              bData?['lastMessageTime'] as Timestamp? ?? Timestamp.now();
+          return bTime.compareTo(aTime);
+        });
+
+        for (var doc in filteredDocs) {
+          // Changed from snapshot.docs to filteredDocs
+          final data = doc.data() as Map<String, dynamic>?;
+          if (data == null) continue;
+
+          // Check for worker unread
+          if (data['workerId'] == user.uid) {
+            // Only count if not soft-deleted by worker
+            if (data['deletedByWorker'] != true) {
+              final unreadCount = data['unreadWorkerMessages'] ?? 0;
+              if (unreadCount > 0) {
+                hasUnread = true;
+                break;
+              }
+            }
+          }
+
+          // Check for customer/homeowner unread
+          final isCustomer = data['customerId'] == user.uid ||
+              data['homeownerId'] == user.uid ||
+              data['userId'] == user.uid ||
+              data['customerUid'] == user.uid;
+
+          if (isCustomer) {
+            // Only count if not soft-deleted by homeowner
+            if (data['deletedByHomeowner'] != true) {
+              final unreadCount = data['unreadCustomerMessages'] ?? 0;
+              if (unreadCount > 0) {
+                hasUnread = true;
+                break;
+              }
+            }
+          }
+        }
+
         if (mounted) {
           setState(() {
             _hasUnreadMessages = snapshot.docs.isNotEmpty;
@@ -75,11 +142,26 @@ class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
 
   // Nav items: index 0=Home, 1=Bookings, 2=Inbox, 3=Notice, 4=Me
   static final _navItems = [
-    _NavItem(label: 'Home', icon: UniconsLine.home, activeIcon: UniconsLine.home_alt),
-    _NavItem(label: 'Bookings', icon: UniconsLine.clock, activeIcon: UniconsLine.clock_nine),
-    _NavItem(label: 'Inbox', icon: UniconsLine.comment_dots, activeIcon: UniconsLine.comment_alt_dots),
-    _NavItem(label: 'Notice', icon: UniconsLine.bell, activeIcon: UniconsLine.bell_slash),
-    _NavItem(label: 'Me', icon: UniconsLine.user, activeIcon: UniconsLine.user_circle),
+    _NavItem(
+        label: 'Home',
+        icon: UniconsLine.home,
+        activeIcon: UniconsLine.home_alt),
+    _NavItem(
+        label: 'Bookings',
+        icon: UniconsLine.clock,
+        activeIcon: UniconsLine.clock_nine),
+    _NavItem(
+        label: 'Inbox',
+        icon: UniconsLine.comment_dots,
+        activeIcon: UniconsLine.comment_alt_dots),
+    _NavItem(
+        label: 'Notice',
+        icon: UniconsLine.bell,
+        activeIcon: UniconsLine.bell_slash),
+    _NavItem(
+        label: 'Me',
+        icon: UniconsLine.user,
+        activeIcon: UniconsLine.user_circle),
   ];
 
   @override
@@ -108,8 +190,7 @@ class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
             children: List.generate(_navItems.length, (i) {
               final item = _navItems[i];
               final isActive = widget.selectedIndex == i;
-              final showBadge =
-                  (i == 2 && _hasUnreadMessages) ||
+              final showBadge = (i == 2 && _hasUnreadMessages) ||
                   (i == 3 && _hasUnreadNotifications);
 
               return Expanded(
@@ -155,7 +236,8 @@ class _AnimatedBottomNavState extends State<AnimatedBottomNav> {
                           style: GoogleFonts.poppins(
                             fontSize: 10,
                             color: isActive ? activeColor : inactiveColor,
-                            fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                            fontWeight:
+                                isActive ? FontWeight.w600 : FontWeight.w400,
                           ),
                           child: Text(item.label),
                         ),

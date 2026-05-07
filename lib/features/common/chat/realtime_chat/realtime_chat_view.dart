@@ -42,16 +42,19 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
   bool _isUploading = false;
   Timer? _typingTimer;
   StreamSubscription? _typingSubscription;
+  StreamSubscription<QuerySnapshot>? _messageSubscription;
 
   // Add variables to store booking information
   String? _bookingId;
   String? _serviceName;
+  String? _price;
 
   @override
   void initState() {
     super.initState();
     _markMessagesAsRead();
     _listenForTypingIndicator();
+    _setupMessageListener();
     _loadBookingInfo();
 
     // Add text change listener to detect typing
@@ -63,6 +66,7 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
     _messageController.removeListener(_onTextChanged);
     _typingTimer?.cancel();
     _typingSubscription?.cancel();
+    _messageSubscription?.cancel();
 
     // Clear typing status when leaving chat
     final currentUser = _auth.currentUser;
@@ -95,23 +99,33 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
         String? bookingId = data['bookingId'];
         String? serviceName = data['serviceName'];
 
-        // If bookingId is not available or is the same as jobId, fetch from booking document
-        if (bookingId == null || bookingId == data['jobId']) {
-          final jobId = data['jobId'];
-          if (jobId != null) {
-            debugPrint(
-                'Fetching reference number from booking document: $jobId');
-            final bookingDoc =
-                await _firestore.collection('bookings').doc(jobId).get();
+        // Always try to fetch from booking document to get the most updated info (like price)
+        final jobId = data['jobId'];
+        if (jobId != null) {
+          debugPrint('Fetching info from booking document: $jobId');
+          final bookingDoc =
+              await _firestore.collection('bookings').doc(jobId).get();
 
-            if (bookingDoc.exists) {
-              final bookingData = bookingDoc.data() as Map<String, dynamic>;
-              bookingId = bookingData['referenceNumber'] ?? bookingId;
-              serviceName = bookingData['jobType'] ?? serviceName;
-              debugPrint('Reference number from booking: $bookingId');
-              debugPrint('Service name from booking: $serviceName');
+          if (bookingDoc.exists) {
+            final bookingData = bookingDoc.data() as Map<String, dynamic>;
+            bookingId = bookingData['referenceNumber'] ?? bookingId;
+            serviceName = bookingData['jobType'] ?? serviceName;
+
+            // Handle price being double or string
+            final dynamic priceData = bookingData['price'];
+            if (priceData != null) {
+              _price = priceData.toString();
             }
+
+            debugPrint('Reference number from booking: $bookingId');
+            debugPrint('Service name from booking: $serviceName');
+            debugPrint('Price from booking: $_price');
           }
+        }
+
+        // Fallback to chat room data if booking doc didn't have it
+        if (_price == null && data['price'] != null) {
+          _price = data['price'].toString();
         }
 
         setState(() {
@@ -186,16 +200,33 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
     });
   }
 
+  void _setupMessageListener() {
+    _messageSubscription = _firestore
+        .collection('chat_rooms')
+        .doc(widget.chatRoomId)
+        .collection('messages')
+        .where('senderId', isEqualTo: widget.otherUserId)
+        .where('isRead', isEqualTo: false)
+        .snapshots()
+        .listen((snapshot) {
+      if (mounted && snapshot.docs.isNotEmpty) {
+        _markMessagesAsRead();
+      }
+    });
+  }
+
   Future<void> _markMessagesAsRead() async {
     final currentUser = _auth.currentUser;
     if (currentUser == null) return;
 
     try {
-      // Get all messages in the chat room
+      // Get unread messages from the other user
       final messagesSnapshot = await _firestore
           .collection('chat_rooms')
           .doc(widget.chatRoomId)
           .collection('messages')
+          .where('senderId', isEqualTo: widget.otherUserId)
+          .where('isRead', isEqualTo: false)
           .get();
 
       // Find unread messages from the other user and update them
@@ -223,6 +254,41 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
       }
     } catch (e) {
       debugPrint('Error marking messages as read: $e');
+    }
+
+    // Reset the unread counter for the current user in the chat room document
+    try {
+      final chatRoomDoc = await _firestore
+          .collection('chat_rooms')
+          .doc(widget.chatRoomId)
+          .get();
+      
+      if (chatRoomDoc.exists) {
+        final data = chatRoomDoc.data();
+        if (data != null) {
+          String? unreadField;
+          final customerId = data['customerId'] ?? 
+                            data['homeownerId'] ?? 
+                            data['userId'] ?? 
+                            data['customerUid'];
+          
+          if (currentUser.uid == customerId) {
+            unreadField = 'unreadCustomerMessages';
+          } else if (currentUser.uid == data['workerId']) {
+            unreadField = 'unreadWorkerMessages';
+          }
+
+          if (unreadField != null && (data[unreadField] ?? 0) > 0) {
+            await _firestore
+                .collection('chat_rooms')
+                .doc(widget.chatRoomId)
+                .update({unreadField: 0});
+            debugPrint('Reset $unreadField to 0');
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error resetting unread counter: $e');
     }
 
     // Make sure the chat room has a typingUsers array field
@@ -274,10 +340,31 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
       'isRead': false,
     });
 
-    // Update chat room's last message
+    // Update chat room's last message and increment unread counter for recipient
+    final chatRoomDoc =
+        await _firestore.collection('chat_rooms').doc(widget.chatRoomId).get();
+    final chatRoomData = chatRoomDoc.data();
+
+    String unreadField = '';
+    if (chatRoomData != null) {
+      final customerId = chatRoomData['customerId'] ?? 
+                        chatRoomData['homeownerId'] ?? 
+                        chatRoomData['userId'] ?? 
+                        chatRoomData['customerUid'];
+      
+      if (currentUser.uid == customerId) {
+        unreadField = 'unreadWorkerMessages';
+      } else if (currentUser.uid == chatRoomData['workerId']) {
+        unreadField = 'unreadCustomerMessages';
+      }
+    }
+
     await _firestore.collection('chat_rooms').doc(widget.chatRoomId).update({
       'lastMessage': message,
       'lastMessageTime': FieldValue.serverTimestamp(),
+      'deletedByHomeowner': false, // Reset unhide for homeowner
+      'deletedByWorker': false,    // Reset unhide for worker
+      if (unreadField.isNotEmpty) unreadField: FieldValue.increment(1),
     });
   }
 
@@ -315,10 +402,33 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
         'type': 'image',
       });
 
-      // Update chat room's last message
+      // Update chat room's last message and increment unread counter for recipient
+      final chatRoomDoc = await _firestore
+          .collection('chat_rooms')
+          .doc(widget.chatRoomId)
+          .get();
+      final chatRoomData = chatRoomDoc.data();
+
+      String unreadField = '';
+      if (chatRoomData != null) {
+        final customerId = chatRoomData['customerId'] ?? 
+                          chatRoomData['homeownerId'] ?? 
+                          chatRoomData['userId'] ?? 
+                          chatRoomData['customerUid'];
+        
+        if (currentUser.uid == customerId) {
+          unreadField = 'unreadWorkerMessages';
+        } else if (currentUser.uid == chatRoomData['workerId']) {
+          unreadField = 'unreadCustomerMessages';
+        }
+      }
+
       await _firestore.collection('chat_rooms').doc(widget.chatRoomId).update({
         'lastMessage': '📷 Image',
         'lastMessageTime': FieldValue.serverTimestamp(),
+        'deletedByHomeowner': false, // Reset unhide for homeowner
+        'deletedByWorker': false,    // Reset unhide for worker
+        if (unreadField.isNotEmpty) unreadField: FieldValue.increment(1),
       });
 
       setState(() => _isUploading = false);
@@ -391,24 +501,40 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                   ),
                   StreamBuilder<DocumentSnapshot>(
                     stream: _firestore
-                        .collection(currentUser.uid == widget.otherUserId
-                            ? 'homeowners'
-                            : 'skilled_workers')
-                        .doc(widget.otherUserId)
+                        .collection('chat_rooms')
+                        .doc(widget.chatRoomId)
                         .snapshots(),
-                    builder: (context, snapshot) {
-                      bool isOnline = false;
-                      if (snapshot.hasData && snapshot.data!.exists) {
-                        final userData =
-                            snapshot.data!.data() as Map<String, dynamic>;
-                        isOnline = userData['isOnline'] ?? false;
+                    builder: (context, roomSnapshot) {
+                      String collectionPath = 'skilled_workers';
+                      if (roomSnapshot.hasData && roomSnapshot.data!.exists) {
+                        final roomData =
+                            roomSnapshot.data!.data() as Map<String, dynamic>;
+                        if (widget.otherUserId == roomData['customerId']) {
+                          collectionPath = 'homeowners';
+                        }
                       }
-                      return Text(
-                        isOnline ? 'Active now' : 'Offline',
-                        style: GoogleFonts.poppins(
-                          color: isOnline ? Colors.green : Colors.grey,
-                          fontSize: 11,
-                        ),
+
+                      return StreamBuilder<DocumentSnapshot>(
+                        stream: _firestore
+                            .collection(collectionPath)
+                            .doc(widget.otherUserId)
+                            .snapshots(),
+                        builder: (context, userSnapshot) {
+                          bool isOnline = false;
+                          if (userSnapshot.hasData &&
+                              userSnapshot.data!.exists) {
+                            final userData = userSnapshot.data!.data()
+                                as Map<String, dynamic>;
+                            isOnline = userData['isOnline'] ?? false;
+                          }
+                          return Text(
+                            isOnline ? 'Active now' : 'Offline',
+                            style: GoogleFonts.poppins(
+                              color: isOnline ? Colors.green : Colors.grey,
+                              fontSize: 11,
+                            ),
+                          );
+                        },
                       );
                     },
                   ),
@@ -465,10 +591,10 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                                 const Color(0xFF003B73).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Icon(
+                          child: const Icon(
                             Icons.receipt_long_outlined,
                             size: 16,
-                            color: const Color(0xFF003B73),
+                            color: Color(0xFF003B73),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -533,6 +659,31 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 4),
+                    ],
+                    if (_price != null) ...[
+                      Row(
+                        children: [
+                          Text(
+                            'Price: ',
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.grey[700],
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              _price!,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF003B73),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ],
                 ),
@@ -559,40 +710,42 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
 
                   if (messages.isEmpty) {
                     return Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(24),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF003B73)
-                                  .withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF003B73)
+                                    .withValues(alpha: 0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                size: 48,
+                                color: Color(0xFF003B73),
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.chat_bubble_outline_rounded,
-                              size: 48,
-                              color: Color(0xFF003B73),
+                            const SizedBox(height: 24),
+                            Text(
+                              'No messages yet',
+                              style: GoogleFonts.poppins(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF003B73),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 24),
-                          Text(
-                            'No messages yet',
-                            style: GoogleFonts.poppins(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF003B73),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Start the conversation',
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                color: Colors.grey[600],
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Start the conversation',
-                            style: GoogleFonts.poppins(
-                              fontSize: 14,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     );
                   }
@@ -647,9 +800,9 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 alignment: Alignment.centerLeft,
-                child: Row(
+                child: const Row(
                   children: [
-                    const TypingIndicator(),
+                    TypingIndicator(),
                   ],
                 ),
               ),
@@ -668,9 +821,9 @@ class _RealTimeChatScreenState extends State<RealTimeChatScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: Icon(
+                    icon: const Icon(
                       Icons.photo_library_outlined,
-                      color: const Color(0xFF003B73),
+                      color: Color(0xFF003B73),
                       size: 22,
                     ),
                     onPressed: _pickAndUploadImage,

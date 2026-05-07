@@ -114,6 +114,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
       }
 
       // Validate the reference number
+      // Validate the reference number
       final workerId = verificationData['workerId'].toString();
       final referenceNumber = verificationData['referenceNumber'].toString();
 
@@ -128,14 +129,32 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         return;
       }
 
+      // Fetch the latest worker data from Firestore to get the specific address
+      String workerAddress = verificationData['address'] ?? 'N/A';
+      try {
+        final workerDoc = await FirebaseFirestore.instance
+            .collection('skilled_workers')
+            .doc(workerId)
+            .get();
+        if (workerDoc.exists) {
+          final workerData = workerDoc.data() as Map<String, dynamic>;
+          if (workerData.containsKey('location') &&
+              workerData['location'] is Map &&
+              workerData['location']['address'] != null) {
+            workerAddress = workerData['location']['address'].toString();
+          }
+        }
+      } catch (e) {
+        debugPrint('Error fetching worker address: $e');
+      }
+
       // Transform the data to match what verification_details_screen expects
       final transformedData = {
-        'workerId': verificationData['workerId'] ??
-            'SW-${DateTime.now().millisecondsSinceEpoch}',
+        'workerId': workerId,
         'workerName': verificationData['fullName'],
         'dateOfBirth': verificationData['dateOfBirth'] ?? '',
-        'address': verificationData['address'] ?? '',
-        'referenceNumber': verificationData['referenceNumber'],
+        'address': workerAddress,
+        'referenceNumber': referenceNumber,
         'isVerified': true,
         'verificationDate': DateTime.now().toString(),
         'faceScanUrl': verificationData['faceScanUrl'] ?? '',
@@ -145,7 +164,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
 
       // Navigate to verification details screen
       if (mounted) {
-        Navigator.push(
+        await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => VerificationDetailsScreen(
@@ -153,6 +172,13 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
             ),
           ),
         );
+        // Reset state when coming back
+        if (mounted) {
+          setState(() {
+            _isProcessing = false;
+          });
+          _scanLineController.repeat();
+        }
       }
     } catch (e) {
       debugPrint('Error processing QR code: $e');

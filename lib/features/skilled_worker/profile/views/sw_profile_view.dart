@@ -72,8 +72,10 @@ class _SWProfileScreenState extends State<SWProfileScreen>
         final doc =
             await _firestore.collection('skilled_workers').doc(user.uid).get();
         if (doc.exists) {
+          final data = doc.data() ?? {};
+          data['uid'] = user.uid; // Ensure UID is included
           setState(() {
-            _userData = doc.data() ?? {};
+            _userData = data;
           });
         }
       }

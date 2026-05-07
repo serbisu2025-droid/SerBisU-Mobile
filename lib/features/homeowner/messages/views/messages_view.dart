@@ -65,37 +65,76 @@ class _MessagesScreenState extends State<MessagesScreen> {
           setState(() {
             _isLoading = false;
           });
+          _markAllAsRead();
         }
-        debugPrint('Loaded ${cachedChatRooms.length} chat rooms from cache');
       }
 
       // Then load fresh data from Firestore
       final snapshot = await _firestore
           .collection('chat_rooms')
-          .where('customerId', isEqualTo: userId)
-          .orderBy('lastMessageTime', descending: true)
+          .where(Filter.or(
+            Filter('customerId', isEqualTo: userId),
+            Filter('homeownerId', isEqualTo: userId),
+            Filter('userId', isEqualTo: userId),
+            Filter('customerUid', isEqualTo: userId),
+          ))
           .get();
 
+      // Sort locally to avoid requiring complex composite indexes
+      final docs = snapshot.docs.toList();
+      docs.sort((a, b) {
+        final aTime = (a.data()['lastMessageTime'] as Timestamp?) ?? Timestamp.now();
+        final bTime = (b.data()['lastMessageTime'] as Timestamp?) ?? Timestamp.now();
+        return bTime.compareTo(aTime);
+      });
+
       // Cache the new data
-      if (snapshot.docs.isNotEmpty) {
-        await _cacheService.cacheChatRooms(snapshot.docs);
-        debugPrint('Cached ${snapshot.docs.length} chat rooms');
+      if (docs.isNotEmpty) {
+        await _cacheService.cacheChatRooms(docs);
+        _markAllAsRead();
       }
 
-      // Update UI with fresh data
       if (mounted) {
         setState(() {
           _isLoading = false;
         });
       }
     } catch (e) {
-      debugPrint('Error loading chat rooms with cache: $e');
       // If caching fails, make sure we're not stuck in loading state
       if (mounted) {
         setState(() {
           _isLoading = false;
         });
       }
+    }
+  }
+
+  // Mark all chat rooms as read for the homeowner
+  Future<void> _markAllAsRead() async {
+    try {
+      final userId = _auth.currentUser?.uid;
+      if (userId == null) return;
+
+      // We need to check all possible field names for homeownerId
+      final fields = ['customerId', 'homeownerId', 'userId', 'customerUid'];
+
+      for (var field in fields) {
+        final snapshot = await _firestore
+            .collection('chat_rooms')
+            .where(field, isEqualTo: userId)
+            .where('unreadCustomerMessages', isGreaterThan: 0)
+            .get();
+
+        if (snapshot.docs.isNotEmpty) {
+          final batch = _firestore.batch();
+          for (var doc in snapshot.docs) {
+            batch.update(doc.reference, {'unreadCustomerMessages': 0});
+          }
+          await batch.commit();
+        }
+      }
+    } catch (e) {
+      // Error marking as read
     }
   }
 
@@ -297,20 +336,38 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 : StreamBuilder<QuerySnapshot>(
                     stream: _firestore
                         .collection('chat_rooms')
-                        .where('customerId', isEqualTo: currentUser.uid)
-                        .orderBy('lastMessageTime', descending: true)
+                        .where(Filter.or(
+                          Filter('customerId', isEqualTo: _auth.currentUser?.uid),
+                          Filter('homeownerId', isEqualTo: _auth.currentUser?.uid),
+                          Filter('userId', isEqualTo: _auth.currentUser?.uid),
+                          Filter('customerUid', isEqualTo: _auth.currentUser?.uid),
+                        ))
                         .snapshots(),
                     builder: (context, snapshot) {
                       if (snapshot.hasError) {
                         return Center(child: Text('Error: ${snapshot.error}'));
                       }
 
-                      if (snapshot.connectionState == ConnectionState.waiting &&
-                          _isLoading) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
                         return _buildLoadingShimmer();
                       }
 
-                      final chatRooms = snapshot.data?.docs ?? [];
+                      // Sort documents locally in Dart to avoid Firestore index requirements
+                      final allRooms = snapshot.data?.docs.toList() ?? [];
+                      
+                      // Filter out soft-deleted conversations for homeowner
+                      final chatRooms = allRooms.where((doc) {
+                        final data = doc.data() as Map<String, dynamic>;
+                        return data['deletedByHomeowner'] != true;
+                      }).toList();
+
+                      chatRooms.sort((a, b) {
+                        final aTime = (a.data() as Map<String, dynamic>)['lastMessageTime'] as Timestamp?;
+                        final bTime = (b.data() as Map<String, dynamic>)['lastMessageTime'] as Timestamp?;
+                        if (aTime == null) return 1;
+                        if (bTime == null) return -1;
+                        return bTime.compareTo(aTime);
+                      });
 
                       if (chatRooms.isEmpty) {
                         return _buildEmptyState();
@@ -369,44 +426,44 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                             as num) >
                                         0;
 
-                            return FutureBuilder<DocumentSnapshot>(
-                              future: _firestore
-                                  .collection('skilled_workers')
-                                  .doc(workerId)
-                                  .get(),
-                              builder: (context, workerSnapshot) {
-                                String workerName = 'Loading...';
-                                String? profilePic;
-                                bool isOnline = false;
-                                DateTime? lastSeen;
+                             return StreamBuilder<DocumentSnapshot>(
+                               stream: _firestore
+                                   .collection('skilled_workers')
+                                   .doc(workerId)
+                                   .snapshots(),
+                               builder: (context, workerSnapshot) {
+                                 String workerName = 'Loading...';
+                                 String? profilePic;
+                                 bool isOnline = false;
+                                 DateTime? lastSeen;
 
-                                if (workerSnapshot.hasData &&
-                                    workerSnapshot.data!.exists) {
-                                  final workerData = workerSnapshot.data!.data()
-                                      as Map<String, dynamic>;
-                                  final personalInfo =
-                                      workerData['personalInfo']
-                                          as Map<String, dynamic>?;
-                                  workerName = personalInfo?['fullName'] ??
-                                      chatRoom['workerName'] ??
-                                      'Unknown Worker';
+                                 if (workerSnapshot.hasData &&
+                                     workerSnapshot.data!.exists) {
+                                   final workerData = workerSnapshot.data!.data()
+                                       as Map<String, dynamic>;
+                                   final personalInfo =
+                                       workerData['personalInfo']
+                                           as Map<String, dynamic>?;
+                                   workerName = personalInfo?['fullName'] ??
+                                       chatRoom['workerName'] ??
+                                       'Unknown Worker';
 
-                                  // Get profile image from the worker data
-                                  profilePic = workerData['profileImage'] ??
-                                      chatRoom['workerProfilePic'];
+                                   // Get profile image from the worker data
+                                   profilePic = workerData['profileImage'] ??
+                                       chatRoom['workerProfilePic'];
 
-                                  // Get online status and last seen
-                                  isOnline = workerData['isOnline'] ?? false;
-                                  if (workerData['lastSeen'] != null) {
-                                    lastSeen =
-                                        (workerData['lastSeen'] as Timestamp)
-                                            .toDate();
-                                  }
-                                } else if (workerSnapshot.hasError) {
-                                  workerName = chatRoom['workerName'] ??
-                                      'Unknown Worker';
-                                  profilePic = chatRoom['workerProfilePic'];
-                                }
+                                   // Get online status and last seen
+                                   isOnline = workerData['isOnline'] ?? false;
+                                   if (workerData['lastSeen'] != null) {
+                                     lastSeen =
+                                         (workerData['lastSeen'] as Timestamp)
+                                             .toDate();
+                                   }
+                                 } else if (workerSnapshot.hasError) {
+                                   workerName = chatRoom['workerName'] ??
+                                       'Unknown Worker';
+                                   profilePic = chatRoom['workerProfilePic'];
+                                 }
 
                                 return Dismissible(
                                   key: Key(chatRooms[index].id),
@@ -506,6 +563,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                   child: _buildMessageCard(
                                     context: context,
                                     chatRoomId: chatRooms[index].id,
+                                    chatRoomData: chatRoom,
                                     workerName: workerName,
                                     jobId: jobId,
                                     workerId: workerId,
@@ -535,9 +593,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
     return StreamBuilder<QuerySnapshot>(
       stream: _firestore
           .collection('chat_rooms')
-          .where('customerId', isEqualTo: _auth.currentUser?.uid)
-          .orderBy('lastMessageTime', descending: true)
-          .limit(8)
+          .where(Filter.or(
+            Filter('customerId', isEqualTo: _auth.currentUser?.uid),
+            Filter('homeownerId', isEqualTo: _auth.currentUser?.uid),
+            Filter('userId', isEqualTo: _auth.currentUser?.uid),
+            Filter('customerUid', isEqualTo: _auth.currentUser?.uid),
+          ))
+          .limit(20) // Get more items and sort locally
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
@@ -548,9 +610,27 @@ class _MessagesScreenState extends State<MessagesScreen> {
           return _buildContactsLoadingShimmer();
         }
 
-        final chatRooms = snapshot.data?.docs ?? [];
+        // Sort documents locally to avoid index requirements
+        final allRooms = snapshot.data?.docs.toList() ?? [];
 
-        if (chatRooms.isEmpty) {
+        // Filter out soft-deleted conversations for homeowner
+        final chatRooms = allRooms.where((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          return data['deletedByHomeowner'] != true;
+        }).toList();
+
+        chatRooms.sort((a, b) {
+          final aTime = (a.data() as Map<String, dynamic>)['lastMessageTime'] as Timestamp?;
+          final bTime = (b.data() as Map<String, dynamic>)['lastMessageTime'] as Timestamp?;
+          if (aTime == null) return 1;
+          if (bTime == null) return -1;
+          return bTime.compareTo(aTime);
+        });
+
+        // Limit locally
+        final limitedRooms = chatRooms.take(8).toList();
+
+        if (limitedRooms.isEmpty) {
           return SizedBox(
             height: 80,
             child: Center(
@@ -571,22 +651,22 @@ class _MessagesScreenState extends State<MessagesScreen> {
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: chatRooms.length,
+            itemCount: limitedRooms.length,
             itemBuilder: (context, index) {
-              final chatRoom = chatRooms[index].data() as Map<String, dynamic>;
+              final chatRoom = limitedRooms[index].data() as Map<String, dynamic>;
               final workerId = chatRoom['workerId'];
               final workerName = chatRoom['workerName'] ?? 'Unknown';
               final hasUnread = chatRoom['unreadCustomerMessages'] != null &&
                   (chatRoom['unreadCustomerMessages'] as num) > 0;
               final profilePic = chatRoom['workerProfilePic'];
-              final chatRoomId = chatRooms[index].id;
+              final chatRoomId = limitedRooms[index].id;
               final jobId = chatRoom['jobId'];
 
-              return FutureBuilder<DocumentSnapshot>(
-                future: _firestore
+              return StreamBuilder<DocumentSnapshot>(
+                stream: _firestore
                     .collection('skilled_workers')
                     .doc(workerId)
-                    .get(),
+                    .snapshots(),
                 builder: (context, workerSnapshot) {
                   String finalWorkerName = workerName;
                   String? finalProfilePic = profilePic;
@@ -613,10 +693,24 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   return GestureDetector(
                     onTap: () {
                       if (hasUnread) {
-                        _firestore
-                            .collection('chat_rooms')
-                            .doc(chatRoomId)
-                            .update({'unreadCustomerMessages': 0});
+                        final homeownerId = chatRoom['customerId'] ?? 
+                                          chatRoom['homeownerId'] ?? 
+                                          chatRoom['userId'] ?? 
+                                          chatRoom['customerUid'];
+                        
+                        String? unreadField;
+                        if (_auth.currentUser?.uid == homeownerId) {
+                          unreadField = 'unreadCustomerMessages';
+                        } else if (_auth.currentUser?.uid == workerId) {
+                          unreadField = 'unreadWorkerMessages';
+                        }
+
+                        if (unreadField != null) {
+                          _firestore
+                              .collection('chat_rooms')
+                              .doc(chatRoomId)
+                              .update({unreadField: 0});
+                        }
                       }
 
                       Navigator.push(
@@ -799,6 +893,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   Widget _buildMessageCard({
     required BuildContext context,
     required String chatRoomId,
+    required Map<String, dynamic> chatRoomData,
     required String workerName,
     required String jobId,
     required String workerId,
@@ -826,11 +921,24 @@ class _MessagesScreenState extends State<MessagesScreen> {
       onTap: () {
         // When opening the chat, mark unread as read
         if (hasUnread) {
-          _firestore
-              .collection('chat_rooms')
-              .doc(chatRoomId)
-              .update({'unreadCustomerMessages': 0});
-          debugPrint('Resetting unread counter for chat: $chatRoomId');
+          final homeownerId = chatRoomData['customerId'] ?? 
+                            chatRoomData['homeownerId'] ?? 
+                            chatRoomData['userId'] ?? 
+                            chatRoomData['customerUid'];
+          
+          String? unreadField;
+          if (_auth.currentUser?.uid == homeownerId) {
+            unreadField = 'unreadCustomerMessages';
+          } else if (_auth.currentUser?.uid == workerId) {
+            unreadField = 'unreadWorkerMessages';
+          }
+
+          if (unreadField != null) {
+            _firestore
+                .collection('chat_rooms')
+                .doc(chatRoomId)
+                .update({unreadField: 0});
+          }
         }
 
         Navigator.push(
@@ -934,7 +1042,16 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      // Unread count badge removed
+                      if (hasUnread)
+                        Container(
+                          margin: const EdgeInsets.only(left: 8),
+                          width: 10,
+                          height: 10,
+                          decoration: const BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
                     ],
                   ),
                 ],
@@ -1195,50 +1312,52 @@ class _MessagesScreenState extends State<MessagesScreen> {
     );
   }
 
-  // Delete conversation and associated messages
+  // Delete conversation (Soft Delete)
   Future<void> _deleteConversation(String chatRoomId) async {
     try {
-      Fluttertoast.showToast(
-        msg: 'Deleting conversation...',
-        toastLength: Toast.LENGTH_SHORT,
-        gravity: ToastGravity.BOTTOM,
-        backgroundColor: const Color(0xFF003B73),
-        textColor: Colors.white,
-      );
+      // Get current state of the chat room
+      final docRef = _firestore.collection('chat_rooms').doc(chatRoomId);
+      final docSnap = await docRef.get();
 
-      // First, delete all messages in the chat room
-      final messagesSnapshot = await _firestore
-          .collection('chat_rooms')
-          .doc(chatRoomId)
-          .collection('messages')
-          .get();
+      if (!docSnap.exists) return;
 
-      // Use a batch to delete all messages
-      final batch = _firestore.batch();
-      for (var doc in messagesSnapshot.docs) {
-        batch.delete(doc.reference);
+      final data = docSnap.data() as Map<String, dynamic>;
+      final bool deletedByWorker = data['deletedByWorker'] ?? false;
+
+      if (deletedByWorker) {
+        // Both users want to delete, perform hard delete
+        // First, delete all messages in the chat room
+        final messagesSnapshot = await docRef.collection('messages').get();
+
+        final batch = _firestore.batch();
+        for (var doc in messagesSnapshot.docs) {
+          batch.delete(doc.reference);
+        }
+
+        // Also delete the chat room document itself
+        batch.delete(docRef);
+
+        // Commit the batch
+        await batch.commit();
+
+        debugPrint('Hard deleted conversation as both users requested it');
+      } else {
+        // Only homeowner deleting, perform soft delete
+        await docRef.update({
+          'deletedByHomeowner': true,
+        });
+        debugPrint('Soft deleted conversation for homeowner');
       }
 
-      // Also delete the chat room document itself
-      batch.delete(_firestore.collection('chat_rooms').doc(chatRoomId));
-
-      // Commit the batch
-      await batch.commit();
-
-      // Since we've deleted the chat room from Firestore, we should also clear the cache
-      // to ensure it reloads fresh data next time
+      // Clear cache to ensure UI updates
       try {
-        // Instead of trying to filter the cache, let's just clear it completely
-        // This is simpler and ensures we don't have stale data
         await _cacheService.clearChatRoomsCache();
-        debugPrint('Cleared chat rooms cache after deletion');
       } catch (e) {
-        debugPrint('Error clearing cache after deletion: $e');
-        // Continue with the process even if cache update fails
+        debugPrint('Error clearing cache: $e');
       }
 
       Fluttertoast.showToast(
-        msg: 'Conversation deleted successfully',
+        msg: 'Conversation removed',
         toastLength: Toast.LENGTH_SHORT,
         gravity: ToastGravity.BOTTOM,
         backgroundColor: Colors.green,
@@ -1248,7 +1367,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       debugPrint('Error deleting conversation: $e');
 
       Fluttertoast.showToast(
-        msg: 'Failed to delete conversation: ${e.toString()}',
+        msg: 'Failed to remove conversation: ${e.toString()}',
         toastLength: Toast.LENGTH_SHORT,
         gravity: ToastGravity.BOTTOM,
         backgroundColor: Colors.red,

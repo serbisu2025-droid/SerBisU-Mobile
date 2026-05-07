@@ -230,15 +230,23 @@ class VerificationDetailsScreen extends StatelessWidget {
                           verificationData['workerName'] ??
                           'N/A'),
                   const SizedBox(height: 16),
-                  _buildDetailRow('Date of Birth',
-                      verificationData['dateOfBirth'] ?? 'N/A'),
+                  _buildDetailRow('Date of Birth', () {
+                    if (verificationData['dateOfBirth'] == null ||
+                        verificationData['dateOfBirth'].toString() == 'N/A') {
+                      return 'N/A';
+                    }
+                    try {
+                      final dob =
+                          DateTime.parse(verificationData['dateOfBirth']);
+                      return DateFormat('yyyy-MM-dd').format(dob);
+                    } catch (e) {
+                      return verificationData['dateOfBirth'].toString();
+                    }
+                  }()),
                   const SizedBox(height: 16),
                   _buildDetailRow(
                       'Address', verificationData['address'] ?? 'N/A',
                       isMultiLine: true),
-                  const SizedBox(height: 16),
-                  _buildDetailRow(
-                      'Worker ID', verificationData['workerId'] ?? 'N/A'),
                 ],
               ),
             ),

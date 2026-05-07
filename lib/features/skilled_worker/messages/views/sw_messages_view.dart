@@ -63,13 +63,29 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
       final snapshot = await _firestore
           .collection('chat_rooms')
           .where('workerId', isEqualTo: userId)
-          .orderBy('lastMessageTime', descending: true)
           .get();
 
+      // Sort locally to avoid requiring complex composite indexes if logic changes in future
+      final docs = snapshot.docs.toList();
+      
+      // Filter out soft-deleted conversations for worker
+      final filteredDocs = docs.where((doc) {
+        final data = doc.data() as Map<String, dynamic>;
+        return data['deletedByWorker'] != true;
+      }).toList();
+
+      filteredDocs.sort((a, b) {
+        final aData = a.data() as Map<String, dynamic>?;
+        final bData = b.data() as Map<String, dynamic>?;
+        final aTime = aData?['lastMessageTime'] as Timestamp? ?? Timestamp.now();
+        final bTime = bData?['lastMessageTime'] as Timestamp? ?? Timestamp.now();
+        return bTime.compareTo(aTime);
+      });
+
       // Cache the new data
-      if (snapshot.docs.isNotEmpty) {
-        await _cacheService.cacheChatRooms(snapshot.docs);
-        debugPrint('Cached ${snapshot.docs.length} chat rooms');
+      if (filteredDocs.isNotEmpty) {
+        await _cacheService.cacheChatRooms(filteredDocs);
+        debugPrint('Cached ${filteredDocs.length} chat rooms');
       }
 
       // Update UI with fresh data
@@ -229,13 +245,20 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
                             .where('workerId', isEqualTo: currentUser.uid)
                             .snapshots(),
                         builder: (context, snapshot) {
-                          final count = snapshot.data?.docs.length ?? 0;
+                          // Filter out soft-deleted conversations for worker
+                          final allRooms = snapshot.data?.docs.toList() ?? [];
+                          final chatRooms = allRooms.where((doc) {
+                            final data = doc.data() as Map<String, dynamic>;
+                            return data['deletedByWorker'] != true;
+                          }).toList();
+
+                          final count = chatRooms.length;
                           return Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               // ignore: deprecated_member_use
-                              color: secondaryColor.withValues(alpha: 0.1),
+                              color: secondaryColor.withOpacity(0.1),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
@@ -289,7 +312,6 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
                       stream: _firestore
                           .collection('chat_rooms')
                           .where('workerId', isEqualTo: currentUser.uid)
-                          .orderBy('lastMessageTime', descending: true)
                           .snapshots(),
                       builder: (context, snapshot) {
                         if (snapshot.hasError) {
@@ -303,7 +325,23 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
                           return _buildLoadingShimmer();
                         }
 
-                        final chatRooms = snapshot.data?.docs ?? [];
+                        // Filter out soft-deleted conversations for worker
+                        final allRooms = snapshot.data?.docs.toList() ?? [];
+                        final chatRooms = allRooms.where((doc) {
+                          final data = doc.data() as Map<String, dynamic>;
+                          return data['deletedByWorker'] != true;
+                        }).toList();
+
+                        // Sort locally
+                        chatRooms.sort((a, b) {
+                          final aData = a.data() as Map<String, dynamic>?;
+                          final bData = b.data() as Map<String, dynamic>?;
+                          final aTime = aData?['lastMessageTime'] as Timestamp?;
+                          final bTime = bData?['lastMessageTime'] as Timestamp?;
+                          if (aTime == null) return 1;
+                          if (bTime == null) return -1;
+                          return bTime.compareTo(aTime);
+                        });
 
                         if (chatRooms.isEmpty) {
                           return _buildEmptyState();
@@ -320,13 +358,19 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
                             final freshSnapshot = await _firestore
                                 .collection('chat_rooms')
                                 .where('workerId', isEqualTo: currentUser.uid)
-                                .orderBy('lastMessageTime', descending: true)
                                 .get();
 
+                            // Filter out soft-deleted conversations for worker
+                            final allDocs = freshSnapshot.docs.toList();
+                            final freshDocs = allDocs.where((doc) {
+                              final data = doc.data() as Map<String, dynamic>;
+                              return data['deletedByWorker'] != true;
+                            }).toList();
+
                             // Update cache
-                            if (freshSnapshot.docs.isNotEmpty) {
+                            if (freshDocs.isNotEmpty) {
                               await _cacheService
-                                  .cacheChatRooms(freshSnapshot.docs);
+                                  .cacheChatRooms(freshDocs);
                             }
 
                             setState(() {
@@ -365,11 +409,11 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
                                               as num) >
                                           0;
 
-                              return FutureBuilder<DocumentSnapshot>(
-                                future: _firestore
+                              return StreamBuilder<DocumentSnapshot>(
+                                stream: _firestore
                                     .collection('homeowners')
                                     .doc(customerId)
-                                    .get(),
+                                    .snapshots(),
                                 builder: (context, customerSnapshot) {
                                   String profileImageUrl = '';
                                   bool isOnline = false;
@@ -394,6 +438,7 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
                                   return _buildMessageCard(
                                     context: context,
                                     chatRoomId: chatRooms[index].id,
+                                    chatRoomData: chatRoom,
                                     customerName: customerName,
                                     jobId: jobId,
                                     customerId: customerId,
@@ -469,50 +514,71 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
               final chatRoomId = chatRooms[index].id;
               final jobId = chatRoom['jobId'];
 
-              return FutureBuilder<DocumentSnapshot>(
-                  future:
-                      _firestore.collection('homeowners').doc(customerId).get(),
-                  builder: (context, customerSnapshot) {
-                    String profileImageUrl = '';
-                    if (customerSnapshot.hasData &&
-                        customerSnapshot.data!.exists) {
-                      final customerData =
-                          customerSnapshot.data!.data() as Map<String, dynamic>;
-                      profileImageUrl = customerData['profileImageUrl'] ??
-                          customerData['profileImage'] ??
-                          '';
-                    }
+              return StreamBuilder<DocumentSnapshot>(
+                stream: _firestore
+                    .collection('homeowners')
+                    .doc(customerId)
+                    .snapshots(),
+                builder: (context, customerSnapshot) {
+                  String profileImageUrl = '';
+                  bool isOnline = false;
+                  if (customerSnapshot.hasData &&
+                      customerSnapshot.data!.exists) {
+                    final customerData =
+                        customerSnapshot.data!.data() as Map<String, dynamic>;
+                    profileImageUrl = customerData['profileImageUrl'] ??
+                        customerData['profileImage'] ??
+                        '';
+                    isOnline = customerData['isOnline'] ?? false;
+                  }
 
-                    return GestureDetector(
-                      onTap: () {
-                        if (hasUnread) {
+                  return GestureDetector(
+                    onTap: () {
+                      if (hasUnread) {
+                        final homeownerId = chatRoom['customerId'] ?? 
+                                          chatRoom['homeownerId'] ?? 
+                                          chatRoom['userId'] ?? 
+                                          chatRoom['customerUid'];
+                        final workerId = chatRoom['workerId'];
+                        
+                        String? unreadField;
+                        if (_auth.currentUser?.uid == homeownerId) {
+                          unreadField = 'unreadCustomerMessages';
+                        } else if (_auth.currentUser?.uid == workerId) {
+                          unreadField = 'unreadWorkerMessages';
+                        }
+
+                        if (unreadField != null) {
                           _firestore
                               .collection('chat_rooms')
                               .doc(chatRoomId)
-                              .update({'unreadWorkerMessages': 0});
+                              .update({unreadField: 0});
                         }
+                      }
 
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => RealTimeChatScreen(
-                              chatRoomId: chatRoomId,
-                              jobId: jobId,
-                              otherUserId: customerId,
-                              otherUserName: customerName,
-                              otherUserProfilePic: profileImageUrl,
-                            ),
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => RealTimeChatScreen(
+                            chatRoomId: chatRoomId,
+                            jobId: jobId,
+                            otherUserId: customerId,
+                            otherUserName: customerName,
+                            otherUserProfilePic: profileImageUrl,
                           ),
-                        );
-                      },
-                      child: _buildContactAvatar(
-                        name: customerName,
-                        imageUrl: profileImageUrl,
-                        hasUnread: hasUnread,
-                        index: index,
-                      ),
-                    );
-                  });
+                        ),
+                      );
+                    },
+                    child: _buildContactAvatar(
+                      name: customerName,
+                      imageUrl: profileImageUrl,
+                      hasUnread: hasUnread,
+                      isOnline: isOnline,
+                      index: index,
+                    ),
+                  );
+                },
+              );
             },
           ),
         );
@@ -573,7 +639,7 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
                   border: Border.all(color: Colors.transparent, width: 0),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
+                      color: Colors.black.withOpacity(0.08),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -651,6 +717,7 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
   Widget _buildMessageCard({
     required BuildContext context,
     required String chatRoomId,
+    required Map<String, dynamic> chatRoomData,
     required String customerName,
     required String jobId,
     required String customerId,
@@ -762,14 +829,28 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
       },
       child: GestureDetector(
         onTap: () {
-          // When opening the chat, mark unread as read
-          if (hasUnread) {
+        // When opening the chat, mark unread as read
+        if (hasUnread) {
+          final homeownerId = chatRoomData['customerId'] ?? 
+                            chatRoomData['homeownerId'] ?? 
+                            chatRoomData['userId'] ?? 
+                            chatRoomData['customerUid'];
+          final workerId = chatRoomData['workerId'];
+          
+          String? unreadField;
+          if (_auth.currentUser?.uid == homeownerId) {
+            unreadField = 'unreadCustomerMessages';
+          } else if (_auth.currentUser?.uid == workerId) {
+            unreadField = 'unreadWorkerMessages';
+          }
+
+          if (unreadField != null) {
             _firestore
                 .collection('chat_rooms')
                 .doc(chatRoomId)
-                .update({'unreadWorkerMessages': 0});
-            debugPrint('Resetting unread counter for chat: $chatRoomId');
+                .update({unreadField: 0});
           }
+        }
 
           Navigator.push(
             context,
@@ -793,12 +874,12 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: Colors.grey.withValues(alpha: 0.1),
+              color: Colors.grey.withOpacity(0.1),
               width: 0.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
+                color: Colors.black.withOpacity(0.03),
                 blurRadius: 10,
                 offset: const Offset(0, 2),
               ),
@@ -866,15 +947,25 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
                               color: Colors.grey[700],
                               fontSize: 14,
                               fontWeight: hasUnread
-                                  ? FontWeight.w700
-                                  : FontWeight.normal,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                                ? FontWeight.w700
+                                : FontWeight.normal,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (hasUnread)
+                        Container(
+                          margin: const EdgeInsets.only(left: 8),
+                          width: 10,
+                          height: 10,
+                          decoration: const BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
                           ),
                         ),
-                      ],
-                    ),
+                    ],
+                  ),
                   ],
                 ),
               ),
@@ -897,7 +988,7 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.08),
+                color: Colors.black.withOpacity(0.08),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -963,7 +1054,7 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
+                color: Colors.black.withOpacity(0.05),
                 blurRadius: 20,
                 offset: const Offset(0, 4),
               ),
@@ -1127,65 +1218,51 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
     );
   }
 
-  // Delete conversation and associated messages
+  // Helper for internal state check (syntactic sugar)
+  // int get _selectedIndex => widget.selectedIndex;
+
+  // Delete conversation (Soft Delete)
   Future<void> _deleteConversation(String chatRoomId) async {
     try {
-      // Show loading indicator
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'Deleting conversation...',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-          duration: const Duration(seconds: 1),
-          backgroundColor: secondaryColor,
-        ),
-      );
+      // Get current state of the chat room
+      final docRef = _firestore.collection('chat_rooms').doc(chatRoomId);
+      final docSnap = await docRef.get();
 
-      // First, delete all messages in the chat room
-      final messagesSnapshot = await _firestore
-          .collection('chat_rooms')
-          .doc(chatRoomId)
-          .collection('messages')
-          .get();
+      if (!docSnap.exists) return;
 
-      // Use a batch to delete all messages
-      final batch = _firestore.batch();
-      for (var doc in messagesSnapshot.docs) {
-        batch.delete(doc.reference);
+      final data = docSnap.data() as Map<String, dynamic>;
+      final bool deletedByHomeowner = data['deletedByHomeowner'] ?? false;
+
+      if (deletedByHomeowner) {
+        // Both users want to delete, perform hard delete
+        // First, delete all messages in the chat room
+        final messagesSnapshot = await docRef.collection('messages').get();
+
+        final batch = _firestore.batch();
+        for (var doc in messagesSnapshot.docs) {
+          batch.delete(doc.reference);
+        }
+
+        // Also delete the chat room document itself
+        batch.delete(docRef);
+
+        // Commit the batch
+        await batch.commit();
+
+        debugPrint('Hard deleted conversation as both users requested it');
+      } else {
+        // Only worker deleting, perform soft delete
+        await docRef.update({
+          'deletedByWorker': true,
+        });
+        debugPrint('Soft deleted conversation for worker');
       }
 
-      // Also delete the chat room document itself
-      batch.delete(_firestore.collection('chat_rooms').doc(chatRoomId));
-
-      // Commit the batch
-      await batch.commit();
-
-      // Since we've deleted the chat room from Firestore, we should also clear the cache
-      // to ensure it reloads fresh data next time
+      // Clear cache to ensure UI updates
       try {
-        // Instead of trying to filter the cache, let's just clear it completely
-        // This is simpler and ensures we don't have stale data
         await _cacheService.clearChatRoomsCache();
-        debugPrint('Cleared chat rooms cache after deletion');
       } catch (e) {
-        debugPrint('Error clearing cache after deletion: $e');
-        // Continue with the process even if cache update fails
+        debugPrint('Error clearing cache: $e');
       }
 
       // Show success message
@@ -1193,7 +1270,7 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Conversation deleted successfully',
+              'Conversation removed successfully',
               style: GoogleFonts.poppins(
                 fontSize: 14,
               ),
@@ -1210,7 +1287,7 @@ class _SWMessagesScreenState extends State<SWMessagesScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Failed to delete conversation: ${e.toString()}',
+              'Failed to remove conversation: ${e.toString()}',
               style: GoogleFonts.poppins(
                 fontSize: 14,
               ),

@@ -28,6 +28,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   int _resendSeconds = 0;
   bool _sending = false;
   bool _otpSent = false;
+  bool _isVerifying = false;
   bool _isInitialLoad = true;
   static const String _apiBase =
       'https://us-central1-serbisu-d3fef.cloudfunctions.net/api';
@@ -148,6 +149,12 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   }
 
   Future<void> _verify() async {
+    if (_isVerifying) return;
+
+    setState(() {
+      _isVerifying = true;
+    });
+
     try {
       final code = _otpController.text.trim();
       final uri = Uri.parse('$_apiBase/otp/verify');
@@ -180,8 +187,16 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           Navigator.pop(context);
         }
       } else {
+        String errorMessage = 'Invalid OTP code. Please try again.';
+        try {
+          final data = jsonDecode(resp.body);
+          if (data['error'] != null) {
+            errorMessage = data['error'];
+          }
+        } catch (_) {}
+
         Fluttertoast.showToast(
-            msg: 'Invalid OTP code. Please try again.',
+            msg: errorMessage,
             backgroundColor: Colors.red,
             textColor: Colors.white);
       }
@@ -190,6 +205,12 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           msg: 'Verification failed. Please try again.',
           backgroundColor: Colors.red,
           textColor: Colors.white);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isVerifying = false;
+        });
+      }
     }
   }
 
@@ -337,7 +358,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _otpController.text.length == 6 ? _verify : null,
+                    onPressed: (_otpController.text.length == 6 && !_isVerifying) ? _verify : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF003B73),
                       foregroundColor: Colors.white,
@@ -345,9 +366,17 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                           borderRadius: BorderRadius.circular(12)),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    child: Text('Verify Phone Number',
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                    child: _isVerifying
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text('Verify Phone Number',
+                            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
                   ),
                 ),
 

@@ -33,14 +33,10 @@ class QRCodeScreen extends StatelessWidget {
 
   String _generateQRData() {
     // Get the fullName with fallback to prevent N/A
-    String fullName = userData['personalInfo']?['fullName'];
-    if (fullName.isEmpty || fullName == 'N/A') {
-      // Try to get name from other fields
-      fullName = userData['name'] ??
-          userData['fullName'] ??
-          userData['businessInfo']?['businessName'] ??
-          'Skilled Worker';
-    }
+    String? fullNameFromInfo = userData['personalInfo']?['fullName'];
+    String fullName = (fullNameFromInfo == null || fullNameFromInfo.isEmpty || fullNameFromInfo == 'N/A')
+        ? (userData['name'] ?? userData['fullName'] ?? userData['businessInfo']?['businessName'] ?? 'Skilled Worker')
+        : fullNameFromInfo;
 
     // Generate daily reference number
     final referenceNumber = _generateDailyReferenceNumber();

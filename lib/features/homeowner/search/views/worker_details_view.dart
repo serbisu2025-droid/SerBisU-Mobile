@@ -1098,6 +1098,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
     }
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -1182,6 +1183,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
   // Skills section
   Widget _buildSkillsSection() {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -1519,6 +1521,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
   // Reviews section
   Widget _buildReviewsSection() {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,

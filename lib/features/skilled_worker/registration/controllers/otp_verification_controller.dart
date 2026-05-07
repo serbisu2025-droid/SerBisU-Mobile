@@ -158,9 +158,17 @@ class OtpVerificationController extends GetxController {
         // Navigate to next screen (Personal Information)
         await Get.toNamed('/registration/personal-info');
       } else {
+        String errorMessage = 'The verification code you entered is incorrect';
+        try {
+          final data = jsonDecode(response.body);
+          if (data['error'] != null) {
+            errorMessage = data['error'];
+          }
+        } catch (_) {}
+
         Get.snackbar(
-          'Invalid Code',
-          'The verification code you entered is incorrect',
+          'Verification Failed',
+          errorMessage,
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: Colors.red[700],
           colorText: Colors.white,

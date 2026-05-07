@@ -16,7 +16,6 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:settings_ui/settings_ui.dart';
 import 'package:unicons/unicons.dart';
-import 'phone_verification_view.dart';
 
 class PersonalInformationScreen extends StatefulWidget {
   const PersonalInformationScreen({super.key});
@@ -42,8 +41,6 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   final TextEditingController _bioController = TextEditingController();
   final TextEditingController _serviceTypeController = TextEditingController();
   final TextEditingController _mobileController = TextEditingController();
-  String _originalPhoneNumber = '';
-  String _verifiedPhoneNumber = '';
   String? _selectedGender;
 
   static const List<String> _genderOptions = ['Male', 'Female'];
@@ -142,8 +139,6 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                   personalInfo['phoneNumber'] ??
                   '') as String;
               _mobileController.text = loadedMobile;
-              _originalPhoneNumber = loadedMobile;
-              _verifiedPhoneNumber = loadedMobile;
               _bioController.text = serviceInfo['bio'] ?? '';
               _serviceTypeController.text = serviceInfo['serviceType'] ?? '';
               _profileImageUrl = data['profileImage'] ?? '';
@@ -432,50 +427,6 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     );
   }
 
-  /// Handle phone number change with OTP verification
-  void _handlePhoneNumberChange() {
-    final newPhoneNumber = _mobileController.text.trim();
-
-    if (newPhoneNumber.isEmpty) {
-      Fluttertoast.showToast(
-        msg: 'Please enter a phone number',
-        backgroundColor: Colors.red,
-        textColor: Colors.white,
-      );
-      return;
-    }
-
-    if (newPhoneNumber == _originalPhoneNumber) {
-      Fluttertoast.showToast(
-        msg: 'This is already your current phone number',
-        backgroundColor: Colors.orange,
-        textColor: Colors.white,
-      );
-      return;
-    }
-
-    // Show OTP verification screen
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => PhoneVerificationScreen(
-          newPhoneNumber: newPhoneNumber,
-          onVerificationSuccess: () {
-            // Update both original and verified phone numbers after successful verification
-            setState(() {
-              _originalPhoneNumber = newPhoneNumber;
-              _verifiedPhoneNumber = newPhoneNumber;
-            });
-            Fluttertoast.showToast(
-              msg: 'Phone number updated successfully',
-              backgroundColor: Colors.green,
-              textColor: Colors.white,
-            );
-          },
-        ),
-      ),
-    );
-  }
 
   void _showLocationPicker() {
     showModalBottomSheet(
@@ -1469,115 +1420,44 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   }
 
   Widget _buildPhoneNumberField() {
-    final currentPhone = _mobileController.text.trim();
-    final hasChanged = currentPhone != _verifiedPhoneNumber;
-    final needsVerification = hasChanged && currentPhone.isNotEmpty;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: TextFormField(
-                controller: _mobileController,
-                keyboardType: TextInputType.phone,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter your mobile number';
-                  }
-                  if (value.length < 10) {
-                    return 'Please enter a valid mobile number';
-                  }
-                  return null;
-                },
-                decoration: InputDecoration(
-                  labelText: 'Mobile Number',
-                  labelStyle:
-                      GoogleFonts.poppins(color: const Color(0xFF666666)),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF0074B7),
-                      width: 2,
-                    ),
-                  ),
-                  errorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Colors.red),
-                  ),
-                  filled: true,
-                  fillColor: Colors.grey[50],
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 16,
-                  ),
-                ),
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  color: const Color(0xFF1E1E1E),
-                ),
-                onChanged: (value) {
-                  setState(() {}); // Rebuild to show/hide verify button
-                },
-              ),
-            ),
-            if (needsVerification) ...[
-              const SizedBox(width: 8),
-              SizedBox(
-                height: 54, // Match text field height generally
-                child: ElevatedButton(
-                  onPressed: _handlePhoneNumberChange,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF003B73),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                  ),
-                  child: Text(
-                    'Verify',
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
+    return TextFormField(
+      controller: _mobileController,
+      keyboardType: TextInputType.phone,
+      enabled: false,
+      decoration: InputDecoration(
+        labelText: 'Mobile Number',
+        labelStyle: GoogleFonts.poppins(color: const Color(0xFF666666)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
         ),
-        if (needsVerification) ...[
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.only(left: 4),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, size: 14, color: Colors.orange[800]),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Phone number changed. Please verify to update.',
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      color: Colors.orange[800],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(
+            color: Color(0xFF0074B7),
+            width: 2,
           ),
-        ],
-      ],
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Colors.red),
+        ),
+        filled: true,
+        fillColor: Colors.grey[50],
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+        suffixIcon: const Icon(Icons.lock_outline, size: 20, color: Colors.grey),
+      ),
+      style: GoogleFonts.poppins(
+        fontSize: 16,
+        color: Colors.grey[600],
+      ),
     );
   }
 

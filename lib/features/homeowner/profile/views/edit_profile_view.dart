@@ -426,6 +426,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
                         label: 'Mobile Number',
                         prefixIcon: UniconsLine.phone,
                         keyboardType: TextInputType.phone,
+                        enabled: false,
                         validator: (value) {
                           if (value == null || value.isEmpty) {
                             return 'Please enter your mobile number';
@@ -601,6 +602,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
     required IconData prefixIcon,
     TextInputType keyboardType = TextInputType.text,
     String? Function(String?)? validator,
+    bool enabled = true,
   }) {
     return SettingsTile(
       leading: Icon(prefixIcon, color: const Color(0xFF003B73)),
@@ -608,7 +610,10 @@ class _EditProfileScreenState extends State<EditProfileScreen>
         controller: controller,
         keyboardType: keyboardType,
         validator: validator,
-        style: GoogleFonts.poppins(fontSize: 15, color: const Color(0xFF1E1E1E)),
+        enabled: enabled,
+        style: GoogleFonts.poppins(
+            fontSize: 15,
+            color: enabled ? const Color(0xFF1E1E1E) : Colors.grey[600]),
         decoration: InputDecoration(
           labelText: label,
           labelStyle: GoogleFonts.poppins(color: Colors.grey[600], fontSize: 13),
@@ -621,6 +626,9 @@ class _EditProfileScreenState extends State<EditProfileScreen>
           focusedErrorBorder: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 0),
           isDense: true,
+          suffixIcon: !enabled
+              ? const Icon(Icons.lock_outline, size: 16, color: Colors.grey)
+              : null,
         ),
       ),
     );

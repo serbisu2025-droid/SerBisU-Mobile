@@ -93,7 +93,12 @@ class DocumentAIService {
   /// - entities: (extracted fields)
   /// - text: String (raw OCR text)
   /// - documentType: String
-  Future<Map<String, dynamic>> processPhilippineID(File imageFile) async {
+  Future<Map<String, dynamic>> processPhilippineID(
+    File imageFile, {
+    String? firstNameHint,
+    String? lastNameHint,
+    String? middleNameHint,
+  }) async {
     try {
       // Check if user is authenticated
       final currentUser = FirebaseAuth.instance.currentUser;
@@ -127,11 +132,12 @@ class DocumentAIService {
       debugPrint('🔑 Auth: ${currentUser.uid}');
 
       // Call Cloud Function - Document OCR only
-      final result = await _functions
-          .httpsCallable('processDocument')
-          .call({
+      final result = await _functions.httpsCallable('processDocument').call({
         'imageBase64': base64Image,
         'documentType': 'philippine_id',
+        if (firstNameHint != null) 'firstNameHint': firstNameHint,
+        if (lastNameHint != null) 'lastNameHint': lastNameHint,
+        if (middleNameHint != null) 'middleNameHint': middleNameHint,
       });
 
       // Convert result.data from _Map<Object?, Object?> to Map<String, dynamic>
@@ -401,9 +407,13 @@ class DocumentAIService {
   bool isValidLicenseNumber(String? license) {
     if (license == null) return false;
 
-    // Philippine License format: N01-12-345678 (varies by region)
-    final licensePattern = RegExp(r'^[A-Z]\d{2}-\d{2}-\d{6}$');
-    return licensePattern.hasMatch(license);
+    // Clean the input: trim and normalize separators
+    final cleanedLicense = license.trim().toUpperCase();
+
+    // Philippine License format: [Letter]NN-NN-NNNNNN (11 characters)
+    // We use a broader pattern (8-15 chars) to handle diverse OCR results and extra trailing digits
+    final licensePattern = RegExp(r'^[A-Z][0-9A-Z\s.-]{8,15}$');
+    return licensePattern.hasMatch(cleanedLicense);
   }
 
   /// Format date string to a standard format
@@ -434,6 +444,78 @@ class DocumentAIService {
     return fieldNames[fieldName] ?? fieldName;
   }
 
+  /// Attempt to recover missing fields from raw text using regex fallbacks
+  /// This is useful when the AI model fails to identify a field as a structured entity
+  Map<String, String> _attemptToRecoverMissingFields(String rawText, Map<String, dynamic> existingEntities) {
+    final recovered = <String, String>{};
+
+    // 1. Recover Date of Birth
+    if (existingEntities['dateOfBirth'] == null || existingEntities['dateOfBirth'].toString().trim().isEmpty) {
+      // Look for YYYY/MM/DD or YYYY-MM-DD or MM/DD/YYYY
+      final dobPatterns = [
+        RegExp(r'(\d{4}[/\-]\d{2}[/\-]\d{2})'), // 2003/11/03
+        RegExp(r'(\d{2}[/\-]\d{2}[/\-]\d{4})'), // 11/03/2003
+        RegExp(r'(?:BIRTH|DOB|DATE OF BIRTH)[:\s]*([A-Z]+\s+\d{1,2},?\s+\d{4})', caseSensitive: false), // MARCH 09, 2003
+      ];
+
+      for (final pattern in dobPatterns) {
+        final match = pattern.firstMatch(rawText);
+        if (match != null) {
+          recovered['dateOfBirth'] = match.group(match.groupCount > 0 ? 1 : 0)!.trim();
+          debugPrint('🩹 Recovered Date of Birth from raw text: ${recovered['dateOfBirth']}');
+          break;
+        }
+      }
+    }
+
+    // 1.5. Recover License Number
+    if (existingEntities['licenseNumber'] == null || existingEntities['licenseNumber'].toString().trim().isEmpty) {
+      // Hyper-fuzzy matching: handle variable digit counts (missing leading zeros) and common OCR errors
+      // Matches [Letter][1-3 digits][any non-digit junk][1-3 digits][junk][5-8 digits]
+      final licensePattern = RegExp(r'([A-Z]\d{1,3}[^0-9A-Z]*\d{1,3}[^0-9A-Z]*\d{5,8})', caseSensitive: false);
+      final match = licensePattern.firstMatch(rawText);
+      if (match != null) {
+        final raw = match.group(1)!.replaceAll(RegExp(r'[^A-Z0-9]'), '').toUpperCase();
+        if (raw.length >= 10) {
+           // Standardize format if possible
+           final letter = raw[0];
+           final rest = raw.substring(1);
+           if (rest.length == 10) {
+             recovered['licenseNumber'] = '$letter${rest.substring(0, 2)}-${rest.substring(2, 4)}-${rest.substring(4)}';
+           } else {
+             recovered['licenseNumber'] = raw;
+           }
+           debugPrint('🩹 Recovered License Number (fuzzy) from raw text: ${recovered['licenseNumber']}');
+        }
+      }
+    }
+
+    // 2. Recover Name if components are missing
+    final hasFirstName = existingEntities['firstName'] != null && existingEntities['firstName'].toString().trim().isNotEmpty;
+    final hasLastName = existingEntities['lastName'] != null && existingEntities['lastName'].toString().trim().isNotEmpty;
+
+    if (!hasFirstName || !hasLastName) {
+      // Look for format: "LASTNAME, FIRSTNAME MIDDLENAME"
+      final namePattern = RegExp(r'([A-Z]+),\s*([A-Z\s]+)', caseSensitive: true);
+      final match = namePattern.firstMatch(rawText);
+      if (match != null) {
+        final lastName = match.group(1)?.trim();
+        final firstAndMiddle = match.group(2)!.trim().split(' ');
+
+        if (lastName != null && firstAndMiddle.isNotEmpty) {
+          if (!hasLastName) recovered['lastName'] = lastName;
+          if (!hasFirstName) recovered['firstName'] = firstAndMiddle[0];
+          if (firstAndMiddle.length > 1 && (existingEntities['middleName'] == null || existingEntities['middleName'].toString().isEmpty)) {
+            recovered['middleName'] = firstAndMiddle.sublist(1).join(' ');
+          }
+          debugPrint('🩹 Recovered Name components from raw text: ${recovered['firstName']} ${recovered['lastName']}');
+        }
+      }
+    }
+
+    return recovered;
+  }
+
   /// Comprehensive validation of ID document
   /// Validates format, required fields, fraud detection, and confidence
   /// Required fields for Skilled Worker registration: all must be extracted or flow does not proceed.
@@ -446,7 +528,7 @@ class DocumentAIService {
   ];
 
   IDValidationResult validateID(Map<String, dynamic> response, {
-    double minConfidence = 0.70,
+    double minConfidence = 0.65,
     String? expectedDocumentType,
     List<String>? requiredFields,
   }) {
@@ -459,6 +541,9 @@ class DocumentAIService {
     final errors = <String>[];
     final warnings = <String>[];
     final details = <String, dynamic>{};
+
+    // 0. Extract raw text early for recovery
+    final rawText = typedResponse['text']?.toString() ?? '';
 
     // 1. Basic processing validation
     if (typedResponse['success'] != true) {
@@ -498,6 +583,15 @@ class DocumentAIService {
     // Always use safe converter to handle all entity formats consistently
     final entities = safeConvertEntities(typedResponse['entities']);
 
+    // 3.5. Try to recover missing fields from raw text
+    final recovered = _attemptToRecoverMissingFields(rawText, entities);
+    recovered.forEach((key, value) {
+      if (entities[key] == null || entities[key].toString().trim().isEmpty) {
+        entities[key] = value;
+        debugPrint('🩹 Patched missing field "$key" with "$value"');
+      }
+    });
+
     details['entitiesCount'] = entities.length;
     details['extractedFields'] = entities.keys.toList();
 
@@ -517,6 +611,7 @@ class DocumentAIService {
     for (final field in effectiveRequiredFields) {
       Object? value;
       if (field == 'idNumber') {
+        // For Philippine IDs, the ID number might be labeled as idNumber or licenseNumber
         value = entities['idNumber'] ?? entities['licenseNumber'];
       } else {
         value = entities[field];
@@ -573,9 +668,9 @@ class DocumentAIService {
           details['licenseNumberValid'] = true;
         } else {
           errors.add('The Driver\'s License number format appears incorrect.\n\n'
-              'Expected format: N01-12-345678 (letter + digits with hyphens)\n'
-              'Found: $licenseNumber\n\n'
-              'Please ensure the license number is clearly visible and try again.');
+              'Expected format: XNN-NN-NNNNNN (where X is a letter)\n'
+              'Example: N01-12-345678 or K04-22-304105\n\n'
+              'Please ensure your license number is clearly visible and try again.');
           details['licenseNumberValid'] = false;
         }
       } else {
@@ -709,7 +804,6 @@ class DocumentAIService {
     }
 
     // 8.3. Text quality and completeness checks
-    final rawText = typedResponse['text']?.toString() ?? '';
     if (rawText.length < 50) {
       warnings.add('Very little text was extracted from the document. Please ensure the image is clear and all text is visible.');
       details['textQuality'] = 'low';
@@ -810,9 +904,13 @@ class DocumentAIService {
           // Format: "03/09/2003" or "2003/03/09"
           final parts = dob.split('/');
           if (parts.length == 3) {
+            String year, month, day;
             if (parts[0].length == 4) {
               // YYYY/MM/DD
-              dateStr = '${parts[0]}-${parts[1].padLeft(2, '0')}-${parts[2].padLeft(2, '0')}';
+              year = parts[0];
+              month = parts[1].padLeft(2, '0');
+              day = parts[2].padLeft(2, '0');
+              dateStr = '$year-$month-$day';
             } else {
               // MM/DD/YYYY or DD/MM/YYYY - try both
               try {
