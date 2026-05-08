@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -523,8 +524,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                           actions: [
                                             TextButton(
                                               onPressed: () =>
-                                                  Navigator.of(dialogContext)
-                                                      .pop(false),
+                                                  Get.back(result: false),
                                               style: TextButton.styleFrom(
                                                 foregroundColor:
                                                     Colors.grey[700],
@@ -538,8 +538,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                                             ),
                                             TextButton(
                                               onPressed: () =>
-                                                  Navigator.of(dialogContext)
-                                                      .pop(true),
+                                                  Get.back(result: true),
                                               style: TextButton.styleFrom(
                                                 foregroundColor:
                                                     Colors.red[700],
@@ -713,16 +712,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         }
                       }
 
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => RealTimeChatScreen(
-                            chatRoomId: chatRoomId,
-                            jobId: jobId,
-                            otherUserId: workerId,
-                            otherUserName: finalWorkerName,
-                            otherUserProfilePic: finalProfilePic,
-                          ),
+                      Get.to(
+                        () => RealTimeChatScreen(
+                          chatRoomId: chatRoomId,
+                          jobId: jobId,
+                          otherUserId: workerId,
+                          otherUserName: finalWorkerName,
+                          otherUserProfilePic: finalProfilePic,
                         ),
                       );
                     },
@@ -941,16 +937,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
           }
         }
 
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => RealTimeChatScreen(
-              chatRoomId: chatRoomId,
-              jobId: jobId,
-              otherUserId: workerId,
-              otherUserName: workerName,
-              otherUserProfilePic: profilePic,
-            ),
+        Get.to(
+          () => RealTimeChatScreen(
+            chatRoomId: chatRoomId,
+            jobId: jobId,
+            otherUserId: workerId,
+            otherUserName: workerName,
+            otherUserProfilePic: profilePic,
           ),
         );
       },
@@ -1279,7 +1272,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.of(dialogContext).pop();
+                Get.back();
               },
               style: TextButton.styleFrom(
                 foregroundColor: Colors.grey[700],
@@ -1294,7 +1287,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
             TextButton(
               onPressed: () {
                 _deleteConversation(chatRoomId);
-                Navigator.of(dialogContext).pop();
+                Get.back();
               },
               style: TextButton.styleFrom(
                 foregroundColor: Colors.red[700],

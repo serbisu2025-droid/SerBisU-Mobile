@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:async';
 
 class WorkerDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> worker;
@@ -26,7 +27,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
   List<Map<String, dynamic>> _reviews = [];
   Map<String, dynamic> _workerData = {};
   bool _refreshingWorker = false;
-  // ignore: unused_field
+  StreamSubscription<DocumentSnapshot>? _workerSubscription;
   List<Map<String, dynamic>> _workerServices = [];
 
   @override
@@ -35,10 +36,37 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
     // Initialize worker data with the data passed in
     _workerData = Map<String, dynamic>.from(widget.worker);
     _loadReviews();
-    // Refresh worker data to get the latest service type and skills
+    // Refresh worker data once to get the latest service type and skills
     _refreshWorkerData();
+    // Listen for real-time status updates
+    _listenToWorkerStatus();
     // Try loading services from initial data as well
     _loadWorkerServicesFromCurrentData();
+  }
+
+  void _listenToWorkerStatus() {
+    final workerId = widget.worker['uid'];
+    if (workerId == null) return;
+
+    _workerSubscription = FirebaseFirestore.instance
+        .collection('skilled_workers')
+        .doc(workerId)
+        .snapshots()
+        .listen((doc) {
+      if (doc.exists && mounted) {
+        final data = doc.data() as Map<String, dynamic>;
+        setState(() {
+          _workerData['workStatus'] = data['workStatus'] ?? 'Available';
+          _workerData['isAvailable'] = data['isAvailable'] ?? true;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _workerSubscription?.cancel();
+    super.dispose();
   }
 
   // Refresh worker data to get the latest information
@@ -89,6 +117,8 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
             if (freshData['priceRate'] != null) {
               _workerData['priceRate'] = freshData['priceRate'];
             }
+            // Update workStatus
+            _workerData['workStatus'] = freshData['workStatus'] ?? 'Available';
           });
           debugPrint(
               'Worker data refreshed with latest service type: ${_workerData['serviceType']}');
@@ -550,7 +580,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.1),
+                  color: Colors.black.withOpacity(0.1),
                   blurRadius: 15,
                   offset: const Offset(0, 4),
                 ),
@@ -593,7 +623,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.1),
+                                color: Colors.black.withOpacity(0.1),
                                 blurRadius: 10,
                                 offset: const Offset(0, 3),
                               ),
@@ -638,7 +668,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                                     Border.all(color: Colors.white, width: 2),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.1),
+                                    color: Colors.black.withOpacity(0.1),
                                     blurRadius: 4,
                                     offset: const Offset(0, 1),
                                   ),
@@ -651,6 +681,30 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                               ),
                             ),
                           ),
+
+                        // Status indicator dot on profile image
+                        Positioned(
+                          top: 2,
+                          right: 2,
+                          child: Container(
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: (_workerData['workStatus'] == 'Busy')
+                                  ? Colors.red
+                                  : Colors.green,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
 
@@ -676,10 +730,9 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                                 'Skilled Worker',
                             style: GoogleFonts.poppins(
                               fontSize: 14,
-                              color: Colors.white.withValues(alpha: 0.9),
+                              color: Colors.white.withOpacity(0.9),
                             ),
                           ),
-                          const SizedBox(height: 8),
                           Row(
                             children: [
                               Icon(
@@ -705,6 +758,67 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                                 ),
                               ),
                             ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.workspace_premium_rounded,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${_workerData['experience'] ?? widget.worker['experience'] ?? 'Beginner'} Level',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  color: Colors.white.withOpacity(0.9),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          // Work Status Badge
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: (_workerData['workStatus'] == 'Busy')
+                                  ? Colors.red.withOpacity(0.2)
+                                  : Colors.green.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: (_workerData['workStatus'] == 'Busy')
+                                    ? Colors.red[300]!
+                                    : Colors.green[300]!,
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: (_workerData['workStatus'] == 'Busy')
+                                        ? Colors.red
+                                        : Colors.green,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _workerData['workStatus'] ?? 'Available',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -821,7 +935,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
+            color: Colors.black.withOpacity(0.1),
             blurRadius: 10,
             offset: const Offset(0, -2),
           ),
@@ -873,39 +987,46 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                 ],
               ),
             ),
-            ElevatedButton(
-              onPressed: () {
-                final Map<String, dynamic> mergedWorker = {
-                  ...Map<String, dynamic>.from(widget.worker),
-                  ..._workerData,
-                };
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => BookingDateTimeScreen(
-                      worker: mergedWorker,
-                    ),
+            Builder(builder: (context) {
+              final bool isBusy = _workerData['workStatus'] == 'Busy';
+              return ElevatedButton(
+                onPressed: isBusy
+                    ? null
+                    : () {
+                        final Map<String, dynamic> mergedWorker = {
+                          ...Map<String, dynamic>.from(widget.worker),
+                          ..._workerData,
+                        };
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => BookingDateTimeScreen(
+                              worker: mergedWorker,
+                            ),
+                          ),
+                        );
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isBusy ? Colors.grey[400] : const Color(0xFF003B73),
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF003B73),
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  elevation: 0,
+                  disabledBackgroundColor: Colors.grey[300],
                 ),
-                elevation: 0,
-              ),
-              child: Text(
-                'Book Now',
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                child: Text(
+                  isBusy ? 'Worker Busy' : 'Book Now',
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: isBusy ? Colors.grey[600] : Colors.white,
+                  ),
                 ),
-              ),
-            ),
+              );
+            }),
           ],
         ),
       ),
@@ -958,7 +1079,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -1105,7 +1226,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -1135,7 +1256,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                    color: const Color(0xFF003B73).withOpacity(0.1),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.location_on,
@@ -1190,7 +1311,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -1292,7 +1413,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
+            color: Colors.black.withOpacity(0.08),
             blurRadius: 15,
             offset: const Offset(0, 4),
           ),
@@ -1306,7 +1427,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                  color: const Color(0xFF003B73).withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
@@ -1330,7 +1451,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                    color: const Color(0xFF003B73).withOpacity(0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -1419,7 +1540,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
+                          color: Colors.black.withOpacity(0.1),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -1472,7 +1593,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                                     begin: Alignment.bottomCenter,
                                     end: Alignment.topCenter,
                                     colors: [
-                                      Colors.black.withValues(alpha: 0.7),
+                                      Colors.black.withOpacity(0.7),
                                       Colors.transparent,
                                     ],
                                   ),
@@ -1496,7 +1617,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                             child: Container(
                               padding: const EdgeInsets.all(4),
                               decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.5),
+                                color: Colors.black.withOpacity(0.5),
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
@@ -1528,7 +1649,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -1551,7 +1672,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.amber.withValues(alpha: 0.1),
+                  color: Colors.amber.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -1589,10 +1710,10 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF003B73).withValues(alpha: 0.1),
+        color: const Color(0xFF003B73).withOpacity(0.1),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFF003B73).withValues(alpha: 0.2),
+          color: const Color(0xFF003B73).withOpacity(0.2),
           width: 1,
         ),
       ),
@@ -1671,7 +1792,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                    color: const Color(0xFF003B73).withOpacity(0.1),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -1946,7 +2067,7 @@ class _WorkerDetailsScreenState extends State<WorkerDetailsScreen> {
         border: Border.all(color: Colors.grey[200]!, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 3,
             offset: const Offset(0, 1),
           ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:scrollable_clean_calendar/controllers/clean_calendar_controller.dart';
 import 'package:scrollable_clean_calendar/scrollable_clean_calendar.dart';
@@ -224,7 +225,7 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           _selectedService ??
@@ -545,16 +546,13 @@ class _BookingDateTimeScreenState extends State<BookingDateTimeScreen> {
                                 ...widget.worker,
                                 'priceRate': _selectedPriceRate,
                               };
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => BookingAddressScreen(
-                                    worker: workerWithPrice,
-                                    selectedDate: _selectedDate,
-                                    selectedTime: _selectedTime!,
-                                    selectedService: _selectedService!,
-                                    notes: _notesController.text,
-                                  ),
+                              Get.to(
+                                () => BookingAddressScreen(
+                                  worker: workerWithPrice,
+                                  selectedDate: _selectedDate,
+                                  selectedTime: _selectedTime!,
+                                  selectedService: _selectedService!,
+                                  notes: _notesController.text,
                                 ),
                               );
                             },

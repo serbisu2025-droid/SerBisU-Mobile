@@ -601,6 +601,7 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
   String _userName = '';
   String _userAddress = '';
   String _profileImageUrl = '';
+  String _workStatus = 'Available'; // Add work status tracking
 
   @override
   void initState() {
@@ -691,12 +692,14 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
           (workerSnap.data()?['status'] ?? '').toString().toLowerCase();
       final reason = (workerSnap.data()?['rejectionReason'] ?? '').toString();
       final isAvailable = workerSnap.data()?['isAvailable'] ?? true;
+      final workStatus = workerSnap.data()?['workStatus'] ?? 'Available';
       if (mounted) {
         setState(() {
           _isVerified = status == 'verified';
           _isRejected = status == 'rejected';
           _rejectionReason = reason.isNotEmpty ? reason : null;
           _isAvailable = isAvailable;
+          _workStatus = workStatus;
         });
       }
       if (status == 'rejected' && !_promptedReapply && mounted) {
@@ -994,6 +997,19 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
       final referenceNumber = jobData['referenceNumber'] ??
           jobId; // Use reference number if available
 
+      // Check if trying to accept a job while already busy
+      if (status == 'Confirmed' && _workStatus == 'Busy') {
+        setState(() {
+          _processingJobId = null;
+        });
+        Fluttertoast.showToast(
+          msg: 'You already have an active job. Complete it first before accepting another.',
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
+        );
+        return;
+      }
+
       // Update job status
       await FirebaseFirestore.instance
           .collection('bookings')
@@ -1045,7 +1061,22 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
         // Increment orders count
         await workerRef.update({
           'orders': currentOrders + 1,
+          'workStatus': 'Busy', // Set worker to busy when job is accepted
         });
+      } else if (status == 'Cancelled' || status == 'Declined') {
+        // Ensure worker is available if they decline/cancel and have no other active jobs
+        // In this strict mode, they only have one active job, so if they decline a pending one,
+        // it doesn't change their status from Busy if they are already Busy,
+        // but if they were Available, they stay Available.
+        // However, if they cancel an ACTIVE job (Confirmed), they should become Available.
+        if (jobData['status'] == 'Confirmed') {
+          await FirebaseFirestore.instance
+              .collection('skilled_workers')
+              .doc(currentUser.uid)
+              .update({
+            'workStatus': 'Available',
+          });
+        }
       }
 
       // Create chat room if job is accepted
@@ -2325,247 +2356,297 @@ class _SPHomeScreenState extends State<SPHomeScreen> {
   }
 
   Widget _buildJobCard(Map<String, dynamic> job) {
-    Color statusColor = Colors.orange;
     final bool isProcessing = _processingJobId == job['id'];
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFFFB300),
+          width: 1.8,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: const Color(0xFFFFB300).withValues(alpha: 0.18),
+            blurRadius: 12,
+            spreadRadius: 0,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Left amber accent bar
+              Container(
+                width: 5,
+                color: const Color(0xFFFFB300),
+              ),
+              // Card body
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    // ── Info section ──────────────────────────────────
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            Icons.schedule,
-                            size: 14,
-                            color: statusColor,
+                          // Job type + status badge + price
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  job['jobType'] ?? 'Service',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF003B73),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color:
+                                      Colors.orange.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.orange
+                                        .withValues(alpha: 0.5),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.schedule,
+                                        size: 11, color: Colors.orange),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      'Pending',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.orange[800],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'P${job['price']}',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF003B73),
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Pending',
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: statusColor,
+                          const SizedBox(height: 10),
+                          _buildInfoRow(
+                            Icons.person_outline,
+                            job['customerName'] ?? 'Unknown Customer',
+                          ),
+                          const SizedBox(height: 8),
+                          _buildInfoRow(
+                            Icons.location_on_outlined,
+                            job['address'] ?? '',
+                            maxLines: 1,
+                          ),
+                          const SizedBox(height: 8),
+                          // Map snapshot
+                          if (job['mapSnapshotUrl'] != null) ...[
+                            Container(
+                              height: 120,
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                border:
+                                    Border.all(color: Colors.grey[200]!),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(
+                                  job['mapSnapshotUrl'],
+                                  fit: BoxFit.cover,
+                                  errorBuilder:
+                                      (context, error, stackTrace) =>
+                                          Container(
+                                    color: Colors.grey[100],
+                                    child: Center(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(Icons.map_outlined,
+                                              color: Colors.grey[400],
+                                              size: 32),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Map not available',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 12,
+                                              color: Colors.grey[500],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          _buildInfoRow(
+                            Icons.access_time_outlined,
+                            job['date'] ?? '',
+                          ),
+                          if (job['notes'] != null &&
+                              job['notes'].toString().isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            _buildInfoRow(
+                              Icons.note_alt_outlined,
+                              job['notes'].toString(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+
+                    // ── Divider ───────────────────────────────────────
+                    const Divider(height: 1),
+
+                    // ── Action buttons ────────────────────────────────
+                    if (isProcessing)
+                      Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        color: Colors.grey[50],
+                        child: Center(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor:
+                                      AlwaysStoppedAnimation<Color>(
+                                    const Color(0xFF003B73),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Processing...',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.grey[800],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else if (_workStatus == 'Busy')
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 12, horizontal: 16),
+                        color: Colors.orange.withValues(alpha: 0.08),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.info_outline,
+                                color: Colors.orange[800], size: 18),
+                            const SizedBox(width: 8),
+                            Text(
+                              'You have an active job. Complete it first.',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.orange[800],
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextButton(
+                              onPressed: () =>
+                                  _showDeclineDialog(job['id']),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 12),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.only(
+                                    bottomLeft: Radius.circular(12),
+                                  ),
+                                ),
+                              ),
+                              child: Text(
+                                'Decline',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.red[700],
+                                ),
+                              ),
+                            ),
+                          ),
+                          Container(
+                              height: 40,
+                              width: 1,
+                              color: Colors.grey[200]),
+                          Expanded(
+                            child: TextButton(
+                              onPressed: () => _updateJobStatus(
+                                  job['id'], 'Confirmed'),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 12),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.only(
+                                    bottomRight: Radius.circular(12),
+                                  ),
+                                ),
+                              ),
+                              child: Text(
+                                'Accept',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.green[700],
+                                ),
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'P${job['price']}',
-                      style: GoogleFonts.poppins(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF003B73),
-                      ),
-                    ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  job['jobType'],
-                  style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _buildInfoRow(
-                  Icons.person_outline,
-                  job['customerName'] ?? 'Unknown Customer',
-                ),
-                const SizedBox(height: 8),
-                _buildInfoRow(
-                  Icons.location_on_outlined,
-                  job['address'],
-                  maxLines: 1,
-                ),
-                const SizedBox(height: 8),
-                // Map snapshot display
-                if (job['mapSnapshotUrl'] != null) ...[
-                  Container(
-                    height: 120,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.grey[200]!),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        job['mapSnapshotUrl'],
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: 120,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            color: Colors.grey[100],
-                            child: Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.map_outlined,
-                                    color: Colors.grey[400],
-                                    size: 32,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Map not available',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      color: Colors.grey[500],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                _buildInfoRow(
-                  Icons.access_time_outlined,
-                  job['date'],
-                ),
-                if (job['notes'] != null &&
-                    job['notes'].toString().isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  _buildInfoRow(
-                    Icons.note_alt_outlined,
-                    job['notes'].toString(),
-                  ),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
-          const Divider(height: 1),
-          if (isProcessing)
-            Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.grey[50],
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(12),
-                  bottomRight: Radius.circular(12),
-                ),
-              ),
-              child: Center(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          const Color(0xFF003B73),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Processing...',
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.grey[800],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else
-            Row(
-              children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: () {
-                      _showDeclineDialog(job['id']);
-                    },
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.only(
-                          bottomLeft: Radius.circular(12),
-                        ),
-                      ),
-                    ),
-                    child: Text(
-                      'Decline',
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.red[700],
-                      ),
-                    ),
-                  ),
-                ),
-                Container(
-                  height: 40,
-                  width: 1,
-                  color: Colors.grey[200],
-                ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: () {
-                      _updateJobStatus(job['id'], 'Confirmed');
-                    },
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.only(
-                          bottomRight: Radius.circular(12),
-                        ),
-                      ),
-                    ),
-                    child: Text(
-                      'Accept',
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.green[700],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-        ],
+        ),
       ),
     );
   }

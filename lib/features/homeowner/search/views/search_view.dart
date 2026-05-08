@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'search_results_view.dart';
 import 'all_services_view.dart';
+import 'package:get/get.dart';
 
 class SearchScreen extends StatefulWidget {
   final List<String> allServices;
@@ -146,14 +147,11 @@ class _SearchScreenState extends State<SearchScreen> {
       });
 
       if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => SearchResultsScreen(
-              searchQuery: query,
-              workers: widget.workers,
-              matchingServices: matchingServices,
-            ),
+        Get.off(
+          () => SearchResultsScreen(
+            searchQuery: query,
+            workers: widget.workers,
+            matchingServices: matchingServices,
           ),
         );
       }
@@ -182,7 +180,7 @@ class _SearchScreenState extends State<SearchScreen> {
         backgroundColor: const Color(0xFF003B73),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Search',

@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:serbisu/core/utils/distance_utils.dart';
+import 'package:serbisu/core/utils/match_score_utils.dart';
 import 'package:serbisu/features/homeowner/search/views/search_filter_view.dart';
 import 'package:serbisu/features/homeowner/search/views/worker_details_view.dart';
 
@@ -281,6 +282,19 @@ class ServiceDetailsController extends GetxController {
       } catch (_) {}
 
       final loaded = idToWorker.values.toList();
+      
+      // Compute match score and sort
+      for (final w in loaded) {
+        MatchScoreUtils.computeMatchScore(w);
+      }
+
+      // Sort by match score (highest first)
+      loaded.sort((a, b) {
+        final aScore = (a['matchScore'] as num?)?.toDouble() ?? 0.0;
+        final bScore = (b['matchScore'] as num?)?.toDouble() ?? 0.0;
+        return bScore.compareTo(aScore);
+      });
+
       workers.assignAll(loaded);
       filteredWorkers.assignAll(loaded);
       // Re-apply distance when position is available (e.g. workers loaded before location resolved).

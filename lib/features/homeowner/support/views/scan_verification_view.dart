@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -164,12 +165,9 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
 
       // Navigate to verification details screen
       if (mounted) {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => VerificationDetailsScreen(
-              verificationData: transformedData,
-            ),
+        await Get.to(
+          () => VerificationDetailsScreen(
+            verificationData: transformedData,
           ),
         );
         // Reset state when coming back
@@ -217,7 +215,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         actions: [
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
+              Get.back();
               setState(() => _isProcessing = false);
               _scanLineController.repeat();
             },
@@ -333,7 +331,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen>
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Scan QR Code',

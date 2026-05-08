@@ -12,6 +12,8 @@ import 'package:serbisu/features/homeowner/search/views/search_filter_view.dart'
 import 'package:unicons/unicons.dart';
 import 'package:lottie/lottie.dart';
 import 'dart:convert';
+import 'package:get/get.dart';
+import 'package:serbisu/core/utils/match_score_utils.dart';
 import 'worker_details_view.dart';
 
 class SearchResultsScreen extends StatefulWidget {
@@ -409,63 +411,46 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     return filteredList;
   }
 
-  // Sort workers based on selected sort option
+  // Sort workers based on Match Score logic
   List<Map<String, dynamic>> _sortWorkers(List<Map<String, dynamic>> workers) {
     final List<Map<String, dynamic>> sortedList = List.from(workers);
 
+    // Compute match score for all workers before sorting
+    for (final w in sortedList) {
+      MatchScoreUtils.computeMatchScore(w);
+    }
+
     switch (_currentSort) {
-      case SortOption.available:
-        // Sort by rating (highest first) since we already filtered for available
-        sortedList.sort((a, b) {
-          final aRating = _getRatingAsDouble(a);
-          final bRating = _getRatingAsDouble(b);
-          return bRating.compareTo(aRating);
-        });
-        break;
-
-      case SortOption.mostRated:
-        // Sort by rating (highest first)
-        sortedList.sort((a, b) {
-          final aRating = _getRatingAsDouble(a);
-          final bRating = _getRatingAsDouble(b);
-          return bRating.compareTo(aRating);
-        });
-        break;
-
       case SortOption.nearby:
-        // Sort by distance (nearest first)
-        if (_userPosition != null) {
-          sortedList.sort((a, b) {
-            final aLoc = DistanceUtils.extractWorkerCoordinates(a);
-            final bLoc = DistanceUtils.extractWorkerCoordinates(b);
+        // Sort by distance (nearest first), then match score
+        sortedList.sort((a, b) {
+          final aKm = a['distanceKm'] as num?;
+          final bKm = b['distanceKm'] as num?;
 
-            if (aLoc == null && bLoc == null) return 0;
-            if (aLoc == null) return 1; // Put workers without location at end
-            if (bLoc == null) return -1;
+          if (aKm == null && bKm == null) {
+            final aScore = (a['matchScore'] as num?)?.toDouble() ?? 0.0;
+            final bScore = (b['matchScore'] as num?)?.toDouble() ?? 0.0;
+            return bScore.compareTo(aScore);
+          }
+          if (aKm == null) return 1;
+          if (bKm == null) return -1;
 
-            final aDistance = DistanceUtils.distanceInKm(
-              _userPosition!.latitude,
-              _userPosition!.longitude,
-              aLoc['lat']!,
-              aLoc['lng']!,
-            );
-            final bDistance = DistanceUtils.distanceInKm(
-              _userPosition!.latitude,
-              _userPosition!.longitude,
-              bLoc['lat']!,
-              bLoc['lng']!,
-            );
+          final byDist = aKm.toDouble().compareTo(bKm.toDouble());
+          if (byDist != 0) return byDist;
 
-            return aDistance.compareTo(bDistance);
-          });
-        } else {
-          // If no location, sort by rating
-          sortedList.sort((a, b) {
-            final aRating = _getRatingAsDouble(a);
-            final bRating = _getRatingAsDouble(b);
-            return bRating.compareTo(aRating);
-          });
-        }
+          final aScore = (a['matchScore'] as num?)?.toDouble() ?? 0.0;
+          final bScore = (b['matchScore'] as num?)?.toDouble() ?? 0.0;
+          return bScore.compareTo(aScore);
+        });
+        break;
+
+      default:
+        // Sort by match score (highest first)
+        sortedList.sort((a, b) {
+          final aScore = (a['matchScore'] as num?)?.toDouble() ?? 0.0;
+          final bScore = (b['matchScore'] as num?)?.toDouble() ?? 0.0;
+          return bScore.compareTo(aScore);
+        });
         break;
     }
 
@@ -489,24 +474,46 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   /// Falls back to worker's priceRate if no service-specific rate is found.
   void _applyServicePriceToWorker(
       Map<String, dynamic> worker, String searchQuery) {
-    if (searchQuery.trim().isEmpty) return;
     final sp = worker['servicePricing'];
     if (sp is! Map<String, dynamic> || sp.isEmpty) return;
 
     final queryLower = searchQuery.trim().toLowerCase();
     String? matchedKey;
-    for (final key in sp.keys) {
-      final k = key.toString();
-      final kLower = k.toLowerCase();
-      if (kLower == queryLower) {
-        matchedKey = k;
-        break;
-      }
-      if (kLower.contains(queryLower) || queryLower.contains(kLower)) {
-        matchedKey = k;
-        break;
+
+    if (queryLower.isNotEmpty) {
+      for (final key in sp.keys) {
+        final k = key.toString();
+        final kLower = k.toLowerCase();
+        if (kLower == queryLower) {
+          matchedKey = k;
+          break;
+        }
+        if (kLower.contains(queryLower) || queryLower.contains(kLower)) {
+          matchedKey = k;
+          break;
+        }
       }
     }
+
+    // Fallback 1: If no direct match with query, try matching with worker's serviceType
+    if (matchedKey == null) {
+      final st = worker['serviceType']?.toString().toLowerCase() ?? '';
+      if (st.isNotEmpty) {
+        for (final key in sp.keys) {
+          final k = key.toString().toLowerCase();
+          if (k == st || k.contains(st) || st.contains(k)) {
+            matchedKey = key.toString();
+            break;
+          }
+        }
+      }
+    }
+
+    // Fallback 2: Still no match, just take the first available service pricing
+    if (matchedKey == null && sp.isNotEmpty) {
+      matchedKey = sp.keys.first.toString();
+    }
+
     if (matchedKey == null) return;
 
     final entry = sp[matchedKey];
@@ -625,6 +632,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           'isAvailable': data['isAvailable'] ?? true,
           'location': data['location'] ?? {},
           'distanceKm': distanceKm,
+          'workStatus': data['workStatus'] ?? 'Available',
         };
       }).toList();
 
@@ -797,7 +805,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         backgroundColor: const Color(0xFF003B73),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           widget.searchQuery,
@@ -997,7 +1005,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             ),
             const SizedBox(height: 28),
             TextButton.icon(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               icon: const Icon(Icons.arrow_back,
                   size: 18, color: Color(0xFF1e40af)),
               label: Text(
@@ -1129,34 +1137,31 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                       }
                                     : (data['priceRate'] ?? {});
 
-                            Navigator.push(
-                              currentContext,
-                              MaterialPageRoute(
-                                builder: (context) => WorkerDetailsScreen(
-                                  worker: {
-                                    'uid': worker['id'],
-                                    'name': worker['name'],
-                                    'serviceType': worker['serviceType'],
-                                    'profileImage': worker['profileImage'],
-                                    'rating': worker['rating'],
-                                    'serviceInfo': data['serviceInfo'] ?? {},
-                                    'skills':
-                                        List<String>.from(data['skills'] ?? []),
-                                    'experience': worker['experience'],
-                                    'priceRate': priceRateForDetails,
-                                    'servicePricing':
-                                        data['servicePricing'] ?? {},
-                                    'location': data['location'] ?? {},
-                                    'businessInfo': data['businessInfo'] ?? {},
-                                    'personalInfo': data['personalInfo'] ?? {},
-                                    'address': data['personalInfo']
-                                            ?['address'] ??
-                                        data['location']?['address'] ??
-                                        '',
-                                    'orders': data['orders'] ?? 0,
-                                    'gallery': data['gallery'] ?? [],
-                                  },
-                                ),
+                            Get.to(
+                              () => WorkerDetailsScreen(
+                                worker: {
+                                  'uid': worker['id'],
+                                  'name': worker['name'],
+                                  'serviceType': worker['serviceType'],
+                                  'profileImage': worker['profileImage'],
+                                  'rating': worker['rating'],
+                                  'serviceInfo': data['serviceInfo'] ?? {},
+                                  'skills':
+                                      List<String>.from(data['skills'] ?? []),
+                                  'experience': worker['experience'],
+                                  'priceRate': priceRateForDetails,
+                                  'servicePricing':
+                                      data['servicePricing'] ?? {},
+                                  'location': data['location'] ?? {},
+                                  'businessInfo': data['businessInfo'] ?? {},
+                                  'personalInfo': data['personalInfo'] ?? {},
+                                  'address': data['personalInfo']
+                                          ?['address'] ??
+                                      data['location']?['address'] ??
+                                      '',
+                                  'orders': data['orders'] ?? 0,
+                                  'gallery': data['gallery'] ?? [],
+                                },
                               ),
                             );
                           }
@@ -1168,25 +1173,46 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                         padding: const EdgeInsets.all(16),
                         child: Row(
                           children: [
-                            CircleAvatar(
-                              radius: 30,
-                              backgroundColor: Colors.grey[200],
-                              backgroundImage:
-                                  (worker['profileImage']?.toString() ?? '')
+                            Stack(
+                              children: [
+                                CircleAvatar(
+                                  radius: 30,
+                                  backgroundColor: Colors.grey[200],
+                                  backgroundImage:
+                                      (worker['profileImage']?.toString() ?? '')
+                                              .trim()
+                                              .isNotEmpty
+                                          ? NetworkImage(
+                                              worker['profileImage'].toString())
+                                          : null,
+                                  child: (worker['profileImage']?.toString() ??
+                                              '')
                                           .trim()
-                                          .isNotEmpty
-                                      ? NetworkImage(
-                                          worker['profileImage'].toString())
+                                          .isEmpty
+                                      ? Icon(
+                                          UniconsLine.user,
+                                          color: const Color(0xFF003B73),
+                                          size: 30,
+                                        )
                                       : null,
-                              child: (worker['profileImage']?.toString() ?? '')
-                                      .trim()
-                                      .isEmpty
-                                  ? Icon(
-                                      UniconsLine.user,
-                                      color: const Color(0xFF003B73),
-                                      size: 30,
-                                    )
-                                  : null,
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: Container(
+                                    width: 14,
+                                    height: 14,
+                                    decoration: BoxDecoration(
+                                      color: (worker['workStatus'] == 'Busy')
+                                          ? Colors.red
+                                          : Colors.green,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                          color: Colors.white, width: 2),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(width: 16),
                             Expanded(
@@ -1284,26 +1310,59 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Flexible(
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF003B73)
-                                                .withValues(alpha: 0.1),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                          ),
-                                          child: Text(
-                                            'P${worker['price'] ?? '0'} ${worker['priceType'] ?? 'Per Hour'}',
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w500,
-                                              color: Colors.black87,
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF003B73)
+                                              .withValues(alpha: 0.1),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.workspace_premium_rounded,
+                                              size: 14,
+                                              color: Color(0xFF003B73),
                                             ),
-                                            overflow: TextOverflow.ellipsis,
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              worker['experience']?.toString() ?? 'Beginner',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
+                                                color: Colors.black87,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF003B73)
+                                              .withValues(alpha: 0.1),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          '₱${worker['price'] ?? '0'} ${worker['priceType'] ?? 'Per Hour'}',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500,
+                                            color: Colors.black87,
                                           ),
                                         ),
                                       ),

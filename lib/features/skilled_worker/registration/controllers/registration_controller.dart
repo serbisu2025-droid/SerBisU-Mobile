@@ -79,6 +79,7 @@ class RegistrationController extends GetxController {
     DateTime? dob,
     int? age,
     String? gender,
+    String? employmentStatus,
     String? bioText,
   }) {
     if (name != null) {
@@ -95,6 +96,9 @@ class RegistrationController extends GetxController {
     if (gender != null) {
       this.gender.value = gender;
       userData['personalInfo']['gender'] = gender;
+    }
+    if (employmentStatus != null) {
+      userData['personalInfo']['employmentStatus'] = employmentStatus;
     }
     if (bioText != null) {
       bio.value = bioText;

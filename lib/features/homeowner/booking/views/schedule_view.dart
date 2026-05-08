@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
@@ -278,7 +279,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Get.back(),
             style: TextButton.styleFrom(
               foregroundColor: Colors.grey[600],
               shape: RoundedRectangleBorder(
@@ -292,7 +293,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              Navigator.of(context).pop();
+              Get.back();
               _deleteSchedule(scheduleId);
             },
             style: ElevatedButton.styleFrom(
@@ -1151,7 +1152,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Get.back(),
             style: TextButton.styleFrom(
               foregroundColor: Colors.grey[600],
               shape: RoundedRectangleBorder(
@@ -1165,7 +1166,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              Navigator.of(context).pop();
+              Get.back();
               _markJobAsComplete(jobId, workerId);
             },
             style: ElevatedButton.styleFrom(
@@ -1413,7 +1414,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         width: double.infinity,
                         child: ElevatedButton.icon(
                           onPressed: () => {
-                            Navigator.of(context).pop(),
+                            Get.back(),
                             _showCompleteConfirmation(
                               schedule['id'],
                               schedule['workerId'],
@@ -1444,7 +1445,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () => Navigator.of(context).pop(),
+                        onPressed: () => Get.back(),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF003B73),
                           foregroundColor: Colors.white,

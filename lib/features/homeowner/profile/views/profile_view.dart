@@ -185,12 +185,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                               }
                             }
                             if (!mounted || !currentContext.mounted) return;
-                            Navigator.push(
-                              currentContext,
-                              MaterialPageRoute(
-                                builder: (context) => const EditProfileScreen(),
-                              ),
-                            ).then((_) => _loadUserData());
+                            Get.to(
+                              () => const EditProfileScreen(),
+                            )?.then((_) => _loadUserData());
                           },
                           child: Container(
                             padding: const EdgeInsets.all(16),
@@ -290,12 +287,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         style: GoogleFonts.poppins(fontSize: 12),
                       ),
                       onPressed: (context) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const BookingHistoryScreen(),
-                          ),
-                        );
+                        Get.to(() => const BookingHistoryScreen());
                       },
                     ),
                     SettingsTile.navigation(
@@ -312,12 +304,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         style: GoogleFonts.poppins(fontSize: 12),
                       ),
                       onPressed: (context) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const FavoritesScreen(),
-                          ),
-                        );
+                        Get.to(() => const FavoritesScreen());
                       },
                     ),
                   ],
@@ -348,13 +335,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         style: GoogleFonts.poppins(fontSize: 12),
                       ),
                       onPressed: (context) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                const ScanVerificationScreen(),
-                          ),
-                        );
+                        Get.to(() => const ScanVerificationScreen());
                       },
                     ),
                   ],
@@ -406,12 +387,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         style: GoogleFonts.poppins(fontSize: 12),
                       ),
                       onPressed: (context) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ContactSupportScreen(),
-                          ),
-                        );
+                        Get.to(() => const ContactSupportScreen());
                       },
                     ),
                   ],
@@ -510,7 +486,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => Get.back(),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       side: const BorderSide(color: Color(0xFF003B73)),

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:serbisu/core/utils/match_score_utils.dart';
 
 /// Immutable snapshot of the current filter options. Used to persist and restore
 /// filter state when reopening the filter screen.
@@ -119,95 +120,12 @@ class _SearchFilterScreenState extends State<SearchFilterScreen> {
         Set<String>.from(initial?.selectedExperience ?? const {});
   }
 
-  /// Weights for match score (must sum to 1.0). Prioritizes distance and availability for homeowners.
-  static const double _weightDistance = 0.40;
-  static const double _weightAvailability = 0.25;
-  static const double _weightRating = 0.25;
-  static const double _weightExperience = 0.10;
-
-  /// Distance score 0–100: closer = higher. null/unknown = 0 (no bonus).
-  /// Curve rewards very close workers (≤1 km = 100) and decays by band.
-  double _getDistanceScore(dynamic distanceKm) {
-    if (distanceKm == null) {
-      if (kDebugMode) debugPrint('[MatchScore] distanceKm is null — using 0 (unknown distance)');
-      return 0.0;
-    }
-    final km = distanceKm is num ? distanceKm.toDouble() : double.tryParse(distanceKm.toString());
-    if (km == null || km < 0) {
-      if (kDebugMode) debugPrint('[MatchScore] distanceKm invalid ($distanceKm) — using 0');
-      return 0.0;
-    }
-    if (km <= 1) return 100.0;
-    if (km <= 5) return 100.0 - (km - 1) * 5;  // 100 at 1km -> 80 at 5km
-    if (km <= 10) return 80.0 - (km - 5) * 4;   // 80 at 5km -> 60 at 10km
-    if (km <= 20) return 60.0 - (km - 10) * 2;  // 60 at 10km -> 40 at 20km
-    if (km <= 50) return 40.0 - (km - 20);       // 40 at 20km -> 10 at 50km
-    return 10.0;
-  }
-
-  /// Availability score: 100 if available, 0 otherwise.
-  double _getAvailabilityScore(dynamic isAvailable) {
-    if (isAvailable == null) return 50.0;
-    if (isAvailable is bool) return isAvailable ? 100.0 : 0.0;
-    if (isAvailable is String) return isAvailable.toLowerCase() == 'true' ? 100.0 : 0.0;
-    return 50.0;
-  }
-
-  /// Rating score 0–100: 5 stars = 100, 0 = 0.
-  double _getRatingScore(dynamic rating) {
-    if (rating == null) return 0.0;
-    final r = rating is num ? rating.toDouble() : double.tryParse(rating.toString());
-    if (r == null || r < 0) return 0.0;
-    return (r.clamp(0.0, 5.0) / 5.0) * 100.0;
-  }
-
-  /// Experience score: 100 if matches any selected, else 0.
-  double _getExperienceScore(Map<String, dynamic> w, Set<String> selected) {
-    if (selected.isEmpty) return 100.0;
-    final exp = (w['experience'] ?? w['serviceInfo']?['experience'] ?? '')
-        .toString()
-        .trim();
-    if (exp.isEmpty) return 0.0;
-    final expNorm = exp.length > 1
-        ? '${exp[0].toUpperCase()}${exp.substring(1).toLowerCase()}'
-        : exp;
-    final matches = selected.any((e) => e.toLowerCase() == expNorm.toLowerCase());
-    return matches ? 100.0 : 0.0;
-  }
-
   /// Compute overall match score 0–100 and store in worker; returns score for sorting.
   double _computeMatchScore(Map<String, dynamic> w) {
-    final distanceScore = _getDistanceScore(w['distanceKm']);
-    final availabilityScore = _getAvailabilityScore(w['isAvailable']);
-    final ratingScore = _getRatingScore(w['rating']);
-    final experienceScore = _getExperienceScore(w, _selectedExperience);
-
-    final total = _weightDistance * distanceScore +
-        _weightAvailability * availabilityScore +
-        _weightRating * ratingScore +
-        _weightExperience * experienceScore;
-    final score = total.clamp(0.0, 100.0);
-
-    w['matchScore'] = score;
-    w['matchScoreBreakdown'] = {
-      'distance': distanceScore,
-      'availability': availabilityScore,
-      'rating': ratingScore,
-      'experience': experienceScore,
-    };
-
-    if (kDebugMode) {
-      debugPrint(
-        '[MatchScore] ${w['name']} (${w['id']}): '
-        'total=${score.toStringAsFixed(1)} '
-        '(distance=${distanceScore.toStringAsFixed(0)}, '
-        'avail=${availabilityScore.toStringAsFixed(0)}, '
-        'rating=${ratingScore.toStringAsFixed(0)}, '
-        'exp=${experienceScore.toStringAsFixed(0)})',
-      );
-    }
-    return score;
+    return MatchScoreUtils.computeMatchScore(w,
+        selectedExperience: _selectedExperience);
   }
+
 
   void _applyFilters() {
     List<Map<String, dynamic>> list = List.from(widget.workers);

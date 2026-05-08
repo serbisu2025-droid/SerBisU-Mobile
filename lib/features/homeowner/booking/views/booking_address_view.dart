@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -287,7 +288,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
           content: Text(message),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Get.back(),
               child: const Text('OK'),
             ),
           ],
@@ -396,7 +397,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Booking Address',
@@ -691,7 +692,7 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                       ? () async {
                                           if (widget.isEditing) {
                                             // If we're editing, return to the summary screen with the new address
-                                            Navigator.pop(context, {
+                                            Get.back(result: {
                                               'address':
                                                   _addressController.text,
                                               'coordinates': _selectedPosition,
@@ -705,24 +706,19 @@ class _BookingAddressScreenState extends State<BookingAddressScreen> {
                                                 await _captureMapSnapshot();
 
                                             // Navigate to the summary screen
-                                            Navigator.push(
-                                              // ignore: use_build_context_synchronously
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (context) =>
-                                                    BookingSummaryScreen(
-                                                  worker: widget.worker,
-                                                  selectedDate:
-                                                      widget.selectedDate,
-                                                  selectedTime:
-                                                      widget.selectedTime,
-                                                  serviceAddress:
-                                                      _addressController.text,
-                                                  notes: widget.notes,
-                                                  mapSnapshot: mapSnapshot,
-                                                  selectedService:
-                                                      widget.selectedService,
-                                                ),
+                                            Get.to(
+                                              () => BookingSummaryScreen(
+                                                worker: widget.worker,
+                                                selectedDate:
+                                                    widget.selectedDate,
+                                                selectedTime:
+                                                    widget.selectedTime,
+                                                serviceAddress:
+                                                    _addressController.text,
+                                                notes: widget.notes,
+                                                mapSnapshot: mapSnapshot,
+                                                selectedService:
+                                                    widget.selectedService,
                                               ),
                                             );
                                           }

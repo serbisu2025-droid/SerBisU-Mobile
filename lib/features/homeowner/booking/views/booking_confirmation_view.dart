@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
 import '../../dashboard/views/dashboard_view.dart';
 
@@ -60,10 +61,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
         leading: IconButton(
           icon: const Icon(Icons.close, color: Color(0xFF003B73)),
           onPressed: () {
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (context) => const HomeDashboard()),
-              (route) => false,
-            );
+            Get.offAll(() => const HomeDashboard());
           },
         ),
       ),
@@ -182,12 +180,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                     height: 52,
                     child: ElevatedButton(
                       onPressed: () {
-                        Navigator.of(context).pushAndRemoveUntil(
-                          MaterialPageRoute(
-                            builder: (context) => const HomeDashboard(),
-                          ),
-                          (route) => false,
-                        );
+                        Get.offAll(() => const HomeDashboard());
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF003B73),
@@ -212,13 +205,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                     height: 52,
                     child: OutlinedButton(
                       onPressed: () {
-                        Navigator.of(context).pushAndRemoveUntil(
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                const HomeDashboard(initialIndex: 1),
-                          ),
-                          (route) => false,
-                        );
+                        Get.offAll(() => const HomeDashboard(initialIndex: 1));
                       },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF003B73),

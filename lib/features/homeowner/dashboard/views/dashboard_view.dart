@@ -372,6 +372,10 @@ class Worker extends State<HomeContent> {
             'location': data['location'] ?? {},
             'distanceKm': distanceKm,
             'coordinates': workerCoords,
+            'experience': data['serviceInfo']?['experience'] ?? 'Beginner',
+            'price': _extractPrice(data),
+            'priceType': data['priceRate']?['rateType'] ?? 'Per Hour',
+            'workStatus': data['workStatus'] ?? 'Available',
           });
         }
       }
@@ -625,6 +629,10 @@ class Worker extends State<HomeContent> {
             'location': data['location'] ?? {},
             'personalInfo': data['personalInfo'] ?? {},
             'distanceKm': distanceKm,
+            'experience': data['serviceInfo']?['experience'] ?? 'Beginner',
+            'price': _extractPrice(data),
+            'priceType': data['priceRate']?['rateType'] ?? 'Per Hour',
+            'workStatus': data['workStatus'] ?? 'Available',
           });
         }
 
@@ -686,13 +694,7 @@ class Worker extends State<HomeContent> {
         _userAddress.isEmpty || _userAddress == 'Set your address'
             ? null
             : _userAddress;
-    Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(
-        builder: (context) =>
-            LocationPickerScreen(initialAddress: initialAddress),
-      ),
-    ).then((result) async {
+    Get.to(() => LocationPickerScreen(initialAddress: initialAddress))?.then((result) async {
       if (result == null || !mounted) return;
       final address = result['address'] as String?;
       final lat = result['lat'] as double?;
@@ -1106,14 +1108,10 @@ class Worker extends State<HomeContent> {
           'orders': completeWorkerData['orders'] ?? 0,
           'gallery': completeWorkerData['gallery'] ?? [],
           'isVerified': completeWorkerData['status'] == 'verified',
+          'workStatus': completeWorkerData['workStatus'] ?? 'Available',
         };
 
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => WorkerDetailsScreen(worker: workerDetails),
-          ),
-        );
+        Get.to(() => WorkerDetailsScreen(worker: workerDetails));
       }
     } catch (e) {
       debugPrint('Error navigating to worker details: $e');
@@ -1258,16 +1256,11 @@ class Worker extends State<HomeContent> {
       child: GestureDetector(
         onTap: () {
           // Navigate to search screen when search bar is tapped
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => SearchScreen(
+          Get.to(() => SearchScreen(
                 allServices: _allServices,
                 allServicesMap: _allServicesMap,
                 workers: _workers,
-              ),
-            ),
-          );
+              ));
         },
         child: Container(
           height: 50, // Match original height
@@ -1326,11 +1319,11 @@ class Worker extends State<HomeContent> {
                             border: Border.all(
                               color: const Color(
                                 0xFF003B73,
-                              ).withValues(alpha: 0.2),
+                              ).withOpacity(0.2),
                               width: 2,
                             ),
                             color: _profileImageUrl.isEmpty
-                                ? const Color(0xFF003B73).withValues(alpha: 0.1)
+                                ? const Color(0xFF003B73).withOpacity(0.1)
                                 : null,
                           ),
                           child: _profileImageUrl.isNotEmpty
@@ -1387,7 +1380,7 @@ class Worker extends State<HomeContent> {
                                   Icon(
                                     UniconsLine.map_marker,
                                     size: 14,
-                                    color: Colors.white.withValues(alpha: 0.9),
+                                    color: Colors.white.withOpacity(0.9),
                                   ),
                                   const SizedBox(width: 4),
                                   Expanded(
@@ -1416,12 +1409,7 @@ class Worker extends State<HomeContent> {
                 // Action button (chat only)
                 IconButton(
                   onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const ChatScreen(),
-                      ),
-                    );
+                    Get.to(() => const ChatScreen());
                   },
                   icon: Icon(
                     UniconsLine.comment_dots,
@@ -1509,15 +1497,15 @@ class Worker extends State<HomeContent> {
       child: InkWell(
         onTap: () => _navigateToCategoryServices(name),
         borderRadius: BorderRadius.circular(16),
-        splashColor: Colors.white.withValues(alpha: 0.3),
-        highlightColor: Colors.white.withValues(alpha: 0.1),
+        splashColor: Colors.white.withOpacity(0.3),
+        highlightColor: Colors.white.withOpacity(0.1),
         child: Container(
           decoration: BoxDecoration(
             color: _parseColor(color),
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
+                color: Colors.black.withOpacity(0.1),
                 blurRadius: 8,
                 offset: const Offset(0, 4),
               ),
@@ -1535,7 +1523,7 @@ class Worker extends State<HomeContent> {
                   borderRadius: BorderRadius.circular(8),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.25),
+                      color: Colors.black.withOpacity(0.25),
                       blurRadius: 8,
                       offset: const Offset(0, 4),
                       spreadRadius: 1,
@@ -1611,12 +1599,9 @@ class Worker extends State<HomeContent> {
 
   // Navigate to category services
   void _navigateToCategoryServices(String category) {
-    Navigator.push(
-      context,
-      CategoryTransitionPageRoute(
-        page: AllServicesScreen(selectedCategory: category),
-        categoryName: category,
-      ),
+    Get.to(
+      () => AllServicesScreen(selectedCategory: category),
+      transition: Transition.downToUp,
     );
   }
 
@@ -1670,15 +1655,11 @@ class Worker extends State<HomeContent> {
   }
 
   void _navigateToAllServices(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(SlideUpPageRoute(page: const AllServicesScreen()));
+    Get.to(() => const AllServicesScreen());
   }
 
   void _navigateToAllWorkers(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(SlideUpPageRoute(page: const AllWorkersScreen()));
+    Get.to(() => const AllWorkersScreen());
   }
 
   Widget _buildSectionHeader(
@@ -2307,7 +2288,7 @@ class Worker extends State<HomeContent> {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
+                    color: Colors.black.withOpacity(0.25),
                     blurRadius: 8,
                     offset: const Offset(0, 4),
                     spreadRadius: 1,
@@ -2369,7 +2350,7 @@ class Worker extends State<HomeContent> {
   Widget _buildWorkersList() {
     return AnimationLimiter(
       child: SizedBox(
-        height: 300,
+        height: 350,
         child: ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           scrollDirection: Axis.horizontal,
@@ -2390,7 +2371,7 @@ class Worker extends State<HomeContent> {
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
+                          color: Colors.black.withOpacity(0.1),
                           blurRadius: 15,
                           offset: const Offset(0, 5),
                           spreadRadius: 0,
@@ -2406,7 +2387,7 @@ class Worker extends State<HomeContent> {
                               height: 90,
                               decoration: BoxDecoration(
                                 color: const Color(0xFF003B73)
-                                    .withValues(alpha: 0.1),
+                                    .withOpacity(0.1),
                                 borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(20),
                                 ),
@@ -2461,6 +2442,23 @@ class Worker extends State<HomeContent> {
                                             size: 28,
                                           ),
                                         ),
+                                ),
+                              ),
+                            ),
+                            // Status indicator
+                            Positioned(
+                              bottom: 12,
+                              right: 60,
+                              child: Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: (worker['workStatus'] == 'Busy')
+                                      ? Colors.red
+                                      : Colors.green,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                      color: Colors.white, width: 2),
                                 ),
                               ),
                             ),
@@ -2544,24 +2542,105 @@ class Worker extends State<HomeContent> {
                                       ],
                                     ),
                                     const SizedBox(height: 6),
-                                    Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.star,
-                                          color: Color(0xFFFFD700),
-                                          size: 14,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          worker['rating'].toStringAsFixed(1),
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF1A1A1A),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF003B73)
+                                                  .withOpacity(0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons.star,
+                                                  color: Color(0xFFFFD700),
+                                                  size: 14,
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  worker['rating']
+                                                      .toStringAsFixed(1),
+                                                  style: GoogleFonts.poppins(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        const Color(0xFF1A1A1A),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF003B73)
+                                                  .withOpacity(0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons
+                                                      .workspace_premium_rounded,
+                                                  size: 14,
+                                                  color: Color(0xFF003B73),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  worker['experience']
+                                                          ?.toString() ??
+                                                      'Beginner',
+                                                  style: GoogleFonts.poppins(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        const Color(0xFF1A1A1A),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF003B73)
+                                                  .withOpacity(0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              '₱${worker['price'] ?? '0'} ${worker['priceType'] ?? 'Per Hour'}',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: const Color(0xFF1A1A1A),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                   ],
                                 ),
                                 SizedBox(
@@ -2625,15 +2704,9 @@ class Worker extends State<HomeContent> {
                                                     'verified',
                                           };
 
-                                          Navigator.push(
-                                            currentContext,
-                                            MaterialPageRoute(
-                                              builder: (context) =>
-                                                  WorkerDetailsScreen(
+                                          Get.to(() => WorkerDetailsScreen(
                                                 worker: workerDetails,
-                                              ),
-                                            ),
-                                          );
+                                              ));
                                         }
                                       } catch (e) {
                                         Fluttertoast.showToast(
@@ -2699,7 +2772,7 @@ class Worker extends State<HomeContent> {
 
     return AnimationLimiter(
       child: SizedBox(
-        height: 300,
+        height: 350,
         child: ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           scrollDirection: Axis.horizontal,
@@ -2721,7 +2794,7 @@ class Worker extends State<HomeContent> {
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
+                          color: Colors.black.withOpacity(0.1),
                           blurRadius: 15,
                           offset: const Offset(0, 5),
                           spreadRadius: 0,
@@ -2737,7 +2810,7 @@ class Worker extends State<HomeContent> {
                               height: 90,
                               decoration: BoxDecoration(
                                 color: const Color(0xFF003B73)
-                                    .withValues(alpha: 0.1),
+                                    .withOpacity(0.1),
                                 borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(20),
                                 ),
@@ -2794,6 +2867,23 @@ class Worker extends State<HomeContent> {
                                             size: 28,
                                           ),
                                         ),
+                                ),
+                              ),
+                            ),
+                            // Status indicator
+                            Positioned(
+                              bottom: 12,
+                              right: 60,
+                              child: Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: (worker['workStatus'] == 'Busy')
+                                      ? Colors.red
+                                      : Colors.green,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                      color: Colors.white, width: 2),
                                 ),
                               ),
                             ),
@@ -2874,25 +2964,105 @@ class Worker extends State<HomeContent> {
                                       ],
                                     ),
                                     const SizedBox(height: 6),
-                                    Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.star,
-                                          color: Color(0xFFFFD700),
-                                          size: 14,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          (worker['rating'] as double)
-                                              .toStringAsFixed(1),
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF1A1A1A),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF003B73)
+                                                  .withOpacity(0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons.star,
+                                                  color: Color(0xFFFFD700),
+                                                  size: 14,
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  (worker['rating'] as double)
+                                                      .toStringAsFixed(1),
+                                                  style: GoogleFonts.poppins(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        const Color(0xFF1A1A1A),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF003B73)
+                                                  .withOpacity(0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons
+                                                      .workspace_premium_rounded,
+                                                  size: 14,
+                                                  color: Color(0xFF003B73),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  worker['experience']
+                                                          ?.toString() ??
+                                                      'Beginner',
+                                                  style: GoogleFonts.poppins(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        const Color(0xFF1A1A1A),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF003B73)
+                                                  .withOpacity(0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              '₱${worker['price'] ?? '0'} ${worker['priceType'] ?? 'Per Hour'}',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: const Color(0xFF1A1A1A),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                   ],
                                 ),
                                 SizedBox(
@@ -2952,15 +3122,9 @@ class Worker extends State<HomeContent> {
                                                     'verified',
                                           };
 
-                                          Navigator.push(
-                                            currentContext,
-                                            MaterialPageRoute(
-                                              builder: (context) =>
-                                                  WorkerDetailsScreen(
+                                          Get.to(() => WorkerDetailsScreen(
                                                 worker: workerDetails,
-                                              ),
-                                            ),
-                                          );
+                                              ));
                                         }
                                       } catch (e) {
                                         Fluttertoast.showToast(
@@ -3042,7 +3206,7 @@ class Worker extends State<HomeContent> {
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
+                        color: Colors.black.withOpacity(0.2),
                         blurRadius: 10,
                         offset: const Offset(0, 5),
                       ),
@@ -3095,8 +3259,8 @@ class Worker extends State<HomeContent> {
                               end: Alignment.bottomCenter,
                               colors: [
                                 Colors.transparent,
-                                Colors.black.withValues(alpha: 0.1),
-                                Colors.black.withValues(alpha: 0.5),
+                                Colors.black.withOpacity(0.1),
+                                Colors.black.withOpacity(0.5),
                               ],
                               stops: const [0.6, 0.8, 1.0],
                             ),
@@ -3157,7 +3321,7 @@ class Worker extends State<HomeContent> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.3),
+                                    color: Colors.white.withOpacity(0.3),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Row(
@@ -3350,5 +3514,39 @@ class Worker extends State<HomeContent> {
         ),
       ),
     );
+  }
+
+  String _extractPrice(Map<String, dynamic> data) {
+    // Check servicePricing first
+    final sp = data['servicePricing'];
+    if (sp is Map && sp.isNotEmpty) {
+      final List<double> prices = [];
+      sp.forEach((key, value) {
+        if (value is Map) {
+          final br = value['baseRate'];
+          if (br is num) prices.add(br.toDouble());
+          else if (br is String) {
+            final p = double.tryParse(br);
+            if (p != null) prices.add(p);
+          }
+        }
+      });
+      if (prices.isNotEmpty) {
+        prices.sort();
+        if ((prices.first - prices.last).abs() < 0.1) {
+          return prices.first.toStringAsFixed(0);
+        } else {
+          return "${prices.first.toStringAsFixed(0)}-${prices.last.toStringAsFixed(0)}";
+        }
+      }
+    }
+    // Fallback to root priceRate
+    final pr = data['priceRate'];
+    if (pr is Map) {
+      final br = pr['baseRate'];
+      if (br is num) return br.toStringAsFixed(0);
+      else if (br is String) return br;
+    }
+    return '0';
   }
 }

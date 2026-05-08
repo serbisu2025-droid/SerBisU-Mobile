@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
@@ -369,7 +370,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
             child: Text(
               'Cancel',
               style: GoogleFonts.poppins(
@@ -379,7 +380,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
           ),
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
+              Get.back();
               _deleteBooking(bookingId);
             },
             child: Text(
@@ -734,7 +735,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
           ),
           leading: IconButton(
             icon: const Icon(UniconsLine.angle_left_b, color: Colors.white),
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
           ),
           bottom: TabBar(
             indicatorColor: Colors.white,

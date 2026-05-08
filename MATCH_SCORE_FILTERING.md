@@ -19,7 +19,7 @@ This document describes how skilled workers are scored and sorted when the homeo
 | **Distance**  | **0.40** | Primary factor. Homeowners typically want someone close: faster service, lower travel cost, easier coordination. |
 | **Availability** | **0.25** | Must be available to book. Unavailable workers get 0 here. |
 | **Rating**    | **0.25** | Trust and quality. 5 stars = 100, 0 stars = 0. |
-| **Experience**| **0.10** | Nice to have; user can filter by level. When no level is selected, everyone gets 100. |
+| **Experience**| **0.10** | Rewards higher experience levels (Expert=100, Intermediate=75, Beginner=50). |
 
 **Formula:**  
 `matchScore = 0.40×distanceScore + 0.25×availabilityScore + 0.25×ratingScore + 0.10×experienceScore`  
@@ -70,8 +70,14 @@ So 5 stars = 100, 0 stars = 0.
 
 ### 4. Experience score (0–100)
 
-- **No experience filter selected:** everyone gets **100** (no penalty).
-- **Experience filter selected:** **100** if worker’s experience matches any selected level, else **0**.
+- **Scoring by Level:**
+  - **Expert**: 100
+  - **Intermediate**: 75
+  - **Beginner**: 50
+  - **Unknown**: 0 (or 20 for non-standard text)
+
+- **No experience filter selected:** Workers receive their level's fixed score. This naturally ranks more experienced workers higher when all other factors are equal.
+- **Experience filter(s) selected:** Workers receive their level's score **only if** they match one of the selected filters; otherwise, they receive **0**.
 
 Experience is a secondary signal; the main differentiators are distance, availability, and rating.
 

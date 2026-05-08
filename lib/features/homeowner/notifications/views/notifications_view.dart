@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:timeago/timeago.dart' as timeago;
@@ -301,7 +302,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       });
 
       if (mounted && currentContext.mounted) {
-        Navigator.pop(currentContext); // Close dialog
+        Get.back(); // Close dialog
         Fluttertoast.showToast(
           msg: 'All notifications cleared',
           toastLength: Toast.LENGTH_SHORT,
@@ -313,7 +314,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } catch (e) {
       debugPrint('Error clearing notifications: $e');
       if (mounted && currentContext.mounted) {
-        Navigator.pop(currentContext); // Close dialog
+        Get.back(); // Close dialog
         // Clear notifications error handled silently
       }
     }

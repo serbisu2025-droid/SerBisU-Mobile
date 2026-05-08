@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shimmer/shimmer.dart';
@@ -127,7 +128,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Get.back(),
             child: Text(
               'Cancel',
               style: GoogleFonts.poppins(
@@ -137,7 +138,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           ),
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
+              Get.back();
               _removeFromFavorites(workerId);
             },
             child: Text(
@@ -189,12 +190,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         };
 
         if (mounted) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => WorkerDetailsScreen(
-                worker: workerDetails,
-              ),
+          Get.to(
+            () => WorkerDetailsScreen(
+              worker: workerDetails,
             ),
           );
         }
@@ -227,7 +225,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         ),
         leading: IconButton(
           icon: const Icon(UniconsLine.angle_left_b, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
       ),
       body: _isLoading

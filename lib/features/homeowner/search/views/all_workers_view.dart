@@ -10,6 +10,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:serbisu/core/utils/distance_utils.dart';
 import 'package:serbisu/features/homeowner/search/views/search_filter_view.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:get/get.dart';
+import 'package:serbisu/core/utils/match_score_utils.dart';
 import 'worker_details_view.dart';
 
 class AllWorkersScreen extends StatefulWidget {
@@ -214,6 +216,9 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                 data['location']?['address'] ??
                 '',
             'distanceKm': distanceKm,
+            'price': _extractPrice(data),
+            'priceType': data['priceRate']?['rateType'] ?? 'Per Hour',
+            'workStatus': data['workStatus'] ?? 'Available',
           });
         }
 
@@ -228,6 +233,18 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
 
         // Also load service types from services collection as fallback
         await _loadServiceTypesFromServices(serviceTypes);
+
+        // Compute match score and sort
+        for (final w in workers) {
+          MatchScoreUtils.computeMatchScore(w);
+        }
+
+        // Sort by match score (highest first)
+        workers.sort((a, b) {
+          final aScore = (a['matchScore'] as num?)?.toDouble() ?? 0.0;
+          final bScore = (b['matchScore'] as num?)?.toDouble() ?? 0.0;
+          return bScore.compareTo(aScore);
+        });
 
         setState(() {
           _workers = workers;
@@ -384,9 +401,9 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                   },
                 );
               },
-              backgroundColor: const Color(0xFF003B73).withValues(alpha: 0.1),
+              backgroundColor: const Color(0xFF003B73).withOpacity(0.1),
               side: BorderSide(
-                  color: const Color(0xFF003B73).withValues(alpha: 0.3)),
+                  color: const Color(0xFF003B73).withOpacity(0.3)),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
           ),
@@ -555,7 +572,7 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.1),
+                  color: Colors.black.withOpacity(0.1),
                   blurRadius: 15,
                   offset: const Offset(0, 5),
                   spreadRadius: 0,
@@ -573,7 +590,7 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                       Container(
                         height: 90,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF003B73).withValues(alpha: 0.1),
+                          color: const Color(0xFF003B73).withOpacity(0.1),
                           borderRadius: const BorderRadius.vertical(
                             top: Radius.circular(20),
                           ),
@@ -587,7 +604,7 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.1),
+                                  color: Colors.black.withOpacity(0.1),
                                   blurRadius: 8,
                                   offset: const Offset(0, 2),
                                 ),
@@ -621,6 +638,22 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                                       size: 28,
                                     ),
                                   ),
+                            ),
+                          ),
+                        ),
+                      // Status indicator
+                      Positioned(
+                        bottom: 8,
+                        right: 8,
+                        child: Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: (worker['workStatus'] == 'Busy')
+                                ? Colors.red
+                                : Colors.green,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
                           ),
                         ),
                       ),
@@ -702,20 +735,92 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
                                 ],
                               ),
                               const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF003B73)
+                                          .withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.star,
+                                          color: Color(0xFFFFD700),
+                                          size: 14,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          worker['rating'].toStringAsFixed(1),
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF1A1A1A),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF003B73)
+                                          .withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.workspace_premium_rounded,
+                                          size: 14,
+                                          color: Color(0xFF003B73),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          worker['experience']?.toString() ?? 'Beginner',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500,
+                                            color: Colors.black87,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  const Icon(
-                                    Icons.star,
-                                    color: Color(0xFFFFD700),
-                                    size: 14,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    worker['rating'].toStringAsFixed(1),
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF1A1A1A),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF003B73)
+                                          .withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      '₱${worker['price'] ?? '0'} ${worker['priceType'] ?? 'Per Hour'}',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.black87,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -770,27 +875,24 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
       if (workerDoc.exists && mounted) {
         final completeWorkerData = workerDoc.data()!;
 
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => WorkerDetailsScreen(
-              worker: {
-                'uid': worker['id'],
-                'name': worker['name'],
-                'serviceType': worker['serviceType'],
-                'profileImage': worker['profileImage'],
-                'rating': worker['rating'],
-                'serviceInfo': completeWorkerData['serviceInfo'] ?? {},
-                'skills': List<String>.from(completeWorkerData['skills'] ?? []),
-                'experience': worker['experience'],
-                'priceRate': completeWorkerData['priceRate'],
-                'location': completeWorkerData['location'] ?? {},
-                'businessInfo': completeWorkerData['businessInfo'] ?? {},
-                'personalInfo': completeWorkerData['personalInfo'] ?? {},
-                'orders': completeWorkerData['orders'] ?? 0,
-                'gallery': completeWorkerData['gallery'] ?? [],
-              },
-            ),
+        Get.to(
+          () => WorkerDetailsScreen(
+            worker: {
+              'uid': worker['id'],
+              'name': worker['name'],
+              'serviceType': worker['serviceType'],
+              'profileImage': worker['profileImage'],
+              'rating': worker['rating'],
+              'serviceInfo': completeWorkerData['serviceInfo'] ?? {},
+              'skills': List<String>.from(completeWorkerData['skills'] ?? []),
+              'experience': worker['experience'],
+              'priceRate': completeWorkerData['priceRate'],
+              'location': completeWorkerData['location'] ?? {},
+              'businessInfo': completeWorkerData['businessInfo'] ?? {},
+              'personalInfo': completeWorkerData['personalInfo'] ?? {},
+              'orders': completeWorkerData['orders'] ?? 0,
+              'gallery': completeWorkerData['gallery'] ?? [],
+            },
           ),
         );
       }
@@ -804,5 +906,39 @@ class _AllWorkersScreenState extends State<AllWorkersScreen>
         textColor: Colors.white,
       );
     }
+  }
+
+  String _extractPrice(Map<String, dynamic> data) {
+    // Check servicePricing first
+    final sp = data['servicePricing'];
+    if (sp is Map && sp.isNotEmpty) {
+      final List<double> prices = [];
+      sp.forEach((key, value) {
+        if (value is Map) {
+          final br = value['baseRate'];
+          if (br is num) prices.add(br.toDouble());
+          else if (br is String) {
+            final p = double.tryParse(br);
+            if (p != null) prices.add(p);
+          }
+        }
+      });
+      if (prices.isNotEmpty) {
+        prices.sort();
+        if ((prices.first - prices.last).abs() < 0.1) {
+          return prices.first.toStringAsFixed(0);
+        } else {
+          return "${prices.first.toStringAsFixed(0)}-${prices.last.toStringAsFixed(0)}";
+        }
+      }
+    }
+    // Fallback to root priceRate
+    final pr = data['priceRate'];
+    if (pr is Map) {
+      final br = pr['baseRate'];
+      if (br is num) return br.toStringAsFixed(0);
+      else if (br is String) return br;
+    }
+    return '0';
   }
 }

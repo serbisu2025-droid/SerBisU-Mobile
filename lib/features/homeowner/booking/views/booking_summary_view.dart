@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -65,18 +66,15 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
   }
 
   void _editAddress() async {
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        settings: const RouteSettings(name: '/booking_summary'),
-        builder: (context) => BookingAddressScreen(
-          worker: widget.worker,
-          selectedDate: widget.selectedDate,
-          selectedTime: widget.selectedTime,
-          notes: widget.notes,
-          isEditing: true,
-        ),
+    final result = await Get.to(
+      () => BookingAddressScreen(
+        worker: widget.worker,
+        selectedDate: widget.selectedDate,
+        selectedTime: widget.selectedTime,
+        notes: widget.notes,
+        isEditing: true,
       ),
+      routeName: '/booking_summary',
     );
 
     // If we returned from the address screen with a new address
@@ -104,7 +102,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -595,6 +593,35 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       // Generate reference number
       final referenceNumber = _generateReferenceNumber();
 
+      // Check if worker is still available before submitting
+      final workerDoc = await FirebaseFirestore.instance
+          .collection('skilled_workers')
+          .doc(widget.worker['uid'])
+          .get();
+
+      if (workerDoc.exists) {
+        final workerData = workerDoc.data();
+        if (workerData?['workStatus'] == 'Busy') {
+          if (mounted) {
+            setState(() {
+              _isSubmitting = false;
+            });
+            Fluttertoast.showToast(
+              msg: 'Worker is currently busy with another job.',
+              toastLength: Toast.LENGTH_LONG,
+              gravity: ToastGravity.BOTTOM,
+              backgroundColor: Colors.orange[800],
+              textColor: Colors.white,
+            );
+            // Optionally pop back to worker details or search
+            Get.back(); // Pop summary
+            Get.back(); // Pop address
+            Get.back(); // Pop date/time
+            return;
+          }
+        }
+      }
+
       // Upload map snapshot to Firebase Storage if available
       String? mapSnapshotUrl;
       if (_mapSnapshot != null) {
@@ -657,21 +684,17 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         });
 
         // Navigate to the confirmation screen
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (context) => BookingConfirmationScreen(
-              serviceNumber: referenceNumber,
-              workerName: widget.worker['name'],
-              serviceType: selectedService,
-              serviceAddress: _serviceAddress,
-              serviceDate:
-                  '${DateFormat('MMMM d, y').format(widget.selectedDate)}, ${widget.selectedTime}',
-              price:
-                  'P${widget.worker['priceRate']?['baseRate']?.toString() ?? '0.00'}',
-            ),
+        Get.offAll(
+          () => BookingConfirmationScreen(
+            serviceNumber: referenceNumber,
+            workerName: widget.worker['name'],
+            serviceType: selectedService,
+            serviceAddress: _serviceAddress,
+            serviceDate:
+                '${DateFormat('MMMM d, y').format(widget.selectedDate)}, ${widget.selectedTime}',
+            price:
+                'P${widget.worker['priceRate']?['baseRate']?.toString() ?? '0.00'}',
           ),
-          (route) => false,
         );
       }
     } catch (e) {

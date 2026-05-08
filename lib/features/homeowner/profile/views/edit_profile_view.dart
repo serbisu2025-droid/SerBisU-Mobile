@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:get/get.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
@@ -241,7 +242,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
             backgroundColor: Colors.green,
             textColor: Colors.white,
           );
-          Navigator.pop(context);
+          Get.back();
         }
       }
     } catch (e) {
@@ -278,7 +279,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
         elevation: 0,
         leading: IconButton(
           icon: const Icon(UniconsLine.angle_left_b, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
       ),
       body: _isLoading && !_hasLoadedInitialData

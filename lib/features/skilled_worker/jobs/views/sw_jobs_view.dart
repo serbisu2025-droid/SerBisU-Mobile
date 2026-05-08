@@ -289,6 +289,14 @@ class _SWJobsScreenState extends State<SWJobsScreen>
           .doc(jobId)
           .delete();
 
+      // Check if this was an active job and set worker status to Available if so
+      // We'll need to fetch the job status before deleting it if we want to be precise,
+      // but usually delete is for cancelled/completed jobs.
+      // For safety, we can just check if the worker has any other active jobs.
+      // But since we are deleting it now, we can just check if it was 'Confirmed'.
+      // Actually, it's safer to just let the cancellation logic handle it if they use a cancel button.
+      // If they just delete from history, it shouldn't affect current status.
+
       // Show success feedback
       if (mounted && currentContext.mounted) {
         ScaffoldMessenger.of(currentContext).showSnackBar(
@@ -440,6 +448,17 @@ class _SWJobsScreenState extends State<SWJobsScreen>
         'status': 'Completed',
         'completedAt': FieldValue.serverTimestamp(),
       });
+
+      // Update worker status to Available
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser != null) {
+        await FirebaseFirestore.instance
+            .collection('skilled_workers')
+            .doc(currentUser.uid)
+            .update({
+          'workStatus': 'Available',
+        });
+      }
 
       // Get booking details to create notification for homeowner
       final booking = await FirebaseFirestore.instance
